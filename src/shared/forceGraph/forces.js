@@ -32,6 +32,9 @@ const CENTER_FADE_START = 500;
 /** Clear space siblings keep between their boxes; the push is zero at it. */
 const GAP = 24;
 
+/** Share of the way to its neighbours' midpoint a chain's leaf is pulled a tick. */
+const STRAIGHTEN = 0.5;
+
 /** Fastest a leaf moves, in pixels a tick. */
 const MAX_VELOCITY = 100;
 
@@ -264,6 +267,43 @@ export const forceSiblings = ( model ) => {
 						leaf.vy += dy * kickTwo;
 					}
 				}
+			}
+		}
+	};
+};
+
+/**
+ * Straighten each chain: a leaf with exactly two of the given lines is pulled
+ * `STRAIGHTEN` of the way each tick to the point on the straight line between
+ * its neighbours that splits it as its two lines do, so their lengths stand,
+ * and the neighbours take the push back half each, so the bend eases and nothing moves the
+ * chain as a whole. It ignores alpha, as the sibling force does, so a chain
+ * keeps straightening while the layout cools.
+ *
+ * @param {Array<{source: Object, target: Object}>} lines The lines that pull.
+ * @return {function(): void} Force.
+ */
+export const forceStraighten = ( lines ) => {
+	const ends = new Map();
+	for ( const { source, target } of lines ) {
+		ends.set( source, [ ...( ends.get( source ) ?? [] ), target ] );
+		ends.set( target, [ ...( ends.get( target ) ?? [] ), source ] );
+	}
+	const bends = [ ...ends ].filter( ( [ , both ] ) => 2 === both.length );
+	return () => {
+		for ( const [ middle, [ one, two ] ] of bends ) {
+			const near = Math.hypot( middle.x - one.x, middle.y - one.y );
+			const far = Math.hypot( two.x - middle.x, two.y - middle.y );
+			const share = near / ( near + far || 1 );
+			const dx =
+				( one.x + ( two.x - one.x ) * share - middle.x ) * STRAIGHTEN;
+			const dy =
+				( one.y + ( two.y - one.y ) * share - middle.y ) * STRAIGHTEN;
+			middle.vx += dx;
+			middle.vy += dy;
+			for ( const end of [ one, two ] ) {
+				end.vx -= dx / 2;
+				end.vy -= dy / 2;
 			}
 		}
 	};

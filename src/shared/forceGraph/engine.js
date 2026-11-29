@@ -26,6 +26,7 @@ import {
 	forceDock,
 	forceCohesion,
 	forceSiblings,
+	forceStraighten,
 	placeNodes,
 	updateBoxes,
 } from './forces';
@@ -413,6 +414,7 @@ export const createEngine = ( {
 			.force( 'boxes', () => updateBoxes( model ) )
 			.force( 'cohesion', forceCohesion( model, centre ) )
 			.force( 'siblings', forceSiblings( model ) )
+			.force( 'straighten', forceStraighten( pull.links() ) )
 			.force( 'charge', charge )
 			.force( 'clamp', forceClamp( model ) )
 			.force( 'dock', forceDock( model ) );
