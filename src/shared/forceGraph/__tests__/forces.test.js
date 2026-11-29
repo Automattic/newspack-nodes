@@ -181,6 +181,29 @@ describe( 'updateBoxes', () => {
 		expect( outer.boxMaxX ).toBe( 580 );
 		expect( outer.massX ).toBeCloseTo( 300 );
 	} );
+
+	it( 'weighs a nested branch at its own mass, so a mass is its leaves’ mean', () => {
+		const model = build(
+			[
+				node( 'a', { group: 'in' } ),
+				node( 'b', { group: 'in' } ),
+				node( 'c', { group: 'in' } ),
+				node( 'd', { group: 'out' } ),
+			],
+			[ group( 'out' ), group( 'in', 'out' ) ]
+		);
+		at( model, [
+			[ 100, 100 ],
+			[ 110, 130 ],
+			[ 400, 220 ],
+			[ 700, 40 ],
+		] );
+		updateBoxes( model );
+		const [ , outer ] = model.branches;
+
+		expect( outer.massX ).toBeCloseTo( 1310 / 4, 9 );
+		expect( outer.massY ).toBeCloseTo( 490 / 4, 9 );
+	} );
 } );
 
 describe( 'forceCohesion', () => {
@@ -215,6 +238,33 @@ describe( 'forceCohesion', () => {
 
 		expect( model.leaves[ 0 ].vx ).toBeCloseTo( 9 );
 		expect( model.leaves[ 1 ].vx ).toBeCloseTo( -9 );
+	} );
+
+	it( 'pulls a branch’s leaves alike, however deep each sits, so it never moves its own mass', () => {
+		const model = build(
+			[
+				node( 'a', { group: 'in' } ),
+				node( 'b', { group: 'in' } ),
+				node( 'c', { group: 'in' } ),
+				node( 'd', { group: 'out' } ),
+				node( 'e', { group: 'out' } ),
+			],
+			[ group( 'out' ), group( 'in', 'out' ) ]
+		);
+		at( model, [
+			[ 100, 100 ],
+			[ 140, 130 ],
+			[ 120, 90 ],
+			[ 600, 400 ],
+			[ 650, 380 ],
+		] );
+		updateBoxes( model );
+		forceCohesion( model )( 0.5 );
+		const sum = ( axis ) =>
+			model.leaves.reduce( ( total, leaf ) => total + leaf[ axis ], 0 );
+
+		expect( sum( 'vx' ) ).toBeCloseTo( 0, 9 );
+		expect( sum( 'vy' ) ).toBeCloseTo( 0, 9 );
 	} );
 
 	it( 'pulls no leaf toward the canvas, however far out it stands', () => {
@@ -319,7 +369,38 @@ describe( 'forceSiblings', () => {
 		const [ a, b, c ] = model.leaves;
 
 		expect( 0 !== c.vx || 0 !== c.vy ).toBe( true );
-		expect( [ a.vy, b.vy, c.vy ] ).toEqual( [ -49, -49, 49 ] );
+		[ -98 / 3, -98 / 3, ( 98 * 2 ) / 3 ].forEach( ( vy, i ) =>
+			expect( [ a, b, c ][ i ].vy ).toBeCloseTo( vy, 9 )
+		);
+	} );
+
+	it( 'parts a hull of many from a node without moving their common centre', () => {
+		const model = build(
+			[
+				...[ 'a', 'b', 'c', 'd', 'e' ].map( ( id ) =>
+					node( id, { group: 'g' } )
+				),
+				node( 'f' ),
+			],
+			[ group( 'g' ) ]
+		);
+		at( model, [
+			[ 100, 100 ],
+			[ 130, 120 ],
+			[ 160, 100 ],
+			[ 130, 80 ],
+			[ 145, 110 ],
+			[ 190, 100 ],
+		] );
+		updateBoxes( model );
+		forceSiblings( model )( 0 );
+		const sum = ( axis ) =>
+			model.leaves.reduce( ( total, leaf ) => total + leaf[ axis ], 0 );
+		const [ f ] = model.leaves.slice( -1 );
+
+		expect( Math.hypot( f.vx, f.vy ) ).toBeGreaterThan( 0 );
+		expect( sum( 'vx' ) ).toBeCloseTo( 0, 9 );
+		expect( sum( 'vy' ) ).toBeCloseTo( 0, 9 );
 	} );
 
 	it( 'never pushes a parent against its own child', () => {

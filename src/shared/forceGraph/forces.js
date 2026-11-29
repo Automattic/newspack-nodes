@@ -23,7 +23,7 @@ import { docks } from './model';
 /** Share of its distance to a branch's mass centre a leaf is pulled, per alpha. */
 const COHESION = 0.1;
 
-/** Multiplier from each ancestor to the next one up. */
+/** Multiplier on cohesion from each depth of branch to the one above it. */
 const COHESION_FALLOFF = 0.9;
 
 /** Clear space siblings keep between their boxes; the push is zero at it. */
@@ -54,8 +54,8 @@ export const CHARGE = -1000;
  * Refit every branch's box, centre, radius and mass centre to its children.
  *
  * A leaf's box is its rect plus the hull padding, so the box a force sees
- * matches the hull on screen. A branch's mass centre weighs each child by its
- * population.
+ * matches the hull on screen. A branch's mass centre weighs each child's own
+ * mass centre by its population, so it is the mean of the branch's leaves.
  *
  * @param {import('./model').Model} model The model.
  */
@@ -68,8 +68,15 @@ export const updateBoxes = ( model ) => {
 		let sumX = 0;
 		let sumY = 0;
 		for ( const child of branch.children ) {
-			sumX += child.x * child.population;
-			sumY += child.y * child.population;
+			const [ x, y ] =
+				'branch' === child.type
+					? [
+							/** @type {MassBranch} */ ( child ).massX,
+							/** @type {MassBranch} */ ( child ).massY,
+					  ]
+					: [ child.x, child.y ];
+			sumX += x * child.population;
+			sumY += y * child.population;
 			if ( 'branch' === child.type ) {
 				minX = Math.min( minX, child.boxMinX );
 				maxX = Math.max( maxX, child.boxMaxX );
@@ -142,27 +149,38 @@ export const placeNodes = ( model, { width, height } ) => {
 };
 
 /**
- * Pull every leaf toward each enclosing branch's mass centre, nearest first
- * and weaker for each higher one.
+ * Pull every leaf toward each enclosing branch's mass centre, the deepest
+ * branches hardest and each level up weaker, by the branch's own depth, so
+ * every leaf of a branch takes the same share and the pull never moves the
+ * branch as a whole.
  *
  * @param {import('./model').Model} model Model whose leaves move.
  * @return {function(number): void} Force of `alpha`.
  */
-export const forceCohesion = ( model ) => ( alpha ) => {
-	for ( const leaf of model.leaves ) {
-		let strength = alpha * COHESION;
-		for ( const body of leaf.ancestors ) {
-			const ancestor = /** @type {MassBranch} */ ( body );
-			leaf.vx += ( ancestor.massX - leaf.x ) * strength;
-			leaf.vy += ( ancestor.massY - leaf.y ) * strength;
-			strength *= COHESION_FALLOFF;
+export const forceCohesion = ( model ) => {
+	const deepest = Math.max( 0, ...model.branches.map( ( b ) => b.depth ) );
+	const share = new Map(
+		model.branches.map( ( branch ) => [
+			branch,
+			COHESION * COHESION_FALLOFF ** ( deepest - branch.depth ),
+		] )
+	);
+	return ( alpha ) => {
+		for ( const leaf of model.leaves ) {
+			for ( const body of leaf.ancestors ) {
+				const ancestor = /** @type {MassBranch} */ ( body );
+				const strength = alpha * share.get( ancestor );
+				leaf.vx += ( ancestor.massX - leaf.x ) * strength;
+				leaf.vy += ( ancestor.massY - leaf.y ) * strength;
+			}
 		}
-	}
+	};
 };
 
 /**
  * Part overlapping siblings by their boxes where one is a branch, along the
- * nearest exit, half the way each, to the gap; a pair of leaves is never
+ * nearest exit, to the gap, each the share of the way the other's leaves
+ * hold, so a part's common centre never moves; a pair of leaves is never
  * parted, as d3_visualizer.html parts none. The push is exactly zero at the
  * gap and ignores alpha, so the layout ends with every hull clear of its
  * siblings. Siblings sorted by left edge test only the
@@ -203,7 +221,10 @@ export const forceSiblings = ( model ) => {
 						continue;
 					}
 
-					const kick = exit / 2;
+					const ones = one.leafNodes.length;
+					const twos = two.leafNodes.length;
+					const kickOne = ( exit * twos ) / ( ones + twos );
+					const kickTwo = exit - kickOne;
 					let dx = 0;
 					let dy = 0;
 					if ( exit === right ) {
@@ -216,12 +237,12 @@ export const forceSiblings = ( model ) => {
 						dy = -1;
 					}
 					for ( const leaf of one.leafNodes ) {
-						leaf.vx -= dx * kick;
-						leaf.vy -= dy * kick;
+						leaf.vx -= dx * kickOne;
+						leaf.vy -= dy * kickOne;
 					}
 					for ( const leaf of two.leafNodes ) {
-						leaf.vx += dx * kick;
-						leaf.vy += dy * kick;
+						leaf.vx += dx * kickTwo;
+						leaf.vy += dy * kickTwo;
 					}
 				}
 			}
