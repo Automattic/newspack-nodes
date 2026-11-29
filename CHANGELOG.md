@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A live force graph pulls each node toward the centre at 0.002 again, as at rest.** The 0.01 that 2.169.5 gave a live layout squeezed Intelligence's console into a crowd that jittered rather than spreading out untangled. A graph holding a centred node still goes without `forceCenter`.
+
 ## [2.169.5] - 2026-11-29
 
 ### Fixed

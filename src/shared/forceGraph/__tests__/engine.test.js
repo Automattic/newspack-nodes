@@ -420,15 +420,15 @@ describe( 'the forces', () => {
 		expect( touching ).toEqual( [] );
 	} );
 
-	it( 'pull every node toward the canvas centre at 0.01 while live, five times the pull at rest', () => {
+	it( 'pull every node toward the canvas centre at 0.002 while live, as at rest', () => {
 		const engine = settled( small(), { live: true } );
 		const a = leaf( engine, 'a' );
 
 		expect( mockSimulation.force( 'gravityX' ).strength()( a ) ).toBe(
-			0.01
+			0.002
 		);
 		expect( mockSimulation.force( 'gravityY' ).strength()( a ) ).toBe(
-			0.01
+			0.002
 		);
 	} );
 

@@ -75,12 +75,6 @@ const THETA = 0.93;
 const GRAVITY = 0.002;
 
 /**
- * That pull while live, where each charge falls to between 10 and 200 and the
- * resting pull let a console's parts stand a canvas apart.
- */
-const LIVE_GRAVITY = 0.01;
-
-/**
  * That pull on a leaf outside the largest part, for each unit of its charge:
  * d3's 0.1 for the 1,000 a leaf carries at rest, so a stray stands as far out
  * live as at rest, beside the part, never nearer than the plain pull holds it.
@@ -420,11 +414,10 @@ export const createEngine = ( {
 				? chargeOf( rates.get( id ) ?? 0 )
 				: node.charge ?? CHARGE;
 		};
-		const least = live ? LIVE_GRAVITY : GRAVITY;
 		const gravity = ( leaf ) =>
 			apart.has( leaf )
-				? Math.max( least, -chargeOfLeaf( leaf ) * STRAY_GRAVITY )
-				: least;
+				? Math.max( GRAVITY, -chargeOfLeaf( leaf ) * STRAY_GRAVITY )
+				: GRAVITY;
 		charge.strength( chargeOfLeaf );
 		gravityX.strength( gravity );
 		gravityY.strength( gravity );
