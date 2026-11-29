@@ -13,11 +13,8 @@
  */
 
 import {
-	forceCenter,
 	forceLink,
 	forceManyBody,
-	forceX,
-	forceY,
 	forceSimulation,
 	now,
 	randomLcg,
@@ -25,9 +22,7 @@ import {
 } from 'd3';
 import {
 	CHARGE,
-	chargeOf,
 	forceClamp,
-	forceClearance,
 	forceDock,
 	forceCohesion,
 	forceSiblings,
@@ -35,7 +30,7 @@ import {
 	updateBoxes,
 } from './forces';
 import { carry, compare, crowds, refresh } from './follow';
-import { buildModel, docks, strays } from './model';
+import { buildModel, docks } from './model';
 import { createUntangler } from './untangle';
 
 /** Ticks a full layout untangles for: alpha 0.5 to 0.003. */
@@ -62,24 +57,8 @@ const ALPHA_DECAY = 0.0075;
 /** Share of its speed a leaf loses each tick: the friction. */
 const VELOCITY_DECAY = 0.5;
 
-/** Pixels between its ends' edges a link without a distance pulls to: d3's 30. */
-const LINK_DISTANCE = 30;
-
-/** Pixels a line pulls its ends' centres to while the layout is not live. */
-const STILL_LINK_DISTANCE = 250;
-
-/** d3_visualizer.html's Barnes-Hut approximation of the charge. */
-const THETA = 0.93;
-
-/** Strength of the pull holding each leaf toward the canvas centre. */
-const GRAVITY = 0.002;
-
-/**
- * That pull on a leaf outside the largest part, for each unit of its charge:
- * d3's 0.1 for the 1,000 a leaf carries at rest, so a stray stands as far out
- * live as at rest, beside the part, never nearer than the plain pull holds it.
- */
-const STRAY_GRAVITY = 0.1 / 1000;
+/** Pixels a line pulls its ends' centres to, as the class grapher's do. */
+const LINK_DISTANCE = 250;
 
 /** Friction of a layout its steady polls let go: every speed is lost. */
 const FROZEN = 1;
@@ -117,14 +96,14 @@ const SLICE_MS = 12;
 /**
  * @typedef {Object} Engine
  * @property {function(HostGraph, (string|undefined)): void}   setGraph      Take the host's graph.
- * @property {function(Map<string, number>): void}             setRates      Take a poll's rates by node id; a node it leaves out has none.
+ * @property {function(Map<string, number>): void}             setRates      Take a poll's rates by node id, which drive the energy alone.
  * @property {function(): void}                                reset         Lay the graph out from scratch.
  * @property {function(string, number, number): void}          drag          Put a node at a point and hold the layout.
  * @property {function(): void}                                drop          End a drag, reheating a layout not frozen, or run the untangling that began under it.
  * @property {function({width: number, height: number}): void} setSize       Take the canvas's size.
  * @property {function(boolean): void}                         setPaused     Hold the layout, or let it go on.
  * @property {function(boolean): void}                         setHeld       Hold the layout for a gesture, or let it go on.
- * @property {function(boolean): void}                         setLive       Let rates charge and move the layout, or the fixed charge alone.
+ * @property {function(boolean): void}                         setLive       Let polls drive the layout's energy, or leave it to cool.
  * @property {function(boolean): void}                         setKeepWarm   Hold a live layout's energy and friction, or let polls step them.
  * @property {function(boolean): void}                         setHidden     Hold the layout of a canvas no one sees.
  * @property {function(): Model}                               model         The model, replaced when its shape changes.
@@ -154,9 +133,9 @@ const hasArea = ( { width, height } ) => width > 0 && height > 0;
  * A center node stands at the centre of the canvas, and a resize moves it
  * there. A drag takes it along, and the first tick after the drop puts it back.
  *
- * A full layout waits, still, for a canvas with area. Rates charge the leaves
- * of a live engine alone; the leaves of any other carry their node's own charge
- * or the fixed one, and rates do nothing. An engine starts out of live.
+ * A full layout waits, still, for a canvas with area. Every leaf carries its
+ * node's own charge or the fixed one, live or not, as the class grapher's do;
+ * a live engine's polls drive its energy alone. An engine starts out of live.
  *
  * @param {Object}                  options
  * @param {number}                  options.width           Canvas width.
@@ -193,8 +172,6 @@ export const createEngine = ( {
 	let settled = false;
 	let untanglingsMore = 0;
 
-	/** @type {Map<string, number>} */
-	let rates = new Map();
 	// Steps the polls have taken, and whether the next poll starts them over.
 	let steadyPolls = 0;
 	let startOver = true;
@@ -224,19 +201,14 @@ export const createEngine = ( {
 		.stop()
 		.alphaDecay( ALPHA_DECAY )
 		.velocityDecay( VELOCITY_DECAY );
-	const charge = forceManyBody().theta( THETA );
-	const center = forceCenter();
-	let apart = new Set();
-	const gravityX = forceX();
-	const gravityY = forceY();
+	const charge = forceManyBody();
+	const centre = { x: width / 2, y: height / 2 };
 	let pull = forceLink();
 
-	/** Pull toward the canvas centre; repel no farther than its larger side. */
+	/** Pull toward the canvas centre, which cohesion reads. */
 	const fitForces = () => {
-		center.x( size.width / 2 ).y( size.height / 2 );
-		gravityX.x( size.width / 2 );
-		gravityY.y( size.height / 2 );
-		charge.distanceMax( Math.max( size.width, size.height ) || Infinity );
+		centre.x = size.width / 2;
+		centre.y = size.height / 2;
 	};
 	fitForces();
 
@@ -401,26 +373,11 @@ export const createEngine = ( {
 		return moved.length > 0;
 	};
 
-	/**
-	 * Hand each leaf its charge, and its pull toward the centre, which on a
-	 * stray follows the charge.
-	 */
+	/** Hand each leaf its node's charge, else `CHARGE`, a docked leaf none. */
 	const applyCharge = () => {
-		const chargeOfLeaf = ( { id, node } ) => {
-			if ( docks( node ) ) {
-				return 0;
-			}
-			return live
-				? chargeOf( rates.get( id ) ?? 0 )
-				: node.charge ?? CHARGE;
-		};
-		const gravity = ( leaf ) =>
-			apart.has( leaf )
-				? Math.max( GRAVITY, -chargeOfLeaf( leaf ) * STRAY_GRAVITY )
-				: GRAVITY;
-		charge.strength( chargeOfLeaf );
-		gravityX.strength( gravity );
-		gravityY.strength( gravity );
+		charge.strength( ( { node } ) =>
+			docks( node ) ? 0 : node.charge ?? CHARGE
+		);
 	};
 
 	/**
@@ -434,32 +391,15 @@ export const createEngine = ( {
 		if ( ! untangle ) {
 			endUntangling();
 		}
-		// d3's default strength: 1 over the less joined end's lines.
-		const joins = new Map();
-		for ( const { source, target } of model.pulls ) {
-			joins.set( source.id, ( joins.get( source.id ) ?? 0 ) + 1 );
-			joins.set( target.id, ( joins.get( target.id ) ?? 0 ) + 1 );
-		}
 		hubs = model.leaves.filter( ( { node } ) => node.center );
-		apart = strays( model );
-		pull = forceLink( model.pulls )
-			.distance(
-				// Points in the visualizer; bodies with extent here.
-				( { source, target, link } ) =>
-					link.distance ??
-					( live
-						? LINK_DISTANCE + source.radius + target.radius
-						: STILL_LINK_DISTANCE )
+		// A line out of a directory would stretch its hull: it does not pull.
+		pull = forceLink(
+			model.pulls.filter(
+				( { source, target } ) => source.parent === target.parent
 			)
-			.strength(
-				( { source, target, link } ) =>
-					link.strength ??
-					1 /
-						Math.min(
-							joins.get( source.id ),
-							joins.get( target.id )
-						)
-			);
+		)
+			.distance( ( { link } ) => link.distance ?? LINK_DISTANCE )
+			.strength( ( { link } ) => link.strength ?? 1 );
 		fixCenter();
 		simulation
 			.nodes( model.leaves )
@@ -471,14 +411,9 @@ export const createEngine = ( {
 			} )
 			.force( 'link', pull )
 			.force( 'boxes', () => updateBoxes( model ) )
-			.force( 'cohesion', forceCohesion( model ) )
-			// A pinned centre node anchors it; d3's centring would seesaw it.
-			.force( 'center', hubs.length ? null : center )
-			.force( 'gravityX', gravityX )
-			.force( 'gravityY', gravityY )
+			.force( 'cohesion', forceCohesion( model, centre ) )
 			.force( 'siblings', forceSiblings( model ) )
 			.force( 'charge', charge )
-			.force( 'clearance', forceClearance( model ) )
 			.force( 'clamp', forceClamp( model ) )
 			.force( 'dock', forceDock( model ) );
 		applyCharge();
@@ -556,12 +491,10 @@ export const createEngine = ( {
 			}
 		},
 
-		setRates: ( next ) => {
+		setRates: () => {
 			if ( ! live ) {
 				return;
 			}
-			rates = next;
-			applyCharge();
 			if ( reducedMotion || paused || hidden || held ) {
 				return;
 			}

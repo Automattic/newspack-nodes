@@ -6,7 +6,7 @@
  * centre and radius follow its children through `updateBoxes`.
  */
 
-import { hierarchy, pack, scaleLog } from 'd3';
+import { hierarchy, pack } from 'd3';
 import { HULL_PADDING } from './hulls';
 import { docks } from './model';
 
@@ -26,31 +26,16 @@ const COHESION = 0.1;
 /** Multiplier on cohesion from each depth of branch to the one above it. */
 const COHESION_FALLOFF = 0.9;
 
+/** Pixels from the centre a leaf stands before the centre pulls it. */
+const CENTER_FADE_START = 500;
+
 /** Clear space siblings keep between their boxes; the push is zero at it. */
 const GAP = 24;
-
-/** Pixels each label's reach runs past its corners. */
-const CLEARANCE_PAD = 4;
 
 /** Fastest a leaf moves, in pixels a tick. */
 const MAX_VELOCITY = 100;
 
-/** d3_visualizer.html's repulsion: 5 idle, 100 at nine a second, and so on. */
-const strengthScale = scaleLog().range( [ 5, 100 ] );
-
-/** d3_visualizer.html's factor on that repulsion. */
-const CHARGE_FACTOR = -2;
-
-/**
- * The charge a body of the given rate carries, as d3_visualizer.html gives
- * it: -2 by a log scale of 5 to 100 over 1 + the rate.
- *
- * @param {number} rate Messages a second.
- * @return {number} A negative charge, stronger for a busier body.
- */
-export const chargeOf = ( rate ) => CHARGE_FACTOR * strengthScale( 1 + rate );
-
-/** The charge of a graph without live rates, which the rate scale cannot read. */
+/** The charge each leaf carries, as the class grapher's do, a host's aside. */
 export const CHARGE = -1000;
 
 /**
@@ -155,12 +140,15 @@ export const placeNodes = ( model, { width, height } ) => {
  * Pull every leaf toward each enclosing branch's mass centre, the deepest
  * branches hardest and each level up weaker, by the branch's own depth, so
  * every leaf of a branch takes the same share and the pull never moves the
- * branch as a whole.
+ * branch as a whole; then, as the class grapher does, toward the centre once
+ * it stands more than `CENTER_FADE_START` pixels out, at the share left past
+ * its own ancestors, fading in over as many pixels again.
  *
- * @param {import('./model').Model} model Model whose leaves move.
+ * @param {import('./model').Model} model  Model whose leaves move.
+ * @param {{x: number, y: number}}  centre The canvas centre.
  * @return {function(number): void} Force of `alpha`.
  */
-export const forceCohesion = ( model ) => {
+export const forceCohesion = ( model, centre ) => {
 	const deepest = Math.max( 0, ...model.branches.map( ( b ) => b.depth ) );
 	const share = new Map(
 		model.branches.map( ( branch ) => [
@@ -176,15 +164,26 @@ export const forceCohesion = ( model ) => {
 				leaf.vx += ( ancestor.massX - leaf.x ) * strength;
 				leaf.vy += ( ancestor.massY - leaf.y ) * strength;
 			}
+			const dx = centre.x - leaf.x;
+			const dy = centre.y - leaf.y;
+			const fade =
+				( Math.hypot( dx, dy ) - CENTER_FADE_START ) /
+				CENTER_FADE_START;
+			const strength =
+				alpha *
+				COHESION *
+				COHESION_FALLOFF ** leaf.ancestors.size *
+				Math.min( 1, Math.max( 0, fade ) );
+			leaf.vx += dx * strength;
+			leaf.vy += dy * strength;
 		}
 	};
 };
 
 /**
- * Part overlapping siblings by their boxes where one is a branch, along the
- * nearest exit, to the gap, each the share of the way the other's leaves
- * hold, so a part's common centre never moves; a pair of leaves is never
- * parted, as d3_visualizer.html parts none. The push is exactly zero at the
+ * Part overlapping siblings (a branch by its box, a leaf by its rect) along
+ * the nearest exit, to the gap, as the class grapher does, each the share of
+ * the way the other's leaves hold, so a part's common centre never moves. The push is exactly zero at the
  * gap and ignores alpha, so the layout ends with every hull clear of its
  * siblings. Siblings sorted by left edge test only the
  * neighbors their box can still reach in x. A branch's push moves all of its
@@ -193,6 +192,16 @@ export const forceCohesion = ( model ) => {
  * @param {import('./model').Model} model Model whose leaves move.
  * @return {function(): void} Force.
  */
+/**
+ * Whether a body never moves: a centred or docked leaf, which its position
+ * pins, so a parting gives its share to the other side.
+ *
+ * @param {import('./model').Body} body The body.
+ * @return {boolean} Whether it is pinned.
+ */
+const pinned = ( body ) =>
+	'leaf' === body.type && ( !! body.node.center || docks( body.node ) );
+
 export const forceSiblings = ( model ) => {
 	// Copies the force sorts, so the model's own sibling order never moves.
 	const siblings =
@@ -211,9 +220,6 @@ export const forceSiblings = ( model ) => {
 					if ( two.boxMinX > one.boxMaxX + GAP ) {
 						break;
 					}
-					if ( 'leaf' === one.type && 'leaf' === two.type ) {
-						continue;
-					}
 					// Each way `two` could move to clear `one`.
 					const right = one.boxMaxX - two.boxMinX + GAP;
 					const left = two.boxMaxX - one.boxMinX + GAP;
@@ -224,9 +230,19 @@ export const forceSiblings = ( model ) => {
 						continue;
 					}
 
-					const ones = one.leafNodes.length;
-					const twos = two.leafNodes.length;
-					const kickOne = ( exit * twos ) / ( ones + twos );
+					const ones = pinned( one )
+						? Infinity
+						: one.leafNodes.length;
+					const twos = pinned( two )
+						? Infinity
+						: two.leafNodes.length;
+					if ( Infinity === ones && Infinity === twos ) {
+						continue;
+					}
+					const kickOne =
+						Infinity === twos
+							? exit
+							: ( exit * twos ) / ( ones + twos );
 					const kickTwo = exit - kickOne;
 					let dx = 0;
 					let dy = 0;
@@ -248,50 +264,6 @@ export const forceSiblings = ( model ) => {
 						leaf.vy += dy * kickTwo;
 					}
 				}
-			}
-		}
-	};
-};
-
-/**
- * Part every two leaves whose reaches meet, each reach its label's corners'
- * distance from its centre plus `CLEARANCE_PAD`, each leaf half the way, so a
- * part's common centre never moves, where d3's `forceCollide` splits a push
- * by radius and drives a part off as a whole. A centred or docked leaf takes
- * no part, since it never moves. Leaves sorted by x test only the neighbours
- * the widest reach can still meet in x.
- *
- * @param {import('./model').Model} model Model whose leaves move.
- * @return {function(): void} Force.
- */
-export const forceClearance = ( model ) => {
-	const free = model.leaves.filter(
-		( { node } ) => ! node.center && ! docks( node )
-	);
-	const widest = Math.max( 0, ...free.map( ( { radius } ) => radius ) );
-	return () => {
-		const next = ( leaf ) => [ leaf.x + leaf.vx, leaf.y + leaf.vy ];
-		free.sort( ( a, b ) => a.x + a.vx - ( b.x + b.vx ) );
-		for ( let i = 0; i < free.length; i++ ) {
-			const one = free[ i ];
-			for ( let j = i + 1; j < free.length; j++ ) {
-				const two = free[ j ];
-				const reach = one.radius + two.radius + 2 * CLEARANCE_PAD;
-				const [ x1, y1 ] = next( one );
-				const [ x2, y2 ] = next( two );
-				if ( x2 - x1 >= one.radius + widest + 2 * CLEARANCE_PAD ) {
-					break;
-				}
-				const apart = Math.hypot( x2 - x1, y2 - y1 );
-				if ( apart >= reach ) {
-					continue;
-				}
-				const [ dx, dy ] = apart ? [ x2 - x1, y2 - y1 ] : [ 1, 0 ];
-				const share = ( reach - apart ) / ( apart || 1 ) / 2;
-				one.vx -= dx * share;
-				one.vy -= dy * share;
-				two.vx += dx * share;
-				two.vy += dy * share;
 			}
 		}
 	};

@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+### Changed
 
-- **A live force graph pulls each node toward the centre at 0.002 again, as at rest.** The 0.01 that 2.169.5 gave a live layout squeezed Intelligence's console into a crowd that jittered rather than spreading out untangled. A graph holding a centred node still goes without `forceCenter`.
+- **The force graph lays out with the class grapher's forces again,** `tools/php-class-graph5.php`'s, rather than `d3_visualizer.html`'s, which piled, blew out, crowded and swung the live consoles in turn. Every leaf carries -1000, or its node's own charge, whatever its rate; only a line within one directory pulls, at 1 to 250 pixels; the centre pulls a leaf only past 500 pixels out, through cohesion; and two overlapping siblings, nodes as well as hulls, are parted. `forceCenter`, the pull on each node toward the centre, the stray pull, the label clearance and the rate-scaled charge are gone, and with them `chargeOf()`, `strays()` and `forceClearance()`.
 
 ## [2.169.5] - 2026-11-29
 

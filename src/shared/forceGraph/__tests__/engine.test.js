@@ -53,7 +53,7 @@ document.head.append( script );
 
 const { extent, polygonContains } = require( 'd3' );
 const { createEngine } = require( '../engine' );
-const { CHARGE, chargeOf } = require( '../forces' );
+const { CHARGE } = require( '../forces' );
 const { hullPoints } = require( '../hulls' );
 const { circleRadius } = require( '../model' );
 const { countCrossings } = require( './countCrossings' );
@@ -347,25 +347,32 @@ afterEach( () => {
 } );
 
 describe( 'the forces', () => {
-	it( 'centre the layout with d3’s forceCenter, pull each node weakly toward the canvas centre, and repel no farther than its larger side, after a resize too', () => {
-		const engine = settled();
-		const gravityX = mockSimulation.force( 'gravityX' );
-		const gravityY = mockSimulation.force( 'gravityY' );
-		const charge = mockSimulation.force( 'charge' );
-		const center = mockSimulation.force( 'center' );
-		const toward = () => [ gravityX.x()(), gravityY.y()() ];
-		expect( toward() ).toEqual( [ 656.5, 388.5 ] );
-		expect( [ center.x(), center.y() ] ).toEqual( [ 656.5, 388.5 ] );
-		const a = leaf( engine, 'a' );
-		expect( [
-			gravityX.strength()( a ),
-			gravityY.strength()( a ),
-		] ).toEqual( [ 0.002, 0.002 ] );
-		expect( charge.distanceMax() ).toBe( 1313 );
-		engine.setSize( { width: 901, height: 1555 } );
-		expect( toward() ).toEqual( [ 450.5, 777.5 ] );
-		expect( [ center.x(), center.y() ] ).toEqual( [ 450.5, 777.5 ] );
-		expect( charge.distanceMax() ).toBe( 1555 );
+	it( 'are the class grapher’s: no centring force, a charge of -1000 on every leaf, and a pull of 1 to 250 pixels on each line within one directory', () => {
+		const engine = settled( {
+			nodes: [
+				node( 'a', { group: 'g' } ),
+				node( 'b', { group: 'g' } ),
+				node( 'c' ),
+			],
+			links: [ link( 'a', 'b' ), link( 'b', 'c' ) ],
+			groups: [ group( 'g' ) ],
+		} );
+		[ 'center', 'gravityX', 'gravityY' ].forEach( ( name ) =>
+			expect( mockSimulation.force( name ) ).toBeUndefined()
+		);
+		engine
+			.model()
+			.leaves.forEach( ( one ) =>
+				expect(
+					mockSimulation.force( 'charge' ).strength()( one )
+				).toBe( -1000 )
+			);
+		const pull = mockSimulation.force( 'link' );
+		expect(
+			pull.links().map( ( one ) => [ one.source.id, one.target.id ] )
+		).toEqual( [ [ 'a', 'b' ] ] );
+		expect( pull.distance()( pull.links()[ 0 ] ) ).toBe( 250 );
+		expect( pull.strength()( pull.links()[ 0 ] ) ).toBe( 1 );
 	} );
 
 	it( 'keep every circle clear of the others while live', () => {
@@ -420,39 +427,6 @@ describe( 'the forces', () => {
 		expect( touching ).toEqual( [] );
 	} );
 
-	it( 'pull every node toward the canvas centre at 0.002 while live, as at rest', () => {
-		const engine = settled( small(), { live: true } );
-		const a = leaf( engine, 'a' );
-
-		expect( mockSimulation.force( 'gravityX' ).strength()( a ) ).toBe(
-			0.002
-		);
-		expect( mockSimulation.force( 'gravityY' ).strength()( a ) ).toBe(
-			0.002
-		);
-	} );
-
-	it( 'leave a graph whose centre a node holds to that node, with no forceCenter to seesaw its parts', () => {
-		settled( {
-			...small(),
-			nodes: [ ...small().nodes, node( 'hub', { center: true } ) ],
-		} );
-
-		expect( mockSimulation.force( 'center' ) ).toBeUndefined();
-		settled();
-		expect( mockSimulation.force( 'center' ) ).toBeDefined();
-	} );
-
-	it( 'pull a node outside the largest part toward the canvas centre by its charge, 0.1 for the 1,000 it carries at rest', () => {
-		const engine = settled();
-		const gravityX = mockSimulation.force( 'gravityX' );
-		const gravityY = mockSimulation.force( 'gravityY' );
-		const d = leaf( engine, 'd' );
-		expect( gravityX.strength()( d ) ).toBe( gravityY.strength()( d ) );
-		expect( gravityX.strength()( d ) ).toBeCloseTo( 0.1, 9 );
-		expect( gravityX.strength()( leaf( engine, 'a' ) ) ).toBe( 0.002 );
-	} );
-
 	it.each( [ false, true ] )(
 		'hold a part apart from the rest beside the largest, live %s',
 		( live ) => {
@@ -483,53 +457,6 @@ describe( 'the forces', () => {
 			} );
 		}
 	);
-
-	it( 'keep the layout’s mean within a pixel and a half of the canvas centre while kept warm, as forceCenter does, a busy stray’s harder pull aside', () => {
-		const engine = make( { live: true } );
-		engine.setKeepWarm( true );
-		engine.setGraph( small(), 'k7' );
-		const mean = () => {
-			const { leaves } = engine.model();
-			return [ 'x', 'y' ].map(
-				( axis ) =>
-					leaves.reduce( ( sum, one ) => sum + one[ axis ], 0 ) /
-					leaves.length
-			);
-		};
-		for ( let i = 0; i < 12; i++ ) {
-			poll( engine );
-			frames( POLL_FRAMES );
-			const [ x, y ] = mean();
-			expect( Math.hypot( x - 656.5, y - 388.5 ) ).toBeLessThan( 1.5 );
-		}
-	} );
-} );
-
-describe( 'the copied forces', () => {
-	it( 'approximate the charge at theta 0.93, and pull a live line 30 pixels between its ends by 1 over its less joined end', () => {
-		const engine = settled(
-			withNode(
-				{ ...small(), links: [ ...small().links, link( 'a', 'z' ) ] },
-				node( 'z' )
-			),
-			{ live: true }
-		);
-		expect( mockSimulation.force( 'charge' ).theta() ).toBe( 0.93 );
-		const pull = mockSimulation.force( 'link' );
-		const pulls = engine.model().pulls;
-		const degree = ( id ) =>
-			pulls.filter( ( { source, target } ) =>
-				[ source.id, target.id ].includes( id )
-			).length;
-		pulls.forEach( ( one ) => {
-			expect( pull.distance()( one ) ).toBe(
-				30 + one.source.radius + one.target.radius
-			);
-			expect( pull.strength()( one ) ).toBeCloseTo(
-				1 / Math.min( degree( one.source.id ), degree( one.target.id ) )
-			);
-		} );
-	} );
 } );
 
 describe( 'a full layout', () => {
@@ -648,7 +575,7 @@ describe( 'a full layout', () => {
 		expect( order ).toEqual( names );
 	} );
 
-	it( 'pulls a line 250 pixels while not live, and 30 between its ends once live', () => {
+	it( 'pulls a line 250 pixels, live or not', () => {
 		const engine = settled();
 		const [ first ] = engine.model().pulls;
 		expect( mockSimulation.force( 'link' ).distance()( first ) ).toBe(
@@ -656,7 +583,7 @@ describe( 'a full layout', () => {
 		);
 		engine.setLive( true );
 		expect( mockSimulation.force( 'link' ).distance()( first ) ).toBe(
-			30 + first.source.radius + first.target.radius
+			250
 		);
 	} );
 
@@ -847,13 +774,13 @@ describe( 'the untangling of a full layout', () => {
 		expect( spots( unpolled ) ).toEqual( at );
 	} );
 
-	it( 'takes the charge of a poll at once, its energy at the end', () => {
+	it( 'keeps its charge through a poll, and takes its energy at the end', () => {
 		const engine = make( { live: true } );
 		engine.setGraph( small(), 'k7' );
 		frames( 41 );
 		times( 4, () => poll( engine, () => 73 ) );
 		const strength = mockSimulation.force( 'charge' ).strength();
-		expect( strength( leaf( engine, 'c' ) ) ).toBe( chargeOf( 73 ) );
+		expect( strength( leaf( engine, 'c' ) ) ).toBe( CHARGE );
 		frames( UNTANGLE_TICKS - 42 );
 		expect( mockSimulation.alphaTarget() ).toBe( 0 );
 		expect( mockSimulation.velocityDecay() ).toBe( 0.5 );
@@ -1219,18 +1146,6 @@ describe( 'a resized node', () => {
 		poll( engine );
 		expect( isRunning( engine ) ).toBe( false );
 		expect( spots( engine ) ).toEqual( before );
-	} );
-
-	it( 'pulls its lines to the length its new size asks', () => {
-		const engine = settled( small(), { live: true } );
-		const pull = mockSimulation.force( 'link' );
-		const read = jest.spyOn( pull, 'distance' );
-		engine.setGraph( grown( small(), 'b', { size: 433 } ), 'k7' );
-		expect( read ).toHaveBeenCalledWith( expect.any( Function ) );
-		const [ first ] = engine.model().pulls;
-		expect( pull.distance()( first ) ).toBe(
-			30 + first.source.radius + first.target.radius
-		);
 	} );
 
 	it( 'thaws a frozen layout to make room, keeping the energy kept warm', () => {
@@ -2018,12 +1933,15 @@ describe( 'rates', () => {
 		return engine.model().leaves.map( ( one ) => strength( one ) );
 	};
 
-	it( 'charge a live leaf, and leave the rest at the fixed charge', () => {
+	it( 'charge every leaf -1000, live or not, as the class grapher does, a rate moving none', () => {
 		const engine = settled( small(), { live: true } );
 		poll( engine, ( i ) => 10 ** i - 1 );
-		expect( charges( engine ) ).toEqual(
-			[ 0, 9, 99, 999 ].map( chargeOf )
-		);
+		expect( charges( engine ) ).toEqual( [
+			CHARGE,
+			CHARGE,
+			CHARGE,
+			CHARGE,
+		] );
 
 		const fixed = settled();
 		poll( fixed );
@@ -2036,7 +1954,7 @@ describe( 'rates', () => {
 		] );
 	} );
 
-	it( 'charge a leaf as its node asks while the layout is not live', () => {
+	it( 'charge a leaf as its node asks, live or not', () => {
 		const [ a, ...rest ] = small().nodes;
 		const own = { ...small(), nodes: [ { ...a, charge: -4100 }, ...rest ] };
 		expect( charges( settled( own ) ) ).toEqual( [
@@ -2048,18 +1966,7 @@ describe( 'rates', () => {
 
 		const live = settled( own, { live: true } );
 		poll( live, ( i ) => 10 ** i - 1 );
-		expect( charges( live ) ).toEqual( [ 0, 9, 99, 999 ].map( chargeOf ) );
-	} );
-
-	it( 'move a live layout by their charge', () => {
-		const spread = ( rate ) => {
-			const engine = settled( small(), { live: true } );
-			poll( engine, () => rate );
-			frames( 400 );
-			const [ a, d ] = [ leaf( engine, 'a' ), leaf( engine, 'd' ) ];
-			return Math.hypot( a.x - d.x, a.y - d.y );
-		};
-		expect( spread( 7000 ) ).toBeGreaterThan( spread( 0 ) + 10 );
+		expect( charges( live ) ).toEqual( [ -4100, CHARGE, CHARGE, CHARGE ] );
 	} );
 
 	it( 'raise the energy of an untangled layout', () => {
@@ -2088,7 +1995,7 @@ describe( 'rates', () => {
 		expect( isRunning( engine ) ).toBe( true );
 	} );
 
-	it( 'step down, let go on the tenth steady poll and then only charge', () => {
+	it( 'step down, let go on the tenth steady poll and then only paint', () => {
 		const engine = afterUntangling( small(), { live: true } );
 		poll( engine );
 		const steps = times( 10, () => {
@@ -2119,7 +2026,7 @@ describe( 'rates', () => {
 
 		const still = spots( engine );
 		poll( engine, () => 61 );
-		expect( charges( engine )[ 2 ] ).toBe( chargeOf( 61 ) );
+		expect( charges( engine )[ 2 ] ).toBe( CHARGE );
 		expect( isRunning( engine ) ).toBe( false );
 		frames( 30 );
 		expect( spots( engine ) ).toEqual( still );
@@ -2373,7 +2280,7 @@ describe.each( [
 	[ 'hidden', 'setHidden', false ],
 	[ 'held by a gesture', 'setHeld', true ],
 ] )( 'while %s', ( _name, method, isUnpainted ) => {
-	it( 'a poll charges the leaves and moves nothing', () => {
+	it( 'a poll moves nothing and leaves the charge as it was', () => {
 		const engine = settled( small(), { live: true } );
 		const before = spots( engine );
 		engine[ method ]( true );
@@ -2383,7 +2290,7 @@ describe.each( [
 		}
 		expect( spots( engine ) ).toEqual( before );
 		const charge = mockSimulation.force( 'charge' ).strength();
-		expect( charge( leaf( engine, 'a' ) ) ).toBe( chargeOf( 88 ) );
+		expect( charge( leaf( engine, 'a' ) ) ).toBe( CHARGE );
 
 		engine[ method ]( false );
 		expect( isRunning( engine ) ).toBe( false );
@@ -2536,13 +2443,13 @@ describe( 'a change of live', () => {
 		return engine.model().leaves.map( ( one ) => strength( one ) );
 	};
 
-	it( 'charges the leaves anew and reheats, laying nothing out', () => {
+	it( 'reheats, laying nothing out, its charge as it was', () => {
 		const engine = settled();
 		const before = spots( engine );
 		mockTurns = 0;
 
 		engine.setLive( true );
-		expect( charges( engine ) ).toEqual( Array( 4 ).fill( chargeOf( 0 ) ) );
+		expect( charges( engine ) ).toEqual( Array( 4 ).fill( CHARGE ) );
 		expect( isRunning( engine ) ).toBe( true );
 		expect( mockSimulation.alpha() ).toBe( 0.1 );
 		expect( spots( engine ) ).toEqual( before );
@@ -2571,22 +2478,6 @@ describe( 'a change of live', () => {
 		}
 	);
 
-	it( 'moves the leaves by their new charge, an idle one weaker than the still one', () => {
-		const engine = settled();
-		const strength = () =>
-			mockSimulation.force( 'charge' ).strength()( leaf( engine, 'a' ) );
-		const apart = () => {
-			const [ a, d ] = [ leaf( engine, 'a' ), leaf( engine, 'd' ) ];
-			return Math.hypot( a.x - d.x, a.y - d.y );
-		};
-		const fixed = apart();
-		expect( strength() ).toBe( -1000 );
-		engine.setLive( true );
-		expect( strength() ).toBe( -10 );
-		settle( engine );
-		expect( Math.abs( apart() - fixed ) ).toBeGreaterThan( 1 );
-	} );
-
 	it( 'ends the energy and friction its polls held', () => {
 		const engine = settled( small(), { live: true } );
 		engine.setKeepWarm( true );
@@ -2605,16 +2496,6 @@ describe( 'a change of live', () => {
 		expect( settle( engine ) ).toBeLessThan( TOO_MANY );
 	} );
 
-	it( 'keeps the rates of the last poll for when it is live again', () => {
-		const engine = settled( small(), { live: true } );
-		poll( engine, ( i ) => 10 ** i - 1 );
-		engine.setLive( false );
-		engine.setLive( true );
-		expect( charges( engine ) ).toEqual(
-			[ 0, 9, 99, 999 ].map( chargeOf )
-		);
-	} );
-
 	it.each( [ true, false ] )( 'is not one to the same: %s', ( live ) => {
 		const engine = settled( small(), { live } );
 		engine.setLive( live );
@@ -2628,7 +2509,7 @@ describe( 'a change of live', () => {
 		expect( isRunning( engine ) ).toBe( false );
 		engine.setSize( { width: 1515, height: 999 } );
 		expect( isRunning( engine ) ).toBe( true );
-		expect( charges( engine )[ 1 ] ).toBe( chargeOf( 0 ) );
+		expect( charges( engine )[ 1 ] ).toBe( CHARGE );
 	} );
 } );
 

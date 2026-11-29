@@ -6,9 +6,7 @@
 import { buildModel } from '../model';
 import {
 	CHARGE,
-	chargeOf,
 	forceClamp,
-	forceClearance,
 	forceCohesion,
 	forceDock,
 	forceSiblings,
@@ -33,14 +31,8 @@ const at = ( model, spots ) =>
 		leaf.vy = 0;
 	} );
 
-describe( 'chargeOf', () => {
-	it( 'repels as d3_visualizer.html does: -2 by a log scale of 5 to 100 over 1 + the rate', () => {
-		expect( chargeOf( 0 ) ).toBeCloseTo( -10 );
-		expect( chargeOf( 9 ) ).toBeCloseTo( -200 );
-		expect( chargeOf( 99 ) ).toBeCloseTo( -390 );
-	} );
-
-	it( 'gives a graph without rates a charge of its own, -1000, the rate scale having nothing to read', () => {
+describe( 'CHARGE', () => {
+	it( 'is the -1000 each class grapher leaf carries', () => {
 		expect( CHARGE ).toBe( -1000 );
 	} );
 } );
@@ -218,7 +210,7 @@ describe( 'forceCohesion', () => {
 			[ 1100, 500 ],
 		] );
 		updateBoxes( model );
-		forceCohesion( model )( 0.4 );
+		forceCohesion( model, { x: 1000, y: 500 } )( 0.4 );
 
 		expect( model.leaves[ 0 ].vx ).toBeCloseTo( 4 );
 		expect( model.leaves[ 1 ].vx ).toBeCloseTo( -4 );
@@ -235,7 +227,7 @@ describe( 'forceCohesion', () => {
 			[ 1300, 500 ],
 		] );
 		updateBoxes( model );
-		forceCohesion( model )( 0.5 );
+		forceCohesion( model, { x: 1100, y: 500 } )( 0.5 );
 
 		expect( model.leaves[ 0 ].vx ).toBeCloseTo( 9 );
 		expect( model.leaves[ 1 ].vx ).toBeCloseTo( -9 );
@@ -260,7 +252,7 @@ describe( 'forceCohesion', () => {
 			[ 650, 380 ],
 		] );
 		updateBoxes( model );
-		forceCohesion( model )( 0.5 );
+		forceCohesion( model, { x: 350, y: 250 } )( 0.5 );
 		const sum = ( axis ) =>
 			model.leaves.reduce( ( total, leaf ) => total + leaf[ axis ], 0 );
 
@@ -268,14 +260,17 @@ describe( 'forceCohesion', () => {
 		expect( sum( 'vy' ) ).toBeCloseTo( 0, 9 );
 	} );
 
-	it( 'pulls no leaf toward the canvas, however far out it stands', () => {
-		const model = build( [ node( 'a' ) ] );
-		at( model, [ [ 4321, 2468 ] ] );
-		forceCohesion( model )( 0.3 );
+	it( 'pulls a leaf toward the centre only past 500 pixels out, fading in over 500 more, as the class grapher does', () => {
+		const pulled = ( out ) => {
+			const model = build( [ node( 'a' ) ] );
+			at( model, [ [ 100 + out, 200 ] ] );
+			forceCohesion( model, { x: 100, y: 200 } )( 0.5 );
+			return model.leaves[ 0 ].vx;
+		};
 
-		expect( [ model.leaves[ 0 ].vx, model.leaves[ 0 ].vy ] ).toEqual( [
-			0, 0,
-		] );
+		expect( pulled( 400 ) ).toBe( 0 );
+		expect( pulled( 750 ) ).toBeCloseTo( -750 * 0.05 * 0.5, 9 );
+		expect( pulled( 1200 ) ).toBeCloseTo( -1200 * 0.05, 9 );
 	} );
 } );
 
@@ -296,17 +291,34 @@ describe( 'forceSiblings', () => {
 		return { a, b, g: model.branches[ 0 ] };
 	};
 
-	it( 'leaves two nodes free to meet, as d3_visualizer.html does', () => {
+	it( 'parts two nodes whose labels meet, half the way each, as the class grapher does', () => {
 		const model = build( [ node( 'a' ), node( 'b' ) ] );
 		at( model, [
 			[ 100, 40 ],
 			[ 101, 41 ],
 		] );
 		forceSiblings( model )( 0.9 );
+		const [ a, b ] = model.leaves;
 
-		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
-			0, 0, 0, 0,
+		expect( a.vx + a.vy ).not.toBe( 0 );
+		expect( [ a.vx + b.vx, a.vy + b.vy ] ).toEqual( [ 0, 0 ] );
+	} );
+
+	it( 'moves a node the whole way off a pinned one, which takes no share', () => {
+		const model = build( [ node( 'hub', { center: true } ), node( 'b' ) ] );
+		at( model, [
+			[ 100, 40 ],
+			[ 101, 41 ],
 		] );
+		forceSiblings( model )( 0.9 );
+		const [ hub, b ] = model.leaves;
+		const exit = Math.min(
+			hub.halfW + b.halfW - 1 + 24,
+			hub.halfH + b.halfH - 1 + 24
+		);
+
+		expect( [ hub.vx, hub.vy ] ).toEqual( [ 0, 0 ] );
+		expect( Math.abs( b.vx ) + Math.abs( b.vy ) ).toBeCloseTo( exit, 9 );
 	} );
 
 	it( 'parts a hull from a node by the nearest exit, half each', () => {
@@ -419,61 +431,6 @@ describe( 'forceSiblings', () => {
 		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
 			0, 0, 0, 0,
 		] );
-	} );
-} );
-
-describe( 'forceClearance', () => {
-	const pair = ( dx, extra = {} ) => {
-		const model = build( [
-			node( 'a_long_label', extra ),
-			node( 'b_long_label' ),
-		] );
-		at( model, [
-			[ 300, 200 ],
-			[ 300 + dx, 210 ],
-		] );
-		forceClearance( model )();
-		return model.leaves;
-	};
-
-	it( 'parts two labels that meet, each half the way, so their common centre never moves', () => {
-		const [ a, b ] = pair( 30 );
-
-		expect( a.vx ).toBeLessThan( 0 );
-		expect( b.vx ).toBeGreaterThan( 0 );
-		expect( a.vx + b.vx ).toBeCloseTo( 0, 9 );
-		expect( a.vy + b.vy ).toBeCloseTo( 0, 9 );
-	} );
-
-	it( 'leaves two labels alone once their reaches clear each other', () => {
-		const [ a, b ] = pair( 2 * pair( 0 )[ 0 ].radius + 9 );
-
-		expect( [ a.vx, a.vy, b.vx, b.vy ] ).toEqual( [ 0, 0, 0, 0 ] );
-	} );
-
-	it( 'parts a wide label from a node a narrower one beside it would stop the search at', () => {
-		const model = build( [
-			node( 'a' ),
-			node( 'b' ),
-			node( 'a_very_long_label_reaching_far_back_left' ),
-		] );
-		const [ a, b, wide ] = model.leaves;
-		const clear = a.radius + b.radius + 9;
-		at( model, [
-			[ 100, 100 ],
-			[ 100 + clear, 100 ],
-			[ 100 + clear + 1, 100 ],
-		] );
-		forceClearance( model )();
-
-		expect( a.vx ).toBeLessThan( 0 );
-		expect( wide.vx ).toBeGreaterThan( 0 );
-	} );
-
-	it( 'never moves a centred node, nor pushes another off it', () => {
-		const [ a, b ] = pair( 30, { center: true } );
-
-		expect( [ a.vx, a.vy, b.vx, b.vy ] ).toEqual( [ 0, 0, 0, 0 ] );
 	} );
 } );
 

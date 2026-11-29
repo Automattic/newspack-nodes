@@ -1745,7 +1745,10 @@ describe( 'a press', () => {
 		const { svg } = mountSettled( host );
 		const { x, y, k } = view( svg );
 		press( svg, [ 63, -41 ] );
-		expect( view( svg ) ).toEqual( { x: x + 63, y: y - 41, k } );
+		const after = view( svg );
+		expect( after.x ).toBeCloseTo( x + 63, 9 );
+		expect( after.y ).toBeCloseTo( y - 41, 9 );
+		expect( after.k ).toBe( k );
 		expect( calls( host ) ).toEqual( {} );
 	} );
 
