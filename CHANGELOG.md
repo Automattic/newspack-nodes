@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.169.4] - 2026-11-29
+
 ### Fixed
 
 - **A live force graph no longer piles its nodes on top of each other.** Live, a node's charge falls to between -10 and -200, too weak to part the nodes a hub's lines and a group's cohesion draw together, so a group's partitions sat on one spot under one label. Two nodes whose labels meet are now parted, half the way each, so a group never drifts off as a whole. A console's patron lines pull at 0.3 rather than 1, so a patron's many sidecars can spread to fit their labels rather than share one ring.
