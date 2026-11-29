@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.169.3] - 2026-11-28
+
 ### Fixed
 
 - **A force graph's groups no longer drift apart while it runs.** Two forces each pushed a group as a whole. Parting a group from a sibling node kicked every leaf of the group as hard as the lone node, and a branch's mass centre weighed a nested branch at its box centre while cohesion pulled each leaf by how deep it sat, so a group of uneven nesting was pulled toward a point off its own mean. Live and kept warm, the station console's job-spoke graph flew its groups thousands of pixels apart and zoomed out to 0.15 to keep them in view; it now holds them within about 800 pixels of the hub. Each side of a parting now moves by the share of the leaves the other holds, a branch's mass centre is the mean of its leaves, and cohesion pulls toward a branch by the branch's own depth, the deepest hardest, so none of the three moves a group's common centre.
