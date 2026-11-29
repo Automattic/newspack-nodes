@@ -27,6 +27,7 @@ import {
 	CHARGE,
 	chargeOf,
 	forceClamp,
+	forceClearance,
 	forceDock,
 	forceCohesion,
 	forceSiblings,
@@ -476,6 +477,7 @@ export const createEngine = ( {
 			.force( 'gravityY', gravityY )
 			.force( 'siblings', forceSiblings( model ) )
 			.force( 'charge', charge )
+			.force( 'clearance', forceClearance( model ) )
 			.force( 'clamp', forceClamp( model ) )
 			.force( 'dock', forceDock( model ) );
 		applyCharge();

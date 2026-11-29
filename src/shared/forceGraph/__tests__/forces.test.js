@@ -8,6 +8,7 @@ import {
 	CHARGE,
 	chargeOf,
 	forceClamp,
+	forceClearance,
 	forceCohesion,
 	forceDock,
 	forceSiblings,
@@ -418,6 +419,61 @@ describe( 'forceSiblings', () => {
 		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
 			0, 0, 0, 0,
 		] );
+	} );
+} );
+
+describe( 'forceClearance', () => {
+	const pair = ( dx, extra = {} ) => {
+		const model = build( [
+			node( 'a_long_label', extra ),
+			node( 'b_long_label' ),
+		] );
+		at( model, [
+			[ 300, 200 ],
+			[ 300 + dx, 210 ],
+		] );
+		forceClearance( model )();
+		return model.leaves;
+	};
+
+	it( 'parts two labels that meet, each half the way, so their common centre never moves', () => {
+		const [ a, b ] = pair( 30 );
+
+		expect( a.vx ).toBeLessThan( 0 );
+		expect( b.vx ).toBeGreaterThan( 0 );
+		expect( a.vx + b.vx ).toBeCloseTo( 0, 9 );
+		expect( a.vy + b.vy ).toBeCloseTo( 0, 9 );
+	} );
+
+	it( 'leaves two labels alone once their reaches clear each other', () => {
+		const [ a, b ] = pair( 2 * pair( 0 )[ 0 ].radius + 9 );
+
+		expect( [ a.vx, a.vy, b.vx, b.vy ] ).toEqual( [ 0, 0, 0, 0 ] );
+	} );
+
+	it( 'parts a wide label from a node a narrower one beside it would stop the search at', () => {
+		const model = build( [
+			node( 'a' ),
+			node( 'b' ),
+			node( 'a_very_long_label_reaching_far_back_left' ),
+		] );
+		const [ a, b, wide ] = model.leaves;
+		const clear = a.radius + b.radius + 9;
+		at( model, [
+			[ 100, 100 ],
+			[ 100 + clear, 100 ],
+			[ 100 + clear + 1, 100 ],
+		] );
+		forceClearance( model )();
+
+		expect( a.vx ).toBeLessThan( 0 );
+		expect( wide.vx ).toBeGreaterThan( 0 );
+	} );
+
+	it( 'never moves a centred node, nor pushes another off it', () => {
+		const [ a, b ] = pair( 30, { center: true } );
+
+		expect( [ a.vx, a.vy, b.vx, b.vy ] ).toEqual( [ 0, 0, 0, 0 ] );
 	} );
 } );
 

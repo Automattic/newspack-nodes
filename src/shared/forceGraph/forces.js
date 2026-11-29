@@ -29,6 +29,9 @@ const COHESION_FALLOFF = 0.9;
 /** Clear space siblings keep between their boxes; the push is zero at it. */
 const GAP = 24;
 
+/** Pixels each label's reach runs past its corners. */
+const CLEARANCE_PAD = 4;
+
 /** Fastest a leaf moves, in pixels a tick. */
 const MAX_VELOCITY = 100;
 
@@ -245,6 +248,50 @@ export const forceSiblings = ( model ) => {
 						leaf.vy += dy * kickTwo;
 					}
 				}
+			}
+		}
+	};
+};
+
+/**
+ * Part every two leaves whose reaches meet, each reach its label's corners'
+ * distance from its centre plus `CLEARANCE_PAD`, each leaf half the way, so a
+ * part's common centre never moves, where d3's `forceCollide` splits a push
+ * by radius and drives a part off as a whole. A centred or docked leaf takes
+ * no part, since it never moves. Leaves sorted by x test only the neighbours
+ * the widest reach can still meet in x.
+ *
+ * @param {import('./model').Model} model Model whose leaves move.
+ * @return {function(): void} Force.
+ */
+export const forceClearance = ( model ) => {
+	const free = model.leaves.filter(
+		( { node } ) => ! node.center && ! docks( node )
+	);
+	const widest = Math.max( 0, ...free.map( ( { radius } ) => radius ) );
+	return () => {
+		const next = ( leaf ) => [ leaf.x + leaf.vx, leaf.y + leaf.vy ];
+		free.sort( ( a, b ) => a.x + a.vx - ( b.x + b.vx ) );
+		for ( let i = 0; i < free.length; i++ ) {
+			const one = free[ i ];
+			for ( let j = i + 1; j < free.length; j++ ) {
+				const two = free[ j ];
+				const reach = one.radius + two.radius + 2 * CLEARANCE_PAD;
+				const [ x1, y1 ] = next( one );
+				const [ x2, y2 ] = next( two );
+				if ( x2 - x1 >= one.radius + widest + 2 * CLEARANCE_PAD ) {
+					break;
+				}
+				const apart = Math.hypot( x2 - x1, y2 - y1 );
+				if ( apart >= reach ) {
+					continue;
+				}
+				const [ dx, dy ] = apart ? [ x2 - x1, y2 - y1 ] : [ 1, 0 ];
+				const share = ( reach - apart ) / ( apart || 1 ) / 2;
+				one.vx -= dx * share;
+				one.vy -= dy * share;
+				two.vx += dx * share;
+				two.vy += dy * share;
 			}
 		}
 	};

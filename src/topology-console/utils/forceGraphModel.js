@@ -50,6 +50,9 @@ import { hullColorIndex } from './hullColor';
 /** Pixels a patron line pulls a sidecar and its patron to. */
 const PATRON_DISTANCE = 100;
 
+/** Share of its error a patron line corrects a tick, so labels can part. */
+const PATRON_STRENGTH = 0.3;
+
 /** What a sidecar's label is drawn at. */
 const SIDECAR_SCALE = 0.8;
 
@@ -398,6 +401,7 @@ export const toForceGraph = ( {
 			rate: liveRate( sidecar ),
 			directed,
 			distance: PATRON_DISTANCE,
+			strength: PATRON_STRENGTH,
 		} );
 	const eventsOf = new Map();
 	const fold = ( sidecar, /** @type {Edge} */ edge ) => {

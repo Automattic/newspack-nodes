@@ -55,6 +55,7 @@ const { extent, polygonContains } = require( 'd3' );
 const { createEngine } = require( '../engine' );
 const { CHARGE, chargeOf } = require( '../forces' );
 const { hullPoints } = require( '../hulls' );
+const { circleRadius } = require( '../model' );
 const { countCrossings } = require( './countCrossings' );
 
 const node = ( id, extra = {} ) => ( { id, label: id, ...extra } );
@@ -351,7 +352,6 @@ describe( 'the forces', () => {
 		const gravityX = mockSimulation.force( 'gravityX' );
 		const gravityY = mockSimulation.force( 'gravityY' );
 		const charge = mockSimulation.force( 'charge' );
-		expect( mockSimulation.force( 'collide' ) ).toBeUndefined();
 		const center = mockSimulation.force( 'center' );
 		const toward = () => [ gravityX.x()(), gravityY.y()() ];
 		expect( toward() ).toEqual( [ 656.5, 388.5 ] );
@@ -366,6 +366,58 @@ describe( 'the forces', () => {
 		expect( toward() ).toEqual( [ 450.5, 777.5 ] );
 		expect( [ center.x(), center.y() ] ).toEqual( [ 450.5, 777.5 ] );
 		expect( charge.distanceMax() ).toBe( 1555 );
+	} );
+
+	it( 'keep every circle clear of the others while live', () => {
+		const inGroup = ( id, hull = 'builder' ) =>
+			node( id, { group: hull, size: 10, detail: '0/s' } );
+		const engine = make( { live: true } );
+		engine.setGraph(
+			{
+				nodes: [
+					inGroup( 'intake' ),
+					inGroup( 'builder' ),
+					inGroup( 'tee' ),
+					...[ 'alerts', 'errors', 'gyro', 'done', 'out' ].map(
+						( id ) => inGroup( id )
+					),
+					inGroup( 'probe', 'builder/probe' ),
+					inGroup( 'probe:log', 'builder/probe' ),
+				],
+				links: [
+					link( 'intake', 'builder' ),
+					...[ 'out', 'alerts', 'errors', 'gyro', 'tee' ].map(
+						( id ) => link( 'builder', id )
+					),
+					link( 'tee', 'done' ),
+					link( 'tee', 'gyro' ),
+					link( 'probe', 'probe:log' ),
+				],
+				groups: [
+					group( 'builder' ),
+					group( 'builder/probe', 'builder' ),
+				],
+			},
+			'k7'
+		);
+		for ( let i = 0; i < 12; i++ ) {
+			poll( engine, () => 0 );
+			frames( POLL_FRAMES );
+		}
+		const circles = engine
+			.model()
+			.leaves.map( ( { id, x, y, node: one } ) => ( {
+				id,
+				x,
+				y,
+				r: circleRadius( one ),
+			} ) );
+		const touching = pairs(
+			circles,
+			( a, b ) => Math.hypot( a.x - b.x, a.y - b.y ) < a.r + b.r
+		);
+
+		expect( touching ).toEqual( [] );
 	} );
 
 	it( 'pull a node outside the largest part toward the canvas centre by its charge, 0.1 for the 1,000 it carries at rest', () => {
