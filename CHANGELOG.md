@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A live console's groups stand beside its hub rather than a canvas away.** With its sink lines loose, nothing but the pull toward the centre held a group near the command interpreter, and d3's `forceCenter`, which moves the whole layout to put its mean at the centre, pushed a small group out past the pinned hub to balance a large one on the other side. A graph holding a centred node now goes without `forceCenter`, and a live layout pulls each node toward the centre at 0.01 rather than 0.002; in a test of the hub's graph its two groups came in from 495 and 910 pixels to about 500 and 400.
+
 ## [2.169.4] - 2026-11-29
 
 ### Fixed

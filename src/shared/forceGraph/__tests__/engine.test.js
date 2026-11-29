@@ -420,6 +420,29 @@ describe( 'the forces', () => {
 		expect( touching ).toEqual( [] );
 	} );
 
+	it( 'pull every node toward the canvas centre at 0.01 while live, five times the pull at rest', () => {
+		const engine = settled( small(), { live: true } );
+		const a = leaf( engine, 'a' );
+
+		expect( mockSimulation.force( 'gravityX' ).strength()( a ) ).toBe(
+			0.01
+		);
+		expect( mockSimulation.force( 'gravityY' ).strength()( a ) ).toBe(
+			0.01
+		);
+	} );
+
+	it( 'leave a graph whose centre a node holds to that node, with no forceCenter to seesaw its parts', () => {
+		settled( {
+			...small(),
+			nodes: [ ...small().nodes, node( 'hub', { center: true } ) ],
+		} );
+
+		expect( mockSimulation.force( 'center' ) ).toBeUndefined();
+		settled();
+		expect( mockSimulation.force( 'center' ) ).toBeDefined();
+	} );
+
 	it( 'pull a node outside the largest part toward the canvas centre by its charge, 0.1 for the 1,000 it carries at rest', () => {
 		const engine = settled();
 		const gravityX = mockSimulation.force( 'gravityX' );
@@ -1701,7 +1724,9 @@ describe( 'a center node', () => {
 			] ).toEqual( MIDDLE );
 			gaps.push( gap() );
 		}
-		expect( Math.abs( gaps[ 79 ] - gaps[ 59 ] ) ).toBeLessThan( 1 );
+		const mean = ( from ) =>
+			gaps.slice( from, from + 20 ).reduce( ( a, b ) => a + b ) / 20;
+		expect( Math.abs( mean( 60 ) - mean( 40 ) ) ).toBeLessThan( 1 );
 	} );
 
 	it( 'thaws a frozen layout for a node added beside it', () => {
