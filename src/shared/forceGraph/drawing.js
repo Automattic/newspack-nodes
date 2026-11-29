@@ -7,6 +7,7 @@ import { min, polygonCentroid, polygonContains, scaleLog, select } from 'd3';
 import { classes } from '../components/Modal';
 import { hullPoints } from './hulls';
 import { circleRadius } from './model';
+import { onward, splinePath } from './spline';
 
 /** The class every part of the graph is named from. */
 export const BLOCK = 'newspack-nodes-force-graph';
@@ -56,38 +57,15 @@ const opacityOf = ( { rate } ) => {
 };
 
 /**
- * d3_visualizer.html's target arc, a radius as long as the chord between the
- * centres, stopped where it meets the target: as far from the target's centre
- * as a straight line would stop, back along the arc, so its end points in.
- *
- * @param {{x: number, y: number}} source The source's centre.
- * @param {{x: number, y: number}} target The target's centre.
- * @param {number}                 back   Share of the chord within the target.
- * @return {string} The path's `d`.
- */
-const arcPath = ( source, target, back ) => {
-	const dx = target.x - source.x;
-	const dy = target.y - source.y;
-	const r = Math.hypot( dx, dy );
-	const half = Math.sqrt( 3 ) / 2;
-	// The arc's centre: the third corner of an equilateral triangle.
-	const cx = source.x + dx / 2 - dy * half;
-	const cy = source.y + dy / 2 + dx * half;
-	const turn = -2 * Math.asin( back / 2 );
-	const [ tx, ty ] = [ target.x - cx, target.y - cy ];
-	const x = cx + tx * Math.cos( turn ) - ty * Math.sin( turn );
-	const y = cy + tx * Math.sin( turn ) + ty * Math.cos( turn );
-	return `M${ source.x },${ source.y }A${ r },${ r } 0 0,1 ${ x },${ y }`;
-};
-
-/**
  * A line's path: from its source's centre to the edge of its target,
- * straight, or as an arc when the line is curved.
+ * straight, or, when the line is curved, the Catmull-Rom segment through
+ * the curved lines that carry it on most straight at either end.
  *
- * @param {Link} link The line.
+ * @param {Link}                  line  The line.
+ * @param {Map<Object, Object[]>} along Each leaf's neighbours by curved line.
  * @return {string} The path's `d`.
  */
-const linkPath = ( { source, target, link } ) => {
+const linkPath = ( { source, target, link }, along ) => {
 	const dx = target.x - source.x;
 	const dy = target.y - source.y;
 	// The share of the line that lies within its target.
@@ -99,10 +77,35 @@ const linkPath = ( { source, target, link } ) => {
 		  );
 	const back = Math.min( within, 1 );
 	if ( link.curved ) {
-		return arcPath( source, target, back );
+		const past = ( end, other ) =>
+			( along.get( end ) ?? [] ).filter( ( one ) => one !== other );
+		return splinePath(
+			onward( target, source, past( source, target ) ),
+			source,
+			target,
+			onward( source, target, past( target, source ) ),
+			back
+		);
 	}
 	const [ x, y ] = [ target.x - dx * back, target.y - dy * back ];
 	return `M${ source.x },${ source.y }L${ x },${ y }`;
+};
+
+/**
+ * Each leaf's neighbours by curved line, which a curve's ends read.
+ *
+ * @param {Link[]} lines The lines drawn.
+ * @return {Map<Object, Object[]>} The neighbours.
+ */
+const curvedNeighbours = ( lines ) => {
+	const along = new Map();
+	for ( const { source, target, link } of lines ) {
+		if ( link.curved ) {
+			along.set( source, [ ...( along.get( source ) ?? [] ), target ] );
+			along.set( target, [ ...( along.get( target ) ?? [] ), source ] );
+		}
+	}
+	return along;
 };
 
 /**
@@ -329,7 +332,8 @@ export const createDrawing = ( svg, arrowId ) => {
 				'transform',
 				( { x, y } ) => `translate(${ x },${ y })`
 			);
-			links.attr( 'd', linkPath );
+			const along = curvedNeighbours( links.data() );
+			links.attr( 'd', ( line ) => linkPath( line, along ) );
 			placeHits();
 			outlines = [];
 			hulls.each( function ( branch ) {

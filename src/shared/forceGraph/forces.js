@@ -181,6 +181,16 @@ export const forceCohesion = ( model, centre ) => {
 };
 
 /**
+ * Whether a body never moves: a centred or docked leaf, which its position
+ * pins, so a parting gives its share to the other side.
+ *
+ * @param {import('./model').Body} body The body.
+ * @return {boolean} Whether it is pinned.
+ */
+const pinned = ( body ) =>
+	'leaf' === body.type && ( !! body.node.center || docks( body.node ) );
+
+/**
  * Part overlapping siblings (a branch by its box, a leaf by its rect) along
  * the nearest exit, to the gap, as the class grapher does, each the share of
  * the way the other's leaves hold, so a part's common centre never moves. The push is exactly zero at the
@@ -192,16 +202,6 @@ export const forceCohesion = ( model, centre ) => {
  * @param {import('./model').Model} model Model whose leaves move.
  * @return {function(): void} Force.
  */
-/**
- * Whether a body never moves: a centred or docked leaf, which its position
- * pins, so a parting gives its share to the other side.
- *
- * @param {import('./model').Body} body The body.
- * @return {boolean} Whether it is pinned.
- */
-const pinned = ( body ) =>
-	'leaf' === body.type && ( !! body.node.center || docks( body.node ) );
-
 export const forceSiblings = ( model ) => {
 	// Copies the force sorts, so the model's own sibling order never moves.
 	const siblings =

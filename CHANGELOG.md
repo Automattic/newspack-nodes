@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A curved line is drawn as the Catmull-Rom segment through the curved lines that carry it on,** rather than `d3_visualizer.html`'s arc as wide as its chord: at each end the curve heads through whichever curved line continues it most straight, so a chain of curved lines reads as one smooth curve through its points, and a line with none ends square. The untangling still judges each line by its straight span.
 - **The force graph lays out with the class grapher's forces again,** `tools/php-class-graph5.php`'s, rather than `d3_visualizer.html`'s, which piled, blew out, crowded and swung the live consoles in turn. Every leaf carries -1000, or its node's own charge, whatever its rate; only a line within one directory pulls, at 1 to 250 pixels; the centre pulls a leaf only past 500 pixels out, through cohesion; and two overlapping siblings, nodes as well as hulls, are parted. `forceCenter`, the pull on each node toward the centre, the stray pull, the label clearance and the rate-scaled charge are gone, and with them `chargeOf()`, `strays()` and `forceClearance()`.
 
 ## [2.169.5] - 2026-11-29

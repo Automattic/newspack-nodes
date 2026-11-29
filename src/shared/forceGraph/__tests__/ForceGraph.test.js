@@ -759,38 +759,36 @@ describe( 'what it draws', () => {
 		);
 	} );
 
-	it( 'draws a curved line as d3_visualizer.html draws a target: an arc as wide as its chord', () => {
+	it( 'draws a curved line as the Catmull-Rom segment through the curved line carrying it on, and the rest straight', () => {
 		const { nodes, links } = graph();
 		const { svg } = mountSettled( {
 			nodes,
 			links: links.map( ( one, i ) =>
-				0 === i ? { ...one, curved: true } : one
+				i < 2 ? { ...one, curved: true } : one
 			),
 		} );
-		const d = linkEl( svg, 0 ).getAttribute( 'd' );
-		const [ , x1, y1, r, x2, y2 ] = d
-			.match( /^M(.+),(.+)A(.+),\3 0 0,1 (.+),(.+)$/ )
+		const d = linkEl( svg, 1 ).getAttribute( 'd' );
+		const [ x1, y1, c1x, c1y ] = d
+			.match( /^M(.+),(.+)C(.+),(.+) .+,.+ .+,.+$/ )
+			.slice( 1 )
 			.map( Number );
-		const [ s, t ] = [ leaf( 'n1' ), leaf( 'n2' ) ];
-		const [ dx, dy ] = [ t.x - s.x, t.y - s.y ];
+		const [ before, s, t ] = [ leaf( 'n1' ), leaf( 'n2' ), leaf( 'n3' ) ];
+		// n1 carries the line on past n2 only where it lies ahead of it.
+		const ahead =
+			( s.x - t.x ) * ( before.x - s.x ) +
+				( s.y - t.y ) * ( before.y - s.y ) >
+			0;
+		const p0 = ahead ? before : s;
 		expect( [ x1, y1 ] ).toEqual( [ s.x, s.y ] );
-		// An arc between the centres, turning 60 degrees about its own.
-		expect( r ).toBeCloseTo( Math.hypot( dx, dy ), 6 );
-		const [ cx, cy ] = [
-			s.x + dx / 2 - ( dy * Math.sqrt( 3 ) ) / 2,
-			s.y + dy / 2 + ( dx * Math.sqrt( 3 ) ) / 2,
-		];
-		expect( Math.hypot( x2 - cx, y2 - cy ) ).toBeCloseTo( r, 6 );
-		// It stops where it meets the target, as far out as a straight line.
-		const within = Math.min(
-			t.halfW / Math.abs( dx ),
-			t.halfH / Math.abs( dy )
-		);
-		expect( Math.hypot( x2 - t.x, y2 - t.y ) ).toBeCloseTo(
-			Math.min( within, 1 ) * r,
+		// Cut where it meets n3, the curve keeps its first control's heading.
+		const [ ux, uy ] = [ c1x - s.x, c1y - s.y ];
+		const [ vx, vy ] = [ t.x - p0.x, t.y - p0.y ];
+		expect( ( ux * vy - uy * vx ) / Math.hypot( vx, vy ) ).toBeCloseTo(
+			0,
 			6
 		);
-		expect( linkEl( svg, 1 ).getAttribute( 'd' ) ).toMatch( /L/ );
+		expect( ux * vx + uy * vy ).toBeGreaterThan( 0 );
+		expect( linkEl( svg, 2 ).getAttribute( 'd' ) ).toMatch( /L/ );
 	} );
 
 	it( 'ends an upright line at the near side of its target’s rect', () => {
