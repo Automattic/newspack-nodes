@@ -47,6 +47,7 @@ const MEETING_CHILDREN = 2;
  * @property {number=}  distance Pixels it pulls its ends to; the layout's own without one.
  * @property {number=}  strength Share of its error it corrects each tick, per alpha; the layout's own without one.
  * @property {boolean=} curved   Whether it is drawn as a Catmull-Rom curve.
+ * @property {number=}  gap      Pixels it pulls its ends' edges apart to, where it names no distance; the layout's own without one.
  * @property {boolean=} loose    Whether it pulls nothing, its ends not counted as neighbors.
  * @property {boolean=} tight    Whether d3 holds it to its length many times a tick rather than once.
  */

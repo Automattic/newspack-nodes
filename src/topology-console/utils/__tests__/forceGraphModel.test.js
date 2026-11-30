@@ -567,6 +567,7 @@ describe( 'toForceGraph lines', () => {
 			expect(
 				links.filter( ( { distance } ) => undefined !== distance )
 			).toEqual( [] );
+			expect( close.map( ( { gap } ) => gap ) ).toEqual( [ 30, 30 ] );
 			expect(
 				links.filter( ( { strength } ) => undefined !== strength )
 			).toEqual( [] );

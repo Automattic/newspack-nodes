@@ -51,6 +51,9 @@ import { hullColorIndex } from './hullColor';
 /** Radius the layout keeps for every circle, so a rate never moves a node. */
 const CIRCLE_ROOM = detailRadius( '9,999/s' );
 
+/** Pixels between its ends' edges a sidecar's line pulls them to. */
+const SIDECAR_GAP = 30;
+
 /** What a sidecar's label is drawn at. */
 const SIDECAR_SCALE = 0.8;
 
@@ -398,6 +401,7 @@ export const toForceGraph = ( {
 		draw( `patron:${ sidecar }`, 'patron', source, target, {
 			rate: liveRate( sidecar ),
 			directed,
+			gap: SIDECAR_GAP,
 			tight: true,
 		} );
 	const eventsOf = new Map();

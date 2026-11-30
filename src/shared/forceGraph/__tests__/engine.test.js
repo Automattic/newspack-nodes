@@ -332,7 +332,10 @@ describe( 'the forces', () => {
 					link( 'b', 'c' ),
 					...[ 'a', 'b', 'c' ].flatMap( ( id ) =>
 						sides.map( ( side ) =>
-							link( `${ id }:${ side }`, id, { tight: true } )
+							link( `${ id }:${ side }`, id, {
+								gap: 30,
+								tight: true,
+							} )
 						)
 					),
 				],
@@ -361,7 +364,7 @@ describe( 'the forces', () => {
 		expect( Math.max( ...gaps ) ).toBeLessThan( 36 );
 	} );
 
-	it( 'are a pull of 0.1 on each group toward the centre, a charge of -1000 on every leaf, and a pull of 1 to 30 pixels between circles on each line within one directory and of 0.1 on each line across, loose ones aside', () => {
+	it( 'are a pull of 0.1 on each group toward the centre, a charge of -1000 on every leaf, and a pull of 1 to 60 pixels between circles on each line within one directory and of 0.1 on each line across, loose ones aside', () => {
 		const engine = settled( {
 			nodes: [
 				node( 'a', { group: 'g' } ),
@@ -395,7 +398,7 @@ describe( 'the forces', () => {
 		).toEqual( [ [ 'a', 'b' ] ] );
 		const [ first ] = pull.links();
 		expect( pull.distance()( first ) ).toBe(
-			30 + first.source.halfW + first.target.halfW
+			60 + first.source.halfW + first.target.halfW
 		);
 		expect( pull.strength()( first ) ).toBe( 1 );
 		const reach = mockSimulation.force( 'reach' );
@@ -404,7 +407,7 @@ describe( 'the forces', () => {
 		).toEqual( [ [ 'b', 'c' ] ] );
 		const [ across ] = reach.links();
 		expect( reach.distance()( across ) ).toBe(
-			30 + across.source.halfW + across.target.halfW
+			60 + across.source.halfW + across.target.halfW
 		);
 		expect( reach.strength()( across ) ).toBe( 0.1 );
 	} );
@@ -583,27 +586,37 @@ describe( 'a full layout', () => {
 		expect( order ).toEqual( names );
 	} );
 
-	it( 'pulls a terminal line to 30 pixels between its ends’ edges and any other to 60', () => {
+	it( 'pulls a line to the gap it names between its ends’ edges, else 60, and a loose line not at all', () => {
 		settled( {
 			nodes: [ 'a', 'b', 'c', 'd' ].map( ( id ) => node( id ) ),
-			links: [ link( 'a', 'b' ), link( 'b', 'c' ), link( 'c', 'd' ) ],
+			links: [
+				link( 'a', 'b' ),
+				link( 'b', 'c', { gap: 30, tight: true } ),
+				link( 'c', 'd', { gap: 45, loose: true } ),
+			],
 			groups: [],
 		} );
-		const pull = mockSimulation.force( 'link' );
-		const gaps = pull
-			.links()
-			.map(
-				( one ) =>
-					pull.distance()( one ) - one.source.halfW - one.target.halfW
-			);
+		const gap = ( name ) => {
+			const force = mockSimulation.force( name );
+			return force
+				.links()
+				.map(
+					( one ) =>
+						force.distance()( one ) -
+						one.source.halfW -
+						one.target.halfW
+				);
+		};
 
-		expect( gaps ).toEqual( [ 30, 60, 30 ] );
+		expect( gap( 'link' ) ).toEqual( [ 60 ] );
+		expect( gap( 'tether' ) ).toEqual( [ 30 ] );
+		expect( mockSimulation.force( 'slack' ) ).toBeUndefined();
 	} );
 
-	it( 'pulls a terminal line to 30 pixels between its ends’ edges, live or not', () => {
+	it( 'pulls a line to 60 pixels between its ends’ edges, live or not', () => {
 		const engine = settled();
 		const [ first ] = engine.model().pulls;
-		const edges = 30 + first.source.halfW + first.target.halfW;
+		const edges = 60 + first.source.halfW + first.target.halfW;
 		expect( mockSimulation.force( 'link' ).distance()( first ) ).toBe(
 			edges
 		);
@@ -617,7 +630,7 @@ describe( 'a full layout', () => {
 		const engine = settled();
 		const { pulls } = engine.model();
 		const [ { source, target } ] = pulls;
-		const distance = 30 + source.halfW + target.halfW;
+		const distance = 60 + source.halfW + target.halfW;
 		expect( mockSimulation.force( 'link' ).distance()( pulls[ 0 ] ) ).toBe(
 			distance
 		);
@@ -658,7 +671,7 @@ describe( 'a full layout', () => {
 				leaf( engine, one ).y - leaf( engine, two ).y
 			);
 		const edges =
-			30 + leaf( engine, 'b' ).halfW + leaf( engine, 'c' ).halfW;
+			60 + leaf( engine, 'b' ).halfW + leaf( engine, 'c' ).halfW;
 		expect(
 			engine
 				.model()
