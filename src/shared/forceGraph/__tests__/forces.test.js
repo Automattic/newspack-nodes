@@ -290,30 +290,37 @@ describe( 'forceSiblings', () => {
 		return { a, b, g: model.branches[ 0 ] };
 	};
 
-	it( 'parts two nodes whose labels meet, half the way each, as the class grapher does', () => {
+	it( 'leaves two overlapping nodes alone, since neither is a hull', () => {
 		const model = build( [ node( 'a' ), node( 'b' ) ] );
 		at( model, [
 			[ 100, 40 ],
 			[ 101, 41 ],
 		] );
 		forceSiblings( model )( 0.9 );
-		const [ a, b ] = model.leaves;
 
-		expect( a.vx + a.vy ).not.toBe( 0 );
-		expect( [ a.vx + b.vx, a.vy + b.vy ] ).toEqual( [ 0, 0 ] );
+		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
+			0, 0, 0, 0,
+		] );
 	} );
 
-	it( 'moves a node the whole way off a pinned one, which takes no share', () => {
-		const model = build( [ node( 'hub', { center: true } ), node( 'b' ) ] );
+	it( 'moves a hull the whole way off a pinned node, which takes no share', () => {
+		const model = build(
+			[ node( 'hub', { center: true } ), node( 'b', { group: 'g' } ) ],
+			[ group( 'g' ) ]
+		);
 		at( model, [
 			[ 100, 40 ],
 			[ 101, 41 ],
 		] );
+		updateBoxes( model );
 		forceSiblings( model )( 0.9 );
 		const [ hub, b ] = model.leaves;
+		const [ g ] = model.branches;
 		const exit = Math.min(
-			hub.halfW + b.halfW - 1 + 24,
-			hub.halfH + b.halfH - 1 + 24
+			g.boxMaxX - hub.boxMinX + 24,
+			hub.boxMaxX - g.boxMinX + 24,
+			g.boxMaxY - hub.boxMinY + 24,
+			hub.boxMaxY - g.boxMinY + 24
 		);
 
 		expect( [ hub.vx, hub.vy ] ).toEqual( [ 0, 0 ] );

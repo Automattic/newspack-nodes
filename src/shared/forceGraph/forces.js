@@ -188,13 +188,14 @@ const pinned = ( body ) =>
 	'leaf' === body.type && ( !! body.node.center || docks( body.node ) );
 
 /**
- * Part overlapping siblings (a branch by its box, a leaf by its rect) along
- * the nearest exit, to the gap, as the class grapher does, each the share of
- * the way the other's leaves hold, so a part's common centre never moves. The push is exactly zero at the
- * gap and ignores alpha, so the layout ends with every hull clear of its
- * siblings. Siblings sorted by left edge test only the
- * neighbors their box can still reach in x. A branch's push moves all of its
- * leaves; its box is as `updateBoxes` last left it.
+ * Part overlapping siblings, at least one of them a hull (a branch by its box,
+ * a leaf by its circle), along the nearest exit, to the gap, each the share of
+ * the way the other's leaves hold, so a part's common centre never moves. Two
+ * leaves are left to the charge. The push is exactly zero at the gap and
+ * ignores alpha, so the layout ends with every hull clear of its siblings.
+ * Siblings sorted by left edge test only the neighbors their box can still
+ * reach in x. A branch's push moves all of its leaves; its box is as
+ * `updateBoxes` last left it.
  *
  * @param {import('./model').Model} model Model whose leaves move.
  * @return {function(): void} Force.
@@ -216,6 +217,9 @@ export const forceSiblings = ( model ) => {
 					const two = bodies[ j ];
 					if ( two.boxMinX > one.boxMaxX + GAP ) {
 						break;
+					}
+					if ( 'leaf' === one.type && 'leaf' === two.type ) {
+						continue;
 					}
 					// Each way `two` could move to clear `one`.
 					const right = one.boxMaxX - two.boxMinX + GAP;

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Two overlapping nodes are no longer parted,** only siblings of which at least one is a hull; the charge alone keeps two nodes apart.
 - **A force graph no longer untangles.** A full layout places its nodes and cools in view, under reduced motion unpainted, rather than first trading and mirroring siblings unpainted to cut crossings. `untangle.js` is gone, and with it the model's `spans` and `movable`; a body keeps its `neighbors`, by which a new node is placed.
 - **An idle sink line is dimmer** on the skins that take the visualizer's palette: 0.25 rather than 0.55, while target, registration and patron lines stay at 0.55.
 - **A leaf's speed is no longer clamped.** The force that cut every leaf to 100 pixels a tick is gone, and with it `forceClamp()`.
