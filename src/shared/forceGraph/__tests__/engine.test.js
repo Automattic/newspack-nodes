@@ -308,7 +308,7 @@ afterEach( () => {
 } );
 
 describe( 'the forces', () => {
-	it( 'are a pull of 0.1 toward the centre, a charge of -1000 on every leaf, and a pull of 1 to 30 pixels between circles on each line within one directory', () => {
+	it( 'are a pull of 0.1 on each group toward the centre, a charge of -1000 on every leaf, and a pull of 1 to 30 pixels between circles on each line within one directory', () => {
 		const engine = settled( {
 			nodes: [
 				node( 'a', { group: 'g' } ),
@@ -319,15 +319,10 @@ describe( 'the forces', () => {
 			groups: [ group( 'g' ) ],
 		} );
 		expect( mockSimulation.force( 'center' ) ).toBeUndefined();
-		const [ toX, toY ] = [ 'x', 'y' ].map( ( name ) =>
-			mockSimulation.force( name )
+		[ 'x', 'y' ].forEach( ( name ) =>
+			expect( mockSimulation.force( name ) ).toBeUndefined()
 		);
-		engine.model().leaves.forEach( ( one ) => {
-			expect( toX.strength()( one ) ).toBe( 0.1 );
-			expect( toY.strength()( one ) ).toBe( 0.1 );
-		} );
-		expect( toX.x()() ).toBe( SIZE.width / 2 );
-		expect( toY.y()() ).toBe( SIZE.height / 2 );
+		expect( mockSimulation.force( 'centre' ) ).toBeDefined();
 		engine
 			.model()
 			.leaves.forEach( ( one ) =>
@@ -504,8 +499,7 @@ describe( 'a full layout', () => {
 			'link',
 			'boxes',
 			'cohesion',
-			'x',
-			'y',
+			'centre',
 			'siblings',
 			'charge',
 			'dock',

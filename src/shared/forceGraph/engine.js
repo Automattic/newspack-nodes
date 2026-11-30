@@ -12,8 +12,6 @@ import {
 	forceLink,
 	forceManyBody,
 	forceSimulation,
-	forceX,
-	forceY,
 	now,
 	randomLcg,
 	timer,
@@ -22,6 +20,7 @@ import {
 	CHARGE,
 	forceDock,
 	forceCohesion,
+	forceGroupCentre,
 	forceSiblings,
 	placeNodes,
 	updateBoxes,
@@ -43,9 +42,6 @@ const VELOCITY_DECAY = 0.5;
 
 /** Pixels a line pulls its ends' edges to, d3's default. */
 const LINK_GAP = 30;
-
-/** Share of its distance to the canvas centre a leaf is pulled, per alpha. */
-const CENTRE_PULL = 0.1;
 
 /** Friction of a layout its steady polls let go: every speed is lost. */
 const FROZEN = 1;
@@ -181,14 +177,13 @@ export const createEngine = ( {
 		.alphaDecay( ALPHA_DECAY )
 		.velocityDecay( VELOCITY_DECAY );
 	const charge = forceManyBody();
-	const toX = forceX().strength( CENTRE_PULL );
-	const toY = forceY().strength( CENTRE_PULL );
+	const centre = { x: width / 2, y: height / 2 };
 	let pull = forceLink();
 
-	/** Pull toward the canvas centre. */
+	/** Move the centre the groups are pulled toward. */
 	const fitForces = () => {
-		toX.x( size.width / 2 );
-		toY.y( size.height / 2 );
+		centre.x = size.width / 2;
+		centre.y = size.height / 2;
 	};
 	fitForces();
 
@@ -351,8 +346,7 @@ export const createEngine = ( {
 			.force( 'link', pull )
 			.force( 'boxes', () => updateBoxes( model ) )
 			.force( 'cohesion', forceCohesion( model ) )
-			.force( 'x', toX )
-			.force( 'y', toY )
+			.force( 'centre', forceGroupCentre( model, centre ) )
 			.force( 'siblings', forceSiblings( model ) )
 			.force( 'charge', charge )
 			.force( 'dock', forceDock( model ) );

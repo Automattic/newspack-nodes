@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **A force graph pulls every node toward the centre, and its lines short, as d3 does.** d3's `forceX` and `forceY` pull each leaf toward the canvas centre at 0.1, rather than the class grapher's pull that began 500 pixels out, which left a console without hulls a hollow ring; and a line without its own distance pulls its ends to 30 pixels between their edges, d3's default, rather than 250 between their centres.
+- **A force graph pulls each group toward the centre as a whole, and its lines short, as d3 does.** `forceGroupCentre` pulls each group of joined leaves toward the canvas centre, as d3's `forceCenter` moves a whole layout, every leaf alike by 0.1 of its group's mass centre's distance, so a chain is never bent toward the centre, and a group holding a center node is not pulled; this replaces the class grapher's pull that began 500 pixels out, which left a console without hulls a hollow ring; and a line without its own distance pulls its ends to 30 pixels between their edges, d3's default, rather than 250 between their centres.
 - **Two overlapping nodes are no longer parted,** only siblings of which at least one is a hull; the charge alone keeps two nodes apart.
 - **A force graph no longer untangles.** A full layout places its nodes and cools in view, under reduced motion unpainted, rather than first trading and mirroring siblings unpainted to cut crossings. `untangle.js` is gone, and with it the model's `spans` and `movable`; a body keeps its `neighbors`, by which a new node is placed.
 - **An idle sink line is dimmer** on the skins that take the visualizer's palette: 0.25 rather than 0.55, while target, registration and patron lines stay at 0.55.

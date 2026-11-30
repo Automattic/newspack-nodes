@@ -8,6 +8,7 @@ import {
 	CHARGE,
 	forceCohesion,
 	forceDock,
+	forceGroupCentre,
 	forceSiblings,
 	placeNodes,
 	updateBoxes,
@@ -266,6 +267,68 @@ describe( 'forceCohesion', () => {
 
 		expect( [ model.leaves[ 0 ].vx, model.leaves[ 0 ].vy ] ).toEqual( [
 			0, 0,
+		] );
+	} );
+} );
+
+describe( 'forceGroupCentre', () => {
+	const line = ( source, target, extra = {} ) => ( {
+		source,
+		target,
+		...extra,
+	} );
+	const pushed = ( nodes, links, spots ) => {
+		const model = build( nodes, [], links );
+		at( model, spots );
+		forceGroupCentre( model, { x: 500, y: 200 } )( 0.5 );
+		return model.leaves.map( ( { vx, vy } ) => [ vx, vy ] );
+	};
+
+	it( 'pulls every node of a group alike, by the group’s mass centre', () => {
+		expect(
+			pushed(
+				[ node( 'a' ), node( 'b' ) ],
+				[ line( 'a', 'b' ) ],
+				[
+					[ 100, 200 ],
+					[ 300, 200 ],
+				]
+			)
+		).toEqual( [
+			[ 15, 0 ],
+			[ 15, 0 ],
+		] );
+	} );
+
+	it( 'pulls each of two unjoined nodes by its own place', () => {
+		expect(
+			pushed(
+				[ node( 'a' ), node( 'b' ) ],
+				[ line( 'a', 'b', { loose: true } ) ],
+				[
+					[ 100, 200 ],
+					[ 900, 200 ],
+				]
+			)
+		).toEqual( [
+			[ 20, 0 ],
+			[ -20, 0 ],
+		] );
+	} );
+
+	it( 'leaves alone a group holding a center node', () => {
+		expect(
+			pushed(
+				[ node( 'hub', { center: true } ), node( 'b' ) ],
+				[ line( 'b', 'hub' ) ],
+				[
+					[ 500, 200 ],
+					[ 900, 600 ],
+				]
+			)
+		).toEqual( [
+			[ 0, 0 ],
+			[ 0, 0 ],
 		] );
 	} );
 } );

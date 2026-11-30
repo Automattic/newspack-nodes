@@ -26,6 +26,9 @@ const COHESION = 0.1;
 /** Multiplier on cohesion from each depth of branch to the one above it. */
 const COHESION_FALLOFF = 0.9;
 
+/** Share of its mass centre's distance to the centre a group is pulled, per alpha. */
+const CENTRE_PULL = 0.1;
+
 /** Clear space siblings keep between their boxes; the push is zero at it. */
 const GAP = 24;
 
@@ -154,6 +157,67 @@ export const forceCohesion = ( model ) => {
 				const strength = alpha * share.get( ancestor );
 				leaf.vx += ( ancestor.massX - leaf.x ) * strength;
 				leaf.vy += ( ancestor.massY - leaf.y ) * strength;
+			}
+		}
+	};
+};
+
+/**
+ * The leaves joined by lines that are not loose, each set a group.
+ *
+ * @param {import('./model').Model} model Model to group.
+ * @return {import('./model').Leaf[][]} The groups, a lone leaf one of its own.
+ */
+const joined = ( model ) => {
+	const root = new Map( model.leaves.map( ( leaf ) => [ leaf, leaf ] ) );
+	const find = ( leaf ) => {
+		while ( root.get( leaf ) !== leaf ) {
+			root.set( leaf, root.get( root.get( leaf ) ) );
+			leaf = root.get( leaf );
+		}
+		return leaf;
+	};
+	for ( const { source, target, link } of model.links ) {
+		if ( ! link.loose ) {
+			root.set( find( source ), find( target ) );
+		}
+	}
+	const groups = new Map();
+	for ( const leaf of model.leaves ) {
+		const top = find( leaf );
+		groups.set( top, [ ...( groups.get( top ) ?? [] ), leaf ] );
+	}
+	return [ ...groups.values() ];
+};
+
+/**
+ * Pull each group of joined leaves toward the centre as a whole, as d3's
+ * `forceCenter` moves a whole layout: every leaf of a group takes the same
+ * push, by how far the group's mass centre stands from the centre, so the
+ * pull never bends a group. A group holding a center node, which its pin
+ * holds, is not pulled.
+ *
+ * @param {import('./model').Model} model  Model whose leaves move.
+ * @param {{x: number, y: number}}  centre The canvas centre, read each tick.
+ * @return {function(number): void} Force of `alpha`.
+ */
+export const forceGroupCentre = ( model, centre ) => {
+	const groups = joined( model ).filter(
+		( leaves ) => ! leaves.some( ( { node } ) => node.center )
+	);
+	return ( alpha ) => {
+		for ( const leaves of groups ) {
+			let [ x, y ] = [ 0, 0 ];
+			for ( const leaf of leaves ) {
+				x += leaf.x;
+				y += leaf.y;
+			}
+			const strength = alpha * CENTRE_PULL;
+			const dx = ( centre.x - x / leaves.length ) * strength;
+			const dy = ( centre.y - y / leaves.length ) * strength;
+			for ( const leaf of leaves ) {
+				leaf.vx += dx;
+				leaf.vy += dy;
 			}
 		}
 	};
