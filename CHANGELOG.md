@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A hull is parted from its siblings to 30 pixels,** rather than 24; docked rows keep their 24.
 - **A curved line is drawn as the centripetal Catmull-Rom segment,** rather than the uniform one, so it never loops past its end where the line before it is much longer: it leaves each point along the bisector of the ways in and out, and evenly spaced points draw as before.
 - **A console's sidecar is held to the layout's 30 pixels from its patron,** rather than pulled to 100 pixels between their centres at 0.3: a `tight` line is its own d3 link force, run 32 iterations a tick, so it holds within about 36 pixels, edge to edge, of three sidecars on one patron, where a single iteration left them at 91. A stronger line instead, at 6, overshot and blew the layout out.
 - **A force graph pulls each group toward the centre as a whole, and its lines short, as d3 does.** `forceGroupCentre` pulls each group of leaves its pulling lines join toward the canvas centre, as d3's `forceCenter` moves a whole layout, every leaf alike by 0.1 of its group's mass centre's distance, so a chain is never bent toward the centre, and a group holding a center node is not pulled; this replaces the class grapher's pull that began 500 pixels out, which left a console without hulls a hollow ring; and a line without its own distance pulls its ends to 30 pixels between their edges, d3's default, rather than 250 between their centres.

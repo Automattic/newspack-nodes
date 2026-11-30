@@ -333,6 +333,22 @@ describe( 'forceGroupCentre', () => {
 		] );
 	} );
 
+	it( 'leaves alone a group holding a docked node, which its row pins', () => {
+		expect(
+			pushed(
+				[ node( 'a', { dock: true } ), node( 'b' ) ],
+				[ line( 'b', 'a' ) ],
+				[
+					[ 100, 200 ],
+					[ 300, 200 ],
+				]
+			)
+		).toEqual( [
+			[ 0, 0 ],
+			[ 0, 0 ],
+		] );
+	} );
+
 	it( 'leaves alone a group holding a center node', () => {
 		expect(
 			pushed(
@@ -394,10 +410,10 @@ describe( 'forceSiblings', () => {
 		const [ hub, b ] = model.leaves;
 		const [ g ] = model.branches;
 		const exit = Math.min(
-			g.boxMaxX - hub.boxMinX + 24,
-			hub.boxMaxX - g.boxMinX + 24,
-			g.boxMaxY - hub.boxMinY + 24,
-			hub.boxMaxY - g.boxMinY + 24
+			g.boxMaxX - hub.boxMinX + 30,
+			hub.boxMaxX - g.boxMinX + 30,
+			g.boxMaxY - hub.boxMinY + 30,
+			hub.boxMaxY - g.boxMinY + 30
 		);
 
 		expect( [ hub.vx, hub.vy ] ).toEqual( [ 0, 0 ] );
@@ -406,7 +422,7 @@ describe( 'forceSiblings', () => {
 
 	it( 'parts a hull from a node by the nearest exit, half each', () => {
 		const { a, b, g } = beside( 100, 0 );
-		const kick = ( g.boxMaxX - b.boxMinX + 24 ) / 2;
+		const kick = ( g.boxMaxX - b.boxMinX + 30 ) / 2;
 
 		expect( [ a.vx, b.vx ] ).toEqual( [ -kick, kick ] );
 		expect( [ a.vy, b.vy ] ).toEqual( [ 0, 0 ] );
@@ -414,7 +430,7 @@ describe( 'forceSiblings', () => {
 
 	it( 'parts along y when that exit is nearer', () => {
 		const { a, b, g } = beside( 0, 80 );
-		const kick = ( g.boxMaxY - b.boxMinY + 24 ) / 2;
+		const kick = ( g.boxMaxY - b.boxMinY + 30 ) / 2;
 
 		expect( [ a.vx, b.vx ] ).toEqual( [ 0, 0 ] );
 		expect( [ a.vy, b.vy ] ).toEqual( [ -kick, kick ] );
@@ -422,7 +438,7 @@ describe( 'forceSiblings', () => {
 
 	it( 'parts toward the left when that exit is nearest', () => {
 		const { a, b, g } = beside( -100, 0 );
-		const kick = ( b.boxMaxX - g.boxMinX + 24 ) / 2;
+		const kick = ( b.boxMaxX - g.boxMinX + 30 ) / 2;
 
 		expect( [ a.vx, b.vx ] ).toEqual( [ kick, -kick ] );
 		expect( [ a.vy, b.vy ] ).toEqual( [ 0, 0 ] );
@@ -436,7 +452,7 @@ describe( 'forceSiblings', () => {
 		);
 		at( model, [
 			[ 100, 100 ],
-			[ g.boxMaxX + 24 + b.halfW, 100 ],
+			[ g.boxMaxX + 30 + b.halfW, 100 ],
 		] );
 		updateBoxes( model );
 		forceSiblings( model )( 0 );
@@ -465,7 +481,7 @@ describe( 'forceSiblings', () => {
 		const [ a, b, c ] = model.leaves;
 
 		expect( 0 !== c.vx || 0 !== c.vy ).toBe( true );
-		[ -98 / 3, -98 / 3, ( 98 * 2 ) / 3 ].forEach( ( vy, i ) =>
+		[ -104 / 3, -104 / 3, ( 104 * 2 ) / 3 ].forEach( ( vy, i ) =>
 			expect( [ a, b, c ][ i ].vy ).toBeCloseTo( vy, 9 )
 		);
 	} );

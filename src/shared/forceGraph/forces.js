@@ -30,6 +30,9 @@ const COHESION_FALLOFF = 0.9;
 const CENTRE_PULL = 0.1;
 
 /** Clear space siblings keep between their boxes; the push is zero at it. */
+const HULL_GAP = 30;
+
+/** Space between docked leaves, and between their rows and the rest. */
 const GAP = 24;
 
 /** The charge each leaf carries, as the class grapher's do, a host's aside. */
@@ -193,8 +196,8 @@ const joined = ( model ) => {
  * whole, as d3's `forceCenter` moves a whole layout: every leaf of a group
  * takes the same push, by how far the group's mass centre stands from the
  * centre, so the pull never bends a group. A line across hulls pulls nothing,
- * so it joins no group. A group holding a center node, which its pin
- * holds, is not pulled.
+ * so it joins no group. A group holding a center or docked node, which its
+ * pin holds, is not pulled.
  *
  * @param {import('./model').Model} model  Model whose leaves move.
  * @param {{x: number, y: number}}  centre The canvas centre, read each tick.
@@ -202,7 +205,7 @@ const joined = ( model ) => {
  */
 export const forceGroupCentre = ( model, centre ) => {
 	const groups = joined( model ).filter(
-		( leaves ) => ! leaves.some( ( { node } ) => node.center )
+		( leaves ) => ! leaves.some( pinned )
 	);
 	return ( alpha ) => {
 		for ( const leaves of groups ) {
@@ -234,7 +237,7 @@ const pinned = ( body ) =>
 
 /**
  * Part overlapping siblings, at least one of them a hull (a branch by its box,
- * a leaf by its circle), along the nearest exit, to the gap, each the share of
+ * a leaf by its circle), along the nearest exit, to `HULL_GAP`, each the share of
  * the way the other's leaves hold, so a part's common centre never moves. Two
  * leaves are left to the charge. The push is exactly zero at the gap and
  * ignores alpha, so the layout ends with every hull clear of its siblings.
@@ -260,17 +263,17 @@ export const forceSiblings = ( model ) => {
 				const one = bodies[ i ];
 				for ( let j = i + 1; j < bodies.length; j++ ) {
 					const two = bodies[ j ];
-					if ( two.boxMinX > one.boxMaxX + GAP ) {
+					if ( two.boxMinX > one.boxMaxX + HULL_GAP ) {
 						break;
 					}
 					if ( 'leaf' === one.type && 'leaf' === two.type ) {
 						continue;
 					}
 					// Each way `two` could move to clear `one`.
-					const right = one.boxMaxX - two.boxMinX + GAP;
-					const left = two.boxMaxX - one.boxMinX + GAP;
-					const down = one.boxMaxY - two.boxMinY + GAP;
-					const up = two.boxMaxY - one.boxMinY + GAP;
+					const right = one.boxMaxX - two.boxMinX + HULL_GAP;
+					const left = two.boxMaxX - one.boxMinX + HULL_GAP;
+					const down = one.boxMaxY - two.boxMinY + HULL_GAP;
+					const up = two.boxMaxY - one.boxMinY + HULL_GAP;
 					const exit = Math.min( right, left, down, up );
 					if ( exit <= 0 ) {
 						continue;
