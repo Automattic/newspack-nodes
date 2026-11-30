@@ -3,16 +3,12 @@
  * on real d3 with fake timers and a clock that makes each frame one tick.
  *
  * d3-timer binds the frame scheduler as it loads, so the fake timers come
- * first and the modules are required after them. The d3 and untangle modules
- * are the real ones, wrapped to show the simulation and the timer and to count,
- * or leave out, the untangling.
+ * first and the modules are required after them. The d3 module is the real
+ * one, wrapped to show the simulation and the timer.
  */
 
 let mockSimulation;
 let mockTimer;
-let mockUntangles = true;
-let mockSettles = null;
-let mockTurns = 0;
 
 jest.mock( 'd3', () => {
 	const actual = jest.requireActual( 'd3' );
@@ -26,38 +22,13 @@ jest.mock( 'd3', () => {
 	};
 } );
 
-jest.mock( '../untangle', () => {
-	const actual = jest.requireActual( '../untangle' );
-	return {
-		...actual,
-		createUntangler: ( model ) => {
-			const untangle = actual.createUntangler( model );
-			return (
-				untangle &&
-				( () => {
-					mockTurns++;
-					const settled = mockUntangles ? untangle() : true;
-					return mockSettles ?? settled;
-				} )
-			);
-		},
-	};
-} );
-
 jest.useFakeTimers();
-
-// A script's own `Math` spares the untangler jsdom's slow global lookup.
-const script = document.createElement( 'script' );
-script.textContent = 'const Math = window.Math;';
-document.head.append( script );
 
 const { extent, polygonContains } = require( 'd3' );
 const { createEngine } = require( '../engine' );
 const { CHARGE } = require( '../forces' );
 const { hullPoints } = require( '../hulls' );
 const { circleRadius } = require( '../model' );
-const { countCrossings } = require( './countCrossings' );
-const { crosses } = require( '../untangle' );
 
 const node = ( id, extra = {} ) => ( { id, label: id, ...extra } );
 const group = ( id, parent = null ) => ( { id, parent } );
@@ -68,18 +39,11 @@ const times = ( count, make ) =>
 
 const SIZE = { width: 1313, height: 777 };
 
-/** Ticks of a full layout that untangle, and the ones of them that trade. */
-const UNTANGLE_TICKS = 680;
-const TRADING_TICKS = 170;
-
 /** Milliseconds of ticks in a frame that is not painted. */
 const SLICE_MS = 12;
 
 /** Ticks from alpha 0.5 to a stop. */
 const LAYOUT_TICKS = 826;
-
-/** Ticks of a full layout that are painted, the last that untangles first. */
-const PAINTED_TICKS = LAYOUT_TICKS - UNTANGLE_TICKS + 1;
 
 /** Ticks no layout here needs, so a run that reaches it never stops. */
 const TOO_MANY = 4000;
@@ -238,19 +202,18 @@ const settled = ( graph = small(), options = {}, key = 'k7' ) => {
 	return engine;
 };
 
-// Where a full layout of a graph starts.
-const placed = ( graph ) => {
-	const engine = make();
+// Where a full layout of a graph starts, on a canvas of this size.
+const placed = ( graph, size = SIZE ) => {
+	const engine = make( size );
 	engine.setPaused( true );
 	engine.setGraph( graph, 'k7' );
 	return spots( engine );
 };
 
-// A graph whose untangling has just ended.
-const afterUntangling = ( graph = small(), options = {} ) => {
+// A graph whose full layout has just begun.
+const begun = ( graph = small(), options = {} ) => {
 	const engine = make( options );
 	engine.setGraph( graph, 'k7' );
-	frames( UNTANGLE_TICKS );
 	return engine;
 };
 
@@ -336,9 +299,6 @@ const expectFinite = ( engine ) =>
 
 beforeEach( () => {
 	stepClock();
-	mockUntangles = true;
-	mockSettles = null;
-	mockTurns = 0;
 } );
 
 afterEach( () => {
@@ -461,25 +421,6 @@ describe( 'the forces', () => {
 } );
 
 describe( 'a full layout', () => {
-	it( 'untangles on, reheated, while its untangler has not settled, three times at most', () => {
-		mockSettles = false;
-		const engine = make();
-		engine.setGraph( small(), 'k7' );
-		settle( engine );
-		// Each untangling more runs alpha 0.1 to 0.003, trading every fourth tick.
-		expect( mockTurns ).toBe( TRADING_TICKS + 3 * 116 );
-	} );
-
-	it( 'untangles no more once its untangler settles', () => {
-		mockSettles = false;
-		const engine = make();
-		engine.setGraph( small(), 'k7' );
-		frames( 1 );
-		mockSettles = true;
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
-	} );
-
 	it( 'runs on the first graph with nodes, and stops', () => {
 		const engine = make();
 		expect( isRunning( engine ) ).toBe( false );
@@ -488,24 +429,22 @@ describe( 'a full layout', () => {
 
 		engine.setGraph( small(), 'k7' );
 		expect( isRunning( engine ) ).toBe( true );
+		expect( engine.runsUnpainted() ).toBe( false );
 		expect( mockSimulation.alpha() ).toBe( 0.5 );
 		expect( settle( engine ) ).toBe( LAYOUT_TICKS );
 
 		const still = spots( engine );
 		frames( 50 );
 		expect( spots( engine ) ).toEqual( still );
-		expect( mockTurns ).toBe( TRADING_TICKS );
 	} );
 
 	it( 'runs again on a changed key', () => {
 		const engine = settled();
-		mockTurns = 0;
 
 		engine.setGraph( small(), 'k8' );
 		expect( isRunning( engine ) ).toBe( true );
 		expect( mockSimulation.alpha() ).toBe( 0.5 );
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
+		expect( settle( engine ) ).toBe( LAYOUT_TICKS );
 	} );
 
 	it( 'runs again on reset, and ends where the first one did', () => {
@@ -515,12 +454,10 @@ describe( 'a full layout', () => {
 		engine.drop();
 		settle( engine );
 		expect( spots( engine ) ).not.toEqual( first );
-		mockTurns = 0;
 
 		engine.reset();
 		expect( isRunning( engine ) ).toBe( true );
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
+		expect( settle( engine ) ).toBe( LAYOUT_TICKS );
 		expect( spots( engine ) ).toEqual( first );
 	} );
 
@@ -528,11 +465,11 @@ describe( 'a full layout', () => {
 		const engine = settled();
 		engine.setGraph( { nodes: [], links: [], groups: [] }, 'k8' );
 		expect( isRunning( engine ) ).toBe( false );
-		mockTurns = 0;
 
 		engine.setGraph( small(), 'k8' );
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
+		expect( isRunning( engine ) ).toBe( true );
+		expect( mockSimulation.alpha() ).toBe( 0.5 );
+		expect( spots( engine ) ).toEqual( placed( small() ) );
 	} );
 
 	it( 'is where a graph that emptied starts again, under one key', () => {
@@ -541,29 +478,25 @@ describe( 'a full layout', () => {
 		engine.drop();
 		settle( engine );
 		engine.setGraph( { nodes: [], links: [], groups: [] }, 'k7' );
-		mockTurns = 0;
 
 		engine.setGraph( small(), 'k7' );
 		expect( isRunning( engine ) ).toBe( true );
 		expect( mockSimulation.alpha() ).toBe( 0.5 );
 		expect( spots( engine ) ).toEqual( placed( small() ) );
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
 	} );
 
-	it( 'registers the untangler ahead of every other force', () => {
+	it( 'registers the boxes ahead of the forces that read them', () => {
 		const engine = make();
 		engine.setSize( { width: 1414, height: 888 } );
 		engine.setGraph( small(), 'k7' );
 		const order = [];
 		const names = [
-			'untangle',
 			'link',
 			'boxes',
 			'cohesion',
 			'siblings',
 			'charge',
-			'clamp',
+			'dock',
 		];
 		names.forEach( ( name ) => {
 			const force = mockSimulation.force( name );
@@ -665,66 +598,8 @@ describe( 'a full layout', () => {
 	} );
 } );
 
-describe( 'the untangling of a full layout', () => {
-	it( 'is not painted, and every frame after it is', () => {
-		const paints = [];
-		const engine = make( {
-			onTick: () =>
-				paints.push( [ engine.ticks(), engine.runsUnpainted() ] ),
-		} );
-		expect( engine.runsUnpainted() ).toBe( false );
-		engine.setGraph( small(), 'k7' );
-		expect( engine.runsUnpainted() ).toBe( true );
-		frames( UNTANGLE_TICKS - 1 );
-		expect( isRunning( engine ) ).toBe( true );
-		expect( engine.runsUnpainted() ).toBe( true );
-		expect( paints ).toEqual( [] );
-
-		frames( 3 );
-		expect( paints ).toEqual( [
-			[ 680, false ],
-			[ 681, false ],
-			[ 682, false ],
-		] );
-		expect( mockSimulation.alpha() ).toBeLessThan( 0.003 );
-	} );
-
-	it( 'is told as it begins and as it ends, in time for its frame', () => {
-		const told = [];
-		const engine = make( {
-			onUnpainted: ( unpainted ) => told.push( unpainted ),
-			onTick: () => told.push( 'tick' ),
-		} );
-		engine.setGraph( small(), 'k7' );
-		expect( told ).toEqual( [ true ] );
-		frames( 9 );
-		engine.reset();
-		engine.setHeld( true );
-		engine.setHeld( false );
-		expect( told ).toEqual( [ true ] );
-		frames( UNTANGLE_TICKS + 1 );
-		expect( told ).toEqual( [ true, false, 'tick', 'tick' ] );
-	} );
-
-	it.each( [
-		[ 'a pause', ( engine ) => engine.setPaused( true ) ],
-		[ 'a hidden canvas', ( engine ) => engine.setHidden( true ) ],
-		[ 'a drag', ( engine ) => engine.drag( 'a', 71, 72 ) ],
-		[
-			'an emptied graph',
-			( engine ) =>
-				engine.setGraph( { nodes: [], links: [], groups: [] }, 'k7' ),
-		],
-	] )( 'is told to have ended by %s', ( _name, act ) => {
-		const onUnpainted = jest.fn();
-		const engine = make( { onUnpainted } );
-		engine.setGraph( small(), 'k7' );
-		frames( 9 );
-		act( engine );
-		expect( onUnpainted.mock.calls ).toEqual( [ [ true ], [ false ] ] );
-	} );
-
-	it( 'runs in slices of twelve milliseconds, and paints a tick a frame', () => {
+describe( 'a full layout in motion', () => {
+	it( 'runs one tick a painted frame, however fast its ticks', () => {
 		stepClock( 0 );
 		const engine = make();
 		engine.setGraph( small(), 'k7' );
@@ -733,60 +608,31 @@ describe( 'the untangling of a full layout', () => {
 			clock += 5;
 			return tick();
 		} );
-		const perFrame = times( 2, () => {
+		const perFrame = times( 3, () => {
 			const before = engine.ticks();
 			frames( 1 );
 			return engine.ticks() - before;
 		} );
-		expect( perFrame ).toEqual( [ 3, 3 ] );
-
-		frames( 224 );
-		expect( engine.ticks() ).toBe( 678 );
-		frames( 1 );
-		expect( engine.ticks() ).toBe( 680 );
-		frames( 1 );
-		expect( engine.ticks() ).toBe( 681 );
+		expect( perFrame ).toEqual( [ 1, 1, 1 ] );
 	} );
 
-	it( 'trades on every fourth tick, the first among them', () => {
-		const engine = make();
+	it( 'never tells the host it runs unpainted', () => {
+		const onUnpainted = jest.fn();
+		const engine = make( { onUnpainted } );
 		engine.setGraph( small(), 'k7' );
-		const turns = times( 9, () => {
-			frames( 1 );
-			return mockTurns;
-		} );
-		expect( turns ).toEqual( [ 1, 1, 1, 1, 2, 2, 2, 2, 3 ] );
+		frames( 9 );
+		engine.reset();
+		settle( engine );
+		expect( onUnpainted ).not.toHaveBeenCalled();
 	} );
 
-	it( 'cools by its own decay, at its own friction, whatever polls ask', () => {
-		const polled = make( { live: true } );
-		polled.setGraph( twoGroups(), 'k7' );
-		for ( let i = 0; i < 4; i++ ) {
-			poll( polled, () => 0 );
-			expect( mockSimulation.alphaTarget() ).toBe( 0 );
-			expect( mockSimulation.velocityDecay() ).toBe( 0.5 );
-			frames( 170 );
-		}
-		const alpha = mockSimulation.alpha();
-		const at = spots( polled );
-
-		const unpolled = afterUntangling( twoGroups(), { live: true } );
-		expect( mockSimulation.alpha() ).toBe( alpha );
-		expect( spots( unpolled ) ).toEqual( at );
-	} );
-
-	it( 'keeps its charge through a poll, and takes its energy at the end', () => {
+	it( 'keeps its charge through a poll, and takes its energy at once', () => {
 		const engine = make( { live: true } );
 		engine.setGraph( small(), 'k7' );
 		frames( 41 );
 		times( 4, () => poll( engine, () => 73 ) );
 		const strength = mockSimulation.force( 'charge' ).strength();
 		expect( strength( leaf( engine, 'c' ) ) ).toBe( CHARGE );
-		frames( UNTANGLE_TICKS - 42 );
-		expect( mockSimulation.alphaTarget() ).toBe( 0 );
-		expect( mockSimulation.velocityDecay() ).toBe( 0.5 );
-
-		frames( 1 );
 		expect( mockSimulation.alphaTarget() ).toBeCloseTo( 0.35 );
 		expect( mockSimulation.velocityDecay() ).toBeCloseTo( 0.65 );
 		poll( engine );
@@ -796,7 +642,6 @@ describe( 'the untangling of a full layout', () => {
 	it( 'freezes a layout its tenth steady poll lets go, as d3_visualizer.html does, so a drop moves the rest only as a whole', () => {
 		const engine = make( { live: true } );
 		engine.setGraph( small(), 'k7' );
-		frames( UNTANGLE_TICKS );
 		// The first poll begins the count; ten steady ones follow.
 		times( 11, () => poll( engine ) );
 		expect( mockSimulation.velocityDecay() ).toBe( 1 );
@@ -822,7 +667,6 @@ describe( 'the untangling of a full layout', () => {
 	it( 'stops ticking a layout it freezes, and a drop on it ticks nothing', () => {
 		const engine = make( { live: true } );
 		engine.setGraph( small(), 'k7' );
-		frames( UNTANGLE_TICKS );
 		times( 11, () => poll( engine ) );
 		frames( 1 );
 		expect( isRunning( engine ) ).toBe( false );
@@ -837,113 +681,36 @@ describe( 'the untangling of a full layout', () => {
 		] );
 	} );
 
-	it( 'freezes a layout its tenth steady poll lets go as its untangling ends, ticking no more', () => {
-		const engine = make( { live: true } );
-		engine.setGraph( small(), 'k7' );
-		times( 10, () => poll( engine ) );
-		frames( 3 );
-		poll( engine );
-		frames( UNTANGLE_TICKS - 3 );
-		expect( mockSimulation.alphaTarget() ).toBe( 0 );
-		expect( mockSimulation.velocityDecay() ).toBe( 1 );
-		expect( settle( engine ) ).toBe( 0 );
-	} );
-
-	it( 'takes none of the time a poll’s energy holds', () => {
-		const engine = make( { live: true } );
-		engine.setGraph( small(), 'k7' );
-		poll( engine );
-		poll( engine );
-		frames( UNTANGLE_TICKS );
-		pass( 9960 );
-		expect( mockSimulation.alphaTarget() ).toBeCloseTo( 0.45 );
-		pass( 60 );
-		expect( mockSimulation.alphaTarget() ).toBe( 0 );
-		expect( mockSimulation.velocityDecay() ).toBe( 0.5 );
-	} );
-
-	it( 'begun again drops what polls asked of the one before', () => {
-		const engine = make( { live: true } );
-		engine.setGraph( small(), 'k7' );
-		poll( engine );
-		poll( engine );
-		frames( 200 );
-		engine.reset();
-		frames( UNTANGLE_TICKS - 1 );
-		expect( engine.runsUnpainted() ).toBe( true );
-		frames( 1 );
-		expect( mockSimulation.alphaTarget() ).toBe( 0 );
-	} );
-
-	it.each( [
-		[
-			'a drag',
-			( engine ) => engine.drag( 'a', 71, 72 ),
-			( engine ) => engine.drop(),
-		],
-		[
-			'a reheat',
-			( engine ) =>
-				engine.setGraph( withNode( small(), node( 'e' ) ), 'k7' ),
-			() => {},
-		],
-	] )( 'is ended by %s, and paints from then on', ( _name, act, then ) => {
-		const onTick = jest.fn();
-		const engine = make( { onTick, live: true } );
-		engine.setGraph( small(), 'k7' );
-		frames( 41 );
-		times( 3, () => poll( engine ) );
-		act( engine );
-		then( engine );
-		expect( engine.runsUnpainted() ).toBe( false );
-		expect( mockSimulation.alphaTarget() ).toBeCloseTo( 0.4 );
-		expect( mockSimulation.velocityDecay() ).toBeCloseTo( 0.6 );
-		mockTurns = 0;
-		frames( 5 );
-		expect( onTick ).toHaveBeenCalledTimes( 5 );
-		expect( engine.ticks() ).toBe( 46 );
-		expect( mockTurns ).toBe( 0 );
-	} );
-
 	it.each( [
 		[ 'a reset', ( engine ) => engine.reset() ],
 		[ 'a new key', ( engine ) => engine.setGraph( small(), 'k8' ) ],
-	] )( 'begun by %s under a drag runs once it drops', ( _name, act ) => {
-		const onTick = jest.fn();
-		const engine = settled( small(), { onTick, live: true } );
-		engine.drag( 'a', 71, 72 );
-		onTick.mockClear();
-		mockTurns = 0;
-		act( engine );
-		times( 3, () => poll( engine ) );
-		engine.drag( 'a', 2222, 1777 );
-		engine.drag( 'b', 2333, 1888 );
-		const held = spots( engine );
-		expect( held[ 0 ] ).toEqual( [ 'a', 2222, 1777 ] );
-		frames( 10 );
-		expect( spots( engine ) ).toEqual( held );
+	] )(
+		'begun by %s under a drag waits for the drop, then runs in view',
+		( _name, act ) => {
+			const onTick = jest.fn();
+			const engine = settled( small(), { onTick, live: true } );
+			engine.drag( 'a', 71, 72 );
+			onTick.mockClear();
+			act( engine );
+			times( 3, () => poll( engine ) );
+			engine.drag( 'a', 2222, 1777 );
+			engine.drag( 'b', 2333, 1888 );
+			const held = spots( engine );
+			expect( held[ 0 ] ).toEqual( [ 'a', 2222, 1777 ] );
+			frames( 10 );
+			expect( spots( engine ) ).toEqual( held );
 
-		engine.drop();
-		expect( engine.runsUnpainted() ).toBe( true );
-		expect( mockSimulation.alpha() ).toBe( 0.5 );
-		expect( mockSimulation.alphaTarget() ).toBe( 0 );
-		frames( UNTANGLE_TICKS - 1 );
-		expect( onTick ).not.toHaveBeenCalled();
-		frames( 1 );
-		expect( onTick ).toHaveBeenCalledTimes( 1 );
-		expect( mockTurns ).toBe( TRADING_TICKS );
-		expect( mockSimulation.alphaTarget() ).toBeCloseTo( 0.4 );
-	} );
+			expect( onTick ).not.toHaveBeenCalled();
 
-	it( 'begun under a drag is ended by the drag after it', () => {
-		const engine = settled();
-		engine.drag( 'a', 71, 72 );
-		engine.reset();
-		engine.drop();
-		frames( 41 );
-		engine.drag( 'b', 73, 74 );
-		expect( engine.runsUnpainted() ).toBe( false );
-	} );
+			engine.drop();
+			expect( engine.runsUnpainted() ).toBe( false );
+			expect( mockSimulation.alpha() ).toBe( 0.5 );
+			expect( mockSimulation.alphaTarget() ).toBeCloseTo( 0.4 );
+			frames( 5 );
+			expect( onTick ).toHaveBeenCalledTimes( 5 );
+			expect( spots( engine ) ).not.toEqual( held );
+		}
+	);
 
 	it( 'begun under a drag waits for area too', () => {
 		const engine = settled();
@@ -952,78 +719,13 @@ describe( 'the untangling of a full layout', () => {
 		engine.reset();
 		engine.drop();
 		expect( isRunning( engine ) ).toBe( false );
-		mockTurns = 0;
-		engine.setSize( { width: 1515, height: 999 } );
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
+		const size = { width: 1515, height: 999 };
+		engine.setSize( size );
+		expect( isRunning( engine ) ).toBe( true );
+		expect( spots( engine ) ).toEqual( placed( small(), size ) );
 	} );
 
-	it( 'is over from the drag on, before the drop', () => {
-		const engine = make( { live: true } );
-		engine.setGraph( small(), 'k7' );
-		frames( 41 );
-		times( 3, () => poll( engine ) );
-		engine.drag( 'a', 71, 72 );
-		expect( engine.runsUnpainted() ).toBe( false );
-		expect( mockSimulation.alphaTarget() ).toBeCloseTo( 0.4 );
-	} );
-
-	it( 'goes on through a poll and a change of class', () => {
-		const onTick = jest.fn();
-		const engine = make( { onTick, live: true } );
-		engine.setGraph( small(), 'k7' );
-		frames( 41 );
-		poll( engine );
-		engine.setGraph(
-			{
-				...small(),
-				nodes: small().nodes.map( ( one ) => ( {
-					...one,
-					className: 'is-amber',
-				} ) ),
-			},
-			'k7'
-		);
-		frames( UNTANGLE_TICKS - 42 );
-		expect( onTick ).not.toHaveBeenCalled();
-	} );
-
-	describe( 'is not had by a graph', () => {
-		it( 'with nothing movable, which paints from the first tick', () => {
-			const graph = { ...small(), links: [] };
-			const onTick = jest.fn();
-			const engine = make( { onTick, live: true } );
-			engine.setGraph( graph, 'k7' );
-			expect( isRunning( engine ) ).toBe( true );
-			expect( engine.runsUnpainted() ).toBe( false );
-			poll( engine );
-			poll( engine );
-			expect( mockSimulation.alphaTarget() ).toBeCloseTo( 0.45 );
-			expect( mockSimulation.velocityDecay() ).toBeCloseTo( 0.55 );
-			frames( 2 );
-			expect( engine.ticks() ).toBe( 2 );
-			expect( onTick ).toHaveBeenCalledTimes( 2 );
-		} );
-
-		it( 'that loses what was movable', () => {
-			const onTick = jest.fn();
-			const engine = make( { onTick, live: true } );
-			const graph = {
-				...small(),
-				links: [ link( 'a', 'b' ) ],
-			};
-			engine.setGraph( graph, 'k7' );
-			frames( 41 );
-			poll( engine );
-			engine.setGraph( without( graph, 'b' ), 'k7' );
-			expect( engine.runsUnpainted() ).toBe( false );
-			expect( mockSimulation.alphaTarget() ).toBe( 0.5 );
-			frames( 4 );
-			expect( onTick ).toHaveBeenCalledTimes( 4 );
-		} );
-	} );
-
-	it( 'lets nothing jump on a painted frame', () => {
+	it( 'lets a poll make nothing jump on a painted frame', () => {
 		const at = () =>
 			new Map(
 				engine
@@ -1047,12 +749,13 @@ describe( 'the untangling of a full layout', () => {
 			},
 		} );
 		engine.setGraph( classGraph(), 'k7' );
+		settle( engine );
+		last = null;
+		farthest = 0;
 		for ( let i = 0; i < 12; i++ ) {
 			poll( engine );
 			frames( POLL_FRAMES );
 		}
-		// The untangler settles after one untangling more.
-		expect( mockTurns ).toBe( TRADING_TICKS + 116 );
 		expect( farthest ).toBeGreaterThan( 0 );
 		expect( farthest ).toBeLessThan( 30 );
 	} );
@@ -1063,102 +766,12 @@ describe( 'on the class graph fixture', () => {
 		const engine = settled( classGraph() );
 		expect( isRunning( engine ) ).toBe( false );
 		expectClear( engine.model() );
-		const untangled = countCrossings( engine.model().spans );
-
-		mockUntangles = false;
-		const tangled = countCrossings( settled( classGraph() ).model().spans );
-		expect( untangled * 3 ).toBeLessThan( tangled );
 	} );
 
 	it( 'lays out a graph without groups', () => {
 		const engine = settled( ungrouped( classGraph() ) );
 		expect( isRunning( engine ) ).toBe( false );
 		expect( engine.model().branches ).toEqual( [] );
-	} );
-} );
-
-/**
- * A console with its sinks shown: five shells, each fed by queries of six
- * nodes, and every node sinking into the interpreter at the centre.
- */
-const consoleGraph = () => {
-	const queries = [
-		'ask',
-		'grep',
-		'lookup',
-		'deeplink',
-		'search',
-		'detail',
-		'dump',
-		'upsert',
-		'delete',
-		'urls',
-		'chart',
-		'tiles',
-	];
-	const shells = [ 'performance', 'url', 'request', 'rules', 'overview' ];
-	const parts = [ 'tee', 'fetch', 'in', 'in:current', 'result', 'timer' ];
-	const chain = ( q ) =>
-		[
-			[ 'tee', 'fetch' ],
-			[ 'in', 'in:current' ],
-			[ 'in', 'fetch' ],
-			[ 'in:current', 'result' ],
-			[ 'timer', 'tee' ],
-		].map( ( [ a, b ] ) =>
-			link( `${ q }:${ a }`, `${ q }:${ b }`, { curved: true } )
-		);
-	const nodes = [
-		...shells.map( ( shell ) => node( `${ shell }:shell`, { size: 60 } ) ),
-		...queries.flatMap( ( q ) =>
-			parts.map( ( part ) => node( `${ q }:${ part }`, { size: 60 } ) )
-		),
-	];
-	return {
-		nodes: [ ...nodes, node( '_command_interpreter', { center: true } ) ],
-		links: [
-			...queries.flatMap( ( q, i ) => [
-				...chain( q ),
-				link(
-					`${ q }:fetch`,
-					`${ shells[ i % shells.length ] }:shell`,
-					{ curved: true }
-				),
-			] ),
-			...nodes.map( ( { id } ) =>
-				link( id, '_command_interpreter', { loose: true } )
-			),
-		],
-		groups: [],
-	};
-};
-
-/**
- * How many times a line that lays out crosses a loose one.
- *
- * @param {Object} engine The engine.
- * @return {number} Crossings.
- */
-const crossingsOfLoose = ( engine ) => {
-	const { links } = engine.model();
-	const loose = links.filter( ( { link: { loose: is } } ) => is );
-	return links
-		.filter( ( { link: { loose: is } } ) => ! is )
-		.reduce(
-			( sum, line ) =>
-				sum +
-				loose.filter( ( other ) => crosses( line, other ) ).length,
-			0
-		);
-};
-
-describe( 'a console with its sinks shown', () => {
-	it( 'is untangled from the lines into its center node too', () => {
-		const untangled = crossingsOfLoose( settled( consoleGraph() ) );
-
-		mockUntangles = false;
-		const tangled = crossingsOfLoose( settled( consoleGraph() ) );
-		expect( untangled * 8 ).toBeLessThan( tangled );
 	} );
 } );
 
@@ -1204,8 +817,7 @@ describe( 'a data-only graph', () => {
 		const alpha = mockSimulation.alpha();
 		engine.setGraph( small(), 'k7' );
 		expect( mockSimulation.alpha() ).toBe( alpha );
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
+		expect( settle( engine ) ).toBe( LAYOUT_TICKS - 37 );
 	} );
 } );
 
@@ -1258,7 +870,6 @@ describe( 'a resized node', () => {
 		const engine = settled( small(), { live: true } );
 		times( 11, () => poll( engine ) );
 		settle( engine );
-		mockTurns = 0;
 		engine.setGraph( grown( small(), 'b', { size: 433 } ), 'k7' );
 		expect( overlappingLabels( engine.model() ) ).not.toEqual( [] );
 		expect( isRunning( engine ) ).toBe( true );
@@ -1266,7 +877,6 @@ describe( 'a resized node', () => {
 		poll( engine );
 		expect( mockSimulation.alphaTarget() ).toBe( 0 );
 		settle( engine );
-		expect( mockTurns ).toBe( 0 );
 		expectClear( engine.model() );
 	} );
 
@@ -1283,30 +893,16 @@ describe( 'a resized node', () => {
 		expectClear( engine.model() );
 	} );
 
-	it( 'leaves an opening layout its untangling', () => {
-		const engine = make();
-		engine.setGraph( small(), 'k7' );
-		frames( 5 );
-		engine.setGraph(
-			grown( small(), 'd', { label: 'x'.repeat( 10 ) } ),
-			'k7'
-		);
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
-	} );
-
-	it( 'leaves an opening layout its untangling when it overlaps', () => {
+	it( 'leaves an opening layout its course when it overlaps', () => {
 		const engine = make();
 		engine.setGraph( small(), 'k7' );
 		frames( 41 );
+		const alpha = mockSimulation.alpha();
 		engine.setGraph( grown( small(), 'b', { size: 433 } ), 'k7' );
 		expect( leaf( engine, 'b' ).halfW ).toBe( 433 );
 		expect( overlappingLabels( engine.model() ) ).not.toEqual( [] );
-		frames( UNTANGLE_TICKS - 42 );
-		expect( engine.runsUnpainted() ).toBe( true );
-		frames( 1 );
-		expect( engine.runsUnpainted() ).toBe( false );
-		expect( engine.ticks() ).toBe( UNTANGLE_TICKS );
+		expect( mockSimulation.alpha() ).toBe( alpha );
+		expect( settle( engine ) ).toBe( LAYOUT_TICKS - 41 );
 	} );
 
 	it( 'reheats beside a removal when it overlaps', () => {
@@ -1322,7 +918,6 @@ describe( 'a changed graph', () => {
 	it( 'keeps its survivors and starts a new node beside its neighbor', () => {
 		const engine = settled();
 		const before = spots( engine );
-		mockTurns = 0;
 
 		engine.setGraph(
 			withNode( small(), node( 'e' ), link( 'e', 'c' ) ),
@@ -1335,8 +930,6 @@ describe( 'a changed graph', () => {
 
 		expect( isRunning( engine ) ).toBe( true );
 		expect( mockSimulation.alpha() ).toBe( 0.1 );
-		settle( engine );
-		expect( mockTurns ).toBe( 0 );
 	} );
 
 	it( 'moves nothing when a node leaves and comes back', () => {
@@ -1384,11 +977,9 @@ describe( 'a changed graph', () => {
 			y,
 		] );
 		expect( mockSimulation.alpha() ).toBe( 0.1 );
-		mockTurns = 0;
 
 		engine.drop();
 		settle( engine );
-		expect( mockTurns ).toBe( 0 );
 		expectClear( engine.model() );
 	} );
 
@@ -1570,7 +1161,7 @@ describe( 'a changed graph', () => {
 		expect( spots( engine ) ).toEqual( before );
 	} );
 
-	it( 'keeps an opening layout untangling through a clear flap', () => {
+	it( 'keeps an opening layout running through a clear flap', () => {
 		const engine = make();
 		engine.setGraph( small(), 'k7' );
 		frames( 23 );
@@ -1578,11 +1169,10 @@ describe( 'a changed graph', () => {
 		engine.setGraph( without( small(), 'd' ), 'k7' );
 		engine.setGraph( small(), 'k7' );
 		expect( mockSimulation.alpha() ).toBe( alpha );
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
+		expect( settle( engine ) ).toBe( LAYOUT_TICKS - 23 );
 	} );
 
-	it( 'never cools, but ends the untangling, when it reheats', () => {
+	it( 'never cools an opening layout when it reheats', () => {
 		const engine = make();
 		engine.setGraph( small(), 'k7' );
 		frames( 23 );
@@ -1590,8 +1180,7 @@ describe( 'a changed graph', () => {
 		expect( alpha ).toBeGreaterThan( 0.4 );
 		engine.setGraph( withNode( small(), node( 'e' ) ), 'k7' );
 		expect( mockSimulation.alpha() ).toBe( alpha );
-		frames( 40 );
-		expect( mockTurns ).toBe( 6 );
+		expect( isRunning( engine ) ).toBe( true );
 	} );
 
 	it( 'brings a node back at rest, and its neighbors at their speed', () => {
@@ -1745,7 +1334,6 @@ describe( 'a center node', () => {
 	it( 'goes back to the middle after a drag drops on a frozen layout', () => {
 		const engine = make( { live: true } );
 		engine.setGraph( centered( small() ), 'k7' );
-		frames( UNTANGLE_TICKS );
 		times( 11, () => poll( engine ) );
 		settle( engine );
 		expect( mockSimulation.velocityDecay() ).toBe( 1 );
@@ -1764,7 +1352,6 @@ describe( 'a center node', () => {
 	it( 'joins a settled graph there, and the rest make room', () => {
 		const engine = settled();
 		const before = spots( engine );
-		mockTurns = 0;
 
 		engine.setGraph( centered( small() ), 'k7' );
 		expect( at( engine ) ).toEqual( MIDDLE );
@@ -1772,7 +1359,6 @@ describe( 'a center node', () => {
 		settle( engine );
 		expect( at( engine ) ).toEqual( MIDDLE );
 		expect( spots( engine ).slice( 0, 4 ) ).not.toEqual( before );
-		expect( mockTurns ).toBe( 0 );
 		expectClear( engine.model() );
 	} );
 
@@ -1795,14 +1381,12 @@ describe( 'a center node', () => {
 
 	it( 'follows a resize of a settled layout, and the rest make room', () => {
 		const engine = settled( centered( twoGroups() ) );
-		mockTurns = 0;
 		engine.setSize( { width: 901, height: 555 } );
 		expect( isRunning( engine ) ).toBe( true );
 		expect( mockSimulation.alpha() ).toBe( 0.1 );
 		frames( 1 );
 		expect( at( engine ) ).toEqual( [ 450.5, 277.5 ] );
 		settle( engine );
-		expect( mockTurns ).toBe( 0 );
 		expect( at( engine ) ).toEqual( [ 450.5, 277.5 ] );
 		expectClear( engine.model() );
 
@@ -1832,18 +1416,16 @@ describe( 'a center node', () => {
 		expect( isRunning( engine ) ).toBe( false );
 	} );
 
-	it( 'follows a resize as the graph untangles, which goes on', () => {
+	it( 'follows a resize as the graph lays out, which goes on', () => {
 		const engine = make();
 		engine.setGraph( centered( small() ), 'k7' );
 		frames( 7 );
 		const alpha = mockSimulation.alpha();
 		engine.setSize( { width: 1515, height: 999 } );
-		expect( engine.runsUnpainted() ).toBe( true );
 		expect( mockSimulation.alpha() ).toBe( alpha );
 		frames( 1 );
 		expect( at( engine ) ).toEqual( [ 757.5, 499.5 ] );
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
+		expect( settle( engine ) ).toBe( LAYOUT_TICKS - 8 );
 	} );
 
 	it( 'waits for a canvas with area', () => {
@@ -1952,7 +1534,6 @@ describe( 'a drag', () => {
 		expect( onTick ).toHaveBeenCalledTimes( 10 );
 		settle( engine );
 		expect( isRunning( engine ) ).toBe( false );
-		expect( mockTurns ).toBe( 8 );
 	} );
 
 	it( 'pins nothing afterwards', () => {
@@ -1982,9 +1563,7 @@ describe( 'a drag', () => {
 		).toEqual( expected );
 		engine.drop();
 		expect( mockSimulation.alpha() ).toBe( 0.5 );
-		mockTurns = 0;
 		settle( engine );
-		expect( mockTurns ).toBe( 0 );
 		expectClear( engine.model() );
 	} );
 
@@ -2056,9 +1635,10 @@ describe( 'rates', () => {
 		expect( charges( live ) ).toEqual( [ -4100, CHARGE, CHARGE, CHARGE ] );
 	} );
 
-	it( 'raise the energy of an untangled layout', () => {
-		const engine = afterUntangling( small(), { live: true } );
-		frames( 11 );
+	it( 'raise the energy of a layout about to stop', () => {
+		const engine = begun( small(), { live: true } );
+		frames( LAYOUT_TICKS - 1 );
+		expect( isRunning( engine ) ).toBe( true );
 		const cooled = mockSimulation.alpha();
 		expect( cooled ).toBeLessThan( 0.003 );
 
@@ -2071,19 +1651,8 @@ describe( 'rates', () => {
 		expect( mockSimulation.alpha() ).toBeLessThan( 0.5 );
 	} );
 
-	it( 'trade nothing after the untangling ticks', () => {
-		const engine = make( { live: true } );
-		engine.setGraph( small(), 'k7' );
-		for ( let i = 0; i < 8; i++ ) {
-			frames( POLL_FRAMES );
-			poll( engine );
-		}
-		expect( mockTurns ).toBe( TRADING_TICKS );
-		expect( isRunning( engine ) ).toBe( true );
-	} );
-
 	it( 'step down, let go on the tenth steady poll and then only paint', () => {
-		const engine = afterUntangling( small(), { live: true } );
+		const engine = begun( small(), { live: true } );
 		poll( engine );
 		const steps = times( 10, () => {
 			frames( 3 );
@@ -2176,14 +1745,14 @@ describe( 'rates', () => {
 	} );
 
 	it( 'are dropped by a full layout until the next poll', () => {
-		const engine = afterUntangling( small(), { live: true } );
+		const engine = begun( small(), { live: true } );
 		poll( engine );
 		poll( engine );
 		expect( mockSimulation.alphaTarget() ).toBeCloseTo( 0.45 );
 		engine.reset();
 		expect( mockSimulation.alphaTarget() ).toBe( 0 );
 		expect( mockSimulation.velocityDecay() ).toBe( 0.5 );
-		frames( UNTANGLE_TICKS );
+		frames( 41 );
 		expect( mockSimulation.alphaTarget() ).toBe( 0 );
 		expect( mockSimulation.velocityDecay() ).toBe( 0.5 );
 	} );
@@ -2197,7 +1766,6 @@ describe( 'rates', () => {
 		times( 5, () => poll( engine ) );
 		act( engine );
 		poll( engine );
-		frames( UNTANGLE_TICKS );
 		expect( mockSimulation.alphaTarget() ).toBe( 0.5 );
 		times( 10, () => poll( engine ) );
 		expect( mockSimulation.alphaTarget() ).toBe( 0 );
@@ -2230,7 +1798,7 @@ describe( 'rates', () => {
 	} );
 
 	it( 'hold the energy for ten seconds, and then let it lapse', () => {
-		const engine = afterUntangling( small(), { live: true } );
+		const engine = begun( small(), { live: true } );
 		poll( engine );
 		poll( engine );
 		pass( 4000 );
@@ -2258,7 +1826,7 @@ describe( 'rates', () => {
 	it.each( [ 8, 20, 50 ] )(
 		'hold it for twice the gap of the last two, at a frame in %d ms',
 		( frame ) => {
-			const engine = afterUntangling( small(), { live: true } );
+			const engine = begun( small(), { live: true } );
 			poll( engine );
 			pass( 3000, frame );
 			poll( engine );
@@ -2272,7 +1840,7 @@ describe( 'rates', () => {
 	);
 
 	it( 'keep a warm layout from cooling between slow polls', () => {
-		const engine = afterUntangling( small(), { live: true } );
+		const engine = begun( small(), { live: true } );
 		engine.setKeepWarm( true );
 		poll( engine );
 		pass( 8000 );
@@ -2285,7 +1853,7 @@ describe( 'rates', () => {
 	} );
 
 	it( 'are counted in the gap though the layout was let go', () => {
-		const engine = afterUntangling( small(), { live: true } );
+		const engine = begun( small(), { live: true } );
 		times( 11, () => poll( engine ) );
 		settle( engine );
 		pass( 60000, 1000 );
@@ -2300,7 +1868,7 @@ describe( 'rates', () => {
 	} );
 
 	it( 'begin their gaps anew when the graph is live again', () => {
-		const engine = afterUntangling( small(), { live: true } );
+		const engine = begun( small(), { live: true } );
 		poll( engine );
 		engine.setLive( false );
 		pass( 60000, 1000 );
@@ -2312,7 +1880,7 @@ describe( 'rates', () => {
 	} );
 
 	it( 'are not held longer by a drag, a resize or a class', () => {
-		const engine = afterUntangling( small(), { live: true } );
+		const engine = begun( small(), { live: true } );
 		poll( engine );
 		pass( 6000 );
 		engine.drag( 'a', 71, 72 );
@@ -2326,7 +1894,7 @@ describe( 'rates', () => {
 	} );
 
 	it( 'lapse once, and not at all in a layout they do not drive', () => {
-		const engine = afterUntangling( small(), { live: true } );
+		const engine = begun( small(), { live: true } );
 		poll( engine );
 		const alphaTarget = jest.spyOn( mockSimulation, 'alphaTarget' );
 		pass( 24000 );
@@ -2390,7 +1958,7 @@ describe.each( [
 	} );
 
 	it( 'the time is not counted in what a poll holds, or in a gap', () => {
-		const engine = afterUntangling( small(), { live: true } );
+		const engine = begun( small(), { live: true } );
 		poll( engine );
 		pass( 3000 );
 		engine[ method ]( true );
@@ -2410,25 +1978,9 @@ describe.each( [
 		expect( mockSimulation.alphaTarget() ).toBe( 0 );
 	} );
 
-	it( 'nor is it in what is held as the untangling ends then', () => {
-		const engine = make( { live: true } );
-		engine.setGraph( small(), 'k7' );
-		poll( engine );
-		frames( 9 );
-		engine[ method ]( true );
-		pass( 60000, 1000 );
-		engine.drag( 'a', 71, 72 );
-		engine.drop();
-		engine[ method ]( false );
-		pass( 9960 );
-		expect( mockSimulation.alphaTarget() ).toBe( 0.5 );
-		pass( 60 );
-		expect( mockSimulation.alphaTarget() ).toBe( 0 );
-	} );
-
-	it( 'an unfinished layout waits, and goes on when it ends', () => {
+	it( 'an unfinished layout under reduced motion waits, and goes on when it ends', () => {
 		const onTick = jest.fn();
-		const engine = make( { onTick } );
+		const engine = make( { onTick, reducedMotion: true } );
 		engine.setGraph( small(), 'k7' );
 		frames( 17 );
 		expect( engine.runsUnpainted() ).toBe( true );
@@ -2442,14 +1994,11 @@ describe.each( [
 		engine[ method ]( false );
 		expect( isRunning( engine ) ).toBe( true );
 		expect( engine.runsUnpainted() ).toBe( true );
-		frames( UNTANGLE_TICKS - 18 );
-		expect( onTick ).not.toHaveBeenCalled();
-		frames( 1 );
-		expect( onTick ).toHaveBeenCalledTimes( 1 );
-		expect( engine.runsUnpainted() ).toBe( false );
 		settle( engine );
 		expect( isRunning( engine ) ).toBe( false );
-		expect( mockTurns ).toBe( TRADING_TICKS );
+		expect( engine.runsUnpainted() ).toBe( false );
+		expect( onTick ).toHaveBeenCalledTimes( 1 );
+		expect( engine.ticks() ).toBe( LAYOUT_TICKS );
 	} );
 
 	it( 'a graph, a reset and a drop wait too', () => {
@@ -2493,10 +2042,8 @@ describe.each( [
 		expect( spots( engine ) ).toEqual( start );
 		frames( 1 );
 		poll( engine );
-		frames( UNTANGLE_TICKS );
 		expect( mockSimulation.alphaTarget() ).toBe( 0.5 );
 		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
 		expectFinite( engine );
 		expectClear( engine.model() );
 	} );
@@ -2510,15 +2057,13 @@ describe.each( [
 		const before = spots( engine );
 		expect( before ).toEqual( spots( settled() ) );
 
-		mockTurns = 0;
 		engine.reset();
 		frames( 10 );
 		expect( isRunning( engine ) ).toBe( false );
 		expect( spots( engine ) ).toEqual( before );
 		engine.setSize( { width: 1414, height: 888 } );
 		expect( isRunning( engine ) ).toBe( true );
-		settle( engine );
-		expect( mockTurns ).toBe( TRADING_TICKS );
+		expect( settle( engine ) ).toBe( LAYOUT_TICKS );
 		engine.setSize( { width: 1515, height: 999 } );
 		expect( isRunning( engine ) ).toBe( false );
 	} );
@@ -2533,7 +2078,6 @@ describe( 'a change of live', () => {
 	it( 'reheats, laying nothing out, its charge as it was', () => {
 		const engine = settled();
 		const before = spots( engine );
-		mockTurns = 0;
 
 		engine.setLive( true );
 		expect( charges( engine ) ).toEqual( Array( 4 ).fill( CHARGE ) );
@@ -2543,7 +2087,6 @@ describe( 'a change of live', () => {
 		frames( 1 );
 		expect( spots( engine ) ).not.toEqual( before );
 		settle( engine );
-		expect( mockTurns ).toBe( 0 );
 
 		engine.setLive( false );
 		expect( charges( engine ) ).toEqual( Array( 4 ).fill( CHARGE ) );
@@ -2552,7 +2095,7 @@ describe( 'a change of live', () => {
 	} );
 
 	it.each( [ true, false ] )(
-		'leaves an opening layout its untangling: %s',
+		'leaves an opening layout to run: %s',
 		( live ) => {
 			const engine = make( { live: ! live } );
 			engine.setGraph( small(), 'k7' );
@@ -2560,8 +2103,7 @@ describe( 'a change of live', () => {
 			const alpha = mockSimulation.alpha();
 			engine.setLive( live );
 			expect( mockSimulation.alpha() ).toBe( alpha );
-			settle( engine );
-			expect( mockTurns ).toBe( TRADING_TICKS );
+			expect( settle( engine ) ).toBe( LAYOUT_TICKS - 100 );
 		}
 	);
 
@@ -2601,6 +2143,56 @@ describe( 'a change of live', () => {
 } );
 
 describe( 'reduced motion', () => {
+	it( 'runs unpainted from the graph on, and paints its last tick', () => {
+		const paints = [];
+		const engine = make( {
+			reducedMotion: true,
+			onTick: () =>
+				paints.push( [ engine.ticks(), engine.runsUnpainted() ] ),
+		} );
+		expect( engine.runsUnpainted() ).toBe( false );
+		engine.setGraph( small(), 'k7' );
+		expect( engine.runsUnpainted() ).toBe( true );
+		settle( engine );
+		expect( paints ).toEqual( [ [ LAYOUT_TICKS, false ] ] );
+	} );
+
+	it( 'tells the host as it begins and as it ends, in time for its frame', () => {
+		const told = [];
+		const engine = make( {
+			reducedMotion: true,
+			onUnpainted: ( unpainted ) => told.push( unpainted ),
+			onTick: () => told.push( 'tick' ),
+		} );
+		engine.setGraph( small(), 'k7' );
+		expect( told ).toEqual( [ true ] );
+		frames( 9 );
+		engine.reset();
+		engine.setHeld( true );
+		engine.setHeld( false );
+		expect( told ).toEqual( [ true ] );
+		settle( engine );
+		frames( 3 );
+		expect( told ).toEqual( [ true, false, 'tick' ] );
+	} );
+
+	it.each( [
+		[ 'a pause', ( engine ) => engine.setPaused( true ) ],
+		[ 'a hidden canvas', ( engine ) => engine.setHidden( true ) ],
+		[
+			'an emptied graph',
+			( engine ) =>
+				engine.setGraph( { nodes: [], links: [], groups: [] }, 'k7' ),
+		],
+	] )( 'tells the host it has ended at %s', ( _name, act ) => {
+		const onUnpainted = jest.fn();
+		const engine = make( { onUnpainted, reducedMotion: true } );
+		engine.setGraph( small(), 'k7' );
+		frames( 9 );
+		act( engine );
+		expect( onUnpainted.mock.calls ).toEqual( [ [ true ], [ false ] ] );
+	} );
+
 	it( 'lays out in slices and paints once, at the end', () => {
 		stepClock( 5 );
 		const onTick = jest.fn( () =>
@@ -2739,14 +2331,14 @@ describe( 'onTick', () => {
 		const onTick = jest.fn();
 		const engine = make( { onTick } );
 		engine.setGraph( small(), 'k7' );
-		frames( UNTANGLE_TICKS + 2 );
+		frames( 3 );
 		engine.setGraph( { nodes: [], links: [], groups: [] }, 'k7' );
 		expect( isRunning( engine ) ).toBe( false );
 		frames( 3 );
 		expect( onTick ).toHaveBeenCalledTimes( 3 );
 	} );
 
-	it( 'fires once a frame past the untangling, the last one still', () => {
+	it( 'fires once a frame, the last one still', () => {
 		const ran = [];
 		const engine = make( {
 			onTick: () => ran.push( isRunning( engine ) ),
@@ -2754,9 +2346,9 @@ describe( 'onTick', () => {
 		engine.setGraph( small(), 'k7' );
 		settle( engine );
 		frames( 20 );
-		expect( ran ).toHaveLength( PAINTED_TICKS );
-		expect( ran[ PAINTED_TICKS - 2 ] ).toBe( true );
-		expect( ran[ PAINTED_TICKS - 1 ] ).toBe( false );
+		expect( ran ).toHaveLength( LAYOUT_TICKS );
+		expect( ran[ LAYOUT_TICKS - 2 ] ).toBe( true );
+		expect( ran[ LAYOUT_TICKS - 1 ] ).toBe( false );
 	} );
 } );
 
@@ -2765,7 +2357,7 @@ describe( 'destroy', () => {
 		const onTick = jest.fn();
 		const engine = make( { onTick } );
 		engine.setGraph( small(), 'k7' );
-		frames( UNTANGLE_TICKS + 7 );
+		frames( 8 );
 		expect( isRunning( engine ) ).toBe( true );
 		engine.destroy();
 		expect( isRunning( engine ) ).toBe( false );

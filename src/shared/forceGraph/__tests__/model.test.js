@@ -67,33 +67,36 @@ describe( 'buildModel scale', () => {
 		expect( extent( { label: 'ab', scale: 0.5 } )[ 0 ] ).toBe( 15 );
 	} );
 
+	it( 'a circle is laid out at its circle alone, its label left out', () => {
+		expect( extent( { size: 33 } ) ).toEqual( [
+			33,
+			33,
+			Math.hypot( 33, 33 ),
+		] );
+		expect( extent( { size: 33, scale: 0.5 } ).slice( 0, 2 ) ).toEqual( [
+			33, 33,
+		] );
+	} );
+
 	it( 'a circle too narrow for its detail is laid out at the detail', () => {
 		expect(
 			extent( { label: 'ab', size: 13, detail: '12,345,678/s' } ).slice(
 				0,
 				2
 			)
-		).toEqual( [ 45, 70 ] );
+		).toEqual( [ 45, 45 ] );
 	} );
 
 	it( 'a circle with room is laid out at its room, whatever its detail', () => {
 		const roomed = ( detail ) =>
 			extent( { label: 'ab', size: 13, room: 40, detail } ).slice( 0, 2 );
-		expect( roomed( '12,345,678/s' ) ).toEqual( [ 40, 65 ] );
-		expect( roomed( '0/s' ) ).toEqual( [ 40, 65 ] );
-	} );
-
-	it( 'a scaled label over a circle leaves the circle its size', () => {
-		expect( extent( { size: 33, scale: 0.5 } ).slice( 0, 2 ) ).toEqual( [
-			39, 45.5,
-		] );
-		expect( extent( { size: 44, scale: 0.5 } )[ 0 ] ).toBe( 44 );
-		expect( extent( { size: 33 } ).slice( 0, 2 ) ).toEqual( [ 78, 58 ] );
+		expect( roomed( '12,345,678/s' ) ).toEqual( [ 40, 40 ] );
+		expect( roomed( '0/s' ) ).toEqual( [ 40, 40 ] );
 	} );
 } );
 
-describe( 'buildModel links and spans', () => {
-	it( 'a dangling link is dropped and a self link spans nothing', () => {
+describe( 'buildModel links and neighbors', () => {
+	it( 'a dangling link is dropped and a self link joins no neighbor', () => {
 		const model = buildModel( {
 			nodes: [ node( 'A' ), node( 'B' ) ],
 			links: [ link( 'A', 'B' ), link( 'A', 'gone' ), link( 'A', 'A' ) ],
@@ -101,10 +104,10 @@ describe( 'buildModel links and spans', () => {
 		} );
 
 		expect( model.links ).toHaveLength( 2 );
-		expect( model.spans ).toHaveLength( 1 );
+		expect( ids( model.byId.get( 'A' ).neighbors ) ).toEqual( [ 'B' ] );
 	} );
 
-	it( 'a pair linked many times, either way, is one span', () => {
+	it( 'a pair linked many times, either way, is one neighbor', () => {
 		const model = buildModel( {
 			nodes: [ node( 'A' ), node( 'B' ) ],
 			links: [ link( 'A', 'B' ), link( 'A', 'B' ), link( 'B', 'A' ) ],
@@ -112,23 +115,10 @@ describe( 'buildModel links and spans', () => {
 		} );
 
 		expect( model.links ).toHaveLength( 3 );
-		expect( model.spans ).toHaveLength( 1 );
-	} );
-
-	it( 'a pair a loose link and a real one join spans the real one', () => {
-		const real = link( 'A', 'B' );
-		const model = buildModel( {
-			nodes: [ node( 'A' ), node( 'B' ) ],
-			links: [ link( 'B', 'A', { loose: true } ), real ],
-			groups: [],
-		} );
-
-		expect( model.spans.map( ( span ) => span.link ) ).toEqual( [ real ] );
-		expect( model.pulls ).toEqual( model.spans );
 		expect( ids( model.byId.get( 'A' ).neighbors ) ).toEqual( [ 'B' ] );
 	} );
 
-	it( 'a loose link pulls nothing and leads to no neighbor, but the untangling counts it', () => {
+	it( 'a loose link pulls nothing and leads to no neighbor', () => {
 		const loose = link( 'A', 'B', { loose: true } );
 		const model = buildModel( {
 			nodes: [ node( 'A' ), node( 'B' ), node( 'C' ) ],
@@ -141,19 +131,19 @@ describe( 'buildModel links and spans', () => {
 		expect( model.links ).toHaveLength( 2 );
 		expect( model.links[ 0 ].link ).toBe( loose );
 		expect( ends( model.pulls ) ).toEqual( [ [ 'B', 'C' ] ] );
-		expect( ends( model.spans ) ).toEqual( [
-			[ 'A', 'B' ],
-			[ 'B', 'C' ],
-		] );
-		expect( ends( model.byId.get( 'A' ).spans ) ).toEqual( [
-			[ 'A', 'B' ],
-		] );
 		expect( model.byId.get( 'A' ).neighbors ).toEqual( [] );
 		expect( ids( model.byId.get( 'B' ).neighbors ) ).toEqual( [ 'C' ] );
-		expect( model.movable.map( ( { body } ) => body.id ) ).toEqual( [
-			'B',
-			'C',
-		] );
+	} );
+
+	it( 'a pair a loose link and a real one join is still neighbors', () => {
+		const model = buildModel( {
+			nodes: [ node( 'A' ), node( 'B' ) ],
+			links: [ link( 'B', 'A', { loose: true } ), link( 'A', 'B' ) ],
+			groups: [],
+		} );
+
+		expect( ids( model.byId.get( 'A' ).neighbors ) ).toEqual( [ 'B' ] );
+		expect( ids( model.byId.get( 'B' ).neighbors ) ).toEqual( [ 'A' ] );
 	} );
 
 	it( 'a link keeps the host link beside its two leaves', () => {
@@ -421,8 +411,8 @@ describe( 'buildModel bodies', () => {
 
 		const small = model.byId.get( 'ab' );
 		expect( small.halfW ).toBe( 41 );
-		expect( small.halfH ).toBe( 66 );
-		expect( model.byId.get( 'x'.repeat( 20 ) ).halfW ).toBe( 78 );
+		expect( small.halfH ).toBe( 41 );
+		expect( model.byId.get( 'x'.repeat( 20 ) ).halfW ).toBe( 41 );
 		const plain = model.byId.get( 'plain' );
 		expect( plain.halfW ).toBe( labelHalfW( 'plain' ) );
 		expect( plain.halfH ).toBe( LABEL_HALF_H );
@@ -455,7 +445,7 @@ describe( 'buildModel bodies', () => {
 		expect( branch( model, 'g' ).group.id ).toBe( 'g' );
 	} );
 
-	it( 'a body spans and neighbors only what leaves it', () => {
+	it( 'a body neighbors only what leaves it', () => {
 		const model = buildModel( {
 			nodes: [
 				node( 'p', { group: 'g' } ),
@@ -467,111 +457,9 @@ describe( 'buildModel bodies', () => {
 		} );
 
 		const hull = branch( model, 'g' );
-		expect( hull.spans ).toHaveLength( 2 );
 		expect( ids( hull.neighbors ) ).toEqual( [ 'r' ] );
 		expect( ids( model.byId.get( 'p' ).neighbors ) ).toEqual( [ 'q' ] );
 		expect( ids( model.byId.get( 'r' ).neighbors ) ).toEqual( [ 'q' ] );
-	} );
-
-	it( 'movable holds only bodies with a neighbor outside themselves', () => {
-		const model = buildModel( {
-			nodes: [
-				node( 'p', { group: 'g' } ),
-				node( 'q', { group: 'g' } ),
-				node( 'r' ),
-			],
-			links: [ link( 'p', 'r' ) ],
-			groups: [ group( 'g' ) ],
-		} );
-
-		expect( model.movable.map( ( m ) => m.body.id ) ).toEqual( [
-			'group:g',
-			'r',
-			'p',
-		] );
-		const p = model.movable.find( ( m ) => 'p' === m.body.id );
-		expect( ids( p.peers ) ).toEqual( [ 'p', 'q' ] );
-		const hull = model.movable.find( ( m ) => 'group:g' === m.body.id );
-		expect( ids( hull.peers ) ).toEqual( [ 'group:g' ] );
-	} );
-
-	it( 'movable and its peers leave out a docked node', () => {
-		const model = buildModel( {
-			nodes: [ node( 'p' ), node( 'q' ), node( 'lone', { dock: true } ) ],
-			links: [ link( 'p', 'q' ) ],
-			groups: [],
-		} );
-		expect(
-			model.movable.map( ( { body, peers } ) => [
-				body.id,
-				ids( peers ),
-			] )
-		).toEqual( [
-			[ 'p', [ 'p', 'q' ] ],
-			[ 'q', [ 'p', 'q' ] ],
-		] );
-	} );
-
-	it( 'keeps a hull movable whose node asks to dock, since a grouped node does not', () => {
-		const model = buildModel( {
-			nodes: [ node( 'p' ), node( 'q', { group: 'g', dock: true } ) ],
-			links: [ link( 'p', 'q' ) ],
-			groups: [ group( 'g' ) ],
-		} );
-		expect( model.movable.map( ( { body } ) => body.id ).sort() ).toEqual( [
-			'group:g',
-			'p',
-			'q',
-		] );
-	} );
-
-	it( 'movable and its peers leave out a center node and its hulls', () => {
-		const model = buildModel( {
-			nodes: [
-				node( 'p' ),
-				node( 'q' ),
-				node( 'hub', { center: true } ),
-				node( 'r', { group: 'g/in' } ),
-				node( 'mid', { center: true, group: 'g/in' } ),
-				node( 's', { group: 'g' } ),
-				node( 't', { group: 'h' } ),
-			],
-			links: [
-				link( 'p', 'hub' ),
-				link( 'q', 'r' ),
-				link( 'mid', 't' ),
-				link( 's', 't' ),
-			],
-			groups: [ group( 'g' ), group( 'g/in', 'g' ), group( 'h' ) ],
-		} );
-		const { movable } = model;
-		expect( movable.map( ( { body } ) => body.id ).sort() ).toEqual( [
-			'group:h',
-			'p',
-			'q',
-			'r',
-			's',
-			't',
-		] );
-		const peersOf = ( id ) =>
-			ids( movable.find( ( { body } ) => id === body.id ).peers );
-		expect( peersOf( 'p' ) ).toEqual( [ 'p', 'q' ] );
-		expect( peersOf( 'group:h' ) ).toEqual( [ 'group:h' ] );
-		expect( peersOf( 'r' ) ).toEqual( [ 'r' ] );
-	} );
-
-	it( 'siblings of one type share one list of peers', () => {
-		const model = buildModel( {
-			nodes: [ node( 'p' ), node( 'q' ), node( 'r', { group: 'g' } ) ],
-			links: [ link( 'p', 'q' ), link( 'q', 'r' ) ],
-			groups: [ group( 'g' ) ],
-		} );
-		const peersOf = ( id ) =>
-			model.movable.find( ( { body } ) => id === body.id ).peers;
-
-		expect( ids( peersOf( 'p' ) ) ).toEqual( [ 'p', 'q' ] );
-		expect( peersOf( 'q' ) ).toBe( peersOf( 'p' ) );
-		expect( ids( peersOf( 'group:g' ) ) ).toEqual( [ 'group:g' ] );
 	} );
 
 	it( 'an empty graph builds an empty model', () => {
@@ -581,8 +469,6 @@ describe( 'buildModel bodies', () => {
 		expect( model.branches ).toEqual( [] );
 		expect( model.links ).toEqual( [] );
 		expect( model.pulls ).toEqual( [] );
-		expect( model.spans ).toEqual( [] );
-		expect( model.movable ).toEqual( [] );
 		expect( model.siblings ).toEqual( [ [] ] );
 		expect( model.byId.size ).toBe( 0 );
 	} );

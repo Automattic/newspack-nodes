@@ -65,7 +65,7 @@ const NO_GROUPS = [];
  * @property {boolean=} pressable False lets a press through to what is beneath.
  * @property {number=}  distance  Pixels it pulls its ends' centres to; 250 without one.
  * @property {number=}  strength  Share of its error it corrects each tick, per alpha; 1 without one.
- * @property {boolean=} loose     Whether it pulls nothing; the untangling still counts its crossings.
+ * @property {boolean=} loose     Whether it pulls nothing.
  */
 
 /**

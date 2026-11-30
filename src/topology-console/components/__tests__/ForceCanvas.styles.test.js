@@ -95,6 +95,21 @@ describe( 'the canvas', () => {
 	} );
 } );
 
+describe( 'a line on a skin that takes the visualizer’s palette', () => {
+	beforeEach( () => document.body.classList.add( 'theme-crt-color' ) );
+	afterEach( () => document.body.classList.remove( 'theme-crt-color' ) );
+
+	it.each( [
+		[ 'is-sink', '0.25' ],
+		[ 'is-patron', '0.55' ],
+		[ 'is-target', '0.55' ],
+		[ 'is-sink is-live', undefined ],
+		[ 'is-sink is-dimmed', '0.15' ],
+	] )( 'that %s is drawn at opacity %s', ( names, opacity ) => {
+		expect( line( names )( 'opacity' ) ).toBe( opacity );
+	} );
+} );
+
 describe( 'a line', () => {
 	it.each( [
 		[ 'is-target', 'var(--cyan)', undefined ],

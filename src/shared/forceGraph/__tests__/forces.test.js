@@ -6,7 +6,6 @@
 import { buildModel } from '../model';
 import {
 	CHARGE,
-	forceClamp,
 	forceCohesion,
 	forceDock,
 	forceSiblings,
@@ -143,7 +142,7 @@ describe( 'updateBoxes', () => {
 		expect( g.massY ).toBeCloseTo( 760 / 3 );
 	} );
 
-	it( 'boxes a sized node by its whole rect', () => {
+	it( 'boxes a sized node by its circle', () => {
 		const model = build(
 			[ node( 'a', { group: 'g', size: 60 } ) ],
 			[ group( 'g' ) ]
@@ -153,7 +152,7 @@ describe( 'updateBoxes', () => {
 		const [ g ] = model.branches;
 
 		expect( [ g.boxMinX, g.boxMaxX, g.boxMinY, g.boxMaxY ] ).toEqual( [
-			190, 410, 65, 335,
+			190, 410, 90, 310,
 		] );
 	} );
 
@@ -430,29 +429,6 @@ describe( 'forceSiblings', () => {
 
 		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
 			0, 0, 0, 0,
-		] );
-	} );
-} );
-
-describe( 'forceClamp', () => {
-	it( 'cuts a velocity over 100 to 100', () => {
-		const model = build( [ node( 'a' ) ] );
-		model.leaves[ 0 ].vx = 90;
-		model.leaves[ 0 ].vy = 120;
-		forceClamp( model )();
-
-		expect( model.leaves[ 0 ].vx ).toBeCloseTo( 60 );
-		expect( model.leaves[ 0 ].vy ).toBeCloseTo( 80 );
-	} );
-
-	it( 'leaves a velocity under 100 untouched', () => {
-		const model = build( [ node( 'a' ) ] );
-		model.leaves[ 0 ].vx = 30;
-		model.leaves[ 0 ].vy = 40;
-		forceClamp( model )();
-
-		expect( [ model.leaves[ 0 ].vx, model.leaves[ 0 ].vy ] ).toEqual( [
-			30, 40,
 		] );
 	} );
 } );

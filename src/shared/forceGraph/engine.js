@@ -6,10 +6,6 @@
  * that it is still. The simulation's own timer never runs. One d3 timer, a
  * call an animation frame, ticks it while it is not still and nothing holds
  * it: a pause, a hidden canvas, a gesture or a drag.
- *
- * A full layout begins with its untangling, which runs unpainted because a
- * trade jumps: slices of ticks a frame, cooling by its own decay whatever
- * polls ask. What the polls asked last takes hold as it ends.
  */
 
 import {
@@ -22,7 +18,6 @@ import {
 } from 'd3';
 import {
 	CHARGE,
-	forceClamp,
 	forceDock,
 	forceCohesion,
 	forceSiblings,
@@ -31,19 +26,6 @@ import {
 } from './forces';
 import { carry, compare, crowds, refresh } from './follow';
 import { buildModel, docks } from './model';
-import { createUntangler } from './untangle';
-
-/** Ticks a full layout untangles for: alpha 0.5 to 0.003. */
-const UNTANGLE_TICKS = 680;
-
-/** Ticks of the untangling from one that trades to the next. */
-const UNTANGLE_EVERY = 4;
-
-/** Ticks each untangling more runs for: alpha REHEAT_ALPHA to 0.003. */
-const UNTANGLE_MORE_TICKS = 464;
-
-/** Untanglings more a full layout runs while its untangler has not settled. */
-const UNTANGLE_MORE = 3;
 
 /** Alpha of a full layout and of a drop, and the energy of a first poll. */
 const ALPHA = 0.5;
@@ -99,7 +81,7 @@ const SLICE_MS = 12;
  * @property {function(Map<string, number>): void}             setRates      Take a poll's rates by node id, which drive the energy alone.
  * @property {function(): void}                                reset         Lay the graph out from scratch.
  * @property {function(string, number, number): void}          drag          Put a node at a point and hold the layout.
- * @property {function(): void}                                drop          End a drag, reheating a layout not frozen, or run the untangling that began under it.
+ * @property {function(): void}                                drop          End a drag, reheating a layout not frozen.
  * @property {function({width: number, height: number}): void} setSize       Take the canvas's size.
  * @property {function(boolean): void}                         setPaused     Hold the layout, or let it go on.
  * @property {function(boolean): void}                         setHeld       Hold the layout for a gesture, or let it go on.
@@ -107,7 +89,7 @@ const SLICE_MS = 12;
  * @property {function(boolean): void}                         setKeepWarm   Hold a live layout's energy and friction, or let polls step them.
  * @property {function(boolean): void}                         setHidden     Hold the layout of a canvas no one sees.
  * @property {function(): Model}                               model         The model, replaced when its shape changes.
- * @property {function(): boolean}                             runsUnpainted Whether the layout runs and the frame that ends it, or its untangling, is the next one painted.
+ * @property {function(): boolean}                             runsUnpainted Whether the layout runs and the frame that ends it is the next one painted.
  * @property {function(): number}                              ticks         Ticks the layout has run, painted or not.
  * @property {function(): void}                                destroy       Stop for good.
  */
@@ -124,11 +106,10 @@ const hasArea = ( { width, height } ) => width > 0 && height > 0;
  * Make an engine. It starts still, with an empty model.
  *
  * `onTick` is for motion: the host paints what its own call placed, unless
- * the layout then runs unpainted, and `onTick` paints each frame after it. An
- * untangling runs unpainted until `onTick` paints where it ended, and under
- * reduced motion a layout runs unpainted until `onTick` paints where it
+ * the layout then runs unpainted, and `onTick` paints each frame after it.
+ * Under reduced motion a layout runs unpainted until `onTick` paints where it
  * stopped. The layout is already still at the last call. `onUnpainted` is told
- * as either begins and as it no longer runs, ahead of that paint.
+ * as that begins and as it no longer runs, ahead of that paint.
  *
  * A center node stands at the centre of the canvas, and a resize moves it
  * there. A drag takes it along, and the first tick after the drop puts it back.
@@ -164,13 +145,6 @@ export const createEngine = ( {
 	/** @type {Map<string, {x: number, y: number}>} */
 	const seen = new Map();
 	let ticks = 0;
-	// Null for a model that is not untangled, which has no such ticks.
-	/** @type {?function(): boolean} */
-	let untangle = null;
-	let untangleTicks = 0;
-	// Whether the last whole lap kept no move; untanglings run past the first.
-	let settled = false;
-	let untanglingsMore = 0;
 
 	// Steps the polls have taken, and whether the next poll starts them over.
 	let steadyPolls = 0;
@@ -215,8 +189,7 @@ export const createEngine = ( {
 	// Whether the layout ticks, or will once a gesture or a drag ends.
 	const running = () => ! ( still || paused || hidden || destroyed );
 
-	const runsUnpainted = () =>
-		running() && ( reducedMotion || untangleTicks > 0 );
+	const runsUnpainted = () => running() && reducedMotion;
 
 	/**
 	 * The layout's clock: d3's, less what the layout was held for.
@@ -226,8 +199,7 @@ export const createEngine = ( {
 	const time = () => ( heldAt ?? now() ) - heldMs;
 
 	/**
-	 * Take an energy and a friction, and hold them: at once, or as the
-	 * untangling ends.
+	 * Take an energy and a friction, and hold them.
 	 *
 	 * @param {number} nextEnergy   The alpha to settle at.
 	 * @param {number} nextFriction The friction.
@@ -235,43 +207,21 @@ export const createEngine = ( {
 	const ask = ( nextEnergy, nextFriction ) => {
 		energy = nextEnergy;
 		friction = nextFriction;
-		if ( ! untangleTicks ) {
-			simulation.alphaTarget( energy ).velocityDecay( friction );
-			holdEnds = time() + holdMs;
-		}
+		simulation.alphaTarget( energy ).velocityDecay( friction );
+		holdEnds = time() + holdMs;
 	};
 
 	/** Let the layout cool, at the friction of one no poll drives. */
 	const release = () => ask( 0, VELOCITY_DECAY );
 
-	/** End the untangling, if one is under way. */
-	const endUntangling = () => {
-		if ( untangleTicks ) {
-			untangleTicks = 0;
-			ask( energy, friction );
-		}
-	};
-
 	const tick = () => {
 		ticks++;
 		simulation.tick();
-		if ( untangleTicks > 1 ) {
-			untangleTicks--;
-		} else if (
-			untangleTicks &&
-			! settled &&
-			untanglingsMore < UNTANGLE_MORE
-		) {
-			untanglingsMore++;
-			untangleTicks = UNTANGLE_MORE_TICKS;
-			simulation.alpha( REHEAT_ALPHA );
-		} else if ( untangleTicks ) {
-			endUntangling();
-		} else if ( energy && time() >= holdEnds ) {
+		if ( energy && time() >= holdEnds ) {
 			release();
 		}
 		// A frozen layout loses every speed, so a tick more moves nothing.
-		const frozen = FROZEN === friction && ! untangleTicks;
+		const frozen = FROZEN === friction;
 		if ( frozen || simulation.alpha() < simulation.alphaMin() ) {
 			still = true;
 		}
@@ -333,12 +283,11 @@ export const createEngine = ( {
 		simulation.alpha( Math.max( simulation.alpha(), alpha ) );
 
 	/**
-	 * Raise alpha and cool from it, without untangling.
+	 * Raise alpha and cool from it.
 	 *
 	 * @param {number} alpha The alpha.
 	 */
 	const reheat = ( alpha ) => {
-		endUntangling();
 		raise( alpha );
 		start();
 	};
@@ -380,41 +329,21 @@ export const createEngine = ( {
 		);
 	};
 
-	/**
-	 * Build the model's forces. The untangler's is first, so the rest push from
-	 * where it leaves the bodies, and the boxes are fitted before what reads
-	 * them. A model that is not untangled ends the untangling of the one before.
-	 */
+	/** Build the model's forces, the boxes fitted before what reads them. */
 	const engage = () => {
-		untangle = createUntangler( model );
-		settled = false;
-		if ( ! untangle ) {
-			endUntangling();
-		}
 		hubs = model.leaves.filter( ( { node } ) => node.center );
-		// A line out of a directory would stretch its hull: it does not pull.
-		pull = forceLink(
-			model.pulls.filter(
-				( { source, target } ) => source.parent === target.parent
-			)
-		)
+		pull = forceLink( model.pulls )
 			.distance( ( { link } ) => link.distance ?? LINK_DISTANCE )
 			.strength( ( { link } ) => link.strength ?? 1 );
 		fixCenter();
 		simulation
 			.nodes( model.leaves )
 			.randomSource( randomLcg( SEED ) )
-			.force( 'untangle', () => {
-				if ( untangleTicks && 0 === untangleTicks % UNTANGLE_EVERY ) {
-					settled = untangle();
-				}
-			} )
 			.force( 'link', pull )
 			.force( 'boxes', () => updateBoxes( model ) )
 			.force( 'cohesion', forceCohesion( model, centre ) )
 			.force( 'siblings', forceSiblings( model ) )
 			.force( 'charge', charge )
-			.force( 'clamp', forceClamp( model ) )
 			.force( 'dock', forceDock( model ) );
 		applyCharge();
 	};
@@ -430,8 +359,6 @@ export const createEngine = ( {
 		}
 		engage();
 		release();
-		untangleTicks = untangle ? UNTANGLE_TICKS : 0;
-		untanglingsMore = 0;
 		simulation.alpha( ALPHA );
 		start();
 	};
@@ -454,17 +381,13 @@ export const createEngine = ( {
 		}
 	};
 
-	/**
-	 * Hand the layout to a drag, the center leaves with it. A drag ends the
-	 * untangling it begins in, and leaves one that begins under it.
-	 */
+	/** Hand the layout to a drag, the center leaves with it. */
 	const hold = () => {
 		if ( ! dragging ) {
 			dragging = true;
 			centered().forEach( ( leaf ) =>
 				Object.assign( leaf, { fx: null, fy: null } )
 			);
-			endUntangling();
 		}
 		run();
 	};
@@ -481,11 +404,10 @@ export const createEngine = ( {
 			} else if ( ! same ) {
 				follow( next, sameSurvivors );
 			} else {
-				// An untangling under way makes room for the new extents.
 				const resized = refresh( model, next );
 				// d3 reads each radius and length only as it takes the leaves.
 				pull.distance( pull.distance() );
-				if ( ! untangleTicks && crowds( resized, model ) ) {
+				if ( crowds( resized, model ) ) {
 					makeRoom();
 				}
 			}
@@ -538,9 +460,7 @@ export const createEngine = ( {
 			if ( dragging ) {
 				dragging = false;
 				const strayed = fixCenter();
-				if ( untangleTicks ) {
-					run();
-				} else if ( FROZEN !== friction ) {
+				if ( FROZEN !== friction ) {
 					reheat( ALPHA );
 				} else if ( strayed ) {
 					// One tick takes a frozen centre node back to its pin.
@@ -559,7 +479,7 @@ export const createEngine = ( {
 			fitForces();
 			if ( pending ) {
 				layOut();
-			} else if ( strayed && ! untangleTicks ) {
+			} else if ( strayed ) {
 				makeRoom();
 			}
 		},

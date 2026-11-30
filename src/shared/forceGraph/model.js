@@ -1,11 +1,10 @@
 /**
- * The force graph's model: the bodies a layout moves, the links that pull
- * them together and the spans that must not cross, built once from the host's
- * nodes, links and groups.
+ * The force graph's model: the bodies a layout moves and the links that pull
+ * them together, built once from the host's nodes, links and groups.
  *
  * A body is a leaf (one node) or a branch (a group that draws a hull). Bodies
- * nest, and only siblings holding a hull part, so the model hands the layout its sibling
- * lists, its movable bodies and each body's neighbors outside itself.
+ * nest, and only siblings holding a hull part, so the model hands the layout
+ * its sibling lists and each body's neighbors outside itself.
  */
 
 /** Half the height of a label rect, in pixels. */
@@ -22,9 +21,6 @@ const LABEL_MIN_W = 60;
 
 /** Pixels between a circle's detail and its ring. */
 const DETAIL_PAD = 3;
-
-/** Room beneath a sized node's circle for its label. */
-const LABEL_BELOW = 25;
 
 /** Child groups that make a group without nodes a branch. */
 const MEETING_CHILDREN = 2;
@@ -51,7 +47,7 @@ const MEETING_CHILDREN = 2;
  * @property {number=}  distance Pixels it pulls its ends to; the layout's own without one.
  * @property {number=}  strength Share of its error it corrects each tick, per alpha; the layout's own without one.
  * @property {boolean=} curved   Whether it is drawn as a Catmull-Rom curve.
- * @property {boolean=} loose    Whether it pulls nothing; the untangling still counts its crossings.
+ * @property {boolean=} loose    Whether it pulls nothing, its ends not counted as neighbors.
  */
 
 /**
@@ -72,8 +68,7 @@ const MEETING_CHILDREN = 2;
  * @property {?Branch}   parent     Enclosing branch.
  * @property {Set<Body>} ancestors  Every enclosing branch.
  * @property {Leaf[]}    leafNodes  The body's leaves: itself.
- * @property {Link[]}    spans      Spans touching the body.
- * @property {Leaf[]}    neighbors  Far ends of the spans leaving the body.
+ * @property {Leaf[]}    neighbors  Far ends of the lines leaving the body.
  * @property {number}    x          Centre.
  * @property {number}    y          Centre.
  * @property {number}    vx         Velocity.
@@ -93,8 +88,7 @@ const MEETING_CHILDREN = 2;
  * @property {?Branch}   parent     Enclosing branch.
  * @property {Set<Body>} ancestors  Every enclosing branch.
  * @property {Leaf[]}    leafNodes  Every leaf in the body.
- * @property {Link[]}    spans      Spans touching the body.
- * @property {Leaf[]}    neighbors  Far ends of the spans leaving the body.
+ * @property {Leaf[]}    neighbors  Far ends of the lines leaving the body.
  * @property {number}    x          Centre.
  * @property {number}    y          Centre.
  * @property {number}    radius     Hull radius.
@@ -115,14 +109,12 @@ const MEETING_CHILDREN = 2;
 
 /**
  * @typedef {Object} Model
- * @property {Leaf[]}                        leaves   One for each node.
- * @property {Branch[]}                      branches One for each group that draws a hull, deepest first.
- * @property {Map<string, Leaf>}             byId     Leaves by node id.
- * @property {Body[][]}                      siblings Top-level bodies, then each branch's children.
- * @property {Link[]}                        links    Every drawable link.
- * @property {Link[]}                        pulls    The links whose ends share a parent, loose ones aside.
- * @property {Link[]}                        spans    One link for each linked pair, loose ones too.
- * @property {{body: Body, peers: Body[]}[]} movable  Each sibling with a neighbor outside itself, and every sibling of its type, itself among them; a center node, and a body that holds one, is neither.
+ * @property {Leaf[]}            leaves   One for each node.
+ * @property {Branch[]}          branches One for each group that draws a hull, deepest first.
+ * @property {Map<string, Leaf>} byId     Leaves by node id.
+ * @property {Body[][]}          siblings Top-level bodies, then each branch's children.
+ * @property {Link[]}            links    Every drawable link.
+ * @property {Link[]}            pulls    The links whose ends share a parent, loose ones aside.
  */
 
 /**
@@ -171,18 +163,17 @@ const holds = ( body, leaf ) => body === leaf || leaf.ancestors.has( body );
 export const docks = ( node ) => !! node.dock && ! node.center && ! node.group;
 
 /**
- * A leaf for one node: its label's rect at its scale, or a sized node's circle,
- * at its room where it has one, with room beneath it for the label.
+ * A leaf for one node: a sized node's circle, at its room where it has one,
+ * its label left out of the layout, else its label's rect at its scale.
  *
  * @param {HostNode} node Host node.
  * @return {Leaf} Leaf at the origin.
  */
 const makeLeaf = ( node ) => {
 	const { size, scale = 1 } = node;
-	const labelW = labelHalfW( node.label ) * scale;
 	const ring = size ? node.room ?? circleRadius( node ) : 0;
-	const halfW = size ? Math.max( ring, labelW ) : labelW;
-	const halfH = size ? ring + LABEL_BELOW * scale : LABEL_HALF_H * scale;
+	const halfW = size ? ring : labelHalfW( node.label ) * scale;
+	const halfH = size ? ring : LABEL_HALF_H * scale;
 
 	return {
 		type: 'leaf',
@@ -195,7 +186,6 @@ const makeLeaf = ( node ) => {
 		parent: null,
 		ancestors: new Set(),
 		leafNodes: [],
-		spans: [],
 		neighbors: [],
 		x: 0,
 		y: 0,
@@ -220,7 +210,6 @@ const makeBranch = ( group ) => ( {
 	parent: null,
 	ancestors: new Set(),
 	leafNodes: [],
-	spans: [],
 	neighbors: [],
 	x: 0,
 	y: 0,
@@ -375,28 +364,20 @@ const nest = ( leaves, branches, groupById, branchOf ) => {
 };
 
 /**
- * Give every body the spans touching it and the leaves those spans reach
- * outside it, walking each span up its two ends' ancestors once. The far
- * end of a loose span is not a neighbor, so placing and trading follow real
- * lines.
+ * Give every body the leaves its lines reach outside it, walking each line up
+ * its two ends' ancestors once.
  *
- * @param {Link[]} spans One link for each linked pair.
+ * @param {Link[]} lines One link for each linked pair.
  */
-const reach = ( spans ) => {
-	for ( const span of spans ) {
-		const { source, target } = span;
+const reach = ( lines ) => {
+	for ( const { source, target } of lines ) {
 		for ( const [ end, other ] of [
 			[ source, target ],
 			[ target, source ],
 		] ) {
 			for ( const body of [ end, ...end.ancestors ] ) {
 				if ( ! holds( body, other ) ) {
-					body.spans.push( span );
-					if ( ! span.link.loose ) {
-						body.neighbors.push( other );
-					}
-				} else if ( end === source ) {
-					body.spans.push( span );
+					body.neighbors.push( other );
 				}
 			}
 		}
@@ -448,19 +429,17 @@ export const buildModel = ( { nodes, links, groups } ) => {
 		return source && target ? [ { source, target, link } ] : [];
 	} );
 
-	// A pair linked many times is one span, a real line before a loose one.
+	// A pair linked many times is one line; a loose line joins no neighbors.
 	const pairs = new Map();
 	for ( const link of drawn ) {
-		if ( link.source !== link.target ) {
+		if ( ! link.link.loose && link.source !== link.target ) {
 			const key = JSON.stringify(
 				[ link.source.id, link.target.id ].sort()
 			);
-			const held = pairs.get( key );
-			pairs.set( key, held && ! held.link.loose ? held : link );
+			pairs.set( key, pairs.get( key ) ?? link );
 		}
 	}
-	const spans = [ ...pairs.values() ];
-	reach( spans );
+	reach( [ ...pairs.values() ] );
 
 	const pulls = drawn.filter(
 		( { source, target, link } ) =>
@@ -471,17 +450,6 @@ export const buildModel = ( { nodes, links, groups } ) => {
 		[ ...branches, ...leaves ].filter( ( body ) => ! body.parent ),
 		...branches.map( ( branch ) => branch.children ),
 	];
-	const isFree = ( { leafNodes } ) =>
-		! leafNodes.some( ( { node } ) => node.center || docks( node ) );
-	const movable = siblings.flatMap( ( all ) => {
-		const bodies = all.filter( isFree );
-		// Shared by its bodies, so a list of any length is walked once.
-		const peers = { leaf: [], branch: [] };
-		bodies.forEach( ( body ) => peers[ body.type ].push( body ) );
-		return bodies
-			.filter( ( body ) => body.neighbors.length )
-			.map( ( body ) => ( { body, peers: peers[ body.type ] } ) );
-	} );
 
 	return {
 		leaves,
@@ -490,7 +458,5 @@ export const buildModel = ( { nodes, links, groups } ) => {
 		siblings,
 		links: drawn,
 		pulls,
-		spans,
-		movable,
 	};
 };

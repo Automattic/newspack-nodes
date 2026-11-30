@@ -32,9 +32,6 @@ const CENTER_FADE_START = 500;
 /** Clear space siblings keep between their boxes; the push is zero at it. */
 const GAP = 24;
 
-/** Fastest a leaf moves, in pixels a tick. */
-const MAX_VELOCITY = 100;
-
 /** The charge each leaf carries, as the class grapher's do, a host's aside. */
 export const CHARGE = -1000;
 
@@ -267,22 +264,6 @@ export const forceSiblings = ( model ) => {
 			}
 		}
 	};
-};
-
-/**
- * Cut every leaf's speed to the maximum, keeping its heading.
- *
- * @param {import('./model').Model} model Model whose leaves move.
- * @return {function(): void} Force.
- */
-export const forceClamp = ( model ) => () => {
-	for ( const leaf of model.leaves ) {
-		const speed = Math.sqrt( leaf.vx * leaf.vx + leaf.vy * leaf.vy );
-		if ( speed > MAX_VELOCITY ) {
-			leaf.vx *= MAX_VELOCITY / speed;
-			leaf.vy *= MAX_VELOCITY / speed;
-		}
-	}
 };
 
 /**

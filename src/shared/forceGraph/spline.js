@@ -1,8 +1,7 @@
 /**
  * A curved line's path: the Catmull-Rom segment between its ends, through
  * the neighbours that carry the line on most straight, so a chain of curved
- * lines reads as one smooth curve through its points. The untangling still
- * judges each line by the straight span between its ends.
+ * lines reads as one smooth curve through its points.
  */
 
 /** @typedef {{x: number, y: number}} Point */

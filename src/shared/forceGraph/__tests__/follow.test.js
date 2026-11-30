@@ -291,8 +291,8 @@ describe( 'refresh', () => {
 		expect( refresh( model, next ) ).toEqual( [ a, b ] );
 		expect( [ a.halfW, a.halfH ] ).toEqual( [ 57, 12 ] );
 		expect( a.radius ).toBe( Math.hypot( 57, 12 ) );
-		expect( [ b.halfW, b.halfH ] ).toEqual( [ 30, 38 ] );
-		expect( b.radius ).toBe( Math.hypot( 30, 38 ) );
+		expect( [ b.halfW, b.halfH ] ).toEqual( [ 13, 13 ] );
+		expect( b.radius ).toBe( Math.hypot( 13, 13 ) );
 	} );
 } );
 

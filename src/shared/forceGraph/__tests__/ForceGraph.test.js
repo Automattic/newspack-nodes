@@ -61,6 +61,9 @@ const OPENING = 900;
 /** Frames no layout here needs. */
 const TOO_MANY = 4000;
 
+/** Ticks from alpha 0.5 to a stop. */
+const LAYOUT_TICKS = 826;
+
 /**
  * The component's stylesheet, without what jsdom does not read: `:has( > … )`.
  *
@@ -318,6 +321,13 @@ let added = 0;
 /** Make a frame that is not painted a slice of two or three ticks. */
 const slicing = () => {
 	perRead = 5;
+};
+
+/** Ask for less motion, so a layout runs unpainted, in slices. */
+const reducingMotion = () => {
+	viewport.restore();
+	viewport = installViewport( false, { reducedMotion: true } );
+	slicing();
 };
 
 let clock = 1000;
@@ -1068,10 +1078,10 @@ describe( 'the cursor over a node', () => {
 	} );
 } );
 
-describe( 'a full layout, while it untangles', () => {
+describe( 'a full layout under reduced motion', () => {
 	const painted = ( svg ) => all( svg, 'node' ).map( at );
-	// Runs the frames of the untangling, each checked; the last one paints.
-	const untangle = ( check ) => {
+	// Runs the frames that are not painted, each checked; the last one paints.
+	const unpainted = ( check ) => {
 		let count = 0;
 		while ( mockEngine.runsUnpainted() && count++ < TOO_MANY ) {
 			check();
@@ -1080,34 +1090,7 @@ describe( 'a full layout, while it untangles', () => {
 		return count;
 	};
 
-	beforeEach( slicing );
-
-	it( 'is an empty canvas, then painted once and frame by frame', () => {
-		const { svg } = open();
-		const moved = jest.spyOn( all( svg, 'view' )[ 0 ], 'setAttribute' );
-		const slices = untangle( () => {
-			expect( all( svg, 'node' ) ).toHaveLength( 0 );
-			expect( busy( svg ) ).toEqual( [ 'true', true ] );
-		} );
-		expect( slices ).toBeGreaterThan( 200 );
-		expect( mockEngine.ticks() ).toBe( 680 );
-		expect( all( svg, 'node' ) ).toHaveLength( 4 );
-		expect( busy( svg ) ).toEqual( [ 'false', false ] );
-		expectFitted( svg );
-		expect(
-			moved.mock.calls.filter( ( [ name ] ) => 'transform' === name )
-		).toHaveLength( 1 );
-
-		const first = painted( svg );
-		expect( first ).toEqual( spots().map( ( [ , x, y ] ) => [ x, y ] ) );
-		frames( 1 );
-		expect( mockEngine.ticks() ).toBe( 681 );
-		expect( painted( svg ) ).not.toEqual( first );
-		expect( painted( svg ) ).toEqual(
-			spots().map( ( [ , x, y ] ) => [ x, y ] )
-		);
-		expectFitted( svg );
-	} );
+	beforeEach( reducingMotion );
 
 	it.each( [
 		[
@@ -1128,7 +1111,7 @@ describe( 'a full layout, while it untangles', () => {
 		const before = painted( svg );
 		const shown = view( svg );
 		act_( mounted );
-		const slices = untangle( () => {
+		const slices = unpainted( () => {
 			expect( painted( svg ) ).toEqual( before );
 			expect( view( svg ) ).toEqual( shown );
 			expect( busy( svg ) ).toEqual( [ 'true', false ] );
@@ -1148,7 +1131,7 @@ describe( 'a full layout, while it untangles', () => {
 			'meadow',
 			BLOCK,
 		] );
-		untangle( () => {} );
+		unpainted( () => {} );
 		expect( [ ...svg.classList ] ).toEqual( [ BLOCK, 'meadow' ] );
 	} );
 
@@ -1181,7 +1164,7 @@ describe( 'a full layout, while it untangles', () => {
 		key( '0' );
 		resize( 901, 555 );
 		expect( view( svg ) ).toEqual( shown );
-		untangle( () => {} );
+		unpainted( () => {} );
 		expectFitted( svg );
 	} );
 
@@ -1194,7 +1177,7 @@ describe( 'a full layout, while it untangles', () => {
 		} );
 		update( { hoveredId: 'n2' } );
 		expect( all( svg, 'node' ) ).toHaveLength( 0 );
-		untangle( () => {} );
+		unpainted( () => {} );
 		expect( [ ...nodeEl( svg, 'n2' ).classList ] ).toEqual( [
 			`${ BLOCK }__node`,
 			'is-live',
@@ -1212,11 +1195,11 @@ describe( 'a full layout, while it untangles', () => {
 		expectFitted( svg );
 		expect( busy( svg ) ).toEqual( [ 'false', false ] );
 		frames( 5 );
-		expect( mockEngine.ticks() ).toBeLessThan( 680 );
+		expect( mockEngine.ticks() ).toBeLessThan( LAYOUT_TICKS );
 		key( ' ' );
 		expect( busy( svg ) ).toEqual( [ 'true', false ] );
-		untangle( () => expect( painted( svg ) ).toEqual( held ) );
-		expect( mockEngine.ticks() ).toBe( 680 );
+		unpainted( () => expect( painted( svg ) ).toEqual( held ) );
+		expect( mockEngine.ticks() ).toBe( LAYOUT_TICKS );
 		expectFitted( svg );
 	} );
 
@@ -1230,8 +1213,8 @@ describe( 'a full layout, while it untangles', () => {
 		expect( all( svg, 'node' ) ).toHaveLength( 0 );
 		expect( busy( svg ) ).toEqual( [ 'true', true ] );
 		wait( GAP );
-		untangle( () => expect( all( svg, 'node' ) ).toHaveLength( 0 ) );
-		expect( mockEngine.ticks() ).toBe( 680 );
+		unpainted( () => expect( all( svg, 'node' ) ).toHaveLength( 0 ) );
+		expect( mockEngine.ticks() ).toBe( LAYOUT_TICKS );
 	} );
 
 	it.each( [
@@ -1254,7 +1237,7 @@ describe( 'a full layout, while it untangles', () => {
 			turn( svg );
 			expect( view( svg ) ).not.toEqual( before );
 			wait( GAP );
-			untangle( () => {} );
+			unpainted( () => {} );
 			expectFitted( svg );
 			frames( 2 );
 			expectFitted( svg );
@@ -1268,7 +1251,7 @@ describe( 'a full layout, while it untangles', () => {
 		wheel( svg, { deltaX: 33, deltaY: 7 } );
 		const shown = view( svg );
 		wait( GAP );
-		untangle( () => {} );
+		unpainted( () => {} );
 		expect( view( svg ) ).toEqual( shown );
 	} );
 
@@ -1282,16 +1265,16 @@ describe( 'a full layout, while it untangles', () => {
 		expect( busy( svg ) ).toEqual( [ 'false', false ] );
 		resize( 1313, 777 );
 		expect( busy( svg ) ).toEqual( [ 'true', true ] );
-		untangle( () => expect( all( svg, 'node' ) ).toHaveLength( 0 ) );
-		expect( mockEngine.ticks() ).toBe( 680 );
+		unpainted( () => expect( all( svg, 'node' ) ).toHaveLength( 0 ) );
+		expect( mockEngine.ticks() ).toBe( LAYOUT_TICKS );
 		expectFitted( svg );
 	} );
 
-	it( 'is ended by a drag of what is painted, which paints', () => {
+	it( 'is drawn by a drag of what is painted, from where it is painted', () => {
 		const { svg, update } = mountSettled();
 		update( { layoutKey: 'k8' } );
 		frames( 7 );
-		const ticks = mockEngine.ticks();
+		expect( mockEngine.runsUnpainted() ).toBe( true );
 		const { k } = view( svg );
 		const [ x0, y0 ] = at( nodeEl( svg, 'n2' ) );
 		Object.assign( leaf( 'n2' ), { x: 5300, y: 410 } );
@@ -1304,8 +1287,8 @@ describe( 'a full layout, while it untangles', () => {
 		move( 500, 340 );
 		expectNear( at( nodeEl( svg, 'n2' ) ), [ x0 + 100 / k, y0 + 40 / k ] );
 		up( 500, 340 );
-		frames( 1 );
-		expect( mockEngine.ticks() ).toBe( ticks + 1 );
+		const held = painted( svg );
+		unpainted( () => expect( painted( svg ) ).toEqual( held ) );
 		expect( painted( svg ) ).toEqual(
 			spots().map( ( [ , x, y ] ) => [ x, y ] )
 		);
@@ -1325,48 +1308,12 @@ describe( 'a full layout, while it untangles', () => {
 		up( 511, 340 );
 		expect( busy( svg ) ).toEqual( [ 'true', false ] );
 		const ticks = mockEngine.ticks();
-		untangle( () => expect( painted( svg ) ).toEqual( held ) );
-		// A start the untangler cannot settle takes its three rounds more.
-		expect( mockEngine.ticks() - ticks ).toBeGreaterThanOrEqual( 680 );
-		expect( mockEngine.ticks() - ticks ).toBeLessThanOrEqual(
-			680 + 3 * 464
-		);
+		unpainted( () => expect( painted( svg ) ).toEqual( held ) );
+		expect( mockEngine.ticks() - ticks ).toBe( LAYOUT_TICKS );
 		expect( painted( svg ) ).toEqual(
 			spots().map( ( [ , x, y ] ) => [ x, y ] )
 		);
 		expectFitted( svg );
-	} );
-
-	it( 'is ended by a drag of a hull, whose nodes start as painted', () => {
-		const { svg, update } = mountSettled();
-		update( {
-			layoutKey: 'k8',
-			nodes: [
-				...graph().nodes,
-				{ id: 'n9', label: 'Ninth', group: 'out/in' },
-			],
-		} );
-		frames( 7 );
-		const { k } = view( svg );
-		const before = [ 'n2', 'n3' ].map( ( id ) => at( nodeEl( svg, id ) ) );
-		const others = [ 'n1', 'n4' ].map( ( id ) => [
-			leaf( id ).x,
-			leaf( id ).y,
-		] );
-		const fresh = [ leaf( 'n9' ).x, leaf( 'n9' ).y ];
-		const by = [ 100 / k, 17 / k ];
-		const moved = ( [ x, y ] ) => [ x + by[ 0 ], y + by[ 1 ] ];
-		down( hullEl( svg, 1 ) );
-		move( 500, 317 );
-		expect( mockEngine.runsUnpainted() ).toBe( false );
-		[ 'n2', 'n3' ].forEach( ( id, i ) =>
-			expectNear( at( nodeEl( svg, id ) ), moved( before[ i ] ) )
-		);
-		expectNear( at( nodeEl( svg, 'n9' ) ), moved( fresh ) );
-		[ 'n1', 'n4' ].forEach( ( id, i ) =>
-			expectNear( at( nodeEl( svg, id ) ), others[ i ] )
-		);
-		up( 500, 317 );
 	} );
 
 	it( 'takes a press of what is painted and not of what is gone', () => {
@@ -1801,6 +1748,42 @@ describe( 'a press', () => {
 } );
 
 describe( 'a drag', () => {
+	it( 'of a hull moves its nodes from where they are painted', () => {
+		const { svg, update } = mountSettled();
+		update( {
+			layoutKey: 'k8',
+			nodes: [
+				...graph().nodes,
+				{ id: 'n9', label: 'Ninth', group: 'out/in' },
+			],
+		} );
+		frames( 7 );
+		const { k } = view( svg );
+		const before = [ 'n2', 'n3' ].map( ( id ) => at( nodeEl( svg, id ) ) );
+		const others = [ 'n1', 'n4' ].map( ( id ) => [
+			leaf( id ).x,
+			leaf( id ).y,
+		] );
+		const fresh = [ leaf( 'n9' ).x, leaf( 'n9' ).y ];
+		const by = [ 100 / k, 17 / k ];
+		const moved = ( [ x, y ] ) => [ x + by[ 0 ], y + by[ 1 ] ];
+		down( hullEl( svg, 1 ) );
+		move( 500, 317 );
+		[ 'n2', 'n3' ].forEach( ( id, i ) =>
+			expectNear( at( nodeEl( svg, id ) ), moved( before[ i ] ) )
+		);
+		expectNear( at( nodeEl( svg, 'n9' ) ), moved( fresh ) );
+		[ 'n1', 'n4' ].forEach( ( id, i ) =>
+			expectNear( at( nodeEl( svg, id ) ), others[ i ] )
+		);
+		expect(
+			[ 'n2', 'n3', 'n9' ].map( ( id ) => at( nodeEl( svg, id ) ) )
+		).toEqual(
+			[ 'n2', 'n3', 'n9' ].map( ( id ) => [ leaf( id ).x, leaf( id ).y ] )
+		);
+		up( 500, 317 );
+	} );
+
 	it( 'moves a node by the pointer’s travel, at the view’s scale', () => {
 		const { svg } = mountSettled();
 		wheel( svg, { deltaY: 100 } );
@@ -1885,9 +1868,9 @@ describe( 'a drag', () => {
 		down( nodeEl( svg, 'n3' ) );
 		move( 460, 300 );
 		expect( drag.mock.calls.map( ( [ id ] ) => id ) ).toEqual( [ 'n2' ] );
-		const shown = view( svg );
 		up( 460, 300 );
 		expect( mockTimer.runs ).toBe( true );
+		const shown = view( svg );
 		move( 555, 333 );
 		expect( view( svg ) ).toEqual( shown );
 	} );
@@ -2404,7 +2387,7 @@ describe( 'the keys', () => {
 	} );
 
 	describe( 'while the layout is ahead of what is painted', () => {
-		beforeEach( slicing );
+		beforeEach( reducingMotion );
 
 		it( 'an arrow moves the selection among the nodes as painted', () => {
 			const onSelect = jest.fn();
@@ -3124,8 +3107,6 @@ describe( 'a canvas without a box', () => {
 		expect( all( svg, 'node' ) ).toHaveLength( 0 );
 		resize( 905, 503 );
 		expect( mockTimer.runs ).toBe( true );
-		expect( all( svg, 'node' ) ).toHaveLength( 0 );
-		frames( 1 );
 		expect( all( svg, 'node' ) ).toHaveLength( 4 );
 		expectFitted( svg );
 		settle();
