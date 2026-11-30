@@ -308,7 +308,7 @@ afterEach( () => {
 } );
 
 describe( 'the forces', () => {
-	it( 'are the class grapher’s: no centring force, a charge of -1000 on every leaf, and a pull of 1 to 250 pixels on each line within one directory', () => {
+	it( 'are a pull of 0.1 toward the centre, a charge of -1000 on every leaf, and a pull of 1 to 30 pixels between circles on each line within one directory', () => {
 		const engine = settled( {
 			nodes: [
 				node( 'a', { group: 'g' } ),
@@ -318,9 +318,16 @@ describe( 'the forces', () => {
 			links: [ link( 'a', 'b' ), link( 'b', 'c' ) ],
 			groups: [ group( 'g' ) ],
 		} );
-		[ 'center', 'gravityX', 'gravityY' ].forEach( ( name ) =>
-			expect( mockSimulation.force( name ) ).toBeUndefined()
+		expect( mockSimulation.force( 'center' ) ).toBeUndefined();
+		const [ toX, toY ] = [ 'x', 'y' ].map( ( name ) =>
+			mockSimulation.force( name )
 		);
+		engine.model().leaves.forEach( ( one ) => {
+			expect( toX.strength()( one ) ).toBe( 0.1 );
+			expect( toY.strength()( one ) ).toBe( 0.1 );
+		} );
+		expect( toX.x()() ).toBe( SIZE.width / 2 );
+		expect( toY.y()() ).toBe( SIZE.height / 2 );
 		engine
 			.model()
 			.leaves.forEach( ( one ) =>
@@ -332,8 +339,11 @@ describe( 'the forces', () => {
 		expect(
 			pull.links().map( ( one ) => [ one.source.id, one.target.id ] )
 		).toEqual( [ [ 'a', 'b' ] ] );
-		expect( pull.distance()( pull.links()[ 0 ] ) ).toBe( 250 );
-		expect( pull.strength()( pull.links()[ 0 ] ) ).toBe( 1 );
+		const [ first ] = pull.links();
+		expect( pull.distance()( first ) ).toBe(
+			30 + first.source.halfW + first.target.halfW
+		);
+		expect( pull.strength()( first ) ).toBe( 1 );
 	} );
 
 	it( 'keep every circle clear of the others while live', () => {
@@ -494,6 +504,8 @@ describe( 'a full layout', () => {
 			'link',
 			'boxes',
 			'cohesion',
+			'x',
+			'y',
 			'siblings',
 			'charge',
 			'dock',
@@ -509,15 +521,16 @@ describe( 'a full layout', () => {
 		expect( order ).toEqual( names );
 	} );
 
-	it( 'pulls a line 250 pixels, live or not', () => {
+	it( 'pulls a line to 30 pixels between its ends’ edges, live or not', () => {
 		const engine = settled();
 		const [ first ] = engine.model().pulls;
+		const edges = 30 + first.source.halfW + first.target.halfW;
 		expect( mockSimulation.force( 'link' ).distance()( first ) ).toBe(
-			250
+			edges
 		);
 		engine.setLive( true );
 		expect( mockSimulation.force( 'link' ).distance()( first ) ).toBe(
-			250
+			edges
 		);
 	} );
 
@@ -525,7 +538,7 @@ describe( 'a full layout', () => {
 		const engine = settled();
 		const { pulls } = engine.model();
 		const [ { source, target } ] = pulls;
-		const distance = 250;
+		const distance = 30 + source.halfW + target.halfW;
 		expect( mockSimulation.force( 'link' ).distance()( pulls[ 0 ] ) ).toBe(
 			distance
 		);
@@ -565,7 +578,8 @@ describe( 'a full layout', () => {
 				leaf( engine, one ).x - leaf( engine, two ).x,
 				leaf( engine, one ).y - leaf( engine, two ).y
 			);
-		const edges = 250;
+		const edges =
+			30 + leaf( engine, 'b' ).halfW + leaf( engine, 'c' ).halfW;
 		expect(
 			engine
 				.model()

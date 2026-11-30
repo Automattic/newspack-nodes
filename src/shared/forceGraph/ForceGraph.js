@@ -63,7 +63,7 @@ const NO_GROUPS = [];
  * @property {boolean=} directed  Whether it ends in an arrowhead.
  * @property {boolean=} curved    Whether it is drawn as the Catmull-Rom segment through the curved lines that carry it on.
  * @property {boolean=} pressable False lets a press through to what is beneath.
- * @property {number=}  distance  Pixels it pulls its ends' centres to; 250 without one.
+ * @property {number=}  distance  Pixels it pulls its ends' centres to; without one, 30 between their edges.
  * @property {number=}  strength  Share of its error it corrects each tick, per alpha; 1 without one.
  * @property {boolean=} loose     Whether it pulls nothing.
  */

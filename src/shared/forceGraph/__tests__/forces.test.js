@@ -209,7 +209,7 @@ describe( 'forceCohesion', () => {
 			[ 1100, 500 ],
 		] );
 		updateBoxes( model );
-		forceCohesion( model, { x: 1000, y: 500 } )( 0.4 );
+		forceCohesion( model )( 0.4 );
 
 		expect( model.leaves[ 0 ].vx ).toBeCloseTo( 4 );
 		expect( model.leaves[ 1 ].vx ).toBeCloseTo( -4 );
@@ -226,7 +226,7 @@ describe( 'forceCohesion', () => {
 			[ 1300, 500 ],
 		] );
 		updateBoxes( model );
-		forceCohesion( model, { x: 1100, y: 500 } )( 0.5 );
+		forceCohesion( model )( 0.5 );
 
 		expect( model.leaves[ 0 ].vx ).toBeCloseTo( 9 );
 		expect( model.leaves[ 1 ].vx ).toBeCloseTo( -9 );
@@ -251,7 +251,7 @@ describe( 'forceCohesion', () => {
 			[ 650, 380 ],
 		] );
 		updateBoxes( model );
-		forceCohesion( model, { x: 350, y: 250 } )( 0.5 );
+		forceCohesion( model )( 0.5 );
 		const sum = ( axis ) =>
 			model.leaves.reduce( ( total, leaf ) => total + leaf[ axis ], 0 );
 
@@ -259,17 +259,14 @@ describe( 'forceCohesion', () => {
 		expect( sum( 'vy' ) ).toBeCloseTo( 0, 9 );
 	} );
 
-	it( 'pulls a leaf toward the centre only past 500 pixels out, fading in over 500 more, as the class grapher does', () => {
-		const pulled = ( out ) => {
-			const model = build( [ node( 'a' ) ] );
-			at( model, [ [ 100 + out, 200 ] ] );
-			forceCohesion( model, { x: 100, y: 200 } )( 0.5 );
-			return model.leaves[ 0 ].vx;
-		};
+	it( 'pulls a leaf outside every branch nowhere, however far out', () => {
+		const model = build( [ node( 'a' ) ] );
+		at( model, [ [ 1300, 200 ] ] );
+		forceCohesion( model )( 0.5 );
 
-		expect( pulled( 400 ) ).toBe( 0 );
-		expect( pulled( 750 ) ).toBeCloseTo( -750 * 0.05 * 0.5, 9 );
-		expect( pulled( 1200 ) ).toBeCloseTo( -1200 * 0.05, 9 );
+		expect( [ model.leaves[ 0 ].vx, model.leaves[ 0 ].vy ] ).toEqual( [
+			0, 0,
+		] );
 	} );
 } );
 

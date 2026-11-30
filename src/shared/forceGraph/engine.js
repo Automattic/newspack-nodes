@@ -12,6 +12,8 @@ import {
 	forceLink,
 	forceManyBody,
 	forceSimulation,
+	forceX,
+	forceY,
 	now,
 	randomLcg,
 	timer,
@@ -39,8 +41,11 @@ const ALPHA_DECAY = 0.0075;
 /** Share of its speed a leaf loses each tick: the friction. */
 const VELOCITY_DECAY = 0.5;
 
-/** Pixels a line pulls its ends' centres to, as the class grapher's do. */
-const LINK_DISTANCE = 250;
+/** Pixels a line pulls its ends' edges to, d3's default. */
+const LINK_GAP = 30;
+
+/** Share of its distance to the canvas centre a leaf is pulled, per alpha. */
+const CENTRE_PULL = 0.1;
 
 /** Friction of a layout its steady polls let go: every speed is lost. */
 const FROZEN = 1;
@@ -176,13 +181,14 @@ export const createEngine = ( {
 		.alphaDecay( ALPHA_DECAY )
 		.velocityDecay( VELOCITY_DECAY );
 	const charge = forceManyBody();
-	const centre = { x: width / 2, y: height / 2 };
+	const toX = forceX().strength( CENTRE_PULL );
+	const toY = forceY().strength( CENTRE_PULL );
 	let pull = forceLink();
 
-	/** Pull toward the canvas centre, which cohesion reads. */
+	/** Pull toward the canvas centre. */
 	const fitForces = () => {
-		centre.x = size.width / 2;
-		centre.y = size.height / 2;
+		toX.x( size.width / 2 );
+		toY.y( size.height / 2 );
 	};
 	fitForces();
 
@@ -333,7 +339,10 @@ export const createEngine = ( {
 	const engage = () => {
 		hubs = model.leaves.filter( ( { node } ) => node.center );
 		pull = forceLink( model.pulls )
-			.distance( ( { link } ) => link.distance ?? LINK_DISTANCE )
+			.distance(
+				( { source, target, link } ) =>
+					link.distance ?? LINK_GAP + source.halfW + target.halfW
+			)
 			.strength( ( { link } ) => link.strength ?? 1 );
 		fixCenter();
 		simulation
@@ -341,7 +350,9 @@ export const createEngine = ( {
 			.randomSource( randomLcg( SEED ) )
 			.force( 'link', pull )
 			.force( 'boxes', () => updateBoxes( model ) )
-			.force( 'cohesion', forceCohesion( model, centre ) )
+			.force( 'cohesion', forceCohesion( model ) )
+			.force( 'x', toX )
+			.force( 'y', toY )
 			.force( 'siblings', forceSiblings( model ) )
 			.force( 'charge', charge )
 			.force( 'dock', forceDock( model ) );

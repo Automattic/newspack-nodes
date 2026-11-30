@@ -26,9 +26,6 @@ const COHESION = 0.1;
 /** Multiplier on cohesion from each depth of branch to the one above it. */
 const COHESION_FALLOFF = 0.9;
 
-/** Pixels from the centre a leaf stands before the centre pulls it. */
-const CENTER_FADE_START = 500;
-
 /** Clear space siblings keep between their boxes; the push is zero at it. */
 const GAP = 24;
 
@@ -137,15 +134,12 @@ export const placeNodes = ( model, { width, height } ) => {
  * Pull every leaf toward each enclosing branch's mass centre, the deepest
  * branches hardest and each level up weaker, by the branch's own depth, so
  * every leaf of a branch takes the same share and the pull never moves the
- * branch as a whole; then, as the class grapher does, toward the centre once
- * it stands more than `CENTER_FADE_START` pixels out, at the share left past
- * its own ancestors, fading in over as many pixels again.
+ * branch as a whole.
  *
- * @param {import('./model').Model} model  Model whose leaves move.
- * @param {{x: number, y: number}}  centre The canvas centre.
+ * @param {import('./model').Model} model Model whose leaves move.
  * @return {function(number): void} Force of `alpha`.
  */
-export const forceCohesion = ( model, centre ) => {
+export const forceCohesion = ( model ) => {
 	const deepest = Math.max( 0, ...model.branches.map( ( b ) => b.depth ) );
 	const share = new Map(
 		model.branches.map( ( branch ) => [
@@ -161,18 +155,6 @@ export const forceCohesion = ( model, centre ) => {
 				leaf.vx += ( ancestor.massX - leaf.x ) * strength;
 				leaf.vy += ( ancestor.massY - leaf.y ) * strength;
 			}
-			const dx = centre.x - leaf.x;
-			const dy = centre.y - leaf.y;
-			const fade =
-				( Math.hypot( dx, dy ) - CENTER_FADE_START ) /
-				CENTER_FADE_START;
-			const strength =
-				alpha *
-				COHESION *
-				COHESION_FALLOFF ** leaf.ancestors.size *
-				Math.min( 1, Math.max( 0, fade ) );
-			leaf.vx += dx * strength;
-			leaf.vy += dy * strength;
 		}
 	};
 };
