@@ -32,6 +32,15 @@ const CENTRE_PULL = 0.1;
 /** Clear space siblings keep between their boxes; the push is zero at it. */
 const HULL_GAP = 30;
 
+/** Pixels apart two parallel lines are pushed to; the push is zero at it. */
+const PARALLEL_GAP = 30;
+
+/** Least cosine of the angle between two lines that run parallel: 20 degrees. */
+const PARALLEL_COS = Math.cos( ( 20 * Math.PI ) / 180 );
+
+/** Share of its shortfall from the gap a pair of parallel lines is pushed, per alpha. */
+const PARALLEL_STRENGTH = 0.5;
+
 /** Space between docked leaves, and between their rows and the rest. */
 const GAP = 24;
 
@@ -313,6 +322,77 @@ export const forceSiblings = ( model ) => {
 						leaf.vy += dy * kickTwo;
 					}
 				}
+			}
+		}
+	};
+};
+
+/**
+ * Push apart every two lines that run side by side: within 20 degrees of
+ * each other, overlapping along their length, nearer than `PARALLEL_GAP`, and
+ * sharing no node. The push is along the first line's normal, by the
+ * shortfall from the gap, half to each line, which moves both its ends
+ * alike; a pinned end gives its share to the other. Loose lines are left out.
+ *
+ * @param {import('./model').Model} model Model whose leaves move.
+ * @return {function(number): void} Force of `alpha`.
+ */
+export const forceParallel = ( model ) => {
+	const lines = model.links.filter(
+		( { source, target, link } ) => ! link.loose && source !== target
+	);
+	/**
+	 * Move a line along a direction by moving both its ends, a pinned end's
+	 * share given to the other.
+	 *
+	 * @param {import('./model').Link} line The line.
+	 * @param {number}                 dx   Its push along x.
+	 * @param {number}                 dy   Its push along y.
+	 */
+	const push = ( { source, target }, dx, dy ) => {
+		const free = [ source, target ].filter( ( end ) => ! pinned( end ) );
+		for ( const end of free ) {
+			end.vx += ( 2 * dx ) / free.length;
+			end.vy += ( 2 * dy ) / free.length;
+		}
+	};
+	return ( alpha ) => {
+		for ( let i = 0; i < lines.length; i++ ) {
+			const { source: a1, target: a2 } = lines[ i ];
+			const length = Math.hypot( a2.x - a1.x, a2.y - a1.y );
+			if ( ! length ) {
+				continue;
+			}
+			const [ ux, uy ] = [
+				( a2.x - a1.x ) / length,
+				( a2.y - a1.y ) / length,
+			];
+			for ( let j = i + 1; j < lines.length; j++ ) {
+				const { source: b1, target: b2 } = lines[ j ];
+				if ( b1 === a1 || b1 === a2 || b2 === a1 || b2 === a2 ) {
+					continue;
+				}
+				const span = Math.hypot( b2.x - b1.x, b2.y - b1.y );
+				const along = ( b2.x - b1.x ) * ux + ( b2.y - b1.y ) * uy;
+				if ( ! span || Math.abs( along ) < span * PARALLEL_COS ) {
+					continue;
+				}
+				const t1 = ( b1.x - a1.x ) * ux + ( b1.y - a1.y ) * uy;
+				const t2 = ( b2.x - a1.x ) * ux + ( b2.y - a1.y ) * uy;
+				if ( Math.max( t1, t2 ) <= 0 || Math.min( t1, t2 ) >= length ) {
+					continue;
+				}
+				const apart =
+					( ( b1.x + b2.x ) / 2 - a1.x ) * -uy +
+					( ( b1.y + b2.y ) / 2 - a1.y ) * ux;
+				const short = PARALLEL_GAP - Math.abs( apart );
+				if ( short <= 0 ) {
+					continue;
+				}
+				const kick = ( short * alpha * PARALLEL_STRENGTH ) / 2;
+				const side = apart < 0 ? -1 : 1;
+				push( lines[ j ], -uy * side * kick, ux * side * kick );
+				push( lines[ i ], uy * side * kick, -ux * side * kick );
 			}
 		}
 	};

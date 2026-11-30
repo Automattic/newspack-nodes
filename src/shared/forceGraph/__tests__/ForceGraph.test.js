@@ -1460,7 +1460,7 @@ describe( 'a press', () => {
 		expect( linkEl( svg, 1 ).classList.contains( 'is-pressable' ) ).toBe(
 			false
 		);
-		press( linkEl( svg, 1 ) );
+		mouse( 'click', linkEl( svg, 1 ), ...edge( svg, 40 ) );
 		expect( calls( host ) ).toEqual( { onDeselect: [ [] ] } );
 		update( { onSelectLink } );
 		expect( linkEl( svg, 1 ).classList.contains( 'is-pressable' ) ).toBe(
@@ -1481,7 +1481,7 @@ describe( 'a press', () => {
 				el.classList.contains( 'is-pressable' )
 			);
 		expect( marks() ).toEqual( [ true, false, true ] );
-		press( linkEl( svg, 1 ) );
+		mouse( 'click', linkEl( svg, 1 ), ...edge( svg, 40 ) );
 		expect( calls( host ) ).toEqual( { onDeselect: [ [] ] } );
 		press( linkEl( svg, 2 ) );
 		expect( host.onSelectLink.mock.calls ).toEqual( [ [ barred[ 2 ] ] ] );
@@ -1506,6 +1506,31 @@ describe( 'a press', () => {
 		}
 	);
 
+	/**
+	 * Where on screen the outer hull's right edge crosses its centroid's height,
+	 * moved `by` pixels along x.
+	 *
+	 * @param {Element} svg The canvas.
+	 * @param {number}  by  Pixels right of the edge.
+	 * @return {[number, number]} The spot.
+	 */
+	const edge = ( svg, by ) => {
+		const { leafNodes } = mockEngine.model().branches.at( -1 );
+		const points = hullPoints( leafNodes );
+		const [ , y ] = polygonCentroid( points );
+		const right = Math.max(
+			...points.flatMap( ( [ ax, ay ], i ) => {
+				const [ bx, by2 ] = points[ ( i + 1 ) % points.length ];
+				if ( ( ay - y ) * ( by2 - y ) > 0 || ay === by2 ) {
+					return [];
+				}
+				return [ ax + ( ( y - ay ) * ( bx - ax ) ) / ( by2 - ay ) ];
+			} )
+		);
+		const [ x, top ] = zoomTransform( svg ).apply( [ right, y ] );
+		return [ x + LEFT + by, top + TOP ];
+	};
+
 	it.each( [
 		[ 'inside', -4, 'onSelectGroup' ],
 		[ 'outside', 4, 'onDeselect' ],
@@ -1516,13 +1541,7 @@ describe( 'a press', () => {
 			const { links } = graph();
 			links[ 0 ].pressable = false;
 			const { svg } = mountSettled( { links, ...host } );
-			const { leafNodes } = mockEngine.model().branches.at( -1 );
-			const points = hullPoints( leafNodes );
-			const right = Math.max( ...points.map( ( [ px ] ) => px ) );
-			const [ , y ] = polygonCentroid( points );
-			const [ x, top ] = zoomTransform( svg ).apply( [ right, y ] );
-			const spot = [ x + LEFT + by, top + TOP ];
-			mouse( 'click', linkEl( svg, 0 ), ...spot );
+			mouse( 'click', linkEl( svg, 0 ), ...edge( svg, by ) );
 			expect( Object.keys( calls( host ) ) ).toEqual( [ heard ] );
 		}
 	);

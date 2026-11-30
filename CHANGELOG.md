@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Parallel lines push each other apart.** `forceParallel()` pushes two lines that share no node, run within 20 degrees of each other side by side, and lie nearer than 30 pixels, apart along their normal by half their shortfall from 30, per alpha; a line moves both its ends alike, and a pinned end gives its share to the other. Loose lines take no part. On the intelligence workstation console the close parallel pairs fell from 12 to 4.
 - **A line across hulls pulls, weakly.** It pulls its ends to the layout's 30 pixels at 0.1, a tenth of a line within one hull, so a patron whose target lies in another hull turns its sidecars away from that line, as one whose target shares its hull does. Loose lines still pull nothing.
 - **A hull is parted from its siblings to 30 pixels,** rather than 24; docked rows keep their 24.
 - **A curved line is drawn as the centripetal Catmull-Rom segment,** rather than the uniform one, so it never loops past its end where the line before it is much longer: it leaves each point along the bisector of the ways in and out, and evenly spaced points draw as before.

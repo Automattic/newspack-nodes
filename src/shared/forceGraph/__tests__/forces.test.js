@@ -9,6 +9,7 @@ import {
 	forceCohesion,
 	forceDock,
 	forceGroupCentre,
+	forceParallel,
 	forceSiblings,
 	placeNodes,
 	updateBoxes,
@@ -529,6 +530,85 @@ describe( 'forceSiblings', () => {
 
 		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
 			0, 0, 0, 0,
+		] );
+	} );
+} );
+
+describe( 'forceParallel', () => {
+	const line = ( source, target, extra = {} ) => ( {
+		source,
+		target,
+		...extra,
+	} );
+	// Lines a1-a2 and b1-b2 at the spots given, pushed at alpha 1.
+	const pushed = ( spots, extra = {}, links = null ) => {
+		const model = build(
+			[ node( 'a1', extra ), node( 'a2' ), node( 'b1' ), node( 'b2' ) ],
+			[],
+			links ?? [ line( 'a1', 'a2' ), line( 'b1', 'b2' ) ]
+		);
+		at( model, spots );
+		forceParallel( model )( 1 );
+		return model.leaves.map( ( { vx, vy } ) => [ vx, vy ] );
+	};
+	const flat = ( gap, from = 0 ) => [
+		[ 0, 0 ],
+		[ 100, 0 ],
+		[ from, gap ],
+		[ from + 100, gap ],
+	];
+
+	it( 'pushes two near parallel lines apart, half to each end, more the nearer', () => {
+		expect( pushed( flat( 10 ) ) ).toEqual( [
+			[ 0, -5 ],
+			[ 0, -5 ],
+			[ 0, 5 ],
+			[ 0, 5 ],
+		] );
+	} );
+
+	it( 'leaves lines 30 pixels apart or more alone', () => {
+		expect( pushed( flat( 30 ) ).flat() ).toEqual( Array( 8 ).fill( 0 ) );
+	} );
+
+	it( 'leaves lines that do not run side by side alone', () => {
+		expect( pushed( flat( 10, 150 ) ).flat() ).toEqual(
+			Array( 8 ).fill( 0 )
+		);
+	} );
+
+	it( 'leaves lines more than 20 degrees apart alone', () => {
+		expect(
+			pushed( [
+				[ 0, 0 ],
+				[ 100, 0 ],
+				[ 0, 10 ],
+				[ 100, 50 ],
+			] ).flat()
+		).toEqual( Array( 8 ).fill( 0 ) );
+	} );
+
+	it( 'leaves lines that share a node alone, and a loose line', () => {
+		expect(
+			pushed( flat( 10 ), {}, [
+				line( 'a1', 'a2' ),
+				line( 'a1', 'b2' ),
+			] ).flat()
+		).toEqual( Array( 8 ).fill( 0 ) );
+		expect(
+			pushed( flat( 10 ), {}, [
+				line( 'a1', 'a2' ),
+				line( 'b1', 'b2', { loose: true } ),
+			] ).flat()
+		).toEqual( Array( 8 ).fill( 0 ) );
+	} );
+
+	it( 'gives a pinned end’s share to the other end', () => {
+		expect( pushed( flat( 10 ), { center: true } ) ).toEqual( [
+			[ 0, 0 ],
+			[ 0, -10 ],
+			[ 0, 5 ],
+			[ 0, 5 ],
 		] );
 	} );
 } );
