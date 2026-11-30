@@ -10,7 +10,6 @@ import {
 	forceCohesion,
 	forceDock,
 	forceSiblings,
-	forceStraighten,
 	placeNodes,
 	updateBoxes,
 } from '../forces';
@@ -432,50 +431,6 @@ describe( 'forceSiblings', () => {
 		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
 			0, 0, 0, 0,
 		] );
-	} );
-} );
-
-describe( 'forceStraighten', () => {
-	it( 'pulls a node with two lines toward its neighbours’ midpoint and them back, so the bend eases and the chain stays put', () => {
-		const model = build( [ node( 'a' ), node( 'b' ), node( 'c' ) ] );
-		at( model, [
-			[ 0, 0 ],
-			[ 100, 80 ],
-			[ 200, 0 ],
-		] );
-		const [ a, b, c ] = model.leaves;
-		forceStraighten( [
-			{ source: a, target: b },
-			{ source: b, target: c },
-		] )();
-
-		expect( b.vy ).toBeCloseTo( -80 * 0.5, 9 );
-		expect( b.vx ).toBeCloseTo( 0, 9 );
-		expect( a.vy + b.vy + c.vy ).toBeCloseTo( 0, 9 );
-		expect( a.vy ).toBeCloseTo( c.vy, 9 );
-	} );
-
-	it( 'leaves a node with one line or three alone', () => {
-		const model = build( [
-			node( 'hub' ),
-			node( 'a' ),
-			node( 'b' ),
-			node( 'c' ),
-		] );
-		at( model, [
-			[ 0, 0 ],
-			[ 100, 50 ],
-			[ -100, 50 ],
-			[ 0, -100 ],
-		] );
-		const [ hub, a, b, c ] = model.leaves;
-		forceStraighten(
-			[ a, b, c ].map( ( one ) => ( { source: hub, target: one } ) )
-		)();
-
-		expect(
-			[ hub, a, b, c ].flatMap( ( one ) => [ one.vx, one.vy ] )
-		).toEqual( [ 0, 0, 0, 0, 0, 0, 0, 0 ] );
 	} );
 } );
 

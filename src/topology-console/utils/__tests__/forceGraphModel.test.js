@@ -1021,6 +1021,17 @@ describe( 'toForceGraph circles', () => {
 		] );
 	} );
 
+	it( 'lays every node out at one size, whatever its rate', () => {
+		const extents = ( rates ) =>
+			buildModel( {
+				...draw( { ...wired(), rates } ),
+				groups: [],
+			} ).leaves.map( ( { id, halfW, halfH } ) => [ id, halfW, halfH ] );
+		expect( extents( { 'a-1': 6400, 'b-2:side': 1600 } ) ).toEqual(
+			extents( {} )
+		);
+	} );
+
 	it( 'writes a rate out whole and in full, grouped, with no fraction', () => {
 		const { nodes } = draw( {
 			...wired(),

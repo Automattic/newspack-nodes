@@ -9,8 +9,9 @@
  * line, while the rate of the sidecar is. Port flags play no part.
  *
  * Every node is a circle just wide enough for the message rate it holds,
- * written out whole and grouped, so a poll resizes it only as that text widens
- * or narrows. A draft's nodes hold no rate and take the least radius.
+ * written out whole and grouped, and a draft's nodes, which hold no rate, take
+ * the least radius. The layout keeps every node the room of `9,999/s`, so no
+ * poll moves a node; a faster node's circle outgrows its room.
  *
  * Every class, for the console's stylesheet to paint:
  *
@@ -41,7 +42,7 @@
  */
 
 import { classes } from '@newspack-nodes/shared/components/Modal';
-import { LEAST_RADIUS } from '@newspack-nodes/shared/forceGraph';
+import { LEAST_RADIUS, detailRadius } from '@newspack-nodes/shared/forceGraph';
 import { formatGroupedCount } from '@newspack-nodes/shared/utils/formatters';
 import names from '../../runtime/reserved-node-names.json';
 import { edgeHasConnectRole } from './consoleGraph';
@@ -52,6 +53,9 @@ const PATRON_DISTANCE = 100;
 
 /** Share of its error a patron line corrects a tick, so labels can part. */
 const PATRON_STRENGTH = 0.3;
+
+/** Radius the layout keeps for every circle, so a rate never moves a node. */
+const CIRCLE_ROOM = detailRadius( '9,999/s' );
 
 /** What a sidecar's label is drawn at. */
 const SIDECAR_SCALE = 0.8;
@@ -483,6 +487,7 @@ export const toForceGraph = ( {
 			rate,
 			// The shared graph widens a circle to hold its detail.
 			size: LEAST_RADIUS,
+			room: CIRCLE_ROOM,
 			detail,
 			scale: patronOf.has( id ) ? SIDECAR_SCALE : 1,
 			center: names.COMMAND_INTERPRETER === id,

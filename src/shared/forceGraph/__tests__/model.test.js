@@ -76,6 +76,13 @@ describe( 'buildModel scale', () => {
 		).toEqual( [ 45, 70 ] );
 	} );
 
+	it( 'a circle with room is laid out at its room, whatever its detail', () => {
+		const roomed = ( detail ) =>
+			extent( { label: 'ab', size: 13, room: 40, detail } ).slice( 0, 2 );
+		expect( roomed( '12,345,678/s' ) ).toEqual( [ 40, 65 ] );
+		expect( roomed( '0/s' ) ).toEqual( [ 40, 65 ] );
+	} );
+
 	it( 'a scaled label over a circle leaves the circle its size', () => {
 		expect( extent( { size: 33, scale: 0.5 } ).slice( 0, 2 ) ).toEqual( [
 			39, 45.5,
@@ -108,6 +115,19 @@ describe( 'buildModel links and spans', () => {
 		expect( model.spans ).toHaveLength( 1 );
 	} );
 
+	it( 'a pair a loose link and a real one join spans the real one', () => {
+		const real = link( 'A', 'B' );
+		const model = buildModel( {
+			nodes: [ node( 'A' ), node( 'B' ) ],
+			links: [ link( 'B', 'A', { loose: true } ), real ],
+			groups: [],
+		} );
+
+		expect( model.spans.map( ( span ) => span.link ) ).toEqual( [ real ] );
+		expect( model.pulls ).toEqual( model.spans );
+		expect( ids( model.byId.get( 'A' ).neighbors ) ).toEqual( [ 'B' ] );
+	} );
+
 	it( 'a loose link pulls nothing and leads to no neighbor, but the untangling counts it', () => {
 		const loose = link( 'A', 'B', { loose: true } );
 		const model = buildModel( {
@@ -134,17 +154,6 @@ describe( 'buildModel links and spans', () => {
 			'B',
 			'C',
 		] );
-	} );
-
-	it( 'a pair a loose link shares keeps its one span', () => {
-		const model = buildModel( {
-			nodes: [ node( 'A' ), node( 'B' ) ],
-			links: [ link( 'B', 'A', { loose: true } ), link( 'A', 'B' ) ],
-			groups: [],
-		} );
-
-		expect( model.spans ).toEqual( [ model.links[ 0 ] ] );
-		expect( model.pulls ).toEqual( [ model.links[ 1 ] ] );
 	} );
 
 	it( 'a link keeps the host link beside its two leaves', () => {

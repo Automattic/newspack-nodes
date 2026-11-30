@@ -34,11 +34,12 @@ const MEETING_CHILDREN = 2;
  * @property {string}   id       Unique among nodes.
  * @property {string}   label    Text drawn in the node's rect.
  * @property {number=}  size     Least circle radius; absent for a label body.
+ * @property {number=}  room     Radius the layout keeps for the circle, whatever its detail; the drawn radius without one.
  * @property {string=}  detail   Text in the circle.
  * @property {number=}  scale    What its label is drawn at; 1 without one.
  * @property {?string=} group    Id of the group holding the node.
  * @property {boolean=} center   Whether the layout holds it at the centre of the canvas.
- * @property {number=}  charge   What it carries while the layout is not live, negative to repel; the layout's own without one.
+ * @property {number=}  charge   What it carries, negative to repel; the layout's own without one.
  * @property {boolean=} dock     Whether the layout pins it in a row under the rest, unless it is centred or grouped.
  * @property {boolean=} landmark Whether its label shows at every scale.
  */
@@ -49,7 +50,7 @@ const MEETING_CHILDREN = 2;
  * @property {string}   target   Id of a node.
  * @property {number=}  distance Pixels it pulls its ends to; the layout's own without one.
  * @property {number=}  strength Share of its error it corrects each tick, per alpha; the layout's own without one.
- * @property {boolean=} curved   Whether it is drawn as an arc.
+ * @property {boolean=} curved   Whether it is drawn as a Catmull-Rom curve.
  * @property {boolean=} loose    Whether it pulls nothing; the untangling still counts its crossings.
  */
 
@@ -170,8 +171,8 @@ const holds = ( body, leaf ) => body === leaf || leaf.ancestors.has( body );
 export const docks = ( node ) => !! node.dock && ! node.center && ! node.group;
 
 /**
- * A leaf for one node: its label's rect at its scale, or a sized node's circle
- * with room beneath it for the label.
+ * A leaf for one node: its label's rect at its scale, or a sized node's circle,
+ * at its room where it has one, with room beneath it for the label.
  *
  * @param {HostNode} node Host node.
  * @return {Leaf} Leaf at the origin.
@@ -179,7 +180,7 @@ export const docks = ( node ) => !! node.dock && ! node.center && ! node.group;
 const makeLeaf = ( node ) => {
 	const { size, scale = 1 } = node;
 	const labelW = labelHalfW( node.label ) * scale;
-	const ring = size ? circleRadius( node ) : 0;
+	const ring = size ? node.room ?? circleRadius( node ) : 0;
 	const halfW = size ? Math.max( ring, labelW ) : labelW;
 	const halfH = size ? ring + LABEL_BELOW * scale : LABEL_HALF_H * scale;
 
@@ -447,14 +448,15 @@ export const buildModel = ( { nodes, links, groups } ) => {
 		return source && target ? [ { source, target, link } ] : [];
 	} );
 
-	// A pair linked many times, either way, is one span; a self link has none.
+	// A pair linked many times is one span, a real line before a loose one.
 	const pairs = new Map();
 	for ( const link of drawn ) {
 		if ( link.source !== link.target ) {
 			const key = JSON.stringify(
 				[ link.source.id, link.target.id ].sort()
 			);
-			pairs.set( key, pairs.get( key ) ?? link );
+			const held = pairs.get( key );
+			pairs.set( key, held && ! held.link.loose ? held : link );
 		}
 	}
 	const spans = [ ...pairs.values() ];

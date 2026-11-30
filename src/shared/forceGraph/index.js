@@ -2,3 +2,4 @@
 
 export { ForceGraph } from './ForceGraph';
 export { LEAST_RADIUS, circleSize, lightGraph } from './host';
+export { detailRadius } from './model';

@@ -40,9 +40,10 @@ const NO_GROUPS = [];
  * @property {?string=} group     Id of the group holding it.
  * @property {string=}  className The host's classes.
  * @property {number=}  size      Least circle radius.
+ * @property {number=}  room      Radius the layout keeps for the circle, whatever its detail; the drawn radius without one.
  * @property {number=}  scale     What its label is drawn at, box and text; 1 without one.
  * @property {boolean=} center    Whether the layout holds it at the centre of the canvas.
- * @property {number=}  charge    What it carries while not live, negative to repel; -1000 without one.
+ * @property {number=}  charge    What it carries, live or not, negative to repel; -1000 without one.
  * @property {boolean=} landmark  Whether its label shows at every scale, at one size on screen times its `scale`.
  * @property {boolean=} dock      Whether the layout pins it in a row under the rest, unless it is centred or grouped.
  * @property {string=}  detail    Text in the circle.
@@ -60,10 +61,10 @@ const NO_GROUPS = [];
  * @property {number=}  rate      Messages a second; with one it lights and fades.
  * @property {string=}  title     Native tooltip.
  * @property {boolean=} directed  Whether it ends in an arrowhead.
- * @property {boolean=} curved    Whether it is drawn as an arc, as d3_visualizer.html draws a target.
+ * @property {boolean=} curved    Whether it is drawn as the Catmull-Rom segment through the curved lines that carry it on.
  * @property {boolean=} pressable False lets a press through to what is beneath.
- * @property {number=}  distance  Pixels it pulls its ends to; without one, 30 between their edges while live and 250 between their centres while not.
- * @property {number=}  strength  Share of its error it corrects each tick, per alpha; 1 over its less joined end's lines without one.
+ * @property {number=}  distance  Pixels it pulls its ends' centres to; 250 without one.
+ * @property {number=}  strength  Share of its error it corrects each tick, per alpha; 1 without one.
  * @property {boolean=} loose     Whether it pulls nothing; the untangling still counts its crossings.
  */
 
