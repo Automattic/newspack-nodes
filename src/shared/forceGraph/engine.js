@@ -21,7 +21,6 @@ import {
 	forceDock,
 	forceCohesion,
 	forceGroupCentre,
-	forceOffLines,
 	forceParallel,
 	forceSiblings,
 	placeNodes,
@@ -377,7 +376,6 @@ export const createEngine = ( {
 			.force( 'centre', forceGroupCentre( model, centre ) )
 			.force( 'siblings', forceSiblings( model ) )
 			.force( 'parallel', forceParallel( model ) )
-			.force( 'offLines', forceOffLines( model ) )
 			.force( 'charge', charge )
 			.force( 'dock', forceDock( model ) );
 		applyCharge();

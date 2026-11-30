@@ -384,7 +384,7 @@ describe( 'the forces', () => {
 		);
 		expect( mockSimulation.force( 'centre' ) ).toBeDefined();
 		expect( mockSimulation.force( 'parallel' ) ).toBeDefined();
-		expect( mockSimulation.force( 'offLines' ) ).toBeDefined();
+		expect( mockSimulation.force( 'offLines' ) ).toBeUndefined();
 		engine
 			.model()
 			.leaves.forEach( ( one ) =>
