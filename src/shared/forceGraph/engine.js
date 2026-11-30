@@ -22,6 +22,7 @@ import {
 	forceCohesion,
 	forceGroupCentre,
 	forceSiblings,
+	keepClear,
 	placeNodes,
 	updateBoxes,
 } from './forces';
@@ -179,6 +180,8 @@ export const createEngine = ( {
 	const charge = forceManyBody();
 	const centre = { x: width / 2, y: height / 2 };
 	let pull = forceLink();
+	// Keeps the lines a host names clear, after each tick.
+	let clearLines = () => {};
 
 	/** Move the centre the groups are pulled toward. */
 	const fitForces = () => {
@@ -218,6 +221,7 @@ export const createEngine = ( {
 	const tick = () => {
 		ticks++;
 		simulation.tick();
+		clearLines();
 		if ( energy && time() >= holdEnds ) {
 			release();
 		}
@@ -339,6 +343,7 @@ export const createEngine = ( {
 					link.distance ?? LINK_GAP + source.halfW + target.halfW
 			)
 			.strength( ( { link } ) => link.strength ?? 1 );
+		clearLines = keepClear( model, ( line ) => pull.distance()( line ) );
 		fixCenter();
 		simulation
 			.nodes( model.leaves )

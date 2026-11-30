@@ -29,6 +29,9 @@ const COHESION_FALLOFF = 0.9;
 /** Share of its mass centre's distance to the centre a group is pulled, per alpha. */
 const CENTRE_PULL = 0.1;
 
+/** Pixels a line's free end is put clear of a line it crossed. */
+const CLEAR_MARGIN = 4;
+
 /** Clear space siblings keep between their boxes; the push is zero at it. */
 const GAP = 24;
 
@@ -309,6 +312,103 @@ export const forceSiblings = ( model ) => {
 						leaf.vx += dx * kickTwo;
 						leaf.vy += dy * kickTwo;
 					}
+				}
+			}
+		}
+	};
+};
+
+/**
+ * Which side of the line from `a` to `b` a point lies on, by sign.
+ *
+ * @param {{x: number, y: number}} a A point of the line.
+ * @param {{x: number, y: number}} b Another.
+ * @param {{x: number, y: number}} p The point.
+ * @return {number} Positive on one side, negative on the other.
+ */
+const side = ( a, b, p ) =>
+	( b.x - a.x ) * ( p.y - a.y ) - ( b.y - a.y ) * ( p.x - a.x );
+
+/**
+ * Whether two segments cross, each end of either strictly on its own side of
+ * the other.
+ *
+ * @param {Object} a One end of the first.
+ * @param {Object} b Its other end.
+ * @param {Object} c One end of the second.
+ * @param {Object} d Its other end.
+ * @return {boolean} Whether they cross.
+ */
+const crosses = ( a, b, c, d ) =>
+	side( a, b, c ) * side( a, b, d ) < 0 &&
+	side( c, d, a ) * side( c, d, b ) < 0;
+
+/**
+ * Keep every line a host names `clears` from crossing another that is not
+ * loose, or outgrowing its length: wherever it crosses one, put the end it
+ * names back on the far end's side of that line, `CLEAR_MARGIN` clear, and
+ * drop its speed across it; then, past the line's length, pull that end back
+ * along the line to it and drop its speed outward, which crosses nothing new.
+ * It runs after each tick, on the positions the tick left, and measures a
+ * curved line by its straight span. A pinned end is never moved.
+ *
+ * @param {import('./model').Model}                  model  Model whose leaves move.
+ * @param {function(import('./model').Link): number} length Pixels between a line's ends' centres at rest.
+ * @return {function(): void} Run after a tick.
+ */
+export const keepClear = ( model, length ) => {
+	const clear = model.links.flatMap( ( line ) => {
+		const { source, target, link } = line;
+		if ( ! link.clears ) {
+			return [];
+		}
+		const [ free, held ] =
+			link.clears === target.id ? [ target, source ] : [ source, target ];
+		return pinned( free ) ? [] : [ { free, held, line } ];
+	} );
+	const others = model.links.filter( ( { link } ) => ! link.loose );
+	return () => {
+		for ( const { free, held, line } of clear ) {
+			for ( const { source, target } of others ) {
+				const touches = [ source, target ].some(
+					( end ) => end === free || end === held
+				);
+				if ( touches || ! crosses( held, free, source, target ) ) {
+					continue;
+				}
+				const span =
+					Math.hypot( target.x - source.x, target.y - source.y ) || 1;
+				let nx = ( source.y - target.y ) / span;
+				let ny = ( target.x - source.x ) / span;
+				if (
+					( held.x - source.x ) * nx + ( held.y - source.y ) * ny <
+					0
+				) {
+					[ nx, ny ] = [ -nx, -ny ];
+				}
+				const out =
+					( free.x - source.x ) * nx + ( free.y - source.y ) * ny;
+				free.x += nx * ( CLEAR_MARGIN - out );
+				free.y += ny * ( CLEAR_MARGIN - out );
+				const across = free.vx * nx + free.vy * ny;
+				if ( across < 0 ) {
+					free.vx -= nx * across;
+					free.vy -= ny * across;
+				}
+			}
+			const most = length( line );
+			const reach = Math.hypot( free.x - held.x, free.y - held.y );
+			if ( reach > most ) {
+				const [ ux, uy ] = [
+					( free.x - held.x ) / reach,
+					( free.y - held.y ) / reach,
+				];
+				free.x = held.x + ux * most;
+				free.y = held.y + uy * most;
+				const outward = free.vx * ux + free.vy * uy;
+				if ( outward > 0 ) {
+					free.vx -= ux * outward;
+					free.vy -= uy * outward;
 				}
 			}
 		}

@@ -48,6 +48,7 @@ const MEETING_CHILDREN = 2;
  * @property {number=}  strength Share of its error it corrects each tick, per alpha; the layout's own without one.
  * @property {boolean=} curved   Whether it is drawn as a Catmull-Rom curve.
  * @property {boolean=} loose    Whether it pulls nothing, its ends not counted as neighbors.
+ * @property {string=}  clears   The end moved to keep it crossing no other line but a loose one, and within its length.
  */
 
 /**

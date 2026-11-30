@@ -402,6 +402,7 @@ export const toForceGraph = ( {
 			rate: liveRate( sidecar ),
 			directed,
 			strength: PATRON_STRENGTH,
+			clears: sidecar,
 		} );
 	const eventsOf = new Map();
 	const fold = ( sidecar, /** @type {Edge} */ edge ) => {

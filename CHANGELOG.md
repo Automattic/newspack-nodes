@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A sidecar's line crosses no other line, and never outgrows its 30 pixels.** A link may name an end it `clears`: after each tick the layout puts that end back on the far end's side of any line its own crosses, loose lines aside, and pulls it back along the line to its length. The console's patron lines clear their sidecars.
 - **A console's sidecar sits the layout's 30 pixels from its patron,** edge to edge, rather than 100 pixels between their centres; its line still pulls at 0.3.
 - **A force graph pulls each group toward the centre as a whole, and its lines short, as d3 does.** `forceGroupCentre` pulls each group of leaves its pulling lines join toward the canvas centre, as d3's `forceCenter` moves a whole layout, every leaf alike by 0.1 of its group's mass centre's distance, so a chain is never bent toward the centre, and a group holding a center node is not pulled; this replaces the class grapher's pull that began 500 pixels out, which left a console without hulls a hollow ring; and a line without its own distance pulls its ends to 30 pixels between their edges, d3's default, rather than 250 between their centres.
 - **Two overlapping nodes are no longer parted,** only siblings of which at least one is a hull; the charge alone keeps two nodes apart.

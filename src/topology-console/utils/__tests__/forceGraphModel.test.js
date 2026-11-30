@@ -567,6 +567,11 @@ describe( 'toForceGraph lines', () => {
 			expect(
 				links.filter( ( { distance } ) => undefined !== distance )
 			).toEqual( [] );
+			expect( close.map( ( { clears } ) => clears ).sort() ).toEqual( [
+				'vat-33:feed',
+				'vat-33:feed:valve',
+			] );
+			expect( links.filter( ( { clears } ) => clears ) ).toEqual( close );
 		}
 		expect( draw( folded ).links.length ).toBeGreaterThan( 2 );
 	} );
