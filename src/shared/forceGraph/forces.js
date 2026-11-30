@@ -163,7 +163,7 @@ export const forceCohesion = ( model ) => {
 };
 
 /**
- * The leaves joined by lines that are not loose, each set a group.
+ * The leaves the pulling lines join, each set a group.
  *
  * @param {import('./model').Model} model Model to group.
  * @return {import('./model').Leaf[][]} The groups, a lone leaf one of its own.
@@ -177,10 +177,8 @@ const joined = ( model ) => {
 		}
 		return leaf;
 	};
-	for ( const { source, target, link } of model.links ) {
-		if ( ! link.loose ) {
-			root.set( find( source ), find( target ) );
-		}
+	for ( const { source, target } of model.pulls ) {
+		root.set( find( source ), find( target ) );
 	}
 	const groups = new Map();
 	for ( const leaf of model.leaves ) {
@@ -191,10 +189,11 @@ const joined = ( model ) => {
 };
 
 /**
- * Pull each group of joined leaves toward the centre as a whole, as d3's
- * `forceCenter` moves a whole layout: every leaf of a group takes the same
- * push, by how far the group's mass centre stands from the centre, so the
- * pull never bends a group. A group holding a center node, which its pin
+ * Pull each group of leaves its lines pull together toward the centre as a
+ * whole, as d3's `forceCenter` moves a whole layout: every leaf of a group
+ * takes the same push, by how far the group's mass centre stands from the
+ * centre, so the pull never bends a group. A line across hulls pulls nothing,
+ * so it joins no group. A group holding a center node, which its pin
  * holds, is not pulled.
  *
  * @param {import('./model').Model} model  Model whose leaves move.

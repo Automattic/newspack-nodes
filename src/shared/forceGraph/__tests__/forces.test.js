@@ -277,8 +277,8 @@ describe( 'forceGroupCentre', () => {
 		target,
 		...extra,
 	} );
-	const pushed = ( nodes, links, spots ) => {
-		const model = build( nodes, [], links );
+	const pushed = ( nodes, links, spots, groups = [] ) => {
+		const model = build( nodes, groups, links );
 		at( model, spots );
 		forceGroupCentre( model, { x: 500, y: 200 } )( 0.5 );
 		return model.leaves.map( ( { vx, vy } ) => [ vx, vy ] );
@@ -309,6 +309,23 @@ describe( 'forceGroupCentre', () => {
 					[ 100, 200 ],
 					[ 900, 200 ],
 				]
+			)
+		).toEqual( [
+			[ 20, 0 ],
+			[ -20, 0 ],
+		] );
+	} );
+
+	it( 'pulls each of two nodes a line joins across hulls by its own place, since the line does not pull', () => {
+		expect(
+			pushed(
+				[ node( 'a', { group: 'g' } ), node( 'b', { group: 'h' } ) ],
+				[ line( 'a', 'b' ) ],
+				[
+					[ 100, 200 ],
+					[ 900, 200 ],
+				],
+				[ group( 'g' ), group( 'h' ) ]
 			)
 		).toEqual( [
 			[ 20, 0 ],
