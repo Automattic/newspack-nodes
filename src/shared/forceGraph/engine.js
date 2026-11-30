@@ -22,7 +22,6 @@ import {
 	forceCohesion,
 	forceGroupCentre,
 	forceSiblings,
-	keepClear,
 	placeNodes,
 	updateBoxes,
 } from './forces';
@@ -43,6 +42,9 @@ const VELOCITY_DECAY = 0.5;
 
 /** Pixels a line pulls its ends' edges to, d3's default. */
 const LINK_GAP = 30;
+
+/** Times a tick d3 holds a tight line to its length. */
+const TETHER_ITERATIONS = 32;
 
 /** Friction of a layout its steady polls let go: every speed is lost. */
 const FROZEN = 1;
@@ -180,8 +182,7 @@ export const createEngine = ( {
 	const charge = forceManyBody();
 	const centre = { x: width / 2, y: height / 2 };
 	let pull = forceLink();
-	// Keeps the lines a host names clear, after each tick.
-	let clearLines = () => {};
+	let tether = forceLink();
 
 	/** Move the centre the groups are pulled toward. */
 	const fitForces = () => {
@@ -221,7 +222,6 @@ export const createEngine = ( {
 	const tick = () => {
 		ticks++;
 		simulation.tick();
-		clearLines();
 		if ( energy && time() >= holdEnds ) {
 			release();
 		}
@@ -337,18 +337,23 @@ export const createEngine = ( {
 	/** Build the model's forces, the boxes fitted before what reads them. */
 	const engage = () => {
 		hubs = model.leaves.filter( ( { node } ) => node.center );
-		pull = forceLink( model.pulls )
-			.distance(
-				( { source, target, link } ) =>
-					link.distance ?? LINK_GAP + source.halfW + target.halfW
-			)
-			.strength( ( { link } ) => link.strength ?? 1 );
-		clearLines = keepClear( model, ( line ) => pull.distance()( line ) );
+		const length = ( { source, target, link } ) =>
+			link.distance ?? LINK_GAP + source.halfW + target.halfW;
+		const strength = ( { link } ) => link.strength ?? 1;
+		const [ tethers, lines ] = [ true, false ].map( ( tight ) =>
+			model.pulls.filter( ( { link } ) => tight === !! link.tight )
+		);
+		pull = forceLink( lines ).distance( length ).strength( strength );
+		tether = forceLink( tethers )
+			.distance( length )
+			.strength( strength )
+			.iterations( TETHER_ITERATIONS );
 		fixCenter();
 		simulation
 			.nodes( model.leaves )
 			.randomSource( randomLcg( SEED ) )
 			.force( 'link', pull )
+			.force( 'tether', tether )
 			.force( 'boxes', () => updateBoxes( model ) )
 			.force( 'cohesion', forceCohesion( model ) )
 			.force( 'centre', forceGroupCentre( model, centre ) )
@@ -417,6 +422,7 @@ export const createEngine = ( {
 				const resized = refresh( model, next );
 				// d3 reads each radius and length only as it takes the leaves.
 				pull.distance( pull.distance() );
+				tether.distance( tether.distance() );
 				if ( crowds( resized, model ) ) {
 					makeRoom();
 				}

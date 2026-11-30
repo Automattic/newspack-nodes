@@ -36,23 +36,34 @@ describe( 'onward', () => {
 } );
 
 describe( 'splinePath', () => {
-	it( 'draws the Catmull-Rom segment through its neighbours as a cubic', () => {
+	it( 'draws the Catmull-Rom segment through evenly spaced neighbours as a cubic', () => {
 		const [ p0, p1, p2, p3 ] = [
-			at( -100, 50 ),
+			at( -60, 80 ),
 			at( 0, 0 ),
 			at( 100, 0 ),
-			at( 200, 50 ),
+			at( 160, 80 ),
 		];
 		const [ x1, y1, c1x, c1y, c2x, c2y, x2, y2 ] = numbers(
 			splinePath( p0, p1, p2, p3, 0 )
 		);
 
 		expect( [ x1, y1 ] ).toEqual( [ 0, 0 ] );
-		expect( c1x ).toBeCloseTo( 0 + ( 100 - -100 ) / 6, 9 );
-		expect( c1y ).toBeCloseTo( 0 + ( 0 - 50 ) / 6, 9 );
-		expect( c2x ).toBeCloseTo( 100 - ( 200 - 0 ) / 6, 9 );
-		expect( c2y ).toBeCloseTo( 0 - ( 50 - 0 ) / 6, 9 );
+		expect( c1x ).toBeCloseTo( 0 + ( 100 - -60 ) / 6, 9 );
+		expect( c1y ).toBeCloseTo( 0 + ( 0 - 80 ) / 6, 9 );
+		expect( c2x ).toBeCloseTo( 100 - ( 160 - 0 ) / 6, 9 );
+		expect( c2y ).toBeCloseTo( 0 - ( 80 - 0 ) / 6, 9 );
 		expect( [ x2, y2 ] ).toEqual( [ 100, 0 ] );
+	} );
+
+	it( 'never loops past its end when a neighbour lies far beyond the other', () => {
+		const [ , , c1x, , c2x ] = numbers(
+			splinePath( at( -300, 0 ), at( 0, 0 ), at( 10, 0 ), at( 20, 0 ), 0 )
+		);
+
+		expect( c1x ).toBeGreaterThanOrEqual( 0 );
+		expect( c1x ).toBeLessThanOrEqual( 10 );
+		expect( c2x ).toBeGreaterThanOrEqual( 0 );
+		expect( c2x ).toBeLessThanOrEqual( 10 );
 	} );
 
 	it( 'stops where it meets its target, as far from its centre as a straight line would', () => {

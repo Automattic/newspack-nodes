@@ -541,7 +541,7 @@ describe( 'toForceGraph lines', () => {
 		] );
 	} );
 
-	it( 'pulls a sidecar to its patron at 0.3 and the layout’s own length, however their line is folded', () => {
+	it( 'pulls a sidecar to its patron at the layout’s own length and strength, held tight, however their line is folded', () => {
 		const own = { ...OWNED, showSinks: true };
 		const folded = {
 			...own,
@@ -559,7 +559,7 @@ describe( 'toForceGraph lines', () => {
 		};
 		for ( const options of [ own, folded ] ) {
 			const { links } = draw( options );
-			const close = links.filter( ( { strength } ) => 0.3 === strength );
+			const close = links.filter( ( { tight } ) => tight );
 			expect( ids( close ).sort() ).toEqual( [
 				'patron:vat-33:feed',
 				'patron:vat-33:feed:valve',
@@ -567,11 +567,9 @@ describe( 'toForceGraph lines', () => {
 			expect(
 				links.filter( ( { distance } ) => undefined !== distance )
 			).toEqual( [] );
-			expect( close.map( ( { clears } ) => clears ).sort() ).toEqual( [
-				'vat-33:feed',
-				'vat-33:feed:valve',
-			] );
-			expect( links.filter( ( { clears } ) => clears ) ).toEqual( close );
+			expect(
+				links.filter( ( { strength } ) => undefined !== strength )
+			).toEqual( [] );
 		}
 		expect( draw( folded ).links.length ).toBeGreaterThan( 2 );
 	} );

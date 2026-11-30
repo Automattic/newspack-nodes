@@ -66,7 +66,7 @@ const NO_GROUPS = [];
  * @property {number=}  distance  Pixels it pulls its ends' centres to; without one, 30 between their edges.
  * @property {number=}  strength  Share of its error it corrects each tick, per alpha; 1 without one.
  * @property {boolean=} loose     Whether it pulls nothing.
- * @property {string=}  clears    The end the layout keeps this line from crossing any other or outgrowing its length with, by moving it.
+ * @property {boolean=} tight     Whether d3 holds it to its length 32 times a tick rather than once.
  */
 
 /**

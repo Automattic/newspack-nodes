@@ -308,47 +308,57 @@ afterEach( () => {
 } );
 
 describe( 'the forces', () => {
-	it( 'leave every sidecar within its line’s 30 pixels, crossing no other line', () => {
-		const ring = [ 'a', 'b', 'c', 'd', 'e', 'f' ];
-		const engine = settled( {
-			nodes: [
-				...ring.map( ( id ) => node( id, { size: 10 } ) ),
-				...ring.map( ( id ) =>
-					node( `${ id }:side`, { size: 10, scale: 0.8 } )
-				),
-			],
-			links: [
-				...ring.map( ( id, i ) =>
-					link( id, ring[ ( i + 1 ) % ring.length ] )
-				),
-				...ring.map( ( id ) =>
-					link( id, `${ id }:side`, {
-						strength: 0.3,
-						clears: `${ id }:side`,
-					} )
-				),
-			],
-			groups: [],
-		} );
-		const { links } = engine.model();
-		const side = ( a, b, p ) =>
-			( b.x - a.x ) * ( p.y - a.y ) - ( b.y - a.y ) * ( p.x - a.x );
-		const cross = ( one, two ) =>
-			side( one.source, one.target, two.source ) *
-				side( one.source, one.target, two.target ) <
-				0 &&
-			side( two.source, two.target, one.source ) *
-				side( two.source, two.target, one.target ) <
-				0;
-		for ( const line of links.filter( ( { link: l } ) => l.clears ) ) {
-			const { source, target } = line;
-			expect(
-				Math.hypot( source.x - target.x, source.y - target.y )
-			).toBeLessThanOrEqual( 30 + source.halfW + target.halfW + 1e-9 );
-			expect( links.filter( ( other ) => cross( line, other ) ) ).toEqual(
-				[]
-			);
+	it( 'hold three sidecars on one patron steady, each pulled hard', () => {
+		const sides = [ 'source', 'offsetlog', 'deadletter' ];
+		const engine = make();
+		engine.setGraph(
+			{
+				nodes: [
+					node( 'hub', { size: 10, center: true } ),
+					...[ 'a', 'b', 'c' ].map( ( id ) =>
+						node( id, { size: 10 } )
+					),
+					...[ 'a', 'b', 'c' ].flatMap( ( id ) =>
+						sides.map( ( side ) =>
+							node( `${ id }:${ side }`, {
+								size: 10,
+								scale: 0.8,
+							} )
+						)
+					),
+				],
+				links: [
+					link( 'a', 'b' ),
+					link( 'b', 'c' ),
+					...[ 'a', 'b', 'c' ].flatMap( ( id ) =>
+						sides.map( ( side ) =>
+							link( `${ id }:${ side }`, id, { tight: true } )
+						)
+					),
+				],
+				groups: [],
+			},
+			'k'
+		);
+		let widest = 0;
+		for ( let f = 0; f < 900; f++ ) {
+			frames( 1 );
+			for ( const one of engine.model().leaves ) {
+				widest = Math.max( widest, Math.hypot( one.vx, one.vy ) );
+			}
 		}
+		const gaps = engine
+			.model()
+			.links.filter( ( { link: l } ) => l.tight )
+			.map(
+				( { source, target } ) =>
+					Math.hypot( source.x - target.x, source.y - target.y ) -
+					source.halfW -
+					target.halfW
+			);
+
+		expect( widest ).toBeLessThan( 200 );
+		expect( Math.max( ...gaps ) ).toBeLessThan( 36 );
 	} );
 
 	it( 'are a pull of 0.1 on each group toward the centre, a charge of -1000 on every leaf, and a pull of 1 to 30 pixels between circles on each line within one directory', () => {

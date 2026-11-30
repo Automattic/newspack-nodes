@@ -1,7 +1,8 @@
 /**
- * A curved line's path: the Catmull-Rom segment between its ends, through
- * the neighbours that carry the line on most straight, so a chain of curved
- * lines reads as one smooth curve through its points.
+ * A curved line's path: the centripetal Catmull-Rom segment between its ends,
+ * through the neighbours that carry the line on most straight, so a chain of
+ * curved lines reads as one smooth curve through its points, and a short
+ * segment beside a long one never loops.
  */
 
 /** @typedef {{x: number, y: number}} Point */
@@ -53,8 +54,39 @@ const firstHalf = ( points, t ) => {
 };
 
 /**
- * The Catmull-Rom segment from `p1` to `p2` through `p0` before and `p3`
- * after, as a cubic, cut where it comes within `back` of the chord of `p2`.
+ * The control point leaving `from` toward `to`, of the centripetal
+ * Catmull-Rom segment between them with `before` behind `from`: it heads
+ * along the bisector of the ways in and out. Where `before` is `from`, a sixth
+ * of the way to `to`, so the segment leaves square.
+ *
+ * @param {Point} before The point behind `from`.
+ * @param {Point} from   Where the segment starts.
+ * @param {Point} to     Where it ends.
+ * @return {Point} The control point.
+ */
+const control = ( before, from, to ) => {
+	const behind = Math.hypot( from.x - before.x, from.y - before.y );
+	const ahead = Math.hypot( to.x - from.x, to.y - from.y );
+	if ( ! behind || ! ahead ) {
+		return {
+			x: from.x + ( to.x - from.x ) / 6,
+			y: from.y + ( to.y - from.y ) / 6,
+		};
+	}
+	// Each span's square root, which keeps the curve from looping.
+	const [ a, b ] = [ Math.sqrt( behind ), Math.sqrt( ahead ) ];
+	const mix = ( axis ) =>
+		( behind * to[ axis ] -
+			ahead * before[ axis ] +
+			( 2 * behind + 3 * a * b + ahead ) * from[ axis ] ) /
+		( 3 * a * ( a + b ) );
+	return { x: mix( 'x' ), y: mix( 'y' ) };
+};
+
+/**
+ * The centripetal Catmull-Rom segment from `p1` to `p2` through `p0` before
+ * and `p3` after, as a cubic, cut where it comes within `back` of the chord
+ * of `p2`.
  *
  * @param {Point}  p0   The point before the segment.
  * @param {Point}  p1   The segment's start.
@@ -64,12 +96,7 @@ const firstHalf = ( points, t ) => {
  * @return {string} The path's `d`.
  */
 export const splinePath = ( p0, p1, p2, p3, back ) => {
-	let points = [
-		p1,
-		{ x: p1.x + ( p2.x - p0.x ) / 6, y: p1.y + ( p2.y - p0.y ) / 6 },
-		{ x: p2.x - ( p3.x - p1.x ) / 6, y: p2.y - ( p3.y - p1.y ) / 6 },
-		p2,
-	];
+	let points = [ p1, control( p0, p1, p2 ), control( p3, p2, p1 ), p2 ];
 	const stop = back * Math.hypot( p2.x - p1.x, p2.y - p1.y );
 	if ( stop > 0 ) {
 		let [ low, high ] = [ 0, 1 ];

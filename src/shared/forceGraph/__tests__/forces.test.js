@@ -10,7 +10,6 @@ import {
 	forceDock,
 	forceGroupCentre,
 	forceSiblings,
-	keepClear,
 	placeNodes,
 	updateBoxes,
 } from '../forces';
@@ -515,93 +514,6 @@ describe( 'forceSiblings', () => {
 		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
 			0, 0, 0, 0,
 		] );
-	} );
-} );
-
-describe( 'keepClear', () => {
-	const line = ( source, target, extra = {} ) => ( {
-		source,
-		target,
-		...extra,
-	} );
-	// A patron `p` at the origin, its sidecar `s` east, a line `a`-`b` at x 50.
-	const crossed = ( links, extra = {} ) => {
-		const model = build(
-			[ node( 'p' ), node( 's', extra ), node( 'a' ), node( 'b' ) ],
-			[],
-			links
-		);
-		at( model, [
-			[ 0, 0 ],
-			[ 100, 0 ],
-			[ 50, -50 ],
-			[ 50, 50 ],
-		] );
-		model.leaves[ 1 ].vx = 7;
-		keepClear( model, () => 1000 )();
-		return model.leaves[ 1 ];
-	};
-
-	it( 'pulls a sidecar back along its line to the line’s length, its speed out gone', () => {
-		const model = build(
-			[ node( 'p' ), node( 's' ) ],
-			[],
-			[ line( 'p', 's', { clears: 's' } ) ]
-		);
-		at( model, [
-			[ 0, 0 ],
-			[ 200, 0 ],
-		] );
-		const s = model.leaves[ 1 ];
-		s.vx = 7;
-		keepClear( model, ( { source, target } ) =>
-			'p' === source.id && 's' === target.id ? 85 : 0
-		)();
-
-		expect( [ s.x, s.y, s.vx ] ).toEqual( [ 85, 0, 0 ] );
-	} );
-
-	it( 'puts a sidecar back on its patron’s side of a line it crosses, its speed across it gone', () => {
-		const s = crossed( [
-			line( 'p', 's', { clears: 's' } ),
-			line( 'a', 'b' ),
-		] );
-
-		expect( [ s.x, s.y ] ).toEqual( [ 46, 0 ] );
-		expect( [ s.vx, s.vy ] ).toEqual( [ 0, 0 ] );
-	} );
-
-	it( 'lets a sidecar cross a loose line, which the layout leaves out', () => {
-		const s = crossed( [
-			line( 'p', 's', { clears: 's' } ),
-			line( 'a', 'b', { loose: true } ),
-		] );
-
-		expect( [ s.x, s.vx ] ).toEqual( [ 100, 7 ] );
-	} );
-
-	it( 'leaves a sidecar whose line crosses nothing', () => {
-		const s = crossed( [
-			line( 'p', 's', { clears: 's' } ),
-			line( 'a', 'p' ),
-		] );
-
-		expect( [ s.x, s.vx ] ).toEqual( [ 100, 7 ] );
-	} );
-
-	it( 'leaves a line no host asked to keep clear', () => {
-		const s = crossed( [ line( 'p', 's' ), line( 'a', 'b' ) ] );
-
-		expect( [ s.x, s.vx ] ).toEqual( [ 100, 7 ] );
-	} );
-
-	it( 'leaves a sidecar the layout holds', () => {
-		const s = crossed(
-			[ line( 'p', 's', { clears: 's' } ), line( 'a', 'b' ) ],
-			{ center: true }
-		);
-
-		expect( s.x ).toBe( 100 );
 	} );
 } );
 

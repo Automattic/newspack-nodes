@@ -769,7 +769,7 @@ describe( 'what it draws', () => {
 		);
 	} );
 
-	it( 'draws a curved line as the Catmull-Rom segment through the curved line carrying it on, and the rest straight', () => {
+	it( 'draws a curved line as the centripetal Catmull-Rom segment through the curved line carrying it on, and the rest straight', () => {
 		const { nodes, links } = graph();
 		const { svg } = mountSettled( {
 			nodes,
@@ -790,9 +790,15 @@ describe( 'what it draws', () => {
 			0;
 		const p0 = ahead ? before : s;
 		expect( [ x1, y1 ] ).toEqual( [ s.x, s.y ] );
-		// Cut where it meets n3, the curve keeps its first control's heading.
+		// It leaves n2 along the bisector of the ways in and out.
+		const unit = ( a, b ) => {
+			const span = Math.hypot( b.x - a.x, b.y - a.y ) || 1;
+			return [ ( b.x - a.x ) / span, ( b.y - a.y ) / span ];
+		};
 		const [ ux, uy ] = [ c1x - s.x, c1y - s.y ];
-		const [ vx, vy ] = [ t.x - p0.x, t.y - p0.y ];
+		const [ ix, iy ] = p0 === s ? [ 0, 0 ] : unit( p0, s );
+		const [ ox, oy ] = unit( s, t );
+		const [ vx, vy ] = [ ix + ox, iy + oy ];
 		expect( ( ux * vy - uy * vx ) / Math.hypot( vx, vy ) ).toBeCloseTo(
 			0,
 			6

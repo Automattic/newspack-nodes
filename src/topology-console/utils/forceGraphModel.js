@@ -48,9 +48,6 @@ import names from '../../runtime/reserved-node-names.json';
 import { edgeHasConnectRole } from './consoleGraph';
 import { hullColorIndex } from './hullColor';
 
-/** Share of its error a patron line corrects a tick, so labels can part. */
-const PATRON_STRENGTH = 0.3;
-
 /** Radius the layout keeps for every circle, so a rate never moves a node. */
 const CIRCLE_ROOM = detailRadius( '9,999/s' );
 
@@ -401,8 +398,7 @@ export const toForceGraph = ( {
 		draw( `patron:${ sidecar }`, 'patron', source, target, {
 			rate: liveRate( sidecar ),
 			directed,
-			strength: PATRON_STRENGTH,
-			clears: sidecar,
+			tight: true,
 		} );
 	const eventsOf = new Map();
 	const fold = ( sidecar, /** @type {Edge} */ edge ) => {
