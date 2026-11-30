@@ -48,9 +48,6 @@ import names from '../../runtime/reserved-node-names.json';
 import { edgeHasConnectRole } from './consoleGraph';
 import { hullColorIndex } from './hullColor';
 
-/** Pixels a patron line pulls a sidecar and its patron to. */
-const PATRON_DISTANCE = 100;
-
 /** Share of its error a patron line corrects a tick, so labels can part. */
 const PATRON_STRENGTH = 0.3;
 
@@ -404,7 +401,6 @@ export const toForceGraph = ( {
 		draw( `patron:${ sidecar }`, 'patron', source, target, {
 			rate: liveRate( sidecar ),
 			directed,
-			distance: PATRON_DISTANCE,
 			strength: PATRON_STRENGTH,
 		} );
 	const eventsOf = new Map();
