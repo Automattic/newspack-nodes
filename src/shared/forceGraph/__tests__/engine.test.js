@@ -57,6 +57,7 @@ const { CHARGE } = require( '../forces' );
 const { hullPoints } = require( '../hulls' );
 const { circleRadius } = require( '../model' );
 const { countCrossings } = require( './countCrossings' );
+const { crosses } = require( '../untangle' );
 
 const node = ( id, extra = {} ) => ( { id, label: id, ...extra } );
 const group = ( id, parent = null ) => ( { id, parent } );
@@ -1046,11 +1047,12 @@ describe( 'the untangling of a full layout', () => {
 			},
 		} );
 		engine.setGraph( classGraph(), 'k7' );
-		for ( let i = 0; i < 8; i++ ) {
+		for ( let i = 0; i < 12; i++ ) {
 			poll( engine );
 			frames( POLL_FRAMES );
 		}
-		expect( mockTurns ).toBe( TRADING_TICKS );
+		// The untangler settles after one untangling more.
+		expect( mockTurns ).toBe( TRADING_TICKS + 116 );
 		expect( farthest ).toBeGreaterThan( 0 );
 		expect( farthest ).toBeLessThan( 30 );
 	} );
@@ -1072,6 +1074,91 @@ describe( 'on the class graph fixture', () => {
 		const engine = settled( ungrouped( classGraph() ) );
 		expect( isRunning( engine ) ).toBe( false );
 		expect( engine.model().branches ).toEqual( [] );
+	} );
+} );
+
+/**
+ * A console with its sinks shown: five shells, each fed by queries of six
+ * nodes, and every node sinking into the interpreter at the centre.
+ */
+const consoleGraph = () => {
+	const queries = [
+		'ask',
+		'grep',
+		'lookup',
+		'deeplink',
+		'search',
+		'detail',
+		'dump',
+		'upsert',
+		'delete',
+		'urls',
+		'chart',
+		'tiles',
+	];
+	const shells = [ 'performance', 'url', 'request', 'rules', 'overview' ];
+	const parts = [ 'tee', 'fetch', 'in', 'in:current', 'result', 'timer' ];
+	const chain = ( q ) =>
+		[
+			[ 'tee', 'fetch' ],
+			[ 'in', 'in:current' ],
+			[ 'in', 'fetch' ],
+			[ 'in:current', 'result' ],
+			[ 'timer', 'tee' ],
+		].map( ( [ a, b ] ) =>
+			link( `${ q }:${ a }`, `${ q }:${ b }`, { curved: true } )
+		);
+	const nodes = [
+		...shells.map( ( shell ) => node( `${ shell }:shell`, { size: 60 } ) ),
+		...queries.flatMap( ( q ) =>
+			parts.map( ( part ) => node( `${ q }:${ part }`, { size: 60 } ) )
+		),
+	];
+	return {
+		nodes: [ ...nodes, node( '_command_interpreter', { center: true } ) ],
+		links: [
+			...queries.flatMap( ( q, i ) => [
+				...chain( q ),
+				link(
+					`${ q }:fetch`,
+					`${ shells[ i % shells.length ] }:shell`,
+					{ curved: true }
+				),
+			] ),
+			...nodes.map( ( { id } ) =>
+				link( id, '_command_interpreter', { loose: true } )
+			),
+		],
+		groups: [],
+	};
+};
+
+/**
+ * How many times a line that lays out crosses a loose one.
+ *
+ * @param {Object} engine The engine.
+ * @return {number} Crossings.
+ */
+const crossingsOfLoose = ( engine ) => {
+	const { links } = engine.model();
+	const loose = links.filter( ( { link: { loose: is } } ) => is );
+	return links
+		.filter( ( { link: { loose: is } } ) => ! is )
+		.reduce(
+			( sum, line ) =>
+				sum +
+				loose.filter( ( other ) => crosses( line, other ) ).length,
+			0
+		);
+};
+
+describe( 'a console with its sinks shown', () => {
+	it( 'is untangled from the lines into its center node too', () => {
+		const untangled = crossingsOfLoose( settled( consoleGraph() ) );
+
+		mockUntangles = false;
+		const tangled = crossingsOfLoose( settled( consoleGraph() ) );
+		expect( untangled * 8 ).toBeLessThan( tangled );
 	} );
 } );
 

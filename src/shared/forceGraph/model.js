@@ -50,7 +50,7 @@ const MEETING_CHILDREN = 2;
  * @property {number=}  distance Pixels it pulls its ends to; the layout's own without one.
  * @property {number=}  strength Share of its error it corrects each tick, per alpha; the layout's own without one.
  * @property {boolean=} curved   Whether it is drawn as an arc.
- * @property {boolean=} loose    Whether it is drawn alone, taking no part in the layout.
+ * @property {boolean=} loose    Whether it pulls nothing; the untangling still counts its crossings.
  */
 
 /**
@@ -120,7 +120,7 @@ const MEETING_CHILDREN = 2;
  * @property {Body[][]}                      siblings Top-level bodies, then each branch's children.
  * @property {Link[]}                        links    Every drawable link.
  * @property {Link[]}                        pulls    The links whose ends share a parent, loose ones aside.
- * @property {Link[]}                        spans    One link for each linked pair, loose ones aside.
+ * @property {Link[]}                        spans    One link for each linked pair, loose ones too.
  * @property {{body: Body, peers: Body[]}[]} movable  Each sibling with a neighbor outside itself, and every sibling of its type, itself among them; a center node, and a body that holds one, is neither.
  */
 
@@ -375,7 +375,9 @@ const nest = ( leaves, branches, groupById, branchOf ) => {
 
 /**
  * Give every body the spans touching it and the leaves those spans reach
- * outside it, walking each span up its two ends' ancestors once.
+ * outside it, walking each span up its two ends' ancestors once. The far
+ * end of a loose span is not a neighbor, so placing and trading follow real
+ * lines.
  *
  * @param {Link[]} spans One link for each linked pair.
  */
@@ -389,7 +391,9 @@ const reach = ( spans ) => {
 			for ( const body of [ end, ...end.ancestors ] ) {
 				if ( ! holds( body, other ) ) {
 					body.spans.push( span );
-					body.neighbors.push( other );
+					if ( ! span.link.loose ) {
+						body.neighbors.push( other );
+					}
 				} else if ( end === source ) {
 					body.spans.push( span );
 				}
@@ -442,11 +446,10 @@ export const buildModel = ( { nodes, links, groups } ) => {
 		const target = byId.get( link.target );
 		return source && target ? [ { source, target, link } ] : [];
 	} );
-	const laidOut = drawn.filter( ( { link } ) => ! link.loose );
 
 	// A pair linked many times, either way, is one span; a self link has none.
 	const pairs = new Map();
-	for ( const link of laidOut ) {
+	for ( const link of drawn ) {
 		if ( link.source !== link.target ) {
 			const key = JSON.stringify(
 				[ link.source.id, link.target.id ].sort()
@@ -457,9 +460,9 @@ export const buildModel = ( { nodes, links, groups } ) => {
 	const spans = [ ...pairs.values() ];
 	reach( spans );
 
-	const pulls = laidOut.filter(
-		( { source, target } ) =>
-			source !== target && source.parent === target.parent
+	const pulls = drawn.filter(
+		( { source, target, link } ) =>
+			! link.loose && source !== target && source.parent === target.parent
 	);
 
 	const siblings = [

@@ -17,8 +17,8 @@ import { updateBoxes } from './forces';
 /** Span comparisons a call earns, and the most credit that is kept. */
 export const COMPARISONS_PER_CALL = 400000;
 
-/** Span comparisons a whole layout may spend: about three seconds of work. */
-export const COMPARISONS_PER_LAYOUT = 30000000;
+/** Span comparisons a whole layout may spend: about two seconds of work. */
+export const COMPARISONS_PER_LAYOUT = 150000000;
 
 /** Pixels of span length that cost as much as one crossing. */
 const SPAN_PER_CROSSING = 10000;

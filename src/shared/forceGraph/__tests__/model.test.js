@@ -108,23 +108,27 @@ describe( 'buildModel links and spans', () => {
 		expect( model.spans ).toHaveLength( 1 );
 	} );
 
-	it( 'a loose link is drawn, and takes no part in the layout', () => {
+	it( 'a loose link pulls nothing and leads to no neighbor, but the untangling counts it', () => {
 		const loose = link( 'A', 'B', { loose: true } );
 		const model = buildModel( {
 			nodes: [ node( 'A' ), node( 'B' ), node( 'C' ) ],
 			links: [ loose, link( 'B', 'C', { loose: false } ) ],
 			groups: [],
 		} );
+		const ends = ( list ) =>
+			list.map( ( l ) => [ l.source.id, l.target.id ] );
 
 		expect( model.links ).toHaveLength( 2 );
 		expect( model.links[ 0 ].link ).toBe( loose );
-		for ( const list of [ model.pulls, model.spans ] ) {
-			expect( list.map( ( l ) => [ l.source.id, l.target.id ] ) ).toEqual(
-				[ [ 'B', 'C' ] ]
-			);
-		}
+		expect( ends( model.pulls ) ).toEqual( [ [ 'B', 'C' ] ] );
+		expect( ends( model.spans ) ).toEqual( [
+			[ 'A', 'B' ],
+			[ 'B', 'C' ],
+		] );
+		expect( ends( model.byId.get( 'A' ).spans ) ).toEqual( [
+			[ 'A', 'B' ],
+		] );
 		expect( model.byId.get( 'A' ).neighbors ).toEqual( [] );
-		expect( model.byId.get( 'A' ).spans ).toEqual( [] );
 		expect( ids( model.byId.get( 'B' ).neighbors ) ).toEqual( [ 'C' ] );
 		expect( model.movable.map( ( { body } ) => body.id ) ).toEqual( [
 			'B',
@@ -139,7 +143,7 @@ describe( 'buildModel links and spans', () => {
 			groups: [],
 		} );
 
-		expect( model.spans ).toEqual( [ model.links[ 1 ] ] );
+		expect( model.spans ).toEqual( [ model.links[ 0 ] ] );
 		expect( model.pulls ).toEqual( [ model.links[ 1 ] ] );
 	} );
 

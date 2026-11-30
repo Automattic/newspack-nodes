@@ -1272,12 +1272,14 @@ describe( 'toForceGraph and the model', () => {
 			...drawn,
 			groups: groupsOf( hulls, tree ),
 		} );
-		const laidOut = [ ...model.pulls, ...model.spans ];
 
 		expect( model.leaves ).toHaveLength( 4 );
 		expect( model.links ).toHaveLength( drawn.links.length );
 		expect( ids( drawn.links ) ).toContain( 'sink:vat-33/press-61' );
-		expect( laidOut.map( ( { link } ) => link.id ) ).not.toContain(
+		expect( model.pulls.map( ( { link } ) => link.id ) ).not.toContain(
+			'sink:vat-33/press-61'
+		);
+		expect( model.spans.map( ( { link } ) => link.id ) ).toContain(
 			'sink:vat-33/press-61'
 		);
 		expect( model.byId.get( 'vat-33:feed:valve' ).parent.id ).toBe(
