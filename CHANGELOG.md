@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A line across hulls pulls, weakly.** It pulls its ends to the layout's 30 pixels at 0.1, a tenth of a line within one hull, so a patron whose target lies in another hull turns its sidecars away from that line, as one whose target shares its hull does. Loose lines still pull nothing.
 - **A hull is parted from its siblings to 30 pixels,** rather than 24; docked rows keep their 24.
 - **A curved line is drawn as the centripetal Catmull-Rom segment,** rather than the uniform one, so it never loops past its end where the line before it is much longer: it leaves each point along the bisector of the ways in and out, and evenly spaced points draw as before.
 - **A console's sidecar is held to the layout's 30 pixels from its patron,** rather than pulled to 100 pixels between their centres at 0.3: a `tight` line is its own d3 link force, run 32 iterations a tick, so it holds within about 36 pixels, edge to edge, of three sidecars on one patron, where a single iteration left them at 91. A stronger line instead, at 6, overshot and blew the layout out.

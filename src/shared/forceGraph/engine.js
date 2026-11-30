@@ -43,6 +43,9 @@ const VELOCITY_DECAY = 0.5;
 /** Pixels a line pulls its ends' edges to, d3's default. */
 const LINK_GAP = 30;
 
+/** Share of its error a line across hulls corrects a tick, a tenth of one within. */
+const REACH_STRENGTH = 0.1;
+
 /** Times a tick d3 holds a tight line to its length. */
 const TETHER_ITERATIONS = 32;
 
@@ -183,6 +186,7 @@ export const createEngine = ( {
 	const centre = { x: width / 2, y: height / 2 };
 	let pull = forceLink();
 	let tether = forceLink();
+	let reach = forceLink();
 
 	/** Move the centre the groups are pulled toward. */
 	const fitForces = () => {
@@ -348,12 +352,23 @@ export const createEngine = ( {
 			.distance( length )
 			.strength( strength )
 			.iterations( TETHER_ITERATIONS );
+		reach = forceLink(
+			model.links.filter(
+				( { source, target, link } ) =>
+					! link.loose &&
+					source !== target &&
+					source.parent !== target.parent
+			)
+		)
+			.distance( length )
+			.strength( REACH_STRENGTH );
 		fixCenter();
 		simulation
 			.nodes( model.leaves )
 			.randomSource( randomLcg( SEED ) )
 			.force( 'link', pull )
 			.force( 'tether', tether )
+			.force( 'reach', reach )
 			.force( 'boxes', () => updateBoxes( model ) )
 			.force( 'cohesion', forceCohesion( model ) )
 			.force( 'centre', forceGroupCentre( model, centre ) )
@@ -423,6 +438,7 @@ export const createEngine = ( {
 				// d3 reads each radius and length only as it takes the leaves.
 				pull.distance( pull.distance() );
 				tether.distance( tether.distance() );
+				reach.distance( reach.distance() );
 				if ( crowds( resized, model ) ) {
 					makeRoom();
 				}

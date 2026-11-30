@@ -361,14 +361,18 @@ describe( 'the forces', () => {
 		expect( Math.max( ...gaps ) ).toBeLessThan( 36 );
 	} );
 
-	it( 'are a pull of 0.1 on each group toward the centre, a charge of -1000 on every leaf, and a pull of 1 to 30 pixels between circles on each line within one directory', () => {
+	it( 'are a pull of 0.1 on each group toward the centre, a charge of -1000 on every leaf, and a pull of 1 to 30 pixels between circles on each line within one directory and of 0.1 on each line across, loose ones aside', () => {
 		const engine = settled( {
 			nodes: [
 				node( 'a', { group: 'g' } ),
 				node( 'b', { group: 'g' } ),
 				node( 'c' ),
 			],
-			links: [ link( 'a', 'b' ), link( 'b', 'c' ) ],
+			links: [
+				link( 'a', 'b' ),
+				link( 'b', 'c' ),
+				link( 'a', 'c', { loose: true } ),
+			],
 			groups: [ group( 'g' ) ],
 		} );
 		expect( mockSimulation.force( 'center' ) ).toBeUndefined();
@@ -392,6 +396,15 @@ describe( 'the forces', () => {
 			30 + first.source.halfW + first.target.halfW
 		);
 		expect( pull.strength()( first ) ).toBe( 1 );
+		const reach = mockSimulation.force( 'reach' );
+		expect(
+			reach.links().map( ( one ) => [ one.source.id, one.target.id ] )
+		).toEqual( [ [ 'b', 'c' ] ] );
+		const [ across ] = reach.links();
+		expect( reach.distance()( across ) ).toBe(
+			30 + across.source.halfW + across.target.halfW
+		);
+		expect( reach.strength()( across ) ).toBe( 0.1 );
 	} );
 
 	it( 'keep every circle clear of the others while live', () => {
