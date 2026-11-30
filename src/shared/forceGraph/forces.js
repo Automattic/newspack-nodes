@@ -41,6 +41,9 @@ const PARALLEL_COS = Math.cos( ( 20 * Math.PI ) / 180 );
 /** Share of its shortfall from the gap a pair of parallel lines is pushed, per alpha. */
 const PARALLEL_STRENGTH = 0.5;
 
+/** Pixels a node's edge keeps from a line it is not an end of. */
+const LINE_CLEARANCE = 15;
+
 /** Space between docked leaves, and between their rows and the rest. */
 const GAP = 24;
 
@@ -393,6 +396,80 @@ export const forceParallel = ( model ) => {
 				const side = apart < 0 ? -1 : 1;
 				push( lines[ j ], -uy * side * kick, ux * side * kick );
 				push( lines[ i ], uy * side * kick, -ux * side * kick );
+			}
+		}
+	};
+};
+
+/**
+ * Push every node nearer than `LINE_CLEARANCE`, by its edge, to a line it is
+ * not an end of, off that line: the shortfall times alpha, half to the node
+ * and half to the line, whose ends share it by the node's nearness to each.
+ * A pinned node or end gives its share to the other side. A node beyond a
+ * line's ends is the charge's to keep. A loose line takes no part, nor a
+ * leaf with fewer than two lines. It measures a curved line by its straight
+ * span.
+ *
+ * @param {import('./model').Model} model Model whose leaves move.
+ * @return {function(number): void} Force of `alpha`.
+ */
+export const forceOffLines = ( model ) => {
+	const drawn = model.links.filter(
+		( { source, target, link } ) => ! link.loose && source !== target
+	);
+	const lines = drawn;
+	const count = new Map();
+	for ( const { source, target } of drawn ) {
+		count.set( source, ( count.get( source ) ?? 0 ) + 1 );
+		count.set( target, ( count.get( target ) ?? 0 ) + 1 );
+	}
+	// A leaf with one line stays on it.
+	const leaves = model.leaves.filter( ( leaf ) => count.get( leaf ) > 1 );
+	return ( alpha ) => {
+		for ( const { source: a, target: b } of lines ) {
+			const [ dx, dy ] = [ b.x - a.x, b.y - a.y ];
+			const length = dx * dx + dy * dy;
+			if ( ! length ) {
+				continue;
+			}
+			for ( const leaf of leaves ) {
+				if ( leaf === a || leaf === b ) {
+					continue;
+				}
+				const t =
+					( ( leaf.x - a.x ) * dx + ( leaf.y - a.y ) * dy ) / length;
+				if ( t <= 0 || t >= 1 ) {
+					continue;
+				}
+				const [ ox, oy ] = [
+					leaf.x - ( a.x + t * dx ),
+					leaf.y - ( a.y + t * dy ),
+				];
+				const off = Math.hypot( ox, oy );
+				const short = ( LINE_CLEARANCE - ( off - leaf.halfW ) ) * alpha;
+				if ( short <= 0 ) {
+					continue;
+				}
+				const [ nx, ny ] = off
+					? [ ox / off, oy / off ]
+					: [ -dy / Math.sqrt( length ), dx / Math.sqrt( length ) ];
+				const ends = [
+					{ end: a, w: 1 - t },
+					{ end: b, w: t },
+				].filter( ( { end } ) => ! pinned( end ) );
+				const free = ! pinned( leaf );
+				if ( ! free && ! ends.length ) {
+					continue;
+				}
+				const mine = free ? short / ( ends.length ? 2 : 1 ) : 0;
+				const theirs = short - mine;
+				const weight = ends.reduce( ( sum, { w } ) => sum + w, 0 );
+				leaf.vx += nx * mine;
+				leaf.vy += ny * mine;
+				for ( const { end, w } of ends ) {
+					end.vx -= ( nx * theirs * w ) / weight;
+					end.vy -= ( ny * theirs * w ) / weight;
+				}
 			}
 		}
 	};

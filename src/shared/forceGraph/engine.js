@@ -21,6 +21,7 @@ import {
 	forceDock,
 	forceCohesion,
 	forceGroupCentre,
+	forceOffLines,
 	forceParallel,
 	forceSiblings,
 	placeNodes,
@@ -41,8 +42,11 @@ const ALPHA_DECAY = 0.0075;
 /** Share of its speed a leaf loses each tick: the friction. */
 const VELOCITY_DECAY = 0.5;
 
-/** Pixels a line pulls its ends' edges to, d3's default. */
-const LINK_GAP = 30;
+/** Pixels a terminal line, one an end of which has no other, pulls its ends' edges to. */
+const TERMINAL_GAP = 30;
+
+/** Pixels any other line pulls its ends' edges to. */
+const LINK_GAP = 60;
 
 /** Share of its error a line across hulls corrects a tick, a tenth of one within. */
 const REACH_STRENGTH = 0.1;
@@ -342,13 +346,26 @@ export const createEngine = ( {
 	/** Build the model's forces, the boxes fitted before what reads them. */
 	const engage = () => {
 		hubs = model.leaves.filter( ( { node } ) => node.center );
+		const lines = new Map();
+		for ( const { source, target, link } of model.links ) {
+			if ( ! link.loose && source !== target ) {
+				lines.set( source, ( lines.get( source ) ?? 0 ) + 1 );
+				lines.set( target, ( lines.get( target ) ?? 0 ) + 1 );
+			}
+		}
+		const terminal = ( end ) => 1 === lines.get( end );
 		const length = ( { source, target, link } ) =>
-			link.distance ?? LINK_GAP + source.halfW + target.halfW;
+			link.distance ??
+			( terminal( source ) || terminal( target )
+				? TERMINAL_GAP
+				: LINK_GAP ) +
+				source.halfW +
+				target.halfW;
 		const strength = ( { link } ) => link.strength ?? 1;
-		const [ tethers, lines ] = [ true, false ].map( ( tight ) =>
+		const [ tethers, rest ] = [ true, false ].map( ( tight ) =>
 			model.pulls.filter( ( { link } ) => tight === !! link.tight )
 		);
-		pull = forceLink( lines ).distance( length ).strength( strength );
+		pull = forceLink( rest ).distance( length ).strength( strength );
 		tether = forceLink( tethers )
 			.distance( length )
 			.strength( strength )
@@ -375,6 +392,7 @@ export const createEngine = ( {
 			.force( 'centre', forceGroupCentre( model, centre ) )
 			.force( 'siblings', forceSiblings( model ) )
 			.force( 'parallel', forceParallel( model ) )
+			.force( 'offLines', forceOffLines( model ) )
 			.force( 'charge', charge )
 			.force( 'dock', forceDock( model ) );
 		applyCharge();

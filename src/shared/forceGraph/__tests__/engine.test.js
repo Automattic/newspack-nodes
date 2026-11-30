@@ -381,6 +381,7 @@ describe( 'the forces', () => {
 		);
 		expect( mockSimulation.force( 'centre' ) ).toBeDefined();
 		expect( mockSimulation.force( 'parallel' ) ).toBeDefined();
+		expect( mockSimulation.force( 'offLines' ) ).toBeDefined();
 		engine
 			.model()
 			.leaves.forEach( ( one ) =>
@@ -582,7 +583,24 @@ describe( 'a full layout', () => {
 		expect( order ).toEqual( names );
 	} );
 
-	it( 'pulls a line to 30 pixels between its ends’ edges, live or not', () => {
+	it( 'pulls a terminal line to 30 pixels between its ends’ edges and any other to 60', () => {
+		settled( {
+			nodes: [ 'a', 'b', 'c', 'd' ].map( ( id ) => node( id ) ),
+			links: [ link( 'a', 'b' ), link( 'b', 'c' ), link( 'c', 'd' ) ],
+			groups: [],
+		} );
+		const pull = mockSimulation.force( 'link' );
+		const gaps = pull
+			.links()
+			.map(
+				( one ) =>
+					pull.distance()( one ) - one.source.halfW - one.target.halfW
+			);
+
+		expect( gaps ).toEqual( [ 30, 60, 30 ] );
+	} );
+
+	it( 'pulls a terminal line to 30 pixels between its ends’ edges, live or not', () => {
 		const engine = settled();
 		const [ first ] = engine.model().pulls;
 		const edges = 30 + first.source.halfW + first.target.halfW;

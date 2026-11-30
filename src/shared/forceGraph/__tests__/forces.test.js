@@ -9,6 +9,7 @@ import {
 	forceCohesion,
 	forceDock,
 	forceGroupCentre,
+	forceOffLines,
 	forceParallel,
 	forceSiblings,
 	placeNodes,
@@ -609,6 +610,90 @@ describe( 'forceParallel', () => {
 			[ 0, -10 ],
 			[ 0, 5 ],
 			[ 0, 5 ],
+		] );
+	} );
+} );
+
+describe( 'forceOffLines', () => {
+	const line = ( source, target, extra = {} ) => ( {
+		source,
+		target,
+		...extra,
+	} );
+	// A line a-b along y 0 from x 0 to 100, and n, with two lines of its own
+	// out to x and y far above, at the spot given.
+	const pushed = ( spot, extra = {}, links = [ line( 'a', 'b' ) ] ) => {
+		const model = build(
+			[
+				node( 'a', { size: 10 } ),
+				node( 'b', { size: 10 } ),
+				node( 'n', { size: 10, ...extra } ),
+				node( 'x', { size: 10 } ),
+				node( 'y', { size: 10 } ),
+			],
+			[],
+			[ ...links, line( 'n', 'x' ), line( 'n', 'y' ) ]
+		);
+		at( model, [
+			[ 0, 0 ],
+			[ 100, 0 ],
+			spot,
+			[ -400, -900 ],
+			[ 400, -900 ],
+		] );
+		forceOffLines( model )( 1 );
+		return model.leaves.slice( 0, 3 ).map( ( { vx, vy } ) => [ vx, vy ] );
+	};
+
+	it( 'pushes a node within 15 pixels of a line off it, half to the node, half to the line’s ends by nearness', () => {
+		expect( pushed( [ 25, -15 ] ) ).toEqual( [
+			[ 0, ( 10 / 2 ) * 0.75 ],
+			[ 0, ( 10 / 2 ) * 0.25 ],
+			[ 0, -10 / 2 ],
+		] );
+	} );
+
+	it( 'leaves a node 15 pixels clear alone', () => {
+		expect( pushed( [ 50, -25 ] ).flat() ).toEqual( Array( 6 ).fill( 0 ) );
+	} );
+
+	it( 'leaves a node beyond the line’s end to the charge', () => {
+		expect( pushed( [ 120, -5 ] ).flat() ).toEqual( Array( 6 ).fill( 0 ) );
+	} );
+
+	it( 'leaves a node with one line on it, and a loose line', () => {
+		const model = build(
+			[
+				node( 'a', { size: 10 } ),
+				node( 'b', { size: 10 } ),
+				node( 'n', { size: 10 } ),
+				node( 'x', { size: 10 } ),
+			],
+			[],
+			[ line( 'a', 'b' ), line( 'n', 'x' ) ]
+		);
+		at( model, [
+			[ 0, 0 ],
+			[ 100, 0 ],
+			[ 50, -15 ],
+			[ 50, -900 ],
+		] );
+		forceOffLines( model )( 1 );
+		expect( model.leaves.flatMap( ( { vx, vy } ) => [ vx, vy ] ) ).toEqual(
+			Array( 8 ).fill( 0 )
+		);
+		expect(
+			pushed( [ 50, -15 ], {}, [
+				line( 'a', 'b', { loose: true } ),
+			] ).flat()
+		).toEqual( Array( 6 ).fill( 0 ) );
+	} );
+
+	it( 'gives a pinned node’s share to the line', () => {
+		expect( pushed( [ 50, -15 ], { center: true } ) ).toEqual( [
+			[ 0, 10 / 2 ],
+			[ 0, 10 / 2 ],
+			[ 0, 0 ],
 		] );
 	} );
 } );
