@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- A force graph node can be `quiet`: its label shows only under the pointer, selected or zoomed to twice scale, through one rule in the shared stylesheet. `nameTheMost( nodes, valueOf )` names the twelve nodes of the most value at every scale and quiets the rest, a tie falling to the lesser id; Pyrobase's class graph and Intelligence's Graph tab use it. The console marks every node at rate zero quiet, so hovering or selecting a hull lights its nodes without naming them all; a draft's nodes stay named.
+
 ## [2.170.1] - 2026-11-30
 
 ### Changed

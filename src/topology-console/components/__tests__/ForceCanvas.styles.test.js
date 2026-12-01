@@ -188,10 +188,12 @@ describe( 'a node', () => {
 
 	it.each( [
 		[ '', '', undefined ],
-		[ 'is-idle', '', 'none' ],
-		[ 'is-idle', 'is-near', undefined ],
-		[ 'is-live', '', undefined ],
-		[ 'is-idle is-landmark', '', undefined ],
+		[ 'is-idle', '', undefined ],
+		[ 'is-quiet', '', 'none' ],
+		[ 'is-quiet', 'is-near', undefined ],
+		[ 'is-quiet is-lit', '', 'none' ],
+		[ 'is-quiet is-hovered', '', undefined ],
+		[ 'is-quiet is-selected', '', undefined ],
 	] )(
 		'that is %s names itself in view %s: display %s',
 		( names, near, shown ) => {

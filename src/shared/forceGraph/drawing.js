@@ -194,6 +194,7 @@ export const createDrawing = ( svg, arrowId ) => {
 				node.className,
 				node.rate > 0 && 'is-live',
 				node.landmark && 'is-landmark',
+				node.quiet && 'is-quiet',
 				onSelect && 'is-pressable',
 				id === selectedId && 'is-selected',
 				id === hoveredId && 'is-hovered'

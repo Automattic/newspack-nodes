@@ -38,6 +38,7 @@ const MEETING_CHILDREN = 2;
  * @property {number=}  charge   What it carries, negative to repel; the layout's own without one.
  * @property {boolean=} dock     Whether the layout pins it in a row under the rest, unless it is centred or grouped.
  * @property {boolean=} landmark Whether its label shows at every scale.
+ * @property {boolean=} quiet    Whether its label shows only under the pointer, selected or near.
  */
 
 /**

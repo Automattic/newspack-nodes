@@ -5,6 +5,9 @@
 
 import { classes } from '../components/Modal';
 
+/** How many nodes, those of the most value, a host names at every scale. */
+const LANDMARKS = 12;
+
 /** Radius of a circle holding none, and what the most on the canvas adds. */
 export const LEAST_RADIUS = 10;
 const RADIUS_SPREAD = 20;
@@ -58,4 +61,30 @@ export function lightGraph( graph, selected ) {
 		nodes: graph.nodes.map( ( node ) => shade( node, lit.has( node.id ) ) ),
 		links: graph.links.map( ( link ) => shade( link, touches( link ) ) ),
 	};
+}
+
+/**
+ * The nodes with the twelve of the most value named at every scale and the
+ * rest quiet, in the order given; a tie falls to the lesser id.
+ *
+ * @param {GraphNode[]}                             nodes   The nodes.
+ * @param {function(GraphNode): (number|undefined)} valueOf A node's value; undefined never names it.
+ * @return {GraphNode[]} Each node with its `landmark` and `quiet`.
+ */
+export function nameTheMost( nodes, valueOf ) {
+	const named = new Set(
+		nodes
+			.filter( ( node ) => undefined !== valueOf( node ) )
+			.sort(
+				( a, b ) =>
+					valueOf( b ) - valueOf( a ) || ( a.id < b.id ? -1 : 1 )
+			)
+			.slice( 0, LANDMARKS )
+			.map( ( { id } ) => id )
+	);
+	return nodes.map( ( node ) => ( {
+		...node,
+		landmark: named.has( node.id ),
+		quiet: ! named.has( node.id ),
+	} ) );
 }

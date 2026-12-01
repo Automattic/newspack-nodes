@@ -694,6 +694,18 @@ describe( 'what it draws', () => {
 		);
 	} );
 
+	it( 'marks a quiet node, and only a quiet one', () => {
+		const { nodes } = graph();
+		nodes[ 1 ].quiet = true;
+		const { svg } = mount( { nodes } );
+		expect( nodeEl( svg, 'n2' ).classList.contains( 'is-quiet' ) ).toBe(
+			true
+		);
+		expect( nodeEl( svg, 'n3' ).classList.contains( 'is-quiet' ) ).toBe(
+			false
+		);
+	} );
+
 	it( 'marks what is selected and hovered, and follows the host', () => {
 		const { svg, update } = mountSettled( {
 			selectedId: 'n2',

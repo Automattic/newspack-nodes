@@ -115,6 +115,12 @@
 		display: none;
 	}
 
+	&__view:not(.is-near)
+		&__node.is-quiet:not(:hover, .is-hovered, .is-selected)
+		&__label {
+		display: none;
+	}
+
 	// A landmark's name holds its size on screen below full scale.
 	&__node.is-landmark &__label {
 		font-family: var(--np-font);

@@ -154,3 +154,21 @@ it( 'names a landmark at any scale, its words a constant size on screen over a h
 			{ display: 'inline' },
 	} );
 } );
+
+it( 'names a quiet node only under the pointer, selected or near', () => {
+	const hidden = [];
+	postcss
+		.parse( sass.compile( FILE ).css )
+		.walkRules( /is-quiet/, ( rule ) =>
+			rule.walkDecls( ( { prop, value } ) =>
+				hidden.push( [ rule.selector, prop, value ] )
+			)
+		);
+	expect( hidden ).toEqual( [
+		[
+			`${ BLOCK }__view:not(.is-near) ${ BLOCK }__node.is-quiet:not(:hover, .is-hovered, .is-selected) ${ BLOCK }__label`,
+			'display',
+			'none',
+		],
+	] );
+} );

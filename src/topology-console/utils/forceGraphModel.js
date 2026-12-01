@@ -33,7 +33,8 @@
  * | Group | `is-hull-1` … `6` | Its color, as the schematic paints its hull.    |
  *
  * A line wears one of the five kinds. The hull in focus is the hovered one,
- * else the selected one. The component adds `is-live`,
+ * else the selected one. A node at rate zero is `quiet`, which the component
+ * marks `is-quiet`; it also adds `is-live`, `is-landmark`, `is-pressable`,
  * `is-selected` and `is-hovered` itself.
  *
  * @typedef {import('@newspack-nodes/shared/forceGraph/ForceGraph').GraphNode} GraphNode
@@ -482,6 +483,7 @@ export const toForceGraph = ( {
 				owners.has( id ) && 'is-owner'
 			),
 			rate,
+			quiet: 0 === rate,
 			// The shared graph widens a circle to hold its detail.
 			size: LEAST_RADIUS,
 			room: CIRCLE_ROOM,

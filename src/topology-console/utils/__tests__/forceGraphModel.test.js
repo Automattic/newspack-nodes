@@ -1232,6 +1232,22 @@ describe( 'toForceGraph state', () => {
 		).toEqual( [ 'c-3' ] );
 	} );
 
+	it( 'quiets a still node, whatever is in focus, and none in a draft', () => {
+		const rates = { 'd-4': 7 };
+		const quiet = ( state ) =>
+			ids( inState( state, { rates } ).nodes.filter( ( n ) => n.quiet ) );
+
+		expect( quiet( {} ) ).toEqual( [ 'a-1', 'b-2', 'c-3', 'b-2:side' ] );
+		expect(
+			quiet( {
+				selectedId: 'a-1',
+				hoveredId: 'c-3',
+				hoveredHull: 'works',
+			} )
+		).toEqual( [ 'a-1', 'b-2', 'c-3', 'b-2:side' ] );
+		expect( quiet( { editMode: true } ) ).toEqual( [] );
+	} );
+
 	it( 'marks drift, and none while there is no drift to know', () => {
 		expect(
 			wearing(
