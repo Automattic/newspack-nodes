@@ -1,6 +1,6 @@
 {
 	"name": "newspack-nodes",
-	"version": "2.170.0",
+	"version": "2.170.1",
 	"private": true,
 	"description": "Node-graph runtime for composable PHP services.",
 	"author": "Automattic",
