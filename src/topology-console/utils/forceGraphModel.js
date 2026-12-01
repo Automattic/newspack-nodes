@@ -58,6 +58,9 @@ const SIDECAR_GAP = 30;
 /** What a sidecar's label is drawn at. */
 const SIDECAR_SCALE = 0.8;
 
+/** What each node carries, to spread a hull of hundreds; -1000 is the shared one. */
+const CHARGE = -2500;
+
 /**
  * An include's hull.
  *
@@ -490,6 +493,7 @@ export const toForceGraph = ( {
 			detail,
 			scale: patronOf.has( id ) ? SIDECAR_SCALE : 1,
 			center: names.COMMAND_INTERPRETER === id,
+			charge: CHARGE,
 		} ) ),
 		links: [ ...links.values() ],
 		patronOf,

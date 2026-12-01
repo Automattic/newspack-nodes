@@ -1248,6 +1248,18 @@ describe( 'toForceGraph state', () => {
 		expect( quiet( { editMode: true } ) ).toEqual( [] );
 	} );
 
+	it( 'charges every node, sidecar and draft alike, to spread a crowded hull', () => {
+		const charges = ( state ) =>
+			inState( state, { rates: { 'd-4': 7 } } ).nodes.map(
+				( n ) => n.charge
+			);
+
+		expect( new Set( charges( {} ) ) ).toEqual( new Set( [ -2500 ] ) );
+		expect( new Set( charges( { editMode: true } ) ) ).toEqual(
+			new Set( [ -2500 ] )
+		);
+	} );
+
 	it( 'marks drift, and none while there is no drift to know', () => {
 		expect(
 			wearing(

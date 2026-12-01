@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - A force graph node can be `quiet`: its label shows only under the pointer, selected or zoomed to twice scale, through one rule in the shared stylesheet. `nameTheMost( nodes, valueOf )` names the twelve nodes of the most value at every scale and quiets the rest, a tie falling to the lesser id; Pyrobase's class graph and Intelligence's Graph tab use it. The console marks every node at rate zero quiet, so hovering or selecting a hull lights its nodes without naming them all; a draft's nodes stay named.
+- The console's force canvas spreads its nodes: each carries a charge of -2500, where the shared graph's is -1000. In a hull of 271 nodes laid out like hub-sse's aggregator, the nodes whose label box overlaps another's fell from 165 to 47, and the fitted view stays above the scale that hides names.
 
 ## [2.170.1] - 2026-11-30
 
