@@ -17,6 +17,9 @@ const FIT_SHARE = 0.9;
 /** The least scale a view draws its names at. */
 export const TEXT_ZOOM = 0.25;
 
+/** The least scale a view names every node at, where a host hides some. */
+export const NEAR_ZOOM = 2;
+
 /** The least scale a fit takes, a hair above TEXT_ZOOM so rounding cannot hide the names. */
 const FIT_FLOOR_SCALE = TEXT_ZOOM * 1.2;
 

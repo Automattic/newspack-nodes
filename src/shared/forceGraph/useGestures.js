@@ -20,7 +20,7 @@ import {
 	wheelNotches,
 } from '../utils/wheelGesture';
 import { BLOCK } from './drawing';
-import { TEXT_ZOOM, ZOOM_RANGE, fitOf } from './fit';
+import { NEAR_ZOOM, TEXT_ZOOM, ZOOM_RANGE, fitOf } from './fit';
 import { bindKeys, hasSelection } from './keys';
 
 /** Pixels of travel a press may make before it is a drag. */
@@ -210,7 +210,8 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 		.on( 'zoom', ( { transform: to } ) => {
 			stageRef.current.drawing.view
 				.attr( 'transform', to )
-				.classed( 'is-far', to.k < TEXT_ZOOM );
+				.classed( 'is-far', to.k < TEXT_ZOOM )
+				.classed( 'is-near', to.k >= NEAR_ZOOM );
 			stageRef.current.drawing.setZoom( to.k );
 			if (
 				from &&

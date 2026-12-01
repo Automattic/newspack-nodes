@@ -37,6 +37,7 @@ const { polygonCentroid, polygonContains, zoomTransform } = require( 'd3' );
 const { installSvgBox } = require( '../../test-utils/svgBox' );
 const { installViewport } = require( '../../test-utils/viewportWidth' );
 const { ZOOM_STEP } = require( '../../utils/wheelGesture' );
+const { NEAR_ZOOM } = require( '../fit' );
 const { ForceGraph } = require( '..' );
 const { hullPoints } = require( '../hulls' );
 const path = require( 'path' );
@@ -3097,6 +3098,23 @@ describe( 'the fit', () => {
 		expect(
 			zoomOf( nodeEl( svg, 'n2' ).querySelector( `.${ BLOCK }__label` ) )
 		).toBe( '' );
+	} );
+
+	it( 'marks the view near from twice scale up', () => {
+		const { svg } = mountSettled();
+		const near = () =>
+			all( svg, 'view' )[ 0 ].classList.contains( 'is-near' );
+		while ( view( svg ).k >= NEAR_ZOOM ) {
+			wheel( svg, { deltaY: 100 } );
+		}
+		expect( near() ).toBe( false );
+		while ( view( svg ).k < NEAR_ZOOM ) {
+			wheel( svg, { deltaY: -100 } );
+		}
+		expect( near() ).toBe( true );
+		wheel( svg, { deltaY: 100 } );
+		expect( view( svg ).k ).toBeLessThan( NEAR_ZOOM );
+		expect( near() ).toBe( false );
 	} );
 
 	it( 'hides label text below a quarter scale', () => {

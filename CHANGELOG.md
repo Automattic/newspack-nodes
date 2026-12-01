@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The force canvas names an idle node only on demand.** A node at 0/s shows its label while hovered, selected or in the hull in focus, or once the view is at twice scale or nearer; a node with traffic is always named. The force graph's view wears `is-near` from `NEAR_ZOOM`, 2, up.
+
 ## [2.170.0] - 2026-11-30
 
 ### Changed

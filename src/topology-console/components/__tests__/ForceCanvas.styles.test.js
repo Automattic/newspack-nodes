@@ -186,6 +186,23 @@ describe( 'a node', () => {
 		expect( node( state )( 'opacity' ) ).toBe( opacity );
 	} );
 
+	it.each( [
+		[ '', '', undefined ],
+		[ 'is-idle', '', 'none' ],
+		[ 'is-idle', 'is-near', undefined ],
+		[ 'is-live', '', undefined ],
+		[ 'is-idle is-landmark', '', undefined ],
+	] )(
+		'that is %s names itself in view %s: display %s',
+		( names, near, shown ) => {
+			const named = label( names );
+			document
+				.querySelector( `.${ BLOCK }__view` )
+				.classList.add( ...near.split( ' ' ).filter( Boolean ) );
+			expect( named( 'display' ) ).toBe( shown );
+		}
+	);
+
 	it( 'that is idle dims as far as the schematic’s', () => {
 		const card = paint(
 			'<g class="topology-node is-idle"></g>',
