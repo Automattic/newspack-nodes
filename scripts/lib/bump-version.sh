@@ -13,7 +13,8 @@
 # The wrapper MAY define:
 #   bump_extra VERSION   plugin-specific rewrites (run inside PLUGIN_DIR)
 #   show_extra           extra verification output
-#   SUBSTRATE_PIN        release workflow path; repins the substrate when set
+#   SUBSTRATE_PIN        release workflow path; repins the substrate in it and in
+#                        every sibling workflow that checks it out, when set
 #   DROP_IN              a drop-in shipped as its own release asset, relative to
 #                        PLUGIN_DIR, whose `Version:` header moves with the
 #                        plugin's, so a site's copy names the release it came from
@@ -92,7 +93,6 @@ fi
 
 if [ -n "$SUBSTRATE_PIN" ]; then
 	write_substrate_pin "$SUBSTRATE_PIN" "$SUBSTRATE_COMMIT_TO_PIN" "$SUBSTRATE_VERSION_TO_PIN"
-	echo "Updated $SUBSTRATE_PIN (substrate pin)"
 fi
 
 if [ -n "$DROP_IN" ]; then
@@ -119,7 +119,10 @@ if [ -f package.json ]; then
 fi
 if [ -n "$SUBSTRATE_PIN" ]; then
 	echo "Substrate pin:"
-	show_substrate_pin "$SUBSTRATE_PIN"
+	for _workflow in $( substrate_workflows "$SUBSTRATE_PIN" ); do
+		echo "$_workflow:"
+		show_substrate_pin "$_workflow"
+	done
 fi
 if [ -n "$DROP_IN" ]; then
 	echo "Drop-in header:"
