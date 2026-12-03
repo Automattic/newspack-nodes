@@ -58,7 +58,7 @@ const { aliasImporter } = aliasMap;
  *
  * @type {string}
  */
-const SUBSTRATE_VERSION = '2.170.2';
+const SUBSTRATE_VERSION = '2.171.0';
 
 /**
  * Read the substrate version this kit stamps into every bundle.
