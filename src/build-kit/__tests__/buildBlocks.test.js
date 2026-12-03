@@ -4,6 +4,7 @@
 const fs = require( 'node:fs/promises' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
+const vm = require( 'node:vm' );
 const { createHash } = require( 'node:crypto' );
 
 const FIXTURES = path.join( __dirname, 'fixtures/blocks' );
@@ -399,4 +400,124 @@ describe( 'buildBlocks edges', () => {
 			await Promise.all( contexts.map( ( c ) => c.dispose() ) );
 		}
 	}, 30000 );
+} );
+
+describe( 'buildBlocks TypeScript sources', () => {
+	let root;
+	let outDir;
+
+	// Build `srcDir` into `<root>/out`; a refused build rejects.
+	const build = async ( srcDir ) => {
+		const { kit, esbuild, sass, rtlcss } = await tools();
+		outDir = path.join( root, 'out' );
+		await kit.buildBlocks( {
+			esbuild,
+			sass,
+			rtlcss,
+			root,
+			srcDir,
+			outDir,
+			alias: {},
+		} );
+	};
+
+	// Write one block, `files` mapping relative path to content, under src/.
+	const writeBlock = async ( slug, files ) => {
+		const dir = path.join( root, 'src', slug );
+		await fs.mkdir( dir, { recursive: true } );
+		const all = { 'block.json': '{ "name": "fixture/x" }', ...files };
+		for ( const [ name, content ] of Object.entries( all ) ) {
+			await fs.writeFile( path.join( dir, name ), content );
+		}
+		return path.join( root, 'src' );
+	};
+
+	// Evaluate built bundles in one fresh context; return its globals.
+	const evaluate = async ( slug, files ) => {
+		const globals = {};
+		for ( const file of files ) {
+			vm.runInNewContext(
+				await fs.readFile( path.join( outDir, slug, file ), 'utf8' ),
+				globals
+			);
+		}
+		return globals;
+	};
+
+	beforeEach( async () => {
+		root = await fs.mkdtemp( path.join( os.tmpdir(), 'buildkit-ts-' ) );
+	} );
+
+	afterEach( async () => {
+		await fs.rm( root, { recursive: true, force: true } );
+	} );
+
+	test( 'every script under lazy/ builds as a bundle of its own, declaration files apart', async () => {
+		await build( path.join( __dirname, 'fixtures/ts-blocks' ) );
+		expect(
+			await filesUnder( path.join( outDir, 'ibis-card/lazy' ) )
+		).toEqual( [
+			'a.asset.php',
+			'a.js',
+			'b.asset.php',
+			'b.js',
+			'c.asset.php',
+			'c.js',
+		] );
+	}, 30000 );
+
+	test( 'a block builds index and view from .tsx and .ts sources', async () => {
+		await build( path.join( __dirname, 'fixtures/ts-blocks' ) );
+		expect( await filesUnder( path.join( outDir, 'tern-card' ) ) ).toEqual(
+			[
+				'block.json',
+				'index.asset.php',
+				'index.js',
+				'view.asset.php',
+				'view.js',
+			]
+		);
+		const globals = await evaluate( 'tern-card', [
+			'index.js',
+			'view.js',
+		] );
+		expect( globals.tern ).toBe( 8315 );
+		expect( globals.ternView ).toBe( 4402 );
+	}, 30000 );
+
+	test( 'a directory named like a view script is not a view entry', async () => {
+		await build( path.join( __dirname, 'fixtures/ts-blocks' ) );
+		expect( await filesUnder( path.join( outDir, 'heron-card' ) ) ).toEqual(
+			[ 'block.json', 'index.asset.php', 'index.js' ]
+		);
+	}, 30000 );
+
+	test( 'two sources for one block entry fail the build, naming both', async () => {
+		const srcDir = await writeBlock( 'pipit-card', {
+			'index.js': 'globalThis.pipit = 1;',
+			'index.ts': 'globalThis.pipit = 2;',
+		} );
+		await expect( build( srcDir ) ).rejects.toThrow(
+			/pipit-card\/index\.js.*pipit-card\/index\.ts/
+		);
+	} );
+
+	test( 'a script that is a symlink to a file is a script', async () => {
+		const srcDir = await writeBlock( 'wren-link', {} );
+		const real = path.join( root, 'real-5927.js' );
+		await fs.writeFile( real, 'globalThis.linked = 5927;' );
+		await fs.symlink( real, path.join( srcDir, 'wren-link/index.js' ) );
+		await build( srcDir );
+		expect( ( await evaluate( 'wren-link', [ 'index.js' ] ) ).linked ).toBe(
+			5927
+		);
+	}, 30000 );
+
+	test( 'a block without an index script fails the build before it writes', async () => {
+		const srcDir = await writeBlock( 'owl-card', {} );
+		await expect( build( srcDir ) ).rejects.toThrow(
+			/owl-card has no index script/
+		);
+		expect( await fs.readdir( root ) ).toEqual( [ 'src' ] );
+	} );
 } );

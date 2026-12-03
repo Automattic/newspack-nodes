@@ -1,0 +1,6 @@
+{
+	"apiVersion": 3,
+	"name": "fixture/tern-card",
+	"title": "tern-card",
+	"editorScript": "file:./index.js"
+}

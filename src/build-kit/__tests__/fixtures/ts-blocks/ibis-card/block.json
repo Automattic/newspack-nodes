@@ -1,0 +1,6 @@
+{
+	"apiVersion": 3,
+	"name": "fixture/ibis-card",
+	"title": "Ibis card",
+	"editorScript": "file:./index.js"
+}

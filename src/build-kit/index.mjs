@@ -36,6 +36,7 @@ import {
 	readdir,
 	readFile,
 	rm,
+	stat,
 	writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
@@ -444,7 +445,7 @@ async function writeStylesheet( outDir, name, css, rtlcss ) {
  * @param {string}                  outDir Absolute directory the bundle
  *                                         is emitted to.
  * @param {string}                  base   Output basename — the entry
- *                                         filename without its `.js`.
+ *                                         filename without its extension.
  * @param {string}                  root   Consumer plugin root, so the
  *                                         log line prints a relative
  *                                         output path.
@@ -555,6 +556,44 @@ async function splitCss( esbuild, styles ) {
 		.code;
 }
 
+// A .ts file keeps JavaScript's class-field and import semantics.
+const TS_SEMANTICS = {
+	compilerOptions: {
+		useDefineForClassFields: true,
+		verbatimModuleSyntax: true,
+	},
+};
+
+/**
+ * A file's name without its extension: the basename its bundle is written as.
+ *
+ * @param {string} file A file path.
+ * @return {string} The name, extension removed.
+ */
+function stemOf( file ) {
+	return path.basename( file, path.extname( file ) );
+}
+
+/**
+ * Refuse two entries that would write one bundle, which one would overwrite.
+ *
+ * @param {Array<{entry:string,outDir:string}>} entries The build's entries.
+ */
+function assertDistinctOutputs( entries ) {
+	const seen = new Map();
+	for ( const { entry, outDir } of entries ) {
+		const out = path
+			.resolve( outDir, `${ stemOf( entry ) }.js` )
+			.toLowerCase();
+		if ( seen.has( out ) ) {
+			throw new Error(
+				`${ seen.get( out ) } and ${ entry } both build to ${ out }`
+			);
+		}
+		seen.set( out, entry );
+	}
+}
+
 /**
  * Build (or watch) every dashboard entry for a consumer plugin.
  *
@@ -588,11 +627,12 @@ export async function buildDashboards( {
 	logLevel = 'warning',
 } ) {
 	assertAliasPathsExist( alias );
+	assertDistinctOutputs( entries );
 	const banner = { js: `/* @newspack-nodes ${ substrateVersion() } */` };
 	// Output basename mirrors the entry filename; WP enqueue paths need it.
 	const makeContext = ( { entry, outDir, provides = [], splitStyle } ) => {
 		const styles = splitStyle ? new Map() : null;
-		const base = path.basename( entry, '.js' );
+		const base = stemOf( entry );
 		return esbuild.context( {
 			entryPoints: [ path.resolve( root, entry ) ],
 			bundle: true,
@@ -603,6 +643,7 @@ export async function buildDashboards( {
 			format: 'iife',
 			target: [ 'es2020' ],
 			jsx: 'automatic',
+			tsconfigRaw: TS_SEMANTICS,
 			outfile: path.join( outDir, `${ base }.js` ),
 			banner,
 			// The post-build step reads which files this build emitted.
@@ -720,7 +761,32 @@ async function copyIfPresent( from, to ) {
 }
 
 /**
- * The `.js` files directly under a block's `lazy/` directory, sorted, or none
+ * The script files directly in a directory, sorted: `.js`, `.jsx`, `.ts` and
+ * `.tsx`, declaration files apart. A symlink counts when its target is a file.
+ *
+ * @param {string} dir Absolute directory.
+ * @return {Promise<string[]>} The file names.
+ */
+async function scriptFiles( dir ) {
+	const named = ( await readdir( dir, { withFileTypes: true } ) ).filter(
+		( d ) => /\.(jsx?|tsx?)$/.test( d.name ) && ! d.name.endsWith( '.d.ts' )
+	);
+	const isFile = await Promise.all(
+		named.map(
+			async ( d ) =>
+				d.isFile() ||
+				( d.isSymbolicLink() &&
+					( await stat( path.join( dir, d.name ) ) ).isFile() )
+		)
+	);
+	return named
+		.filter( ( d, i ) => isFile[ i ] )
+		.map( ( d ) => d.name )
+		.sort();
+}
+
+/**
+ * The scripts directly under a block's `lazy/` directory, sorted, or none
  * when it has no such directory.
  *
  * @param {string} blockDir Absolute block source directory.
@@ -728,14 +794,7 @@ async function copyIfPresent( from, to ) {
  */
 async function lazyScripts( blockDir ) {
 	try {
-		return (
-			await readdir( path.join( blockDir, 'lazy' ), {
-				withFileTypes: true,
-			} )
-		)
-			.filter( ( d ) => d.isFile() && d.name.endsWith( '.js' ) )
-			.map( ( d ) => d.name )
-			.sort();
+		return await scriptFiles( path.join( blockDir, 'lazy' ) );
 	} catch ( err ) {
 		if ( 'ENOENT' === err.code ) {
 			return [];
@@ -749,12 +808,13 @@ async function lazyScripts( blockDir ) {
  * convention: each `<srcDir>/<slug>/` holding a `block.json` builds into
  * `<outDir>/<slug>/`.
  *
- * Per block, `index.js` (the editor) and `view.js` (the front end, when there
- * is one) build as `buildDashboards()` entries. The editor entry splits each
+ * Per block, `index` (the editor) and `view` (the front end, when there is
+ * one), each a `.js`, `.jsx`, `.ts` or `.tsx` file, build as `index.js` and
+ * `view.js` through `buildDashboards()` entries. The editor entry splits each
  * `style.scss` it reaches into `style-index.css`; the view entry folds every
  * stylesheet into `view.css`, so a `style.scss` reached through a dynamic
  * `import()`, which esbuild inlines, still loads with the view's
- * `viewStyle`. Each `<slug>/lazy/<name>.js` builds as an entry of its own
+ * `viewStyle`. Each `<slug>/lazy/<name>` script builds as an entry of its own
  * into `<slug>/lazy/`, with no style split, for code a block loads only on
  * demand: the build does not rewrite an `import()`, so the block loads its
  * lazy bundle by URL itself, and the bundle's `.asset.php` names the handles
@@ -794,6 +854,17 @@ export async function buildBlocks( {
 	const blocks = await discoverBlocks( srcDir );
 	const entries = [];
 	for ( const block of blocks ) {
+		const byStem = new Map();
+		for ( const file of await scriptFiles( block.dir ) ) {
+			const stem = stemOf( file );
+			if ( ! byStem.has( stem ) ) {
+				byStem.set( stem, [] );
+			}
+			byStem.get( stem ).push( file );
+		}
+		if ( ! byStem.has( 'index' ) ) {
+			throw new Error( `${ block.slug } has no index script` );
+		}
 		const blockOut = path.join( outDir, block.slug );
 		await mkdir( blockOut, { recursive: true } );
 		await copyFile(
@@ -804,15 +875,16 @@ export async function buildBlocks( {
 			path.join( block.dir, 'render.php' ),
 			path.join( blockOut, 'render.php' )
 		);
-		entries.push( {
-			entry: path.relative( root, path.join( block.dir, 'index.js' ) ),
-			outDir: blockOut,
-			splitStyle: true,
-		} );
-		const view = path.join( block.dir, 'view.js' );
-		if ( existsSync( view ) ) {
+		for ( const file of byStem.get( 'index' ) ) {
 			entries.push( {
-				entry: path.relative( root, view ),
+				entry: path.relative( root, path.join( block.dir, file ) ),
+				outDir: blockOut,
+				splitStyle: true,
+			} );
+		}
+		for ( const file of byStem.get( 'view' ) ?? [] ) {
+			entries.push( {
+				entry: path.relative( root, path.join( block.dir, file ) ),
 				outDir: blockOut,
 			} );
 		}

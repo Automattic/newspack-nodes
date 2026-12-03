@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The build kit compiles TypeScript.** A dashboard entry, a block's `index` and `view`, and a block's `lazy/` scripts may each be `.js`, `.jsx`, `.ts` or `.tsx`, and still build to `<name>.js` and `<name>.asset.php`. A `.ts` file keeps JavaScript's class-field and import semantics, so an import kept only for its side effect still runs. Two entries that would build to the same file are refused, naming both, as is a block with no `index` script; a symlinked `index` or `view` builds as before. Every existing bundle builds byte for byte as it did.
+
 ## [2.171.0] - 2026-12-03
 
 ### Changed

@@ -1,0 +1,1 @@
+globalThis.lazyB = 9;

@@ -179,6 +179,59 @@ describe( 'build-kit pure exports', () => {
 		).rejects.toThrow( /NEWSPACK_NODES_SRC/ );
 	} );
 
+	test( 'buildDashboards refuses two entries that build to one file, naming both', async () => {
+		await expect(
+			kit.buildDashboards( {
+				esbuild: {},
+				sass: {},
+				rtlcss: {},
+				root: '/tmp',
+				entries: [
+					{ entry: 'x/a.js', outDir: '/tmp/out-6153' },
+					{ entry: 'x/a.ts', outDir: '/tmp/out-6153' },
+				],
+				alias: {},
+			} )
+		).rejects.toThrow( /x\/a\.js and x\/a\.ts both build to/ );
+	} );
+
+	test.each( [
+		[
+			'a relative and an absolute outDir naming one directory',
+			[
+				{ entry: 'x/a.js', outDir: '/tmp/out-7402' },
+				{
+					entry: 'x/a.ts',
+					outDir: require( 'node:path' ).relative(
+						process.cwd(),
+						'/tmp/out-7402'
+					),
+				},
+			],
+		],
+		[
+			'names differing only in case',
+			[
+				{ entry: 'x/Foo.tsx', outDir: '/tmp/out-7402' },
+				{ entry: 'x/foo.js', outDir: '/tmp/out-7402' },
+			],
+		],
+	] )(
+		'buildDashboards refuses entries with %s',
+		async ( _label, entries ) => {
+			await expect(
+				kit.buildDashboards( {
+					esbuild: {},
+					sass: {},
+					rtlcss: {},
+					root: '/tmp',
+					entries,
+					alias: {},
+				} )
+			).rejects.toThrow( /both build to/ );
+		}
+	);
+
 	test( 'a failed one-shot build still disposes every esbuild context', async () => {
 		const disposed = [];
 		const fakeEsbuild = {
@@ -650,5 +703,69 @@ describe( 'buildDashboards rebuild (integration, real esbuild)', () => {
 		expect( await exists( 'entry.js' ) ).toBe( true );
 		expect( await exists( 'entry.css' ) ).toBe( false );
 		expect( await exists( 'entry-rtl.css' ) ).toBe( false );
+	} );
+} );
+
+// TypeScript entries compile with JavaScript's class-field and import rules.
+describe( 'buildDashboards TypeScript entries (integration, real esbuild)', () => {
+	const fs = require( 'node:fs/promises' );
+	const os = require( 'node:os' );
+	const path = require( 'node:path' );
+	const vm = require( 'node:vm' );
+
+	const FIXTURES = path.join( __dirname, 'fixtures/ts-entries' );
+	let root;
+	let outDir;
+
+	// Evaluate a built bundle in a fresh context; return that context's globals.
+	const evaluate = async ( base ) => {
+		const globals = {};
+		vm.runInNewContext(
+			await fs.readFile( path.join( outDir, `${ base }.js` ), 'utf8' ),
+			globals
+		);
+		return globals;
+	};
+
+	beforeAll( async () => {
+		const kit = await import( '../index.mjs' );
+		root = await fs.mkdtemp( path.join( os.tmpdir(), 'buildkit-ts-' ) );
+		outDir = path.join( root, 'build' );
+		await kit.buildDashboards( {
+			esbuild: ( await import( 'esbuild' ) ).default,
+			sass: await import( 'sass' ),
+			rtlcss: ( await import( 'rtlcss' ) ).default,
+			root: FIXTURES,
+			entries: [ 'index.tsx', 'class-fields.ts', 'side-effect.ts' ].map(
+				( entry ) => ( { entry, outDir } )
+			),
+			alias: {},
+		} );
+	}, 30000 );
+
+	afterAll( async () => {
+		await fs.rm( root, { recursive: true, force: true } );
+	} );
+
+	test( 'an entry ending .tsx builds as <basename>.js beside its asset.php', async () => {
+		expect( ( await fs.readdir( outDir ) ).sort() ).toEqual( [
+			'class-fields.asset.php',
+			'class-fields.js',
+			'index.asset.php',
+			'index.js',
+			'side-effect.asset.php',
+			'side-effect.js',
+		] );
+		expect( ( await evaluate( 'index' ) ).heron ).toBe( 5821 );
+	} );
+
+	test( 'an undeclared field redeclared in a subclass is a class field, as in JavaScript', async () => {
+		expect(
+			( await evaluate( 'class-fields' ) ).redeclaredX
+		).toBeUndefined();
+	} );
+
+	test( 'an import nothing uses still runs its module', async () => {
+		expect( ( await evaluate( 'side-effect' ) ).marked ).toBe( 3917 );
 	} );
 } );
