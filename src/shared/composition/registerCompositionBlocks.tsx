@@ -17,18 +17,26 @@
 import { registerBlockType } from '@wordpress/blocks';
 import CompositionBlockEdit from './CompositionBlockEdit';
 import { UNKEPT_SUPPORTS } from './confineCanvas';
+import type { AttributeSchemas, CompositionViews } from './CompositionView';
 
-/**
- * One block as `Composition::schemas()` declares it.
- *
- * @typedef {Object} CompositionSchema
- * @property {string}                title      The inserter's name for it.
- * @property {Object<string,Object>} attributes Attribute => JSON schema with a default.
- * @property {boolean}               container  It holds blocks, and stands only at the top, in a column or in a group.
- * @property {boolean}               multiple   False when it stands once.
- * @property {boolean}               [core]     A core block, which core registers.
- * @property {?string}               [text]     The tag a core block's text is written in, null for one that holds none.
- */
+/** One block as `Composition::schemas()` declares it. */
+export interface CompositionSchema {
+	/** The inserter's name for it. */
+	title: string;
+	/** Attribute => JSON schema with a default. */
+	attributes: AttributeSchemas;
+	/** It holds blocks, and stands only at the top, in a column or in a group. */
+	container: boolean;
+	/** False when it stands once. */
+	multiple: boolean;
+	/** A core block, which core registers. */
+	core?: boolean;
+	/** The tag a core block's text is written in, null for one that holds none. */
+	text?: string | null;
+}
+
+/** Block name => its schema. */
+export type CompositionSchemas = Record< string, CompositionSchema >;
 
 /** A dynamic block writes no markup of its own. */
 const SAVES_NOTHING = () => null;
@@ -36,12 +44,16 @@ const SAVES_NOTHING = () => null;
 /**
  * Refuse a name one map carries and the other does not.
  *
- * @param {Object} from    The map whose names are checked.
- * @param {Object} against The map that must carry each.
- * @param {string} missing What the absence is called.
+ * @param  from    The map whose names are checked.
+ * @param  against The map that must carry each.
+ * @param  missing What the absence is called.
  * @throws {Error} Naming the first unmatched name.
  */
-function pairUp( from, against, missing ) {
+function pairUp(
+	from: Record< string, unknown >,
+	against: Record< string, unknown >,
+	missing: string
+): void {
 	const unmatched = Object.keys( from ).find(
 		( name ) => ! Object.hasOwn( against, name )
 	);
@@ -54,11 +66,14 @@ function pairUp( from, against, missing ) {
  * Register each schema but a core block's with its view, a container
  * admitting every block but a container.
  *
- * @param {Object<string,CompositionSchema>}                                schemas Block name => schema.
- * @param {Object<string,import('./CompositionView').CompositionBlockView>} views   Block name => View and Controls.
+ * @param  schemas Block name => schema.
+ * @param  views   Block name => View and Controls.
  * @throws {Error} Before registering anything, naming a schema without a view or a view without a schema.
  */
-export function registerCompositionBlocks( schemas, views ) {
+export function registerCompositionBlocks(
+	schemas: CompositionSchemas,
+	views: CompositionViews
+): void {
 	const own = Object.fromEntries(
 		Object.entries( schemas ).filter( ( [ , schema ] ) => ! schema.core )
 	);

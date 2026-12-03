@@ -76,7 +76,7 @@ const ALLOWLIST = new Map( [
 	// Block-editor setting flags, each `false` or no presets: they switch the
 	// canvas's appearance controls off and paint nothing.
 	[
-		'shared/composition/confineCanvas.js',
+		'shared/composition/confineCanvas.ts',
 		[
 			/^\s*\w+: (?:false|NO_PRESETS),?\s/,
 			/^\s*(?:color|border|background): \{/,

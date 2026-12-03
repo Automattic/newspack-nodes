@@ -9,16 +9,7 @@
 import { hierarchy, pack } from 'd3';
 import { HULL_PADDING } from './hulls';
 import { docks, solid } from './model';
-
-/**
- * @typedef {import('./model').Leaf & {boxMinX: number, boxMaxX: number, boxMinY: number, boxMaxY: number}} BoxedLeaf
- * A leaf with the rect `boxLeaves` boxes it by.
- */
-
-/**
- * @typedef {import('./model').Branch & {massX: number, massY: number}} MassBranch
- * A branch with the mass centre `updateBoxes` fits.
- */
+import type { Body, Leaf, Link, Model, Point, Size } from './model';
 
 /** Share of its distance to a branch's mass centre a leaf is pulled, per alpha. */
 const COHESION = 0.1;
@@ -54,9 +45,9 @@ export const CHARGE = -1000;
  * matches the hull on screen. A branch's mass centre weighs each child's own
  * mass centre by its population, so it is the mean of the branch's leaves.
  *
- * @param {import('./model').Model} model The model.
+ * @param model The model.
  */
-export const updateBoxes = ( model ) => {
+export const updateBoxes = ( model: Model ): void => {
 	for ( const branch of model.branches ) {
 		let minX = Infinity;
 		let maxX = -Infinity;
@@ -67,10 +58,7 @@ export const updateBoxes = ( model ) => {
 		for ( const child of branch.children ) {
 			const [ x, y ] =
 				'branch' === child.type
-					? [
-							/** @type {MassBranch} */ ( child ).massX,
-							/** @type {MassBranch} */ ( child ).massY,
-					  ]
+					? [ child.massX, child.massY ]
 					: [ child.x, child.y ];
 			sumX += x * child.population;
 			sumY += y * child.population;
@@ -92,8 +80,8 @@ export const updateBoxes = ( model ) => {
 		branch.boxMaxY = maxY;
 		branch.x = ( minX + maxX ) / 2;
 		branch.y = ( minY + maxY ) / 2;
-		/** @type {MassBranch} */ ( branch ).massX = sumX / branch.population;
-		/** @type {MassBranch} */ ( branch ).massY = sumY / branch.population;
+		branch.massX = sumX / branch.population;
+		branch.massY = sumY / branch.population;
 		const halfW = ( maxX - minX ) / 2;
 		const halfH = ( maxY - minY ) / 2;
 		branch.radius = Math.sqrt( halfW * halfW + halfH * halfH );
@@ -104,10 +92,10 @@ export const updateBoxes = ( model ) => {
  * Box every leaf by its rect, as siblings meet it. A branch's own box is
  * `updateBoxes`'s.
  *
- * @param {import('./model').Model} model The model.
+ * @param model The model.
  */
-export const boxLeaves = ( model ) => {
-	const leaves = /** @type {BoxedLeaf[]} */ ( model.leaves );
+export const boxLeaves = ( model: Model ): void => {
+	const leaves = model.leaves;
 	for ( const leaf of leaves ) {
 		leaf.boxMinX = leaf.x - leaf.halfW;
 		leaf.boxMaxX = leaf.x + leaf.halfW;
@@ -120,10 +108,10 @@ export const boxLeaves = ( model ) => {
  * Place every leaf as nested circles, since hulls leaving one pile would all
  * take the same axis, then fit the branch boxes to them.
  *
- * @param {import('./model').Model}         model Model whose leaves move.
- * @param {{width: number, height: number}} size  Canvas size.
+ * @param model Model whose leaves move.
+ * @param size  Canvas size.
  */
-export const placeNodes = ( model, { width, height } ) => {
+export const placeNodes = ( model: Model, { width, height }: Size ): void => {
 	const root = hierarchy( { children: model.siblings[ 0 ] }, ( body ) =>
 		body.children?.length ? body.children : null
 	).sum( ( body ) => ( 'leaf' === body.type ? 1 : 0 ) );
@@ -151,10 +139,12 @@ export const placeNodes = ( model, { width, height } ) => {
  * every leaf of a branch takes the same share and the pull never moves the
  * branch as a whole.
  *
- * @param {import('./model').Model} model Model whose leaves move.
- * @return {function(number): void} Force of `alpha`.
+ * @param model Model whose leaves move.
+ * @return Force of `alpha`.
  */
-export const forceCohesion = ( model ) => {
+export const forceCohesion = (
+	model: Model
+): ( ( alpha: number ) => void ) => {
 	const deepest = Math.max( 0, ...model.branches.map( ( b ) => b.depth ) );
 	const share = new Map(
 		model.branches.map( ( branch ) => [
@@ -165,7 +155,7 @@ export const forceCohesion = ( model ) => {
 	return ( alpha ) => {
 		for ( const leaf of model.leaves ) {
 			for ( const body of leaf.ancestors ) {
-				const ancestor = /** @type {MassBranch} */ ( body );
+				const ancestor = body;
 				const strength = alpha * share.get( ancestor );
 				leaf.vx += ( ancestor.massX - leaf.x ) * strength;
 				leaf.vy += ( ancestor.massY - leaf.y ) * strength;
@@ -177,10 +167,10 @@ export const forceCohesion = ( model ) => {
 /**
  * The leaves the pulling lines join, each set a group.
  *
- * @param {import('./model').Model} model Model to group.
- * @return {import('./model').Leaf[][]} The groups, a lone leaf one of its own.
+ * @param model Model to group.
+ * @return The groups, a lone leaf one of its own.
  */
-const joined = ( model ) => {
+const joined = ( model: Model ): Leaf[][] => {
 	const root = new Map( model.leaves.map( ( leaf ) => [ leaf, leaf ] ) );
 	const find = ( leaf ) => {
 		while ( root.get( leaf ) !== leaf ) {
@@ -208,11 +198,14 @@ const joined = ( model ) => {
  * so it joins no group. A group holding a center or docked node, which its
  * pin holds, is not pulled.
  *
- * @param {import('./model').Model} model  Model whose leaves move.
- * @param {{x: number, y: number}}  centre The canvas centre, read each tick.
- * @return {function(number): void} Force of `alpha`.
+ * @param model  Model whose leaves move.
+ * @param centre The canvas centre, read each tick.
+ * @return Force of `alpha`.
  */
-export const forceGroupCentre = ( model, centre ) => {
+export const forceGroupCentre = (
+	model: Model,
+	centre: Point
+): ( ( alpha: number ) => void ) => {
 	const groups = joined( model ).filter(
 		( leaves ) => ! leaves.some( pinned )
 	);
@@ -238,10 +231,10 @@ export const forceGroupCentre = ( model, centre ) => {
  * Whether a body never moves: a centred or docked leaf, which its position
  * pins, so a parting gives its share to the other side.
  *
- * @param {import('./model').Body} body The body.
- * @return {boolean} Whether it is pinned.
+ * @param body The body.
+ * @return Whether it is pinned.
  */
-const pinned = ( body ) =>
+const pinned = ( body: Body ): boolean =>
 	'leaf' === body.type && ( !! body.node.center || docks( body.node ) );
 
 /**
@@ -254,15 +247,12 @@ const pinned = ( body ) =>
  * neighbors their box can still reach in x. A branch's push moves all of its
  * leaves; its box is as `updateBoxes` last left it.
  *
- * @param {import('./model').Model} model Model whose leaves move.
- * @return {function(): void} Force.
+ * @param model Model whose leaves move.
+ * @return Force.
  */
-export const forceSiblings = ( model ) => {
+export const forceSiblings = ( model: Model ): ( () => void ) => {
 	// Copies the force sorts, so the model's own sibling order never moves.
-	const siblings =
-		/** @type {( BoxedLeaf | import('./model').Branch )[][]} */ (
-			model.siblings.map( ( bodies ) => [ ...bodies ] )
-		);
+	const siblings = model.siblings.map( ( bodies ) => [ ...bodies ] );
 	return () => {
 		boxLeaves( model );
 
@@ -338,10 +328,12 @@ export const forceSiblings = ( model ) => {
  * shortfall from the gap, half to each line, which moves both its ends
  * alike; a pinned end gives its share to the other. Loose lines are left out.
  *
- * @param {import('./model').Model} model Model whose leaves move.
- * @return {function(number): void} Force of `alpha`.
+ * @param model Model whose leaves move.
+ * @return Force of `alpha`.
  */
-export const forceParallel = ( model ) => {
+export const forceParallel = (
+	model: Model
+): ( ( alpha: number ) => void ) => {
 	const lines = model.links.filter(
 		( { source, target, link } ) => ! link.loose && source !== target
 	);
@@ -349,11 +341,11 @@ export const forceParallel = ( model ) => {
 	 * Move a line along a direction by moving both its ends, a pinned end's
 	 * share given to the other.
 	 *
-	 * @param {import('./model').Link} line The line.
-	 * @param {number}                 dx   Its push along x.
-	 * @param {number}                 dy   Its push along y.
+	 * @param line The line.
+	 * @param dx   Its push along x.
+	 * @param dy   Its push along y.
 	 */
-	const push = ( { source, target }, dx, dy ) => {
+	const push = ( { source, target }: Link, dx: number, dy: number ): void => {
 		const free = [ source, target ].filter( ( end ) => ! pinned( end ) );
 		for ( const end of free ) {
 			end.vx += ( 2 * dx ) / free.length;
@@ -408,10 +400,10 @@ export const forceParallel = ( model ) => {
  * hangs from the origin. Which leaves dock is read once, as the model is
  * built; their extents, which a refresh resizes, at each tick.
  *
- * @param {import('./model').Model} model Model whose leaves move.
- * @return {function(): void} Force.
+ * @param model Model whose leaves move.
+ * @return Force.
  */
-export const forceDock = ( model ) => {
+export const forceDock = ( model: Model ): ( () => void ) => {
 	const docked = model.leaves.filter( ( { node } ) => docks( node ) );
 	if ( ! docked.length ) {
 		return () => {};

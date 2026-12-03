@@ -37,9 +37,9 @@
  * marks `is-quiet`; it also adds `is-live`, `is-landmark`, `is-pressable`,
  * `is-selected` and `is-hovered` itself.
  *
- * @typedef {import('@newspack-nodes/shared/forceGraph/ForceGraph').GraphNode} GraphNode
- * @typedef {import('@newspack-nodes/shared/forceGraph/ForceGraph').GraphLink} GraphLink
- * @typedef {import('@newspack-nodes/shared/forceGraph/ForceGraph').GraphGroup} GraphGroup
+ * @typedef {import('@newspack-nodes/shared/forceGraph/model').GraphNode} GraphNode
+ * @typedef {import('@newspack-nodes/shared/forceGraph/model').GraphLink} GraphLink
+ * @typedef {import('@newspack-nodes/shared/forceGraph/model').GraphGroup} GraphGroup
  */
 
 import { classes } from '@newspack-nodes/shared/components/Modal';

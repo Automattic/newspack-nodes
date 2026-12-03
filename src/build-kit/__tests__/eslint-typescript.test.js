@@ -92,6 +92,23 @@ describe( 'the TypeScript ESLint override', () => {
 		).toEqual( [ '@typescript-eslint/no-unused-vars' ] );
 	} );
 
+	it( 'passes a destructured parameter documented by its root alone', async () => {
+		expect(
+			await rulesBroken( `type Patch = { reach: number; spread: number };
+
+/**
+ * The area of a heron's patch.
+ *
+ * @param patch The patch.
+ * @return Its area.
+ */
+export function area( { reach, spread }: Patch ): number {
+	return reach * spread;
+}
+` )
+		).toEqual( [] );
+	} );
+
 	it( 'passes a single cast', async () => {
 		expect(
 			await rulesBroken(

@@ -25,11 +25,11 @@ import {
 
 /**
  * @typedef {Object} StationLayoutProps
- * @property {string}                                                                                           page                 A STATION_PAGES key.
- * @property {Object<string,import('@newspack-nodes/shared/composition/CompositionView').CompositionBlockView>} views                Every block's view.
- * @property {?Element}                                                                                         [headerControlsSlot] The station header's slot; null withholds the controls, undefined renders them inline.
- * @property {import('react').ReactNode}                                                                        [controls]           The tab's own header controls.
- * @property {import('react').ReactNode}                                                                        [children]           The chrome above the layout.
+ * @property {string}                                                                        page                 A STATION_PAGES key.
+ * @property {import('@newspack-nodes/shared/composition/CompositionView').CompositionViews} views                Every block's view.
+ * @property {?Element}                                                                      [headerControlsSlot] The station header's slot; null withholds the controls, undefined renders them inline.
+ * @property {import('react').ReactNode}                                                     [controls]           The tab's own header controls.
+ * @property {import('react').ReactNode}                                                     [children]           The chrome above the layout.
  */
 
 /**

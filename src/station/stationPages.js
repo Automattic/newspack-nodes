@@ -35,9 +35,9 @@ export const stationContext = ( page ) => `newspack-nodes/${ page }`;
  * refusal's own words, and each context's layout or its refusal.
  *
  * @typedef {Object} StationPageData
- * @property {boolean}               canTune      Whether the reader may curate.
- * @property {boolean}               canManage    Whether the reader is an operator.
- * @property {Object<string,Object>} compositions Context => its layout or refusal.
+ * @property {boolean}                                                                                    canTune      Whether the reader may curate.
+ * @property {boolean}                                                                                    canManage    Whether the reader is an operator.
+ * @property {Object<string,import('@newspack-nodes/shared/composition/page/ComposedLayout').PageLayout>} compositions Context => its layout or refusal.
  */
 
 /**

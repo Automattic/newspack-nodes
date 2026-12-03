@@ -9,6 +9,8 @@
 import { isTypingTarget } from '../utils/isTypingTarget';
 import { ARROWS, nearestInDirection } from '../utils/keyboardNav';
 import { KEY_ZOOM } from '../utils/wheelGesture';
+import type { MutableRefObject } from 'react';
+import type { ForceGraphProps, Stage } from './ForceGraph';
 
 /** Pixels an arrow pans. */
 const PAN_STEP = 80;
@@ -39,54 +41,58 @@ const ARROW_CONTROL = [
 	...ARROW_ROLES.map( ( role ) => `[role="${ role }"]` ),
 ].join();
 
-/** @typedef {import('./ForceGraph').Stage} Stage */
-/** @typedef {import('./ForceGraph').ForceGraphProps} ForceGraphProps */
-
-/**
- * What the keys do to the view and the layout.
- *
- * @typedef {Object} KeyMoves
- * @property {function(number, number): void} pan         Move the view by pixels.
- * @property {function(number): void}         zoomBy      Zoom about the middle of the canvas.
- * @property {function(): void}               refit       Fit the view, and keep it fitted.
- * @property {function(): boolean}            isOver      Whether the pointer is over the canvas.
- * @property {function(): void}               togglePause Pause the layout, or let it go on.
- */
+/** What the keys do to the view and the layout. */
+interface KeyMoves {
+	/** Move the view by pixels. */
+	pan: ( dx: number, dy: number ) => void;
+	/** Zoom about the middle of the canvas. */
+	zoomBy: ( factor: number ) => void;
+	/** Fit the view, and keep it fitted. */
+	refit: () => void;
+	/** Whether the pointer is over the canvas. */
+	isOver: () => boolean;
+	/** Pause the layout, or let it go on. */
+	togglePause: () => void;
+}
 
 /**
  * Whether the host has a node, a line or a group selected.
  *
- * @param {ForceGraphProps} host The host's props.
- * @return {boolean} True when any of the three is selected.
+ * @param host The host's props.
+ * @return True when any of the three is selected.
  */
-export const hasSelection = ( { selectedId, selectedLink, selectedGroup } ) =>
+export const hasSelection = ( {
+	selectedId,
+	selectedLink,
+	selectedGroup,
+}: ForceGraphProps ): boolean =>
 	null !== ( selectedId ?? selectedLink ?? selectedGroup ?? null );
 
 /**
  * Listen for the keys of a force graph's svg.
  *
- * @param {SVGSVGElement}              svg      The svg.
- * @param {{current: Stage}}           stageRef The stage the svg shows.
- * @param {{current: ForceGraphProps}} hostRef  The host's latest props.
- * @param {KeyMoves}                   moves    What the keys do.
- * @return {function(): void} Stops listening.
+ * @param svg      The svg.
+ * @param stageRef The stage the svg shows.
+ * @param hostRef  The host's latest props.
+ * @param moves    What the keys do.
+ * @return Stops listening.
  */
 export const bindKeys = (
-	svg,
-	stageRef,
-	hostRef,
-	{ pan, zoomBy, refit, isOver, togglePause }
-) => {
+	svg: SVGSVGElement,
+	stageRef: MutableRefObject< Stage >,
+	hostRef: MutableRefObject< ForceGraphProps >,
+	{ pan, zoomBy, refit, isOver, togglePause }: KeyMoves
+): ( () => void ) => {
 	const doc = svg.ownerDocument;
 
 	/**
 	 * Move the selection the way an arrow points, among the nodes as painted,
 	 * or with none pan that way.
 	 *
-	 * @param {[number, number]} dir     The arrow.
-	 * @param {boolean}          focused Whether the canvas has focus.
+	 * @param dir     The arrow.
+	 * @param focused Whether the canvas has focus.
 	 */
-	const arrow = ( dir, focused ) => {
+	const arrow = ( dir: [ number, number ], focused: boolean ): void => {
 		const { drawing, engine } = stageRef.current;
 		const { byId } = engine.model();
 		const boxes = drawing.boxes().filter( ( { id } ) => byId.has( id ) );

@@ -4,6 +4,8 @@
 
 import { max, min, zoomIdentity } from 'd3';
 import { effectiveInset, maxInsetBeforeLOD } from '../utils/viewportResize';
+import type { ZoomTransform } from 'd3';
+import type { Leaf, Size } from './model';
 
 /** The least and the greatest scale of the view. */
 export const ZOOM_RANGE = [ 0.01, 10 ];
@@ -27,12 +29,16 @@ const FIT_FLOOR_SCALE = TEXT_ZOOM * 1.2;
  * Where a graph's labels begin and end along an axis, with the fit's padding,
  * spread evenly about its centre nodes where it has any.
  *
- * @param {import('./model').Leaf[]} leaves At least one leaf.
- * @param {'x'|'y'}                  axis   The axis.
- * @param {'halfW'|'halfH'}          half   The leaf's half extent along it.
- * @return {[number, number]} The start and the end.
+ * @param leaves At least one leaf.
+ * @param axis   The axis.
+ * @param half   The leaf's half extent along it.
+ * @return The start and the end.
  */
-const spread = ( leaves, axis, half ) => {
+const spread = (
+	leaves: Leaf[],
+	axis: 'x' | 'y',
+	half: 'halfW' | 'halfH'
+): [ number, number ] => {
 	const start =
 		min( leaves, ( leaf ) => leaf[ axis ] - leaf[ half ] ) - FIT_PADDING;
 	const end =
@@ -51,12 +57,16 @@ const spread = ( leaves, axis, half ) => {
 /**
  * The view that shows a whole graph above the foot a host covers.
  *
- * @param {import('./model').Leaf[]}        leaves At least one leaf.
- * @param {{width: number, height: number}} size   Canvas size.
- * @param {number}                          inset  Pixels the host covers at the canvas's foot.
- * @return {import('d3').ZoomTransform} The view.
+ * @param leaves At least one leaf.
+ * @param size   Canvas size.
+ * @param inset  Pixels the host covers at the canvas's foot.
+ * @return The view.
  */
-export const fitOf = ( leaves, { width, height }, inset ) => {
+export const fitOf = (
+	leaves: Leaf[],
+	{ width, height }: Size,
+	inset: number
+): ZoomTransform => {
 	const [ left, right ] = spread( leaves, 'x', 'halfW' );
 	const [ top, bottom ] = spread( leaves, 'y', 'halfH' );
 	const clear = Math.min(

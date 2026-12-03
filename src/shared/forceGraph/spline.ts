@@ -5,7 +5,7 @@
  * segment beside a long one never loops.
  */
 
-/** @typedef {{x: number, y: number}} Point */
+import type { Point } from './model';
 
 /** Bisections that find where a curve meets its target. */
 const CUT_STEPS = 24;
@@ -14,12 +14,16 @@ const CUT_STEPS = 24;
  * The neighbour of `through` that carries a line from `from` on most
  * straight, else `through` itself, which ends the line square.
  *
- * @param {Point}   from    Where the line comes from.
- * @param {Point}   through Where it passes.
- * @param {Point[]} others  The neighbours of `through` past `from`.
- * @return {Point} The neighbour, or `through`.
+ * @param from    Where the line comes from.
+ * @param through Where it passes.
+ * @param others  The neighbours of `through` past `from`.
+ * @return The neighbour, or `through`.
  */
-export const onward = ( from, through, others ) => {
+export const onward = (
+	from: Point,
+	through: Point,
+	others: Point[]
+): Point => {
 	const [ ax, ay ] = [ through.x - from.x, through.y - from.y ];
 	const ahead = Math.hypot( ax, ay ) || 1;
 	let best = through;
@@ -38,11 +42,11 @@ export const onward = ( from, through, others ) => {
 /**
  * The part of a cubic before `t`, by de Casteljau's construction.
  *
- * @param {Point[]} points The cubic's four points.
- * @param {number}  t      Where it is cut, from 0 to 1.
- * @return {Point[]} The four points of the part before the cut.
+ * @param points The cubic's four points.
+ * @param t      Where it is cut, from 0 to 1.
+ * @return The four points of the part before the cut.
  */
-const firstHalf = ( points, t ) => {
+const firstHalf = ( points: Point[], t: number ): Point[] => {
 	const mix = ( a, b ) => ( {
 		x: a.x + ( b.x - a.x ) * t,
 		y: a.y + ( b.y - a.y ) * t,
@@ -59,12 +63,12 @@ const firstHalf = ( points, t ) => {
  * along the bisector of the ways in and out. Where `before` is `from`, a sixth
  * of the way to `to`, so the segment leaves square.
  *
- * @param {Point} before The point behind `from`.
- * @param {Point} from   Where the segment starts.
- * @param {Point} to     Where it ends.
- * @return {Point} The control point.
+ * @param before The point behind `from`.
+ * @param from   Where the segment starts.
+ * @param to     Where it ends.
+ * @return The control point.
  */
-const control = ( before, from, to ) => {
+const control = ( before: Point, from: Point, to: Point ): Point => {
 	const behind = Math.hypot( from.x - before.x, from.y - before.y );
 	const ahead = Math.hypot( to.x - from.x, to.y - from.y );
 	if ( ! behind || ! ahead ) {
@@ -88,14 +92,20 @@ const control = ( before, from, to ) => {
  * and `p3` after, as a cubic, cut where it comes within `back` of the chord
  * of `p2`.
  *
- * @param {Point}  p0   The point before the segment.
- * @param {Point}  p1   The segment's start.
- * @param {Point}  p2   The segment's end.
- * @param {Point}  p3   The point after the segment.
- * @param {number} back Share of the chord that lies within the target.
- * @return {string} The path's `d`.
+ * @param p0   The point before the segment.
+ * @param p1   The segment's start.
+ * @param p2   The segment's end.
+ * @param p3   The point after the segment.
+ * @param back Share of the chord that lies within the target.
+ * @return The path's `d`.
  */
-export const splinePath = ( p0, p1, p2, p3, back ) => {
+export const splinePath = (
+	p0: Point,
+	p1: Point,
+	p2: Point,
+	p3: Point,
+	back: number
+): string => {
 	let points = [ p1, control( p0, p1, p2 ), control( p3, p2, p1 ), p2 ];
 	const stop = back * Math.hypot( p2.x - p1.x, p2.y - p1.y );
 	if ( stop > 0 ) {

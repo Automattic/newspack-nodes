@@ -8,41 +8,47 @@
  */
 
 import { createContext, useContext } from '@wordpress/element';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
+import type { CompositionViews, ViewProps } from '../CompositionView';
+import type { CompositionAnswer } from '../useComposition';
 
 /**
  * The page a composed layout stands on: the consumer's own object, carrying
  * at least the first three.
- *
- * @typedef {Object} ComposedPageValue
- * @property {string}                                    group            The surface the page's commands are sent for.
- * @property {boolean}                                   canTune          Whether the reader may curate the layout.
- * @property {(layout: Object) => void}                  onRestored       Takes the default a curator's restore answers.
- * @property {boolean}                                   [operator]       Whether the reader may read a refusal's own words, which each `Unread` on the page shows.
- * @property {?Element}                                  [headerSlot]     The page header's slot, as `HeaderSlot` reads one, which `ComposedPageFrame` offers its blocks.
- * @property {Object<string, import('react').ReactNode>} [sourceControls] A control the page hands each source's log-stream block, by source.
  */
+export interface ComposedPageValue {
+	/** The surface the page's commands are sent for. */
+	group: string;
+	/** Whether the reader may curate the layout. */
+	canTune: boolean;
+	/** Takes the default a curator's restore answers. */
+	onRestored: ( layout: CompositionAnswer ) => void;
+	/** Whether the reader may read a refusal's own words, which each `Unread` on the page shows. */
+	operator?: boolean;
+	/** The page header's slot, as `HeaderSlot` reads one, which `ComposedPageFrame` offers its blocks. */
+	headerSlot?: Element | null;
+	/** A control the page hands each source's log-stream block, by source. */
+	sourceControls?: Record< string, ReactNode >;
+}
 
 /** Does nothing, as a write control does while its layout is edited. */
 const nothing = () => {};
 
-/** @type {import('react').Context<?ComposedPageValue>} */
-export const ComposedPage = createContext( null );
+export const ComposedPage = createContext< ComposedPageValue | null >( null );
 
 /**
  * Whether the block a control stands in is being edited, as the substrate
  * handed its View `editing`.
- *
- * @type {import('react').Context<boolean>}
  */
 export const Editing = createContext( false );
 
 /**
  * The page the block this stands in stands on.
  *
- * @return {ComposedPageValue} The consumer's page object.
+ * @return The consumer's page object.
  * @throws {Error} When the block stands outside every `ComposedPage`.
  */
-export function usePage() {
+export function usePage(): ComposedPageValue {
 	const page = useContext( ComposedPage );
 	if ( null === page ) {
 		throw new Error( 'usePage() outside a ComposedPage' );
@@ -53,45 +59,49 @@ export function usePage() {
 /**
  * Whether the block this stands in is being edited.
  *
- * @return {boolean} Whether it is.
+ * @return Whether it is.
  */
-export const useEditing = () => useContext( Editing );
+export const useEditing = (): boolean => useContext( Editing );
 
 /**
  * A write control's props: `onClick` while the layout is read, and while it
  * is edited `aria-disabled` with a click that does nothing, so the control
  * keeps its place and focus.
  *
- * @param {() => void} onClick The write.
- * @return {{onClick: () => void, 'aria-disabled'?: true}} The control's props.
+ * @param onClick The write.
+ * @return The control's props.
  */
-export function useWriteControl( onClick ) {
+export function useWriteControl( onClick: () => void ): {
+	onClick: () => void;
+	'aria-disabled'?: true;
+} {
 	return useEditing()
 		? { 'aria-disabled': true, onClick: nothing }
 		: { onClick };
 }
 
+/** A block's View. */
+type View = ComponentType< ViewProps >;
+
 /**
  * Each View's provided wrapper, so one View always yields one component and
  * its blocks stay mounted whatever map carries it.
- *
- * @type {WeakMap<import('react').ComponentType<any>, import('react').ComponentType<any>>}
  */
-const PROVIDED = new WeakMap();
+const PROVIDED = new WeakMap< View, View >();
 
 /**
  * A View that provides its `editing` prop as `Editing`.
  *
- * @param {import('react').ComponentType<any>} View A block's View.
- * @return {import('react').ComponentType<any>} The View, provided.
+ * @param View A block's View.
+ * @return The View, provided.
  */
-function provided( View ) {
+function provided( View: View ): View {
 	if ( ! PROVIDED.has( View ) ) {
 		/**
-		 * @param {{attributes: Object, editing: boolean, children?: import('react').ReactNode}} props The View's props.
-		 * @return {import('react').ReactElement} The block.
+		 * @param props The View's props.
+		 * @return The block.
 		 */
-		const Provided = ( props ) => (
+		const Provided = ( props: ViewProps ): ReactElement => (
 			<Editing.Provider value={ props.editing }>
 				<View { ...props } />
 			</Editing.Provider>
@@ -105,10 +115,10 @@ function provided( View ) {
  * Each view with a View that provides its `editing` prop as `Editing`, so a
  * write control any depth inside reads it through `useWriteControl()`.
  *
- * @param {Object<string,import('../CompositionView').CompositionBlockView>} views Block name => view.
- * @return {Object<string,import('../CompositionView').CompositionBlockView>} The same views, provided.
+ * @param views Block name => view.
+ * @return The same views, provided.
  */
-export function providedViews( views ) {
+export function providedViews( views: CompositionViews ): CompositionViews {
 	return Object.fromEntries(
 		Object.entries( views ).map( ( [ name, view ] ) => [
 			name,

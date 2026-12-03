@@ -9,6 +9,42 @@
  * The editor half of the composition layer.
  */
 
+/** What the canvas reads of the `wp` namespace WordPress hands the page. */
+interface Wp {
+	/** The hooks registry. */
+	hooks: {
+		hasFilter: ( hook: string, namespace: string ) => boolean;
+		addFilter: (
+			hook: string,
+			namespace: string,
+			callback: ( settings, name: string ) => unknown
+		) => void;
+	};
+	/** Runs a callback once the page's scripts have run. */
+	domReady: ( callback: () => void ) => void;
+	/** The data registry. */
+	data: {
+		dispatch: ( store: string ) => {
+			reapplyBlockTypeFilters: () => void;
+		};
+		select: ( store: string ) => {
+			getFormatTypes: () => { name: string; tagName: string }[];
+		};
+	};
+	/** The rich-text API. */
+	richText: { unregisterFormatType: ( name: string ) => unknown };
+}
+
+/** `window` carrying the `wp` namespace. */
+export type WpWindow = typeof window & { wp: Wp };
+
+/** A block's supports, as it registered them. */
+interface Supports {
+	/** Its layout support. */
+	layout?: { allowSizingOnChildren?: boolean };
+	[ support: string ]: unknown;
+}
+
 /** No preset of an origin-mapped setting, from any origin. */
 const NO_PRESETS = Object.freeze( { default: [], theme: [], custom: [] } );
 
@@ -98,10 +134,10 @@ export const UNKEPT_SUPPORTS = Object.freeze( {
  * `UNKEPT_SUPPORTS`, and the width a flex or grid group gives each child,
  * which writes a `style` the server refuses.
  *
- * @param {Object} [supports] The supports it registered with.
- * @return {Object} The supports the canvas offers.
+ * @param supports The supports it registered with.
+ * @return The supports the canvas offers.
  */
-function unkept( supports = {} ) {
+function unkept( supports: Supports = {} ): Supports {
 	const confined = { ...supports, ...UNKEPT_SUPPORTS };
 	if ( supports.layout?.allowSizingOnChildren ) {
 		confined.layout = { ...supports.layout, allowSizingOnChildren: false };
@@ -121,14 +157,18 @@ const FILTER_NAMESPACE = 'newspack-nodes/composition-canvas';
  * scripts, which register core's blocks and their formats in whatever order
  * the page prints them.
  *
- * @param {Object}   wp     The `wp` namespace WordPress hands the page, passed
- *                          in because the build externalizes no hooks,
- *                          rich-text or dom-ready package: an import would
- *                          bundle a registry WordPress never reads.
- * @param {string[]} core   The core block names the context admits.
- * @param {string[]} inline The elements a text block keeps.
+ * @param wp     The `wp` namespace WordPress hands the page, passed in because
+ *               the build externalizes no hooks, rich-text or dom-ready
+ *               package: an import would bundle a registry WordPress never
+ *               reads.
+ * @param core   The core block names the context admits.
+ * @param inline The elements a text block keeps.
  */
-export function confineCanvas( wp, core, inline ) {
+export function confineCanvas(
+	wp: Wp,
+	core: string[],
+	inline: string[]
+): void {
 	if ( wp.hooks.hasFilter( 'blocks.registerBlockType', FILTER_NAMESPACE ) ) {
 		return;
 	}
@@ -154,10 +194,10 @@ export function confineCanvas( wp, core, inline ) {
  * Unregister every format `wp` holds whose element is not `inline`, which
  * the canvas's mount runs again for a format a script registered late.
  *
- * @param {Object}   wp     The `wp` namespace, as `confineCanvas()` takes it.
- * @param {string[]} inline The elements a text block keeps.
+ * @param wp     The `wp` namespace, as `confineCanvas()` takes it.
+ * @param inline The elements a text block keeps.
  */
-export function sweepFormats( wp, inline ) {
+export function sweepFormats( wp: Wp, inline: string[] ): void {
 	for ( const { name, tagName } of wp.data
 		.select( 'core/rich-text' )
 		.getFormatTypes() ) {

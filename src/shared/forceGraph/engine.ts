@@ -28,6 +28,7 @@ import {
 } from './forces';
 import { carry, compare, crowds, refresh } from './follow';
 import { buildModel, docks } from './model';
+import type { HostGraph, Model, Point, Size } from './model';
 
 /** Alpha of a full layout and of a drop, and the energy of a first poll. */
 const ALPHA = 0.5;
@@ -74,41 +75,56 @@ const SEED = 1;
 /** Milliseconds of ticks in a frame that is not painted. */
 const SLICE_MS = 12;
 
-/** @typedef {import('./model').Model} Model */
+export interface Engine {
+	/** Take the host's graph. */
+	setGraph: ( graph: HostGraph, layoutKey: string | undefined ) => void;
+	/** Take a poll's rates by node id, which drive the energy alone. */
+	setRates: ( rates: Map< string, number > ) => void;
+	/** Lay the graph out from scratch. */
+	reset: () => void;
+	/** Put a node at a point and hold the layout. */
+	drag: ( id: string, x: number, y: number ) => void;
+	/** End a drag, reheating a layout not frozen. */
+	drop: () => void;
+	/** Take the canvas's size. */
+	setSize: ( size: Size ) => void;
+	/** Hold the layout, or let it go on. */
+	setPaused: ( paused: boolean ) => void;
+	/** Hold the layout for a gesture, or let it go on. */
+	setHeld: ( held: boolean ) => void;
+	/** Let polls drive the layout's energy, or leave it to cool. */
+	setLive: ( live: boolean ) => void;
+	/** Hold a live layout's energy and friction, or let polls step them. */
+	setKeepWarm: ( keepWarm: boolean ) => void;
+	/** Hold the layout of a canvas no one sees. */
+	setHidden: ( hidden: boolean ) => void;
+	/** The model, replaced when its shape changes. */
+	model: () => Model;
+	/** Whether the layout runs and the frame that ends it is the next one painted. */
+	runsUnpainted: () => boolean;
+	/** Ticks the layout has run, painted or not. */
+	ticks: () => number;
+	/** Stop for good. */
+	destroy: () => void;
+}
 
-/**
- * @typedef {Object} HostGraph
- * @property {import('./model').HostNode[]}  nodes  Host nodes.
- * @property {import('./model').HostLink[]}  links  Host links.
- * @property {import('./model').HostGroup[]} groups Host groups.
- */
-
-/**
- * @typedef {Object} Engine
- * @property {function(HostGraph, (string|undefined)): void}   setGraph      Take the host's graph.
- * @property {function(Map<string, number>): void}             setRates      Take a poll's rates by node id, which drive the energy alone.
- * @property {function(): void}                                reset         Lay the graph out from scratch.
- * @property {function(string, number, number): void}          drag          Put a node at a point and hold the layout.
- * @property {function(): void}                                drop          End a drag, reheating a layout not frozen.
- * @property {function({width: number, height: number}): void} setSize       Take the canvas's size.
- * @property {function(boolean): void}                         setPaused     Hold the layout, or let it go on.
- * @property {function(boolean): void}                         setHeld       Hold the layout for a gesture, or let it go on.
- * @property {function(boolean): void}                         setLive       Let polls drive the layout's energy, or leave it to cool.
- * @property {function(boolean): void}                         setKeepWarm   Hold a live layout's energy and friction, or let polls step them.
- * @property {function(boolean): void}                         setHidden     Hold the layout of a canvas no one sees.
- * @property {function(): Model}                               model         The model, replaced when its shape changes.
- * @property {function(): boolean}                             runsUnpainted Whether the layout runs and the frame that ends it is the next one painted.
- * @property {function(): number}                              ticks         Ticks the layout has run, painted or not.
- * @property {function(): void}                                destroy       Stop for good.
- */
+/** What an engine is made with. */
+interface EngineOptions extends Size {
+	/** Paints a frame of motion. */
+	onTick: () => void;
+	/** Told whether the layout runs unpainted, as that changes. */
+	onUnpainted?: ( unpainted: boolean ) => void;
+	/** Whether motion goes unpainted. */
+	reducedMotion?: boolean;
+}
 
 /**
  * Whether a canvas has area to lay a graph out in.
  *
- * @param {{width: number, height: number}} size Canvas size.
- * @return {boolean} True when neither side is zero.
+ * @param size Canvas size.
+ * @return True when neither side is zero.
  */
-const hasArea = ( { width, height } ) => width > 0 && height > 0;
+const hasArea = ( { width, height }: Size ): boolean => width > 0 && height > 0;
 
 /**
  * Make an engine. It starts still, with an empty model.
@@ -126,13 +142,8 @@ const hasArea = ( { width, height } ) => width > 0 && height > 0;
  * node's own charge or the fixed one, live or not, as the class grapher's do;
  * a live engine's polls drive its energy alone. An engine starts out of live.
  *
- * @param {Object}                  options
- * @param {number}                  options.width           Canvas width.
- * @param {number}                  options.height          Canvas height.
- * @param {function(): void}        options.onTick          Paints a frame of motion.
- * @param {function(boolean): void} [options.onUnpainted]   Told whether the layout runs unpainted, as that changes.
- * @param {boolean}                 [options.reducedMotion] Whether motion goes unpainted.
- * @return {Engine} The engine.
+ * @param options What it is made with.
+ * @return The engine.
  */
 export const createEngine = ( {
 	width,
@@ -140,7 +151,7 @@ export const createEngine = ( {
 	onTick,
 	onUnpainted = () => {},
 	reducedMotion = false,
-} ) => {
+}: EngineOptions ): Engine => {
 	// The last size with area, which a canvas without any leaves in place.
 	let size = { width, height };
 	let sized = hasArea( size );
@@ -148,10 +159,8 @@ export const createEngine = ( {
 	let pending = false;
 	let model = buildModel( { nodes: [], links: [], groups: [] } );
 	let still = true;
-	/** @type {string|undefined} */
-	let key;
-	/** @type {Map<string, {x: number, y: number}>} */
-	const seen = new Map();
+	let key: string | undefined;
+	const seen = new Map< string, Point >();
 	let ticks = 0;
 
 	// Steps the polls have taken, and whether the next poll starts them over.
@@ -204,17 +213,17 @@ export const createEngine = ( {
 	/**
 	 * The layout's clock: d3's, less what the layout was held for.
 	 *
-	 * @return {number} Milliseconds.
+	 * @return Milliseconds.
 	 */
-	const time = () => ( heldAt ?? now() ) - heldMs;
+	const time = (): number => ( heldAt ?? now() ) - heldMs;
 
 	/**
 	 * Take an energy and a friction, and hold them.
 	 *
-	 * @param {number} nextEnergy   The alpha to settle at.
-	 * @param {number} nextFriction The friction.
+	 * @param nextEnergy   The alpha to settle at.
+	 * @param nextFriction The friction.
 	 */
-	const ask = ( nextEnergy, nextFriction ) => {
+	const ask = ( nextEnergy: number, nextFriction: number ): void => {
 		energy = nextEnergy;
 		friction = nextFriction;
 		simulation.alphaTarget( energy ).velocityDecay( friction );
@@ -287,17 +296,17 @@ export const createEngine = ( {
 	/**
 	 * Raise alpha to at least this.
 	 *
-	 * @param {number} alpha The alpha.
+	 * @param alpha The alpha.
 	 */
-	const raise = ( alpha ) =>
+	const raise = ( alpha: number ) =>
 		simulation.alpha( Math.max( simulation.alpha(), alpha ) );
 
 	/**
 	 * Raise alpha and cool from it.
 	 *
-	 * @param {number} alpha The alpha.
+	 * @param alpha The alpha.
 	 */
-	const reheat = ( alpha ) => {
+	const reheat = ( alpha: number ): void => {
 		raise( alpha );
 		start();
 	};
@@ -318,9 +327,9 @@ export const createEngine = ( {
 	 * Fix the center leaves at the centre of the canvas, unless a drag has the
 	 * layout; a tick puts them there.
 	 *
-	 * @return {boolean} Whether any was fixed elsewhere, or nowhere.
+	 * @return Whether any was fixed elsewhere, or nowhere.
 	 */
-	const fixCenter = () => {
+	const fixCenter = (): boolean => {
 		if ( dragging ) {
 			return false;
 		}
@@ -399,10 +408,10 @@ export const createEngine = ( {
 	/**
 	 * Take a model of another shape, keeping the picture.
 	 *
-	 * @param {Model}   next          The model.
-	 * @param {boolean} sameSurvivors Whether what stays is as it was.
+	 * @param next          The model.
+	 * @param sameSurvivors Whether what stays is as it was.
 	 */
-	const follow = ( next, sameSurvivors ) => {
+	const follow = ( next: Model, sameSurvivors: boolean ): void => {
 		const { added, unsettled } = carry( model, next, seen, size );
 		model = next;
 		engage();

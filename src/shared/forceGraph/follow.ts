@@ -12,20 +12,16 @@
 
 import { boxLeaves, updateBoxes } from './forces';
 import { docks, solid } from './model';
-
-/** @typedef {import('./model').Model} Model */
-/** @typedef {import('./model').Leaf} Leaf */
-/** @typedef {import('./model').Link} Link */
-/** @typedef {import('./forces').BoxedLeaf|import('./model').Branch} Boxed */
+import type { Leaf, Link, Model, Point, Size } from './model';
 
 /**
  * Links by their ends, their distance, their strength and whether they are
  * loose, parallel links told apart by their turn.
  *
- * @param {Link[]} links Links.
- * @return {Map<string, Link>} Links by key.
+ * @param links Links.
+ * @return Links by key.
  */
-const byEnds = ( links ) => {
+const byEnds = ( links: Link[] ): Map< string, Link > => {
 	const turns = new Map();
 	return new Map(
 		links.map( ( link ) => {
@@ -48,32 +44,34 @@ const byEnds = ( links ) => {
  * Bodies by id. A node may carry a hull's id, so leaves and branches take a
  * map each.
  *
- * @template {{id: string}} T
- * @param {T[]} bodies Leaves or branches.
- * @return {Map<string, T>} Bodies by id.
+ * @param bodies Leaves or branches.
+ * @return Bodies by id.
  */
-const byId = ( bodies ) =>
+const byId = < T extends { id: string } >( bodies: T[] ): Map< string, T > =>
 	new Map( bodies.map( ( body ) => [ body.id, body ] ) );
 
 /**
  * Whether two maps have the same keys.
  *
- * @param {Map<string, unknown>} one A map.
- * @param {Map<string, unknown>} two Another.
- * @return {boolean} True when each has every key of the other.
+ * @param one A map.
+ * @param two Another.
+ * @return True when each has every key of the other.
  */
-const sameKeys = ( one, two ) =>
+const sameKeys = (
+	one: Map< string, unknown >,
+	two: Map< string, unknown >
+): boolean =>
 	one.size === two.size &&
 	[ ...one.keys() ].every( ( key ) => two.has( key ) );
 
 /**
  * Whether two leaves take up different room.
  *
- * @param {Leaf} one A leaf.
- * @param {Leaf} two Another.
- * @return {boolean} True when either extent differs.
+ * @param one A leaf.
+ * @param two Another.
+ * @return True when either extent differs.
  */
-const resized = ( one, two ) =>
+const resized = ( one: Leaf, two: Leaf ): boolean =>
 	one.halfW !== two.halfW || one.halfH !== two.halfH;
 
 /**
@@ -82,12 +80,16 @@ const resized = ( one, two ) =>
  * hull holds a leaf that is new or back: a removal that dissolves a hull, and
  * the return that forms it again, change nothing about the rest.
  *
- * @param {Model}             was       The model in place.
- * @param {Model}             next      The model that follows.
- * @param {Map<string, Leaf>} survivors Leaves in both, by id.
- * @return {boolean} True when nothing was regrouped.
+ * @param was       The model in place.
+ * @param next      The model that follows.
+ * @param survivors Leaves in both, by id.
+ * @return True when nothing was regrouped.
  */
-const sameHulls = ( was, next, survivors ) => {
+const sameHulls = (
+	was: Model,
+	next: Model,
+	survivors: Map< string, Leaf >
+): boolean => {
 	const before = byId( was.branches );
 	const after = byId( next.branches );
 	const under = ( branch, others ) =>
@@ -108,11 +110,14 @@ const sameHulls = ( was, next, survivors ) => {
 /**
  * How a model's shape differs from the one it follows.
  *
- * @param {Model} was  The model in place.
- * @param {Model} next The model that follows.
- * @return {{same: boolean, sameSurvivors: boolean}} Whether the whole shape, and the surviving nodes with their hulls and the links among them, are as they were.
+ * @param was  The model in place.
+ * @param next The model that follows.
+ * @return Whether the whole shape, and the surviving nodes with their hulls and the links among them, are as they were.
  */
-export const compare = ( was, next ) => {
+export const compare = (
+	was: Model,
+	next: Model
+): { same: boolean; sameSurvivors: boolean } => {
 	const before = byId( was.leaves );
 	const survivors = byId(
 		next.leaves.filter( ( { id } ) => before.has( id ) )
@@ -152,11 +157,11 @@ export const compare = ( was, next ) => {
 /**
  * Hand a model the host data and the extents of another of its shape.
  *
- * @param {Model} model The model in place.
- * @param {Model} next  A model of the same shape.
- * @return {Leaf[]} The leaves whose extents changed.
+ * @param model The model in place.
+ * @param next  A model of the same shape.
+ * @return The leaves whose extents changed.
  */
-export const refresh = ( model, next ) => {
+export const refresh = ( model: Model, next: Model ): Leaf[] => {
 	const nodes = byId( next.leaves );
 	const grown = model.leaves.filter( ( leaf ) =>
 		resized( leaf, nodes.get( leaf.id ) )
@@ -181,12 +186,17 @@ export const refresh = ( model, next ) => {
  * first of its neighbors that has a place, else at the centre of the nearest
  * enclosing group the model in place draws, else at the centre of the canvas.
  *
- * @param {Set<Leaf>}                       fresh The leaves without a place.
- * @param {Model}                           was   The model in place.
- * @param {Model}                           next  The model that follows.
- * @param {{width: number, height: number}} size  Canvas size.
+ * @param fresh The leaves without a place.
+ * @param was   The model in place.
+ * @param next  The model that follows.
+ * @param size  Canvas size.
  */
-const placeFresh = ( fresh, was, next, { width, height } ) => {
+const placeFresh = (
+	fresh: Set< Leaf >,
+	was: Model,
+	next: Model,
+	{ width, height }: Size
+): void => {
 	updateBoxes( was );
 	const branches = byId( was.branches );
 	const placed = next.leaves.filter( ( leaf ) => ! fresh.has( leaf ) );
@@ -222,19 +232,24 @@ const placeFresh = ( fresh, was, next, { width, height } ) => {
  * and at its speed, a returning leaf at its last place and at rest, a new one
  * beside a neighbor.
  *
- * @param {Model}                               was  The model in place.
- * @param {Model}                               next The model that follows.
- * @param {Map<string, {x: number, y: number}>} seen Last places by node id; takes those of the model in place.
- * @param {{width: number, height: number}}     size Canvas size.
- * @return {{added: boolean, unsettled: Leaf[]}} Whether a leaf is new, and the leaves that are back or resized.
+ * @param was  The model in place.
+ * @param next The model that follows.
+ * @param seen Last places by node id; takes those of the model in place.
+ * @param size Canvas size.
+ * @return Whether a leaf is new, and the leaves that are back or resized.
  */
-export const carry = ( was, next, seen, size ) => {
+export const carry = (
+	was: Model,
+	next: Model,
+	seen: Map< string, Point >,
+	size: Size
+): { added: boolean; unsettled: Leaf[] } => {
 	const before = byId( was.leaves );
 	for ( const { id, x, y } of was.leaves ) {
 		seen.set( id, { x, y } );
 	}
 
-	const fresh = new Set();
+	const fresh = new Set< Leaf >();
 	const unsettled = [];
 	for ( const leaf of next.leaves ) {
 		const old = before.get( leaf.id );
@@ -258,19 +273,17 @@ export const carry = ( was, next, seen, size ) => {
 /**
  * Whether any of the leaves, or a hull around one, overlaps a sibling.
  *
- * @param {Leaf[]} leaves Leaves of the model.
- * @param {Model}  model  The model, whose boxes are fitted here.
- * @return {boolean} True on the first sibling overlapped.
+ * @param leaves Leaves of the model.
+ * @param model  The model, whose boxes are fitted here.
+ * @return True on the first sibling overlapped.
  */
-export const crowds = ( leaves, model ) => {
+export const crowds = ( leaves: Leaf[], model: Model ): boolean => {
 	updateBoxes( model );
 	boxLeaves( model );
 	return leaves.some( ( leaf ) =>
 		[ leaf, ...leaf.ancestors ].some( ( body ) => {
-			const one = /** @type {Boxed} */ ( body );
-			const siblings = /** @type {Boxed[]} */ (
-				body.parent?.children ?? model.siblings[ 0 ]
-			);
+			const one = body;
+			const siblings = body.parent?.children ?? model.siblings[ 0 ];
 			return siblings.some(
 				( two ) =>
 					two !== one &&

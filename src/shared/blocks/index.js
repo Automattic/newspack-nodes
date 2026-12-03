@@ -17,7 +17,7 @@ import timeChart from './time-chart';
  * Block name => its View and inspector Controls, for each source block and
  * the section.
  *
- * @type {Object<string,import('../composition/CompositionView').CompositionBlockView>}
+ * @type {import('../composition/CompositionView').CompositionViews}
  */
 export const SUBSTRATE_VIEWS = {
 	'newspack-nodes/stats': stats,

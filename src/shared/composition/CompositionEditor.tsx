@@ -40,6 +40,11 @@ import { primaryButtonClass } from '../utils/buttonClass';
 import { CANVAS_FEATURES, sweepFormats } from './confineCanvas';
 import { useComposition } from './useComposition';
 import './CompositionEditor.scss';
+import type { ReactElement, ReactNode } from 'react';
+import type { WpWindow } from './confineCanvas';
+import type { CompositionNode } from './CompositionView';
+import type { SlotProps } from './editorRegistry';
+import type { CompositionSchemas } from './registerCompositionBlocks';
 
 /**
  * The narrowest viewport, in CSS pixels, that holds the canvas beside its
@@ -50,6 +55,22 @@ export const EDITOR_MIN_PX = 960;
 /** A block name as `registerBlockType()` accepts one. */
 const BLOCK_NAME = /[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*/g;
 
+/** An editor block, as far as a layout reads it. */
+interface EditorBlock {
+	clientId: string;
+	name: string;
+	attributes: Record< string, unknown >;
+	innerBlocks: EditorBlock[];
+}
+
+/** The raw block `serializeRawBlock()` takes, as far as a layout writes it. */
+interface LayoutRawBlock {
+	blockName: string;
+	attrs: Record< string, unknown >;
+	innerBlocks: LayoutRawBlock[];
+	innerContent: Array< string | null >;
+}
+
 /**
  * An editor block as the raw block `serializeRawBlock()` writes: the
  * attributes its schema declares, less any that holds its declared default,
@@ -59,11 +80,14 @@ const BLOCK_NAME = /[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*/g;
  * block's text in the tag its schema names. The server writes every core
  * element itself, so none is written here.
  *
- * @param {{name: string, attributes: Object, innerBlocks: Array}}                 block   An editor block.
- * @param {Object<string,import('./registerCompositionBlocks').CompositionSchema>} schemas Block name => schema.
- * @return {Object} The raw block.
+ * @param block   An editor block.
+ * @param schemas Block name => schema.
+ * @return The raw block.
  */
-function rawBlock( { name, attributes, innerBlocks }, schemas ) {
+function rawBlock(
+	{ name, attributes, innerBlocks }: EditorBlock,
+	schemas: CompositionSchemas
+): LayoutRawBlock {
 	const { attributes: declared, text } = schemas[ name ];
 	const content = attributes.content ?? '';
 	return {
@@ -88,11 +112,14 @@ function rawBlock( { name, attributes, innerBlocks }, schemas ) {
  * Editor blocks as the layout markup `compositions save` takes: delimiters
  * and their escaped JSON attributes, and a core block's text.
  *
- * @param {Array<{name: string, attributes: Object, innerBlocks: Array}>}          blocks  The editor's blocks.
- * @param {Object<string,import('./registerCompositionBlocks').CompositionSchema>} schemas Block name => schema.
- * @return {string} The markup.
+ * @param blocks  The editor's blocks.
+ * @param schemas Block name => schema.
+ * @return The markup.
  */
-export function serializeLayout( blocks, schemas ) {
+export function serializeLayout(
+	blocks: EditorBlock[],
+	schemas: CompositionSchemas
+): string {
 	return blocks
 		.map( ( block ) => serializeRawBlock( rawBlock( block, schemas ) ) )
 		.join( '' );
@@ -101,21 +128,21 @@ export function serializeLayout( blocks, schemas ) {
 /**
  * A layout's tree as editor blocks.
  *
- * @param {import('./CompositionView').CompositionNode} node One node.
- * @return {Object} Its block.
+ * @param node One node.
+ * @return Its block.
  */
-function toBlock( { name, attributes, inner } ) {
+function toBlock( { name, attributes, inner }: CompositionNode ): EditorBlock {
 	return createBlock( name, attributes, inner.map( toBlock ) );
 }
 
 /**
  * The first block, depth first, carrying `name`.
  *
- * @param {Array}  blocks Editor blocks.
- * @param {string} name   A block name.
- * @return {?string} Its client id, or null for none.
+ * @param blocks Editor blocks.
+ * @param name   A block name.
+ * @return Its client id, or null for none.
  */
-function firstNamed( blocks, name ) {
+function firstNamed( blocks: EditorBlock[], name: string ): string | null {
 	for ( const block of blocks ) {
 		if ( name === block.name ) {
 			return block.clientId;
@@ -131,12 +158,16 @@ function firstNamed( blocks, name ) {
 /**
  * The first declared block a refusal names, past the context it opens with.
  *
- * @param {string} refusal What the server refused.
- * @param {string} context The context refused.
- * @param {Object} schemas Block name => schema.
- * @return {?string} The block name, or null where it names none.
+ * @param refusal What the server refused.
+ * @param context The context refused.
+ * @param schemas Block name => schema.
+ * @return The block name, or null where it names none.
  */
-function refusedName( refusal, context, schemas ) {
+function refusedName(
+	refusal: string,
+	context: string,
+	schemas: CompositionSchemas
+): string | null {
 	const prefix = `composition ${ context }: `;
 	const why = refusal.startsWith( prefix )
 		? refusal.slice( prefix.length )
@@ -152,10 +183,10 @@ function refusedName( refusal, context, schemas ) {
  * Whether a list item holds a list, which an indent makes and a layout
  * refuses, because a list item is a part of its list and holds no blocks.
  *
- * @param {Array} blocks Editor blocks.
- * @return {boolean} Whether one does.
+ * @param blocks Editor blocks.
+ * @return Whether one does.
  */
-function indentsAListItem( blocks ) {
+function indentsAListItem( blocks: EditorBlock[] ): boolean {
 	return blocks.some(
 		( { name, innerBlocks } ) =>
 			( 'core/list-item' === name && innerBlocks.length > 0 ) ||
@@ -163,29 +194,51 @@ function indentsAListItem( blocks ) {
 	);
 }
 
-/**
- * A pattern the context offers, as `Composition::schemas()` lists it.
- *
- * @typedef {Object} CompositionPattern
- * @property {string}                                        name   Its slug.
- * @property {string}                                        title  The picker's name for it.
- * @property {import('./CompositionView').CompositionNode[]} blocks The layout it starts from, as the server validated it.
- */
+/** A pattern the context offers, as `Composition::schemas()` lists it. */
+export interface CompositionPattern {
+	/** Its slug. */
+	name: string;
+	/** The picker's name for it. */
+	title: string;
+	/** The layout it starts from, as the server validated it. */
+	blocks: CompositionNode[];
+}
+
+/** What the layout editor is handed. */
+interface CompositionEditorProps
+	extends Pick< SlotProps, 'onDone' | 'onDirty' > {
+	group: string;
+	context: string;
+	heading: string;
+	schemas: CompositionSchemas;
+	patterns?: CompositionPattern[];
+	preview?: ReactNode;
+	inline: string[];
+}
+
+/** A pending question: restore the default, or discard changes first. */
+type Asking = null | 'restore' | { then: CompositionPattern | null };
+
+/** The canvas's selection, one block at both ends. */
+interface CanvasSelection {
+	selectionStart: { clientId: string };
+	selectionEnd: { clientId: string };
+}
 
 /**
  * The layout editor.
  *
- * @param {Object}                                                                         props
- * @param {string}                                                                         props.group      The surface the commands are sent for.
- * @param {string}                                                                         props.context    The context edited, `<namespace>/<name>`.
- * @param {string}                                                                         props.heading    The editor's heading, in the consumer's words.
- * @param {Object<string,import('./registerCompositionBlocks').CompositionSchema>}         props.schemas    The blocks the context admits; pass a stable object, since a new one reselects a refused block.
- * @param {CompositionPattern[]}                                                           [props.patterns] The layouts the context offers to start from.
- * @param {import('react').ReactNode}                                                      [props.preview]  What the blocks preview with, beside the buttons.
- * @param {(answer: ?import('./useComposition').CompositionAnswer, verb: ?string) => void} props.onDone     Takes the layout the page renders next and the write behind it.
- * @param {(dirty: boolean) => void}                                                       [props.onDirty]  Told whether the layout holds a change not yet saved, as that turns.
- * @param {string[]}                                                                       props.inline     The elements a text block keeps; every other format is unregistered as the canvas mounts.
- * @return {import('react').ReactElement} The editor.
+ * @param props            What the editor is handed.
+ * @param props.group      The surface the commands are sent for.
+ * @param props.context    The context edited, `<namespace>/<name>`.
+ * @param props.heading    The editor's heading, in the consumer's words.
+ * @param props.schemas    The blocks the context admits; pass a stable object, since a new one reselects a refused block.
+ * @param [props.patterns] The layouts the context offers to start from.
+ * @param [props.preview]  What the blocks preview with, beside the buttons.
+ * @param props.onDone     Takes the layout the page renders next and the write behind it.
+ * @param [props.onDirty]  Told whether the layout holds a change not yet saved, as that turns.
+ * @param props.inline     The elements a text block keeps; every other format is unregistered as the canvas mounts.
+ * @return The editor.
  */
 export default function CompositionEditor( {
 	group,
@@ -197,11 +250,9 @@ export default function CompositionEditor( {
 	onDone,
 	onDirty,
 	inline,
-} ) {
+}: CompositionEditorProps ): ReactElement {
 	const narrow = useWidthBelow( EDITOR_MIN_PX );
-	const [ asking, setAsking ] = useState(
-		/** @type {null|'restore'|{then: ?CompositionPattern}} */ ( null )
-	);
+	const [ asking, setAsking ] = useState< Asking >( null );
 	const [ dirty, setDirty ] = useState( false );
 	const { answer, error, save, restore, refusal, writing } = useComposition(
 		group,
@@ -212,10 +263,8 @@ export default function CompositionEditor( {
 		}
 	);
 	const [ blocks, setBlocks ] = useState( null );
-	const [ selection, setSelection ] = useState(
-		/** @type {?{selectionStart: {clientId: string}, selectionEnd: {clientId: string}}} */ (
-			null
-		)
+	const [ selection, setSelection ] = useState< CanvasSelection | null >(
+		null
 	);
 	useEffect( () => {
 		onDirty?.( dirty );
@@ -228,10 +277,7 @@ export default function CompositionEditor( {
 
 	useEffect( () => {
 		// A format a script registered after dom-ready is swept here.
-		sweepFormats(
-			/** @type {Window & {wp?: Object}} */ ( window ).wp,
-			inline
-		);
+		sweepFormats( ( window as WpWindow ).wp, inline );
 	}, [ inline ] );
 
 	useEffect( () => {

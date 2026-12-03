@@ -1,6 +1,6 @@
 /**
  * The force graph's gestures: what a press, a drag, a wheel and a pinch do to
- * its view, its layout and its host. `keys.js` holds the keys.
+ * its view, its layout and its host. `keys.ts` holds the keys.
  *
  * One listener of each kind on the svg reads what it landed on from the
  * element's datum, and finds that in the engine's model, which may be ahead
@@ -22,6 +22,9 @@ import {
 import { BLOCK } from './drawing';
 import { NEAR_ZOOM, TEXT_ZOOM, ZOOM_RANGE, fitOf } from './fit';
 import { bindKeys, hasSelection } from './keys';
+import type { MutableRefObject } from 'react';
+import type { ForceGraphProps, Stage } from './ForceGraph';
+import type { Body } from './model';
 
 /** Pixels of travel a press may make before it is a drag. */
 const PRESS_SLACK = 2;
@@ -35,31 +38,32 @@ const STEP_GAP_MS = 150;
 /** The part a line that takes no press is. */
 const MUTE_LINK = 'link:not(.is-pressable)';
 
-/** @typedef {import('./model').Body} Body */
-/** @typedef {import('./ForceGraph').GraphLink} GraphLink */
-/** @typedef {import('./ForceGraph').Stage} Stage */
-/** @typedef {import('./ForceGraph').ForceGraphProps} ForceGraphProps */
+/** What the gestures of a force graph's svg answer to. */
+interface Gestures {
+	/** Fit the view, unless the reader left the fit or a gesture is under way. */
+	follow: () => void;
+	/** Fit the view, and keep it fitted, at the end of any drag or zoom under way. */
+	refit: () => void;
+	/** Take back the pause of the reader. */
+	resume: () => void;
+	/** Let go of what the model or the document no longer holds. */
+	prune: () => void;
+	/** Stop listening, for good. */
+	unbind: () => void;
+}
 
-/**
- * @typedef {Object} Gestures
- * @property {function(): void} follow Fit the view, unless the reader left the fit or a gesture is under way.
- * @property {function(): void} refit  Fit the view, and keep it fitted, at the end of any drag or zoom under way.
- * @property {function(): void} resume Take back the pause of the reader.
- * @property {function(): void} prune  Let go of what the model or the document no longer holds.
- * @property {function(): void} unbind Stop listening, for good.
- */
-
-/** @typedef {'drag'|'zoom'|'steps'} Holder */
+/** What may hold the layout and the fit. */
+type Holder = 'drag' | 'zoom' | 'steps';
 
 /**
  * The part of the graph an event landed on.
  *
- * @param {EventTarget} target What the event landed on, within the svg.
- * @param {...string}   parts  The parts to look for.
- * @return {?Element} The part's element, or null.
+ * @param target What the event landed on, within the svg.
+ * @param parts  The parts to look for.
+ * @return The part's element, or null.
  */
-const partAt = ( target, ...parts ) =>
-	/** @type {Element} */ ( target ).closest(
+const partAt = ( target: EventTarget, ...parts: string[] ): Element | null =>
+	( target as Element ).closest(
 		parts.map( ( part ) => `.${ BLOCK }__${ part }` ).join()
 	);
 
@@ -67,56 +71,59 @@ const partAt = ( target, ...parts ) =>
  * The element a touch event goes to for as long as the touch lasts. The
  * events of a mouse go to the window.
  *
- * @param {Event} e The event a gesture starts with.
- * @return {?Element} The element, or null for a mouse.
+ * @param e The event a gesture starts with.
+ * @return The element, or null for a mouse.
  */
-const touchedBy = ( { type, target } ) =>
-	type.startsWith( 'touch' ) ? /** @type {Element} */ ( target ) : null;
+const touchedBy = ( { type, target }: Event ): Element | null =>
+	type.startsWith( 'touch' ) ? ( target as Element ) : null;
 
 /**
  * The id of the node a body is.
  *
- * @param {?Body} body A body, or null.
- * @return {?string} The id, or null for a hull and for none.
+ * @param body A body, or null.
+ * @return The id, or null for a hull and for none.
  */
-const nodeOf = ( body ) => ( 'leaf' === body?.type ? body.id : null );
+const nodeOf = ( body: Body | null ): string | null =>
+	'leaf' === body?.type ? body.id : null;
 
 /**
  * The id of the group a body is the hull of.
  *
- * @param {?Body} body A body, or null.
- * @return {?string} The id, or null for a node and for none.
+ * @param body A body, or null.
+ * @return The id, or null for a node and for none.
  */
-const groupOf = ( body ) => ( 'branch' === body?.type ? body.group.id : null );
+const groupOf = ( body: Body | null ): string | null =>
+	'branch' === body?.type ? body.group.id : null;
 
 /**
  * Listen on an svg. Nothing here reads the stage before an event does.
  *
- * @param {SVGSVGElement}              svg      The svg.
- * @param {{current: Stage}}           stageRef The stage the svg shows.
- * @param {{current: ForceGraphProps}} hostRef  The host's latest props.
- * @return {Gestures} The gestures.
+ * @param svg      The svg.
+ * @param stageRef The stage the svg shows.
+ * @param hostRef  The host's latest props.
+ * @return The gestures.
  */
-const bindGestures = ( svg, stageRef, hostRef ) => {
+const bindGestures = (
+	svg: SVGSVGElement,
+	stageRef: MutableRefObject< Stage >,
+	hostRef: MutableRefObject< ForceGraphProps >
+): Gestures => {
 	const root = select( svg );
 	const verdict = createWheelStream();
 
 	let fitting = true;
 	let paused = false;
 	// What holds the layout and the fit.
-	/** @type {Set<Holder>} */
-	const holders = new Set();
+	const holders = new Set< Holder >();
 	// The element under each finger the zoom has had, until it lifts.
-	/** @type {Map<number, Element>} */
-	const fingers = new Map();
+	const fingers = new Map< number, Element >();
 	// The view the first of them began at.
 	let from = null;
 	// The pause that ends a run of steps.
 	let gap;
 	// What the pointer is over, and what it has hold of.
 	let over = false;
-	/** @type {?Body} */
-	let hovered = null;
+	let hovered: Body | null = null;
 	let grab = null;
 	// The scale of a pinch by gesture event, at its last step.
 	let pinched = 1;
@@ -126,24 +133,22 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 	/**
 	 * The model's body for one painted or pressed.
 	 *
-	 * @param {Body} body A body of any model the stage has had.
-	 * @return {Body|undefined} The body, or undefined when the model has none.
+	 * @param body A body of any model the stage has had.
+	 * @return The body, or undefined when the model has none.
 	 */
-	const bodyOf = ( { type, id } ) => {
+	const bodyOf = ( { type, id }: Body ): Body | undefined => {
 		const { leaves, branches } = modelOf();
-		const bodies = /** @type {Body[]} */ (
-			'leaf' === type ? leaves : branches
-		);
+		const bodies: Body[] = 'leaf' === type ? leaves : branches;
 		return bodies.find( ( body ) => id === body.id );
 	};
 
 	/**
 	 * The body an event landed on.
 	 *
-	 * @param {EventTarget} target What the event landed on.
-	 * @return {?Body} The body, or null off any in the model.
+	 * @param target What the event landed on.
+	 * @return The body, or null off any in the model.
 	 */
-	const bodyAt = ( target ) => {
+	const bodyAt = ( target: EventTarget ): Body | null => {
 		const el = partAt( target, 'node', 'hull' );
 		return ( el && bodyOf( select( el ).datum() ) ) ?? null;
 	};
@@ -159,9 +164,9 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 	/**
 	 * Hold the layout and the fit.
 	 *
-	 * @param {Holder} who What holds them.
+	 * @param who What holds them.
 	 */
-	const hold = ( who ) => {
+	const hold = ( who: Holder ): void => {
 		if ( ! holders.size ) {
 			from = zoomTransform( svg );
 			stageRef.current.engine.setHeld( true );
@@ -172,9 +177,9 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 	/**
 	 * Let the layout and the fit go on, when the last to hold them lets go.
 	 *
-	 * @param {Holder} who What held them.
+	 * @param who What held them.
 	 */
-	const letGo = ( who ) => {
+	const letGo = ( who: Holder ): void => {
 		holders.delete( who );
 		if ( ! holders.size ) {
 			from = null;
@@ -233,10 +238,10 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 	/**
 	 * Zoom about a point of the canvas.
 	 *
-	 * @param {number}           factor What to multiply the scale by.
-	 * @param {[number, number]} [at]   The point; the middle without one.
+	 * @param factor What to multiply the scale by.
+	 * @param at     The point; the middle without one.
 	 */
-	const zoomBy = ( factor, at ) =>
+	const zoomBy = ( factor: number, at?: [ number, number ] ) =>
 		step( () => zooming.scaleBy( root, factor, at ) );
 
 	const refit = () => {
@@ -244,8 +249,8 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 		endSteps();
 	};
 
-	/** @param {?Body} body What the pointer is over, or null. */
-	const hover = ( body ) => {
+	/** @param body What the pointer is over, or null. */
+	const hover = ( body: Body | null ): void => {
 		const was = hovered;
 		hovered = body;
 		const { onHover, onHoverGroup } = hostRef.current;
@@ -265,9 +270,9 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 	/**
 	 * Where the painted nodes stand, while the model is ahead of them.
 	 *
-	 * @return {Map<string, number[]>} Places by node id; empty when it is not.
+	 * @return Places by node id; empty when it is not.
 	 */
-	const painted = () => {
+	const painted = (): Map< string, number[] > => {
 		const { drawing, unpainted } = stageRef.current;
 		return new Map(
 			( unpainted() ? drawing.boxes() : [] ).map(
@@ -279,11 +284,11 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 	/**
 	 * Move a body from where it is painted, and hold the layout.
 	 *
-	 * @param {Body}   body A body the model has.
-	 * @param {number} dx   How far, in the graph's own units.
-	 * @param {number} dy   How far.
+	 * @param body A body the model has.
+	 * @param dx   How far, in the graph's own units.
+	 * @param dy   How far.
 	 */
-	const shift = ( body, dx, dy ) => {
+	const shift = ( body: Body, dx: number, dy: number ): void => {
 		const places = painted();
 		for ( const leaf of bodyOf( body ).leafNodes ) {
 			const [ x, y ] = places.get( leaf.id ) ?? [ leaf.x, leaf.y ];
@@ -391,10 +396,10 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 	/**
 	 * The hull painted beneath a line that takes no press.
 	 *
-	 * @param {MouseEvent} e What landed there.
-	 * @return {?Body} The hull, or null over the canvas and off any such line.
+	 * @param e What landed there.
+	 * @return The hull, or null over the canvas and off any such line.
 	 */
-	const hullBeneath = ( e ) => {
+	const hullBeneath = ( e: MouseEvent ): Body | null => {
 		if ( ! partAt( e.target, MUTE_LINK ) ) {
 			return null;
 		}
@@ -424,9 +429,7 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 			return;
 		}
 		const { id } = select( el ).datum().link;
-		const links = modelOf().links.map(
-			( { link } ) => /** @type {GraphLink} */ ( link )
-		);
+		const links = modelOf().links.map( ( { link } ) => link );
 		const link = links.find( ( one ) => id === one.id );
 		if ( link ) {
 			onSelectLink( link );
@@ -508,13 +511,17 @@ const bindGestures = ( svg, stageRef, hostRef ) => {
 /**
  * Bind the gestures of a force graph's svg.
  *
- * @param {{current: SVGSVGElement}}   svgRef   The svg.
- * @param {{current: Stage}}           stageRef The stage the svg shows.
- * @param {{current: ForceGraphProps}} hostRef  The host's latest props.
- * @return {{current: Gestures}} The gestures.
+ * @param svgRef   The svg.
+ * @param stageRef The stage the svg shows.
+ * @param hostRef  The host's latest props.
+ * @return The gestures.
  */
-export function useGestures( svgRef, stageRef, hostRef ) {
-	const gesturesRef = useRef( /** @type {Gestures} */ ( null ) );
+export function useGestures(
+	svgRef: MutableRefObject< SVGSVGElement >,
+	stageRef: MutableRefObject< Stage >,
+	hostRef: MutableRefObject< ForceGraphProps >
+): MutableRefObject< Gestures > {
+	const gesturesRef = useRef< Gestures >( null );
 	useEffect( () => {
 		const gestures = bindGestures( svgRef.current, stageRef, hostRef );
 		gesturesRef.current = gestures;

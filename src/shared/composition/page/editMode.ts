@@ -11,24 +11,25 @@ import { setQueryParams } from '../../utils/queryParams';
 /**
  * Each composed page => the tab showing it and the param naming its
  * subject; a page with no `view` stands over whichever view opened it.
- *
- * @typedef {Object<string,{view: ?string, subject: ?string}>} ComposedPages
  */
+export type ComposedPages = Record<
+	string,
+	{ view: string | null; subject: string | null }
+>;
 
 /**
  * The layout a page edits: `page`, plus `<subject>_key` where it was opened
  * from a subject.
- *
- * @typedef {{page: string} & Object<string,string>} EditTarget
  */
+export type EditTarget = { page: string } & Record< string, string >;
 
 /**
  * Every param naming a page's subject.
  *
- * @param {ComposedPages} pages The composed pages.
- * @return {string[]} The params.
+ * @param pages The composed pages.
+ * @return The params.
  */
-const subjects = ( pages ) =>
+const subjects = ( pages: ComposedPages ): string[] =>
 	Object.values( pages )
 		.map( ( { subject } ) => subject )
 		.filter( ( subject ) => null !== subject );
@@ -36,11 +37,14 @@ const subjects = ( pages ) =>
 /**
  * The layout a query string edits, or null where it names none.
  *
- * @param {string}        search A query string.
- * @param {ComposedPages} pages  The composed pages.
- * @return {?EditTarget} The page and its subject.
+ * @param search A query string.
+ * @param pages  The composed pages.
+ * @return The page and its subject.
  */
-export function editTarget( search, pages ) {
+export function editTarget(
+	search: string,
+	pages: ComposedPages
+): EditTarget | null {
 	const query = new URLSearchParams( search );
 	const page = query.get( 'edit' );
 	if ( null === page || ! Object.hasOwn( pages, page ) ) {
@@ -55,12 +59,16 @@ export function editTarget( search, pages ) {
  * A query string editing `target` on its tab, or for a page with no tab on
  * the view it stands over, every other param kept.
  *
- * @param {string}        search The page's query string.
- * @param {EditTarget}    target The layout to edit.
- * @param {ComposedPages} pages  The composed pages.
- * @return {string} The query string, `?` first.
+ * @param search The page's query string.
+ * @param target The layout to edit.
+ * @param pages  The composed pages.
+ * @return The query string, `?` first.
  */
-export function editSearch( search, target, pages ) {
+export function editSearch(
+	search: string,
+	target: EditTarget,
+	pages: ComposedPages
+): string {
 	const query = new URLSearchParams( search );
 	subjects( pages ).forEach( ( param ) => query.delete( param ) );
 	const { view, subject } = pages[ target.page ];
@@ -77,9 +85,9 @@ export function editSearch( search, target, pages ) {
 /**
  * Drop the edit and every subject from the page's URL, so a reload reads.
  *
- * @param {ComposedPages} pages The composed pages.
+ * @param pages The composed pages.
  */
-export function leaveEdit( pages ) {
+export function leaveEdit( pages: ComposedPages ): void {
 	setQueryParams( {
 		edit: null,
 		...Object.fromEntries(
@@ -91,11 +99,14 @@ export function leaveEdit( pages ) {
 /**
  * The menu entry that opens a page's layout editor, for a view's own menu.
  *
- * @param {EditTarget}    target The page and its subject.
- * @param {ComposedPages} pages  The composed pages.
- * @return {{title: string, onClick: () => void}} The entry.
+ * @param target The page and its subject.
+ * @param pages  The composed pages.
+ * @return The entry.
  */
-export const editLayoutControl = ( target, pages ) => ( {
+export const editLayoutControl = (
+	target: EditTarget,
+	pages: ComposedPages
+): { title: string; onClick: () => void } => ( {
 	title: __( 'Edit layout', 'newspack-nodes' ),
 	onClick: () =>
 		window.location.assign(

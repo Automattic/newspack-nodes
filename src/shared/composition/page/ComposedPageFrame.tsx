@@ -28,37 +28,51 @@ import { Confirm } from '../../components/Modal';
 import ComposedLayout from './ComposedLayout';
 import { editLayoutControl, editTarget, leaveEdit } from './editMode';
 import { PageStateProvider } from './pageState';
+import type { ReactElement, ReactNode } from 'react';
+import type { CompositionViews } from '../CompositionView';
+import type { PageLayout } from './ComposedLayout';
+import type { ComposedPages } from './editMode';
+import type { ComposedPageValue } from './pageContext';
 
 /** The box blocks put header controls in, which the header's row lays out. */
 const BLOCK_SLOT = { display: 'contents' };
 
 /** The edit slot, which hands every prop past `context` to the editor. */
-const EditSlot = /** @type {import('react').ComponentType<Object>} */ (
-	CompositionEditSlot
-);
+const EditSlot = CompositionEditSlot;
+
+/** A leave the frame was asked about: `leave()` goes ahead with it. */
+interface FrameLeave {
+	leave: () => void;
+}
+
+/** What a composed page's frame is handed. */
+interface ComposedPageFrameProps
+	extends Pick< ComposedPageValue, 'group' | 'canTune' > {
+	context: string;
+	page: string;
+	pages: ComposedPages;
+	canManage: boolean;
+	layout: PageLayout;
+	views: CompositionViews;
+	standing?: object;
+	headerControlsSlot?: Element | null;
+	controls?: ReactNode;
+	children?: ReactNode;
+	guardLeave?: ( guard: ( next: FrameLeave ) => boolean ) => () => void;
+}
 
 /**
- * A leave the frame was asked about: `leave()` goes ahead with it.
- *
- * @typedef {{leave: () => void}} FrameLeave
- */
-
-/**
- * @param {Object}                                                           props
- * @param {string}                                                           props.context              The context the page lays out.
- * @param {string}                                                           props.page                 Its key in `pages`, which `?edit=` names.
- * @param {import('./editMode').ComposedPages}                               props.pages                The consumer's composed pages.
- * @param {string}                                                           props.group                The surface the page's commands are sent for.
- * @param {boolean}                                                          props.canTune              Whether the reader may curate.
- * @param {boolean}                                                          props.canManage            Whether the reader is an operator.
- * @param {Object}                                                           props.layout               The layout or refusal the page read; a new one replaces the one shown.
- * @param {Object<string,import('../CompositionView').CompositionBlockView>} props.views                Every block's view.
- * @param {Object}                                                           [props.standing]           What the page's blocks stand on beside the frame's own `group`, `canTune`, `operator` and `onRestored`.
- * @param {?Element}                                                         [props.headerControlsSlot] The header's slot; null withholds the controls, undefined renders them inline.
- * @param {import('react').ReactNode}                                        [props.controls]           The page's own header controls.
- * @param {import('react').ReactNode}                                        [props.children]           The chrome above the layout.
- * @param {(guard: (next: FrameLeave) => boolean) => () => void}             [props.guardLeave]         Registers the answer an in-page leave, a tab switch, asks while the editor holds a change; answers its release.
- * @return {import('react').ReactElement} The page.
+ * @param props                      What the frame is handed.
+ * @param props.page                 Its key in `pages`, which `?edit=` names.
+ * @param props.group                The surface the page's commands are sent for.
+ * @param props.canManage            Whether the reader is an operator.
+ * @param props.layout               The layout or refusal the page read; a new one replaces the one shown.
+ * @param [props.standing]           What the page's blocks stand on beside the frame's own `group`, `canTune`, `operator` and `onRestored`.
+ * @param [props.headerControlsSlot] The header's slot; null withholds the controls, undefined renders them inline.
+ * @param [props.controls]           The page's own header controls.
+ * @param [props.children]           The chrome above the layout.
+ * @param [props.guardLeave]         Registers the answer an in-page leave, a tab switch, asks while the editor holds a change; answers its release.
+ * @return The page.
  */
 export default function ComposedPageFrame( {
 	context,
@@ -74,7 +88,7 @@ export default function ComposedPageFrame( {
 	controls = null,
 	children = null,
 	guardLeave = null,
-} ) {
+}: ComposedPageFrameProps ): ReactElement {
 	const [ layout, setLayout ] = useState( read );
 	const [ handed, setHanded ] = useState( read );
 	if ( read !== handed ) {
@@ -88,9 +102,7 @@ export default function ComposedPageFrame( {
 	);
 	const [ dirty, setDirty ] = useState( false );
 	const [ blockSlot, setBlockSlot ] = useState( null );
-	const [ leaving, setLeaving ] = useState(
-		/** @type {?FrameLeave} */ ( null )
-	);
+	const [ leaving, setLeaving ] = useState< FrameLeave | null >( null );
 	useEffect( () => {
 		if ( editing ) {
 			return () => leaveEdit( pages );

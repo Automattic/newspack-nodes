@@ -1266,7 +1266,7 @@ frame renders the core blocks itself, in core's elements and classes, so a
 consumer declares no view for them.
 
 The page frame in `@newspack-nodes/shared/composition/page` carries both
-halves. Its reader half, which `page/index.js` exports, includes
+halves. Its reader half, which `page/index.ts` exports, includes
 `providedViews( views )`, each View wrapped to provide its `editing` prop as
 the `Editing` context nested write controls read, which `ComposedLayout`
 applies to the views it is given. Its editor half is

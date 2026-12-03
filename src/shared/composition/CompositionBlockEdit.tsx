@@ -20,15 +20,14 @@ import {
 } from '@wordpress/block-editor';
 import { Disabled } from '@wordpress/components';
 import { useContext } from '@wordpress/element';
+import type { ReactElement } from 'react';
+import type { CompositionBlockView, ControlsProps } from './CompositionView';
 
 /**
- * @param {Object}                                           props
- * @param {Object}                                           props.attributes      The block's attributes.
- * @param {(next: Object) => void}                           props.setAttributes   Writes attributes.
- * @param {import('./CompositionView').CompositionBlockView} props.view            The block's View and Controls.
- * @param {string[]}                                         [props.allowedBlocks] What a container admits; absent for any other block.
- * @param {Object<string,Object>}                            [props.schema]        Each attribute's declared schema, which the Controls read.
- * @return {import('react').ReactElement} The block as the editor shows it.
+ * @param props               The block's props.
+ * @param props.allowedBlocks What a container admits; absent for any other block.
+ * @param props.schema        Each attribute's declared schema, which the Controls read.
+ * @return The block as the editor shows it.
  */
 export default function CompositionBlockEdit( {
 	attributes,
@@ -36,7 +35,10 @@ export default function CompositionBlockEdit( {
 	view: { View, Controls },
 	allowedBlocks,
 	schema,
-} ) {
+}: ControlsProps & {
+	view: CompositionBlockView;
+	allowedBlocks?: string[];
+} ): ReactElement {
 	const blockProps = useBlockProps();
 	const previewing = useContext( Disabled.Context );
 	const inner = allowedBlocks && (

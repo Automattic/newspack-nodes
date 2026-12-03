@@ -14,37 +14,62 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { useCommandOnce } from '../hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
+import type { OnDone } from '../hooks/useCommandOnce';
+import type { CompositionNode } from './CompositionView';
 
 /** The server CI the three commands live on. */
 const COMPOSITIONS_CI = 'compositions';
 
-/**
- * The layout a context reads, as `compositions` answers it.
- *
- * @typedef {Object} CompositionAnswer
- * @property {string}                                        context  The context.
- * @property {'saved'|'default'}                             source   Which layout it reads.
- * @property {import('./CompositionView').CompositionNode[]} blocks   Its tree.
- * @property {?number}                                       saved_ts When its record was written.
- * @property {?string}                                       actor    Who wrote it.
- */
+/** The layout a context reads, as `compositions` answers it. */
+export interface CompositionAnswer {
+	/** The context. */
+	context: string;
+	/** Which layout it reads. */
+	source: 'saved' | 'default';
+	/** Its tree. */
+	blocks: CompositionNode[];
+	/** When its record was written. */
+	saved_ts: number | null;
+	/** Who wrote it. */
+	actor: string | null;
+}
+
+/** A context's layout and its two writes. */
+interface ContextLayout {
+	/** The last layout any of the three commands answered. */
+	answer: CompositionAnswer | null;
+	/** The read's refusal. */
+	error: string | null;
+	/** Whether the read has answered neither way. */
+	loading: boolean;
+	/** Saves the markup the editor serialized. */
+	save: ( markup: string ) => void;
+	/** Restores the context's default. */
+	restore: () => void;
+	/** The last write's refusal. */
+	refusal: string | null;
+	/** Holds while a write waits. */
+	writing: boolean;
+}
 
 /**
  * Mounts a context's three commands and reads its layout.
  *
- * @param {string}                                            group       The surface sending them, whose `<group>:shell` Tap they pass.
- * @param {string}                                            context     A declared context, `<namespace>/<name>`.
- * @param {(answer: CompositionAnswer, verb: string) => void} [onWritten] Runs once per write the server took, with the
- *                                                                        layout it answered and `save` or `restore`.
- * @return {{answer: ?CompositionAnswer, error: ?string, loading: boolean, save: (markup: string) => void, restore: () => void, refusal: ?string, writing: boolean}}
- *   `answer` is the last layout any of the three answered; `error` the read's
- *   refusal; `refusal` the last write's; `writing` holds while a write waits.
+ * @param group     The surface sending them, whose `<group>:shell` Tap they pass.
+ * @param context   A declared context, `<namespace>/<name>`.
+ * @param onWritten Runs once per write the server took, with the layout it
+ *                  answered and `save` or `restore`.
+ * @return The layout and its writes.
  */
-export function useComposition( group, context, onWritten ) {
+export function useComposition(
+	group: string,
+	context: string,
+	onWritten?: ( answer: CompositionAnswer, verb: string ) => void
+): ContextLayout {
 	// A node name never holds `/`, which routes; a namespace never holds `:`.
 	const scope = `${ COMPOSITIONS_CI }:${ context.replaceAll( '/', ':' ) }`;
-	const [ answer, setAnswer ] = useState( null );
-	const [ refusal, setRefusal ] = useState( null );
+	const [ answer, setAnswer ] = useState< CompositionAnswer | null >( null );
+	const [ refusal, setRefusal ] = useState< string | null >( null );
 	const onWrittenRef = useRef( onWritten );
 	onWrittenRef.current = onWritten;
 
@@ -59,11 +84,11 @@ export function useComposition( group, context, onWritten ) {
 	/**
 	 * The handler a write's reply runs.
 	 *
-	 * @param {string} verb The write.
-	 * @return {import('../hooks/useCommandOnce').OnDone} Its handler.
+	 * @param verb The write.
+	 * @return Its handler.
 	 */
 	const written =
-		( verb ) =>
+		( verb: string ): OnDone =>
 		( { result, error } ) => {
 			setRefusal( error );
 			if ( result ) {
@@ -97,7 +122,7 @@ export function useComposition( group, context, onWritten ) {
 	}, [ context, runRead ] );
 
 	const save = useCallback(
-		( markup ) => {
+		( markup: string ) => {
 			setRefusal( null );
 			runSave( formatCommandArgs( [ context, markup ] ) );
 		},

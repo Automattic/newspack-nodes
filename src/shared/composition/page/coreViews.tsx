@@ -11,6 +11,8 @@
  */
 
 import { createElement } from '@wordpress/element';
+import type { CSSProperties, ReactElement } from 'react';
+import type { CompositionViews, ViewProps } from '../CompositionView';
 
 /** A flex layout's `justifyContent` as CSS. */
 const JUSTIFY = {
@@ -36,15 +38,26 @@ const LAYOUT_CLASS = { default: 'flow' };
 /** Core's column width for a grid that names no column count. */
 const GRID_MINIMUM = '12rem';
 
+/** A container's `layout` attribute, as far as a reader lays it out. */
+interface Layout {
+	type?: string;
+	columnCount?: number;
+	minimumColumnWidth?: string;
+	justifyContent?: keyof typeof JUSTIFY;
+	verticalAlignment?: keyof typeof ALIGN;
+	orientation?: string;
+	flexWrap?: CSSProperties[ 'flexWrap' ];
+}
+
 /**
  * A group's layout as the style core's layout engine gives it: a flex row
  * centres its items and wraps, a vertical one starts them at the left, and
  * a grid takes its column count or fills with columns of its minimum width.
  *
- * @param {Object} [layout] The group's `layout` attribute.
- * @return {Object|undefined} The style, or none for a stacked group.
+ * @param layout The group's `layout` attribute.
+ * @return The style, or none for a stacked group.
  */
-function layoutStyle( layout ) {
+function layoutStyle( layout: Layout ): CSSProperties | undefined {
 	if ( 'grid' === layout?.type ) {
 		return {
 			display: 'grid',
@@ -79,14 +92,21 @@ function layoutStyle( layout ) {
 /**
  * A text block's element holding its filtered text.
  *
- * @param {Object} props
- * @param {string} props.tag         The element.
- * @param {string} [props.className] Its class.
- * @param {string} [props.dir]       Its writing direction.
- * @param {string} props.content     The text, as the server filtered it.
- * @return {import('react').ReactElement} The element.
+ * @param props         The element, its class and writing direction, and its text.
+ * @param props.content The text, as the server filtered it.
+ * @return The element.
  */
-function Text( { tag, className, dir, content } ) {
+function Text( {
+	tag,
+	className,
+	dir,
+	content,
+}: {
+	tag: string;
+	className?: string;
+	dir?: string;
+	content: string;
+} ): ReactElement {
 	// The server filters the text to inline formatting on every read.
 	return createElement( tag, {
 		className,
@@ -96,11 +116,14 @@ function Text( { tag, className, dir, content } ) {
 }
 
 /**
- * @param {Object}                           props
- * @param {{level: number, content: string}} props.attributes Its level and text.
- * @return {import('react').ReactElement} The heading.
+ * @param props The block's props.
+ * @return The heading.
  */
-const Heading = ( { attributes } ) => (
+const Heading = ( {
+	attributes,
+}: {
+	attributes: { level: number; content: string };
+} ): ReactElement => (
 	<Text
 		tag={ `h${ attributes.level }` }
 		className="wp-block-heading"
@@ -109,30 +132,43 @@ const Heading = ( { attributes } ) => (
 );
 
 /**
- * @param {Object}                                props
- * @param {{direction?: string, content: string}} props.attributes Its writing direction and text.
- * @return {import('react').ReactElement} The paragraph.
+ * @param props The block's props.
+ * @return The paragraph.
  */
-const Paragraph = ( { attributes } ) => (
+const Paragraph = ( {
+	attributes,
+}: {
+	attributes: { direction?: string; content: string };
+} ): ReactElement => (
 	<Text tag="p" dir={ attributes.direction } content={ attributes.content } />
 );
 
 /**
- * @param {Object}            props
- * @param {{content: string}} props.attributes Its text.
- * @return {import('react').ReactElement} The item.
+ * @param props The block's props.
+ * @return The item.
  */
-const ListItem = ( { attributes } ) => (
-	<Text tag="li" content={ attributes.content } />
-);
+const ListItem = ( {
+	attributes,
+}: {
+	attributes: { content: string };
+} ): ReactElement => <Text tag="li" content={ attributes.content } />;
 
 /**
- * @param {Object}                                                               props
- * @param {{ordered: boolean, reversed: boolean, start?: number, type?: string}} props.attributes Whether it is numbered, and how.
- * @param {import('react').ReactNode}                                            [props.children] Its items, rendered.
- * @return {import('react').ReactElement} The list.
+ * @param props                 The block's props.
+ * @param props.attributes.type Its numbering style.
+ * @return The list.
  */
-function List( { attributes, children } ) {
+function List( {
+	attributes,
+	children,
+}: Pick< ViewProps, 'children' > & {
+	attributes: {
+		ordered: boolean;
+		reversed: boolean;
+		start?: number;
+		type?: string;
+	};
+} ): ReactElement {
 	if ( ! attributes.ordered ) {
 		return <ul className="wp-block-list">{ children }</ul>;
 	}
@@ -154,11 +190,14 @@ function List( { attributes, children } ) {
  * A container's classes and style for its layout, as core writes them: its
  * block class, and for a laid-out one the layout's classes and inline style.
  *
- * @param {string} block    The block's class.
- * @param {Object} [layout] Its `layout` attribute.
- * @return {{className: string, style: (Object|undefined)}} The props.
+ * @param block  The block's class.
+ * @param layout Its `layout` attribute.
+ * @return The props.
  */
-function laidOut( block, layout ) {
+function laidOut(
+	block: string,
+	layout: Layout
+): { className: string; style: CSSProperties | undefined } {
 	const type = LAYOUT_CLASS[ layout?.type ] ?? layout?.type;
 	return {
 		className: type
@@ -169,12 +208,15 @@ function laidOut( block, layout ) {
 }
 
 /**
- * @param {Object}                             props
- * @param {{tagName: string, layout?: Object}} props.attributes Its element and layout.
- * @param {import('react').ReactNode}          [props.children] Its blocks, rendered.
- * @return {import('react').ReactElement} The group.
+ * @param props The block's props.
+ * @return The group.
  */
-function Group( { attributes, children } ) {
+function Group( {
+	attributes,
+	children,
+}: Pick< ViewProps, 'children' > & {
+	attributes: { tagName: string; layout?: Layout };
+} ): ReactElement {
 	return createElement(
 		attributes.tagName,
 		laidOut( 'wp-block-group', attributes.layout ),
@@ -183,12 +225,15 @@ function Group( { attributes, children } ) {
 }
 
 /**
- * @param {Object}                                                   props
- * @param {{isStackedOnMobile: boolean, verticalAlignment?: string}} props.attributes Whether it stacks on a phone, and how its columns align.
- * @param {import('react').ReactNode}                                [props.children] Its columns, rendered.
- * @return {import('react').ReactElement} The columns.
+ * @param props The block's props.
+ * @return The columns.
  */
-function Columns( { attributes, children } ) {
+function Columns( {
+	attributes,
+	children,
+}: Pick< ViewProps, 'children' > & {
+	attributes: { isStackedOnMobile: boolean; verticalAlignment?: string };
+} ): ReactElement {
 	const classes = [ 'wp-block-columns' ];
 	if ( attributes.verticalAlignment ) {
 		classes.push(
@@ -202,12 +247,15 @@ function Columns( { attributes, children } ) {
 }
 
 /**
- * @param {Object}                                                        props
- * @param {{verticalAlignment?: string, width?: string, layout?: Object}} props.attributes How it aligns, its width and its layout.
- * @param {import('react').ReactNode}                                     [props.children] Its blocks, rendered.
- * @return {import('react').ReactElement} The column.
+ * @param props The block's props.
+ * @return The column.
  */
-function Column( { attributes, children } ) {
+function Column( {
+	attributes,
+	children,
+}: Pick< ViewProps, 'children' > & {
+	attributes: { verticalAlignment?: string; width?: string; layout?: Layout };
+} ): ReactElement {
 	const { className, style } = laidOut(
 		'wp-block-column',
 		attributes.layout
@@ -231,11 +279,14 @@ function Column( { attributes, children } ) {
 }
 
 /**
- * @param {Object}            props
- * @param {{tagName: string}} props.attributes Its element.
- * @return {import('react').ReactElement} The separator.
+ * @param props The block's props.
+ * @return The separator.
  */
-const Separator = ( { attributes } ) =>
+const Separator = ( {
+	attributes,
+}: {
+	attributes: { tagName: string };
+} ): ReactElement =>
 	createElement( attributes.tagName, {
 		className: 'wp-block-separator has-alpha-channel-opacity',
 	} );
@@ -245,11 +296,18 @@ const Separator = ( { attributes } ) =>
  * fixed one's `flexSize` as its basis, a filling one growing, and a filling
  * or fitting one with no height, as core saves it.
  *
- * @param {Object}                                                                                         props
- * @param {{height: string, width?: string, style?: {layout?: {flexSize?: string, selfStretch?: string}}}} props.attributes Its size.
- * @return {import('react').ReactElement} The spacer.
+ * @param props The block's props.
+ * @return The spacer.
  */
-const Spacer = ( { attributes } ) => {
+const Spacer = ( {
+	attributes,
+}: {
+	attributes: {
+		height: string;
+		width?: string;
+		style?: { layout?: { flexSize?: string; selfStretch?: string } };
+	};
+} ): ReactElement => {
 	const { flexSize, selfStretch } = attributes.style?.layout ?? {};
 	return (
 		<div
@@ -279,4 +337,4 @@ export const CORE_VIEWS = {
 	'core/column': { View: Column },
 	'core/separator': { View: Separator },
 	'core/spacer': { View: Spacer },
-};
+} satisfies CompositionViews;

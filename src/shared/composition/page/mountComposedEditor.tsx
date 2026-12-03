@@ -13,7 +13,7 @@
  * import, such as its views map.
  *
  * The editor half of the composition layer: only a consumer's editor bundle
- * imports it, so `page/index.js` does not export it.
+ * imports it, so `page/index.ts` does not export it.
  */
 
 import CompositionEditor from '../CompositionEditor';
@@ -23,33 +23,60 @@ import { registerCompositionBlocks } from '../registerCompositionBlocks';
 import { SourcesProvider } from '../../sources';
 import { PageStateProvider } from './pageState';
 import { providedViews, usePage } from './pageContext';
+import type { ReactElement } from 'react';
+import type { CompositionPattern } from '../CompositionEditor';
+import type { CompositionViews } from '../CompositionView';
+import type { WpWindow } from '../confineCanvas';
+import type { SlotProps } from '../editorRegistry';
+import type { CompositionSchemas } from '../registerCompositionBlocks';
+
+/** What `Composition::editor()` localizes as `NewspackNodesComposition`. */
+export interface LocalizedComposition {
+	/** The context edited. */
+	context: string;
+	/** Block name => schema, the admitted ones included. */
+	blocks: CompositionSchemas;
+	/** The layouts it offers to start from. */
+	patterns: CompositionPattern[];
+	/** The elements a text block keeps. */
+	inline: string[];
+}
+
+/** What the blocks preview with, handed the slot's props. */
+type SlotPreview< S extends SlotProps > = ( props: S ) => ReactElement | null;
 
 /**
- * What `Composition::editor()` localizes as `NewspackNodesComposition`.
- *
- * @typedef {Object} LocalizedComposition
- * @property {string}                                                                  context  The context edited.
- * @property {Object<string,import('../registerCompositionBlocks').CompositionSchema>} blocks   Block name => schema, the admitted ones included.
- * @property {import('../CompositionEditor').CompositionPattern[]}                     patterns The layouts it offers to start from.
- * @property {string[]}                                                                inline   The elements a text block keeps.
+ * How the editor stands on the page, for a slot that hands it `S`. Nothing
+ * checks `S` against what the slot renders it with: the page vouches for it.
  */
+export interface ComposedEditorOptions< S extends SlotProps = SlotProps > {
+	/** The editor's heading, in the consumer's words. */
+	heading: string;
+	/** The consumer's providers, a `ComposedPage` among them unless the page provides one, handed the slot's props. */
+	wrap?: ( children: ReactElement, props: S ) => ReactElement;
+	/** What the blocks preview with, a component under `wrap` handed the slot's props. */
+	preview?: SlotPreview< S >;
+}
 
 /**
  * The editor under the consumer's providers.
  *
- * @param {Object}                                 props
- * @param {LocalizedComposition}                   props.localized What the server localized.
- * @param {string}                                 props.heading   The editor's heading.
- * @param {?import('react').ComponentType<Object>} props.Preview   What the blocks preview with, handed the slot's props.
- * @param {Object}                                 props.slot      The slot's props, `onDone` and `onDirty` among them.
- * @return {import('react').ReactElement} The editor.
+ * @param props         The editor's props.
+ * @param props.Preview What the blocks preview with, handed the slot's props.
+ * @param props.slot    The slot's props, `onDone` and `onDirty` among them.
+ * @return The editor.
  */
-function PageEditor( {
+function PageEditor< S extends SlotProps >( {
 	localized: { context, blocks, patterns, inline },
 	heading,
 	Preview,
 	slot,
-} ) {
+}: {
+	localized: LocalizedComposition;
+	heading: string;
+	Preview: SlotPreview< S > | null;
+	slot: S;
+} ): ReactElement {
 	const { group } = usePage();
 	return (
 		<CompositionEditor
@@ -70,22 +97,23 @@ function PageEditor( {
  * Register the localized context's blocks against `views`, then its editor
  * for the page's slot.
  *
- * @param {LocalizedComposition}                                                                    localized         What `Composition::editor()` localized.
- * @param {Object<string,import('../CompositionView').CompositionBlockView>}                        views             Every block's view; those the context does not admit are passed over.
- * @param {Object}                                                                                  options
- * @param {string}                                                                                  options.heading   The editor's heading, in the consumer's words.
- * @param {(children: import('react').ReactElement, props: Object) => import('react').ReactElement} [options.wrap]    The consumer's providers, a `ComposedPage` among them unless the page provides one, handed the slot's props.
- * @param {(props: Object) => ?import('react').ReactElement}                                        [options.preview] What the blocks preview with, a component under `wrap` handed the slot's props.
+ * @param  localized What `Composition::editor()` localized.
+ * @param  views     Every block's view; those the context does not admit are passed over.
+ * @param  options   How the editor stands on the page.
  * @throws {Error} Naming a localized block with no view.
  */
-export function mountComposedEditor(
-	localized,
-	views,
-	{ heading, wrap = ( children ) => children, preview = null }
-) {
+export function mountComposedEditor< S extends SlotProps = SlotProps >(
+	localized: LocalizedComposition,
+	views: CompositionViews,
+	{
+		heading,
+		wrap = ( children ) => children,
+		preview = null,
+	}: ComposedEditorOptions< S >
+): void {
 	const { context, blocks, inline } = localized;
 	confineCanvas(
-		/** @type {Window & {wp?: Object}} */ ( window ).wp,
+		( window as WpWindow ).wp,
 		Object.keys( blocks ).filter( ( name ) => blocks[ name ].core ),
 		inline
 	);
@@ -93,7 +121,7 @@ export function mountComposedEditor(
 		( [ name ] ) => Object.hasOwn( blocks, name )
 	);
 	registerCompositionBlocks( blocks, Object.fromEntries( admitted ) );
-	registerCompositionEditor( context, ( slot ) => (
+	registerCompositionEditor< S >( context, ( slot ) => (
 		<PageStateProvider>
 			<SourcesProvider>
 				{ wrap(

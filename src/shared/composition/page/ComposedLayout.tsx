@@ -23,6 +23,23 @@ import Unread from '../../components/Unread';
 import { CORE_VIEWS } from './coreViews';
 import { ComposedPage, providedViews } from './pageContext';
 import { PageStateProvider } from './pageState';
+import type { ReactElement } from 'react';
+import type { CompositionViews } from '../CompositionView';
+import type { CompositionAnswer } from '../useComposition';
+import type { ComposedPageValue } from './pageContext';
+
+/** A context's layout refused, as `Composition_Store::page_data()` answers it. */
+interface LayoutRefusal {
+	/** The context. */
+	context: string;
+	/** Why it was refused. */
+	error: string;
+	/** Set when the plugin's declaration set was refused. */
+	declaration?: true;
+}
+
+/** What `Composition_Store::page_data()` answers for a page's context. */
+export type PageLayout = CompositionAnswer | LayoutRefusal;
 
 /** Read the page again, the one way to read its layouts again. */
 const reload = () => window.location.reload();
@@ -30,10 +47,10 @@ const reload = () => window.location.reload();
 /**
  * A block that could not render, in its own place.
  *
- * @param {Error} error Why.
- * @return {import('react').ReactElement} The read error.
+ * @param error Why.
+ * @return The read error.
  */
-const unreadBlock = ( error ) => (
+const unreadBlock = ( error: Error ): ReactElement => (
 	<Unread error={ error.message } refresh={ reload } />
 );
 
@@ -41,12 +58,16 @@ const unreadBlock = ( error ) => (
  * The way back from a stored layout that no longer reads: the default
  * restored once the curator confirms, as the layout editor restores it.
  *
- * @param {Object}                                    props
- * @param {string}                                    props.context The context refused.
- * @param {import('./pageContext').ComposedPageValue} props.page    The page it stands on.
- * @return {import('react').ReactElement} The line and its control.
+ * @param props The context and its page.
+ * @return The line and its control.
  */
-function RestoreDefault( { context, page } ) {
+function RestoreDefault( {
+	context,
+	page,
+}: {
+	context: string;
+	page: ComposedPageValue;
+} ): ReactElement {
 	const [ asking, setAsking ] = useState( false );
 	const { restore, refusal, writing } = useComposition(
 		page.group,
@@ -98,13 +119,20 @@ function RestoreDefault( { context, page } ) {
 }
 
 /**
- * @param {Object}                                                                                             props
- * @param {import('../useComposition').CompositionAnswer|{context: string, error: string, declaration?: true}} props.layout What `Composition_Store::page_data()` answered for the page's context.
- * @param {Object<string,import('../CompositionView').CompositionBlockView>}                                   props.views  Block name => view, each View handed `editing`. The substrate supplies each core block's view.
- * @param {import('./pageContext').ComposedPageValue}                                                          props.page   The page the blocks stand on.
- * @return {?import('react').ReactElement} The layout, or nothing for an empty one.
+ * @param props        The layout, its views and its page.
+ * @param props.layout What `Composition_Store::page_data()` answered for the page's context.
+ * @param props.views  Block name => view, each View handed `editing`. The substrate supplies each core block's view.
+ * @return The layout, or nothing for an empty one.
  */
-export default function ComposedLayout( { layout, views, page } ) {
+export default function ComposedLayout( {
+	layout,
+	views,
+	page,
+}: {
+	layout: PageLayout;
+	views: CompositionViews;
+	page: ComposedPageValue;
+} ): ReactElement | null {
 	if ( 'error' in layout ) {
 		return (
 			<ComposedPage.Provider value={ page }>

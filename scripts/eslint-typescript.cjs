@@ -6,6 +6,8 @@
  * checker: an explicit `any`, a non-null `!`, a `@ts-ignore`,
  * `@ts-expect-error` or `@ts-nocheck`, and a cast through `unknown` or
  * `never`, written with `as` or angle brackets (`x as unknown as T`).
+ * A destructured parameter is documented by its root alone, because its type
+ * already names each member.
  *
  * It exports `override`, which a config lists among its `overrides`, and
  * `unusedVars`, the unused-variable options its `.ts` rule takes and which a
@@ -23,6 +25,9 @@ const override = {
 		// The base rule, which a config's `rules` re-enables, double-counts.
 		'no-unused-vars': 'off',
 		'@typescript-eslint/no-unused-vars': [ 'error', unusedVars ],
+		// The type names a destructured parameter's members; the root says why.
+		'jsdoc/require-param': [ 'error', { checkDestructured: false } ],
+		'jsdoc/check-param-names': [ 'error', { checkDestructured: false } ],
 		'@typescript-eslint/ban-ts-comment': [
 			'error',
 			{

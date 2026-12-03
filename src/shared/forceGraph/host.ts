@@ -4,6 +4,7 @@
  */
 
 import { classes } from '../components/Modal';
+import type { GraphNode, HostGraph } from './model';
 
 /** How many nodes, those of the most value, a host names at every scale. */
 const LANDMARKS = 12;
@@ -12,8 +13,8 @@ const LANDMARKS = 12;
 export const LEAST_RADIUS = 10;
 const RADIUS_SPREAD = 20;
 
-/** @typedef {import('./ForceGraph').GraphNode} GraphNode */
-/** @typedef {import('./ForceGraph').GraphLink} GraphLink */
+/** The nodes and lines a host hands the graph. */
+type LitGraph = Pick< HostGraph, 'nodes' | 'links' >;
 
 /**
  * A circle's size, by the square root of its value's share of the most, so
@@ -25,23 +26,30 @@ const RADIUS_SPREAD = 20;
  * its value. A host whose detail widens only as its value grows keeps that
  * order at `LEAST_RADIUS`, which it may leave `least` at.
  *
- * @param {number} value   Its value, at least zero.
- * @param {number} most    The largest value on the canvas, at least `value`.
- * @param {number} [least] The radius of a value of zero; `LEAST_RADIUS` without one.
- * @return {number} Its `size`; `least` while `most` is zero.
+ * @param value Its value, at least zero.
+ * @param most  The largest value on the canvas, at least `value`.
+ * @param least The radius of a value of zero; `LEAST_RADIUS` without one.
+ * @return Its `size`; `least` while `most` is zero.
  */
-export const circleSize = ( value, most, least = LEAST_RADIUS ) =>
+export const circleSize = (
+	value: number,
+	most: number,
+	least = LEAST_RADIUS
+): number =>
 	least + ( most > 0 ? Math.sqrt( value / most ) * RADIUS_SPREAD : 0 );
 
 /**
  * The graph with a node's lines and what they reach lit, the rest dimmed,
  * each class added to those the host gave.
  *
- * @param {{nodes: GraphNode[], links: GraphLink[]}} graph    The graph.
- * @param {?string}                                  selected The node's id, or null to light none.
- * @return {{nodes: GraphNode[], links: GraphLink[]}} The graph it was handed, for null.
+ * @param graph    The graph.
+ * @param selected The node's id, or null to light none.
+ * @return The graph it was handed, for null.
  */
-export function lightGraph( graph, selected ) {
+export function lightGraph(
+	graph: LitGraph,
+	selected: string | null
+): LitGraph {
 	if ( null === selected ) {
 		return graph;
 	}
@@ -67,11 +75,14 @@ export function lightGraph( graph, selected ) {
  * The nodes with the twelve of the most value named at every scale and the
  * rest quiet, in the order given; a tie falls to the lesser id.
  *
- * @param {GraphNode[]}                             nodes   The nodes.
- * @param {function(GraphNode): (number|undefined)} valueOf A node's value; undefined never names it.
- * @return {GraphNode[]} Each node with its `landmark` and `quiet`.
+ * @param nodes   The nodes.
+ * @param valueOf A node's value; undefined never names it.
+ * @return Each node with its `landmark` and `quiet`.
  */
-export function nameTheMost( nodes, valueOf ) {
+export function nameTheMost(
+	nodes: GraphNode[],
+	valueOf: ( node: GraphNode ) => number | undefined
+): GraphNode[] {
 	const named = new Set(
 		nodes
 			.filter( ( node ) => undefined !== valueOf( node ) )

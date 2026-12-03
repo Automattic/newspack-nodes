@@ -38,68 +38,64 @@ import {
 } from '@wordpress/element';
 import { announce, openParam } from '../../utils/queryParams';
 import { BAR, useSlot } from '../../hooks/useQueryParamState';
+import type { ReactElement, ReactNode } from 'react';
+import type { SlotHome } from '../../hooks/useQueryParamState';
+import type { ParamCodec } from '../../utils/queryParams';
 
-/**
- * One key's declaration.
- *
- * @typedef  {Object}                               PageStateKey
- * @property {*}                                    default  What the key holds with
- *                                                           nothing setting it; a list
- *                                                           makes the key a list.
- * @property {string}                               [query]  The address-bar param it
- *                                                           reflects to.
- * @property {(raw: string|string[]) => *}          [parse]  The value of the bar's
- *                                                           param, when present.
- * @property {(value: *) => (string|string[]|null)} [format] The bar's param for a value
- *                                                           other than the default.
- * @property {boolean}                              [push]   Whether a set is a Back
- *                                                           entry.
- */
+/** One key's declaration; `push` makes a set a Back entry. */
+interface PageStateKey extends Pick< ParamCodec, 'push' > {
+	/** What the key holds with nothing setting it; a list makes the key a list. */
+	default;
+	/** The address-bar param it reflects to. */
+	query?: string;
+	/** Reads the bar's param, called only when the param is present. */
+	parse?: ( raw: string | string[] ) => unknown;
+	/** The bar's param for a value other than the default. */
+	format?: ( value ) => string | string[] | null;
+}
 
-/**
- * One key without a `query` in one provider.
- *
- * @typedef  {Object}          HeldKey
- * @property {*}               default   What it holds with no writer standing.
- * @property {*}               value     What its writers set.
- * @property {number}          writers   The mounted blocks declaring they write it.
- * @property {Set<() => void>} listeners Its readers.
- */
+/** One key without a `query` in one provider. */
+interface HeldKey {
+	/** What it holds with no writer standing. */
+	default: PageStateKey[ 'default' ];
+	/** What its writers set. */
+	value: PageStateKey[ 'default' ];
+	/** The mounted blocks declaring they write it. */
+	writers: number;
+	/** Its readers. */
+	listeners: Set< () => void >;
+}
 
 /**
  * This bundle's declarations by key, each with its bar codec, null for a key
  * without a `query`.
- *
- * @type {Map<string, {decl: PageStateKey, codec: ?import('../../utils/queryParams').ParamCodec}>}
  */
-const declared = new Map();
+const declared = new Map<
+	string,
+	{ decl: PageStateKey; codec: ParamCodec | null }
+>();
 
-/**
- * The key each declared address-bar param reflects.
- *
- * @type {Map<string, string>}
- */
-const reflected = new Map();
+/** The key each declared address-bar param reflects. */
+const reflected = new Map< string, string >();
 
 /**
  * A value as it is.
  *
- * @param {*} value The value.
- * @return {*} It.
+ * @param value The value.
+ * @return It.
  */
-const identity = ( value ) => value;
+const identity = < T, >( value: T ): T => value;
 
-/** @type {import('react').Context<?Map<string, HeldKey>>} */
-const PageStateContext = createContext( null );
+const PageStateContext = createContext< Map< string, HeldKey > | null >( null );
 
 /**
  * Whether two declarations name the same values, field by field.
  *
- * @param {Object} a One.
- * @param {Object} b The other.
- * @return {boolean} Whether they do.
+ * @param a One.
+ * @param b The other.
+ * @return Whether they do.
  */
-function sameDeclaration( a, b ) {
+function sameDeclaration( a: object, b: object ): boolean {
 	const keys = Object.keys( a );
 	return (
 		keys.length === Object.keys( b ).length &&
@@ -110,12 +106,12 @@ function sameDeclaration( a, b ) {
 /**
  * Declare one key.
  *
- * @param {string}       key  The key.
- * @param {PageStateKey} decl Its declaration.
+ * @param  key  The key.
+ * @param  decl Its declaration.
  * @throws {TypeError} On a key with no default, one declared otherwise, or a
  *                     param another key reflects.
  */
-function declare( key, decl ) {
+function declare( key: string, decl: PageStateKey ): void {
 	if ( ! Object.hasOwn( decl, 'default' ) ) {
 		throw new TypeError( `page state '${ key }' declares no default` );
 	}
@@ -142,10 +138,10 @@ function declare( key, decl ) {
  * A key's bar codec, its default folded in: an absent param reads as the
  * default, and the default is left off the bar.
  *
- * @param {PageStateKey} decl The key's declaration.
- * @return {import('../../utils/queryParams').ParamCodec} The codec.
+ * @param decl The key's declaration.
+ * @return The codec.
  */
-function codecOf( decl ) {
+function codecOf( decl: PageStateKey ): ParamCodec {
 	const list = Array.isArray( decl.default );
 	const parse = decl.parse ?? identity;
 	const format = decl.format ?? ( list ? identity : String );
@@ -165,11 +161,11 @@ function codecOf( decl ) {
 /**
  * A provider's key without a `query`, at its default until a writer sets it.
  *
- * @param {Map<string, HeldKey>} keys The provider's keys.
- * @param {string}               key  A declared key.
- * @return {HeldKey} It.
+ * @param keys The provider's keys.
+ * @param key  A declared key.
+ * @return It.
  */
-function heldKey( keys, key ) {
+function heldKey( keys: Map< string, HeldKey >, key: string ): HeldKey {
 	if ( ! keys.has( key ) ) {
 		const { default: initial } = declared.get( key ).decl;
 		keys.set( key, {
@@ -185,20 +181,21 @@ function heldKey( keys, key ) {
 /**
  * What a held key shows: what its writers set while one stands.
  *
- * @param {HeldKey} held The key.
- * @return {*} The value.
+ * @param held The key.
+ * @return The value.
  */
-const heldValue = ( held ) => ( 0 < held.writers ? held.value : held.default );
+const heldValue = ( held: HeldKey ) =>
+	0 < held.writers ? held.value : held.default;
 
 /**
  * Count a block that writes a held key while it stands. The last one leaving
  * resets the key once the commit ends, so a writer remounting in the same
  * commit, as StrictMode's does, keeps what it set.
  *
- * @param {HeldKey} held The key.
- * @return {() => void} Lets the writer go.
+ * @param held The key.
+ * @return Lets the writer go.
  */
-function holdWriter( held ) {
+function holdWriter( held: HeldKey ): () => void {
 	held.writers += 1;
 	announce( held );
 	return () => {
@@ -215,10 +212,8 @@ function holdWriter( held ) {
 /**
  * A provider's keys without a `query`, read and written as `useSlot` reads
  * and writes a slot.
- *
- * @type {import('../../hooks/useQueryParamState').SlotHome}
  */
-const IN_PROVIDER = {
+const IN_PROVIDER: SlotHome = {
 	subscribe: ( held, listener ) => {
 		held.listeners.add( listener );
 		return () => held.listeners.delete( listener );
@@ -234,10 +229,10 @@ const IN_PROVIDER = {
 /**
  * Holds the page state of the tree beneath it.
  *
- * @param {{children: *}} props The tree reading page state.
- * @return {import('react').ReactElement} The tree.
+ * @param props The tree reading page state.
+ * @return The tree.
  */
-function OwnPageState( { children } ) {
+function OwnPageState( { children }: { children: ReactNode } ): ReactElement {
 	const [ keys ] = useState( () => new Map() );
 	return (
 		<PageStateContext.Provider value={ keys }>
@@ -251,11 +246,14 @@ function OwnPageState( { children } ) {
  * above it, so every layout on a page reads one value per key, or else its
  * own.
  *
- * @param {{children: *}} props The tree reading page state.
- * @return {import('react').ReactElement} The tree, under its own state when
- *   this is the outermost provider.
+ * @param props The tree reading page state.
+ * @return The tree, under its own state when this is the outermost provider.
  */
-export function PageStateProvider( { children } ) {
+export function PageStateProvider( {
+	children,
+}: {
+	children: ReactNode;
+} ): ReactNode {
 	if ( useContext( PageStateContext ) ) {
 		return children;
 	}
@@ -269,11 +267,13 @@ export function PageStateProvider( { children } ) {
  * under a key already declared throws, as does a key with no default or one
  * reflecting to a param another key reflects to.
  *
- * @param {Object<string, PageStateKey>} keys Key => declaration.
- * @return {typeof PageStateProvider} The provider, for a page of its own.
+ * @param  keys Key => declaration.
+ * @return The provider, for a page of its own.
  * @throws {TypeError} On a declaration this bundle cannot take.
  */
-export function definePageState( keys ) {
+export function definePageState(
+	keys: Record< string, PageStateKey >
+): typeof PageStateProvider {
 	for ( const [ key, decl ] of Object.entries( keys ) ) {
 		declare( key, decl );
 	}
@@ -283,14 +283,17 @@ export function definePageState( keys ) {
 /**
  * Read a declared key, and set it when this block declares it writes it.
  *
- * @param {string}             key       A key this bundle declared.
- * @param {{writes?: boolean}} [options] `writes` declares this block
- *                                       writes the key while mounted.
- * @return {[*, (next: *) => void]} The value every reader of the key sees,
- *   and its setter, taking a value or a function of the value shown.
+ * @param  key            A key this bundle declared.
+ * @param  options        How this block uses the key.
+ * @param  options.writes Declares this block writes the key while mounted.
+ * @return The value every reader of the key sees, and its setter, taking a
+ *   value or a function of the value shown.
  * @throws {Error} Outside a provider, or on an undeclared key.
  */
-export function usePageState( key, { writes = false } = {} ) {
+export function usePageState(
+	key: string,
+	{ writes = false }: { writes?: boolean } = {}
+): ReturnType< typeof useSlot > {
 	const keys = useContext( PageStateContext );
 	if ( ! keys ) {
 		throw new Error(

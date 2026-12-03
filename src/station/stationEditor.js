@@ -34,8 +34,8 @@ const EDITOR_PAGE = {
 /**
  * Mount the localized station context's editor.
  *
- * @param {import('@newspack-nodes/shared/composition/page/mountComposedEditor').LocalizedComposition}       localized What `Composition::editor()` localized.
- * @param {Object<string,import('@newspack-nodes/shared/composition/CompositionView').CompositionBlockView>} views     Every block's view.
+ * @param {import('@newspack-nodes/shared/composition/page/mountComposedEditor').LocalizedComposition} localized What `Composition::editor()` localized.
+ * @param {import('@newspack-nodes/shared/composition/CompositionView').CompositionViews}              views     Every block's view.
  * @throws {Error} When the localized context lays out none of the station's pages.
  */
 export function mountStationEditor( localized, views ) {

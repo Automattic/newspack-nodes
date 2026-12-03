@@ -11,13 +11,18 @@ import {
 	compositionEditor,
 	subscribeCompositionEditors,
 } from './editorRegistry';
+import type { ReactElement } from 'react';
+import type { SlotProps } from './editorRegistry';
 
 /**
- * @param {Object} props
- * @param {string} props.context A declared context, `<namespace>/<name>`.
- * @return {?import('react').ReactElement} The registered editor with the rest of the props, or nothing.
+ * @param props         The slot's props, every one past `context` the editor's.
+ * @param props.context A declared context, `<namespace>/<name>`.
+ * @return The registered editor with the rest of the props, or nothing.
  */
-export default function CompositionEditSlot( { context, ...props } ) {
+export default function CompositionEditSlot( {
+	context,
+	...props
+}: SlotProps & { context: string } ): ReactElement | null {
 	const read = useCallback( () => compositionEditor( context ), [ context ] );
 	const Editor = useSyncExternalStore( subscribeCompositionEditors, read );
 	return Editor ? <Editor { ...props } /> : null;

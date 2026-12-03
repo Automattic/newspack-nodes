@@ -8,6 +8,10 @@ import { classes } from '../components/Modal';
 import { hullPoints } from './hulls';
 import { circleRadius } from './model';
 import { onward, splinePath } from './spline';
+import type { Selection } from 'd3';
+import type { Box } from '../utils/keyboardNav';
+import type { ForceGraphProps } from './ForceGraph';
+import type { Branch, GraphLink, GraphNode, Leaf, Link, Model } from './model';
 
 /** The class every part of the graph is named from. */
 export const BLOCK = 'newspack-nodes-force-graph';
@@ -28,28 +32,22 @@ const MIDDLE_DROP = 4;
 /** Width of a line's stroke: 1 idle, 3 at ten times as much, and so on. */
 const strokeScale = scaleLog().range( [ 1, 3 ] );
 
-/** @typedef {import('./model').Model} Model */
-/** @typedef {import('./model').Link} Link */
-/** @typedef {import('./ForceGraph').GraphNode} GraphNode */
-/** @typedef {import('./ForceGraph').GraphLink} GraphLink */
-/** @typedef {import('./ForceGraph').ForceGraphProps} ForceGraphProps */
-
 /**
  * The width of a line.
  *
- * @param {GraphLink} link The line.
- * @return {number} Width in the graph's own units.
+ * @param link The line.
+ * @return Width in the graph's own units.
  */
-const strokeOf = ( { weight = 0, rate = 0 } ) =>
+const strokeOf = ( { weight = 0, rate = 0 }: GraphLink ): number =>
 	strokeScale( 1 + Math.max( weight, rate ) );
 
 /**
  * The opacity of a line, which one without a rate leaves to its classes.
  *
- * @param {GraphLink} link The line.
- * @return {?number} The opacity, or null.
+ * @param link The line.
+ * @return The opacity, or null.
  */
-const opacityOf = ( { rate } ) => {
+const opacityOf = ( { rate }: GraphLink ): number | null => {
 	if ( undefined === rate ) {
 		return null;
 	}
@@ -61,11 +59,14 @@ const opacityOf = ( { rate } ) => {
  * straight, or, when the line is curved, the Catmull-Rom segment through
  * the curved lines that carry it on most straight at either end.
  *
- * @param {Link}                  line  The line.
- * @param {Map<Object, Object[]>} along Each leaf's neighbours by curved line.
- * @return {string} The path's `d`.
+ * @param line  The line.
+ * @param along Each leaf's neighbours by curved line.
+ * @return The path's `d`.
  */
-const linkPath = ( { source, target, link }, along ) => {
+const linkPath = (
+	{ source, target, link }: Link,
+	along: Map< Leaf, Leaf[] >
+): string => {
 	const dx = target.x - source.x;
 	const dy = target.y - source.y;
 	// The share of the line that lies within its target.
@@ -94,10 +95,10 @@ const linkPath = ( { source, target, link }, along ) => {
 /**
  * Each leaf's neighbours by curved line, which a curve's ends read.
  *
- * @param {Link[]} lines The lines drawn.
- * @return {Map<Object, Object[]>} The neighbours.
+ * @param lines The lines drawn.
+ * @return The neighbours.
  */
-const curvedNeighbours = ( lines ) => {
+const curvedNeighbours = ( lines: Link[] ): Map< Leaf, Leaf[] > => {
 	const along = new Map();
 	for ( const { source, target, link } of lines ) {
 		if ( link.curved ) {
@@ -111,14 +112,20 @@ const curvedNeighbours = ( lines ) => {
 /**
  * Keep one child of a kind in each parent that wants it.
  *
- * @param {Object}              parents  Selection of the parents.
- * @param {string}              tag      The child's tag.
- * @param {string}              part     What the child is of the graph.
- * @param {function(Object): *} wants    Whether a parent's datum wants it.
- * @param {string}              [before] Selector of the sibling it precedes; last without one.
- * @return {Object} Selection of the children, each with its parent's datum.
+ * @param parents Selection of the parents.
+ * @param tag     The child's tag.
+ * @param part    What the child is of the graph.
+ * @param wants   Whether a parent's datum wants it.
+ * @param before  Selector of the sibling it precedes; last without one.
+ * @return Selection of the children, each with its parent's datum.
  */
-const keep = ( parents, tag, part, wants, before ) =>
+const keep = < Datum >(
+	parents: Selection,
+	tag: string,
+	part: string,
+	wants: ( datum: Datum ) => unknown,
+	before?: string
+): Selection =>
 	parents
 		.selectChildren( `${ tag }.${ BLOCK }__${ part }` )
 		.data( ( datum ) => ( wants( datum ) ? [ datum ] : [] ) )
@@ -130,10 +137,10 @@ const keep = ( parents, tag, part, wants, before ) =>
  * Where a node's label stands, before its scale: in the middle of its rect, or
  * clear above its circle.
  *
- * @param {GraphNode} node The node.
- * @return {number} The baseline.
+ * @param node The node.
+ * @return The baseline.
  */
-const labelY = ( node ) =>
+const labelY = ( node: GraphNode ): number =>
 	node.size
 		? ( -circleRadius( node ) - LABEL_RISE ) / ( node.scale ?? 1 )
 		: MIDDLE_DROP;
@@ -147,10 +154,10 @@ const titled = ( { link } ) => link.title;
 /**
  * Draw on an svg.
  *
- * @param {SVGSVGElement} svg     The svg, empty.
- * @param {string}        arrowId Id of its arrowhead, unique in the document.
+ * @param svg     The svg, empty.
+ * @param arrowId Id of its arrowhead, unique in the document.
  */
-export const createDrawing = ( svg, arrowId ) => {
+export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 	const root = select( svg );
 	const layer = ( parent, part ) =>
 		parent.append( 'g' ).attr( 'class', `${ BLOCK }__${ part }` );
@@ -174,8 +181,7 @@ export const createDrawing = ( svg, arrowId ) => {
 	// Each hull's outline as painted, outermost first.
 	let outlines = [];
 	// The line under each target for a press.
-	/** @type {Element[]} */
-	let aimed = [];
+	let aimed: Element[] = [];
 	// The scale the view draws at, which a landmark's label alone reads.
 	let zoom = 1;
 
@@ -186,8 +192,14 @@ export const createDrawing = ( svg, arrowId ) => {
 			.select( `.${ BLOCK }__label` )
 			.style( '--force-graph-zoom', zoom );
 
-	/** @param {ForceGraphProps} host The host's props. */
-	const dressNodes = ( { selectedId, hoveredId, onSelect } ) => {
+	/**
+	 * @param host The host's props.
+	 */
+	const dressNodes = ( {
+		selectedId,
+		hoveredId,
+		onSelect,
+	}: ForceGraphProps ): void => {
 		nodes.attr( 'class', ( { id, node } ) =>
 			classes(
 				`${ BLOCK }__node`,
@@ -207,8 +219,13 @@ export const createDrawing = ( svg, arrowId ) => {
 	const placeHits = () =>
 		hits.attr( 'd', ( _, i ) => aimed[ i ].getAttribute( 'd' ) );
 
-	/** @param {ForceGraphProps} host The host's props. */
-	const dressLinks = ( { selectedLink, onSelectLink } ) => {
+	/**
+	 * @param host The host's props.
+	 */
+	const dressLinks = ( {
+		selectedLink,
+		onSelectLink,
+	}: ForceGraphProps ): void => {
 		const takesPress = ( { link } ) =>
 			!! onSelectLink && false !== link.pressable;
 		links.attr( 'class', ( datum ) =>
@@ -234,8 +251,10 @@ export const createDrawing = ( svg, arrowId ) => {
 		placeHits();
 	};
 
-	/** @param {ForceGraphProps} host The host's props. */
-	const dressHulls = ( { selectedGroup } ) =>
+	/**
+	 * @param host The host's props.
+	 */
+	const dressHulls = ( { selectedGroup }: ForceGraphProps ) =>
 		hulls
 			.selectChildren( 'path' )
 			.attr( 'class', ( { group } ) =>
@@ -253,9 +272,9 @@ export const createDrawing = ( svg, arrowId ) => {
 		/**
 		 * Take the scale the view draws at.
 		 *
-		 * @param {number} scale The scale.
+		 * @param scale The scale.
 		 */
-		setZoom: ( scale ) => {
+		setZoom: ( scale: number ): void => {
 			zoom = scale;
 			holdZoom();
 		},
@@ -266,10 +285,10 @@ export const createDrawing = ( svg, arrowId ) => {
 		 * Draw a model: one element for each body and line, in its words and
 		 * classes, wherever it last was.
 		 *
-		 * @param {Model}           model The model.
-		 * @param {ForceGraphProps} host  The host's props.
+		 * @param model The model.
+		 * @param host  The host's props.
 		 */
-		join: ( model, host ) => {
+		join: ( model: Model, host: ForceGraphProps ): void => {
 			// The model lists hulls deepest first; paint is outermost first.
 			hulls = hulls
 				.data( [ ...model.branches ].reverse(), ( { id } ) => id )
@@ -354,9 +373,9 @@ export const createDrawing = ( svg, arrowId ) => {
 		/**
 		 * The rects of the nodes, where they are painted.
 		 *
-		 * @return {{id: string, x: number, y: number, w: number, h: number}[]} One for each node, by its id and its corner of least x and y.
+		 * @return One for each node, by its id and its corner of least x and y.
 		 */
-		boxes: () =>
+		boxes: (): ( Box & { id: string } )[] =>
 			nodes.nodes().map( ( el ) => {
 				const { id, halfW, halfH } = select( el ).datum();
 				const [ x, y ] = el
@@ -375,10 +394,10 @@ export const createDrawing = ( svg, arrowId ) => {
 		/**
 		 * The hull painted at a point, the deepest of several.
 		 *
-		 * @param {[number, number]} at The point, in the graph's own units.
-		 * @return {import('./model').Branch|undefined} The branch of the hull, or undefined off any.
+		 * @param at The point, in the graph's own units.
+		 * @return The branch of the hull, or undefined off any.
 		 */
-		hullAt: ( at ) =>
+		hullAt: ( at: [ number, number ] ): Branch | undefined =>
 			outlines
 				.filter( ( { points } ) => polygonContains( points, at ) )
 				.pop()?.branch,
@@ -389,3 +408,6 @@ export const createDrawing = ( svg, arrowId ) => {
 		clear: () => root.selectChildren().remove(),
 	};
 };
+
+/** What `createDrawing()` hands the stage. */
+export type Drawing = ReturnType< typeof createDrawing >;
