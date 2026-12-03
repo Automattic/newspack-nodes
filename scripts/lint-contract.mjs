@@ -44,7 +44,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { walkFiles } from './lib/walk-files.mjs';
+import { SOURCE_EXT, SOURCE_FILE, walkFiles } from './lib/walk-files.mjs';
 
 /**
  * The plugin directory the gate runs in. Violations are reported relative to
@@ -53,17 +53,16 @@ import { walkFiles } from './lib/walk-files.mjs';
 const ROOT = process.cwd();
 
 /**
- * Files that implement the routing itself, matched as path PREFIXES. TimerNode
- * owns the wall-clock grid and `index.js` re-exports its phase (ADR-17), and
- * this file spells every forbidden shape out as a regex. A file that trips a
- * rule on a line or two stays scanned and opts those lines out with
- * `contract-ok:`: the interpreter reads the `completion` KEY as a request mode,
- * and the Shell stamps the ID a REPL session forges.
+ * Files that implement the routing itself, matched as whole paths. TimerNode
+ * owns the wall-clock grid and the runtime's index re-exports its phase
+ * (ADR-17), and this file spells every forbidden shape out as a regex. A file
+ * that trips a rule on a line or two stays scanned and opts those lines out
+ * with `contract-ok:`: the interpreter reads the `completion` KEY as a request
+ * mode, and the Shell stamps the ID a REPL session forges.
  */
 const EXEMPT = [
-	'src/runtime/timer-node.js',
-	'src/runtime/index.js',
-	'scripts/lint-contract.mjs',
+	new RegExp( `^src/runtime/(timer-node|index)\\.${ SOURCE_EXT }$` ),
+	/^scripts\/lint-contract\.mjs$/,
 ];
 
 /**
@@ -83,34 +82,66 @@ const CONDEMNED = {};
  * for a plugin with none of the three.
  */
 const RUNTIME = [
-	join( ROOT, 'src/runtime/command-interpreter-node.js' ),
-	join( ROOT, '../newspack-nodes/src/runtime/command-interpreter-node.js' ),
-	join( ROOT, '.newspack-nodes/src/runtime/command-interpreter-node.js' ),
-].find( existsSync );
+	join( ROOT, 'src/runtime/command-interpreter-node' ),
+	join( ROOT, '../newspack-nodes/src/runtime/command-interpreter-node' ),
+	join( ROOT, '.newspack-nodes/src/runtime/command-interpreter-node' ),
+]
+	.flatMap( ( stem ) => [ `${ stem }.ts`, `${ stem }.js` ] )
+	.find( existsSync );
+
+/**
+ * The class names a runtime file declares in its `includeNodes` table: the
+ * object literal after `X.includeNodes =` or a typed `static includeNodes: T =`,
+ * whose entries are `Name,` or `Name: Class,`, read with comments removed. A
+ * type operator after the closing brace falls outside the match. A file with no
+ * table, an empty one, or an entry it cannot read as a bare name (a spread, a
+ * quoted key) fails the gate: a quiet partial set would pass every name lookup.
+ *
+ * @param {string} file The runtime file to read.
+ * @return {Set<string>} The table's keys.
+ */
+function classTable( file ) {
+	const refuse = ( why ) => {
+		console.error( `lint-contract: ${ relative( ROOT, file ) }: ${ why }` );
+		process.exit( 1 );
+	};
+	const body = readFileSync( file, 'utf8' )
+		.replace( /\/\*[\s\S]*?\*\//g, '' )
+		.replace( /\/\/.*$/gm, '' )
+		.match(
+			/(?:\.|\bstatic\s+)includeNodes\s*(?::(?:[^={};\n]|=>)+)?=\s*\{([^}]*)\}/
+		)?.[ 1 ];
+	const names = new Set();
+	for ( const entry of ( body ?? '' ).split( /[,\n]/ ) ) {
+		const name = entry.trim().replace( /\s*:.*$/, '' );
+		if ( name && ! /^\w+$/.test( name ) ) {
+			refuse( `cannot read the includeNodes entry ${ name }` );
+		}
+		if ( name ) {
+			names.add( name );
+		}
+	}
+	if ( ! names.size ) {
+		refuse( 'no includeNodes class table found' );
+	}
+	return names;
+}
 
 /**
  * The runtime's own node classes, read from the `includeNodes` declaration.
  * Every bundle ships them, so resolving one of these by name is safe (ADR-16).
  *
- * Null when the substrate is out of reach. A plugin that pins none — pyrobase,
- * nuclear-gyrobase, cache-cozy — cannot know the names, so the two rules that
- * need them stand down rather than the whole gate exiting: six rules running
- * beats eight not running.
+ * Null when the substrate is out of reach: no checkout beside the plugin or
+ * in `.newspack-nodes` (cache-cozy in CI). The two rules that need the names
+ * then stand down rather than the whole gate exiting: six rules running beats
+ * eight not running. A runtime that IS present and yields no table fails the
+ * gate, because the same two rules would pass on a layout change.
  *
  * @type {Set<string>|null}
  */
-const BUILTIN = RUNTIME
-	? new Set(
-			readFileSync( RUNTIME, 'utf8' )
-				.split( 'CommandInterpreterNode.includeNodes = {' )[ 1 ]
-				?.split( '};' )[ 0 ]
-				.split( '\n' )
-				.map( ( line ) => line.trim().replace( /[,:].*$/, '' ) )
-				.filter( Boolean ) ?? []
-	  )
-	: null;
+const BUILTIN = RUNTIME ? classTable( RUNTIME ) : null;
 
-if ( ! BUILTIN?.size ) {
+if ( ! RUNTIME ) {
 	console.warn(
 		'lint-contract: no substrate runtime class table; skipping name-lookup-in-hook'
 	);
@@ -268,7 +299,7 @@ const langOf = ( file ) => {
 	if ( /\.php$/.test( file ) ) {
 		return 'php';
 	}
-	return /\.(js|jsx|mjs|cjs)$/.test( file ) ? 'js' : null;
+	return SOURCE_FILE.test( file ) ? 'js' : null;
 };
 
 /**
@@ -296,16 +327,14 @@ const SCAN_ROOTS = [ 'src', 'examples', 'includes' ];
  * SCAN_ROOTS. lint-staged passes staged paths, tests included, so both
  * entrances filter.
  */
-const targets = (
-	process.argv.slice( 2 ).length
-		? process.argv.slice( 2 )
-		: SCAN_ROOTS.flatMap( ( root ) => [
-				...walkFiles( join( ROOT, root ), {
-					match: /\.(php|[cm]?jsx?)$/,
-					exempt: isTestPath,
-				} ),
-		  ] )
-).filter( isScanned );
+const targets = process.argv.slice( 2 ).length
+	? process.argv.slice( 2 ).filter( isScanned )
+	: SCAN_ROOTS.flatMap( ( root ) => [
+			...walkFiles( join( ROOT, root ), {
+				match: new RegExp( `\\.(php|${ SOURCE_EXT })$` ),
+				exempt: isTestPath,
+			} ),
+	  ] );
 
 /** Violations found. One is enough to exit 1. */
 let failed = 0;
@@ -314,7 +343,7 @@ let failed = 0;
 const parked = [];
 for ( const file of targets ) {
 	const rel = relative( ROOT, file );
-	if ( EXEMPT.some( ( prefix ) => rel.startsWith( prefix ) ) ) {
+	if ( EXEMPT.some( ( exempt ) => exempt.test( rel ) ) ) {
 		continue;
 	}
 	if ( CONDEMNED[ rel ] ) {

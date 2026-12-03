@@ -605,6 +605,37 @@ JS
 assert_clean_js 'a one-line JSDoc block carrying a real tag passes (js)' \
 	"$tmp/oneline-clean.js"
 
+cat > "$tmp/pair.tsx" <<'TSX'
+export const Pair = ( { n }: { n: number } ) => {
+	// first line of a two-line note
+	// second line of the same note
+	return <i>{ n }</i>;
+};
+TSX
+assert_flags_js 'a two-line // block in a .tsx file is flagged' \
+	"$tmp/pair.tsx" 'comment block'
+
+cp "$tmp/pair.tsx" "$tmp/pair.ts"
+assert_flags_js 'a two-line // block in a .ts file is flagged' \
+	"$tmp/pair.ts" 'comment block'
+
+cp "$tmp/pair.ts" "$tmp/pair.test.mts"
+assert_clean_js 'a .test.mts file is exempt like any test file' "$tmp/pair.test.mts"
+
+mkdir -p "$tmp/walk/src"
+cp "$tmp/pair.ts" "$tmp/walk/src/pair.ts"
+assert_flags_js 'a directory walk reads .ts files' "$tmp/walk" 'pair.ts'
+
+ts_head=$'enum Mode {\n\tFast = 1,\n\tSlow,\n}\n\nexport const pick = < T extends object >( x: T ): T => x;\n'
+ts_tail=$'\nexport const cfg = { mode: Mode.Fast } satisfies Record< string, Mode >;'
+printf '%s\ntype Opts< T > = {\n\t// first line of a two-line note\n\t// second line of the same note\n\tsize: T;\n};\n%s\n' "$ts_head" "$ts_tail" > "$tmp/typed-pair.ts"
+assert_flags_js 'a two-line // block in a type literal is flagged (ts)' \
+	"$tmp/typed-pair.ts" 'comment block'
+
+printf '%s\ntype Opts< T > = {\n\t// one line about the size\n\tsize: T;\n};\n%s\n' "$ts_head" "$ts_tail" > "$tmp/typed-one.ts"
+assert_clean_js 'a one-line // comment in a type literal passes (ts)' \
+	"$tmp/typed-one.ts"
+
 # --- Root config files: a ledger shape, not an exemption -------------------
 #
 # A `<slug>-config.php` at a plugin root is nothing but a returned array of

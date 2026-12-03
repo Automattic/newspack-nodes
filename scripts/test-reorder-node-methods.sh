@@ -744,4 +744,109 @@ assert_valid_php "php trait" "$tmp/trait-sorted.php"
 assert_before "php trait: caller above its helper" "$( cat "$tmp/trait-sorted.php" )" "function entry_7731" "function helper_7731"
 assert_before "php trait: field above the methods" "$( cat "$tmp/trait-sorted.php" )" "int \$tally" "function helper_7731"
 
+# ---- (J) a .ts class reorders, and its type syntax survives byte for byte ----
+cat > "$tmp/typed-node.ts" <<'TS'
+class TypedNode extends Node {
+	declare wibble4417: Map< string, number[] >;
+
+	private helper( rows: ReadonlyArray< number > ): number | null {
+		return rows[ 0 ] ?? null;
+	}
+
+	fill( message: Message ): void {
+		this.worker( message as Message );
+	}
+
+	private worker( m: Message ): void {
+		this.helper( [ 1 ] );
+	}
+}
+TS
+ts_out="$( node reorder-node-methods.js --write "$tmp/typed-node.ts" 2>&1 )"
+ts_file="$( cat "$tmp/typed-node.ts" )"
+assert_reordered "ts class: reordered" "$ts_out"
+assert_before "ts class: fill above helper" "$ts_file" "fill(" "helper("
+assert_before "ts class: worker above helper" "$ts_file" "worker(" "helper("
+assert_line "ts class: declare field kept" "$tmp/typed-node.ts" 'declare wibble4417: Map< string, number[] >;'
+assert_line "ts class: typed signature kept" "$tmp/typed-node.ts" 'private helper( rows: ReadonlyArray< number > ): number | null {'
+assert_line "ts class: cast kept" "$tmp/typed-node.ts" 'this.worker( message as Message );'
+
+# ---- (J2) overload signatures move with their implementation as one unit ----
+cat > "$tmp/overload-node.ts" <<'TS'
+class OverloadNode extends Node {
+	protected pick7731( x: string ): string;
+	protected pick7731( x: number ): number;
+	protected pick7731( x: string | number ): string | number {
+		return x;
+	}
+
+	fill( message: Message ): void {
+		this.pick7731( 'a' );
+	}
+}
+TS
+ov_out="$( node reorder-node-methods.js --write "$tmp/overload-node.ts" 2>&1 )"
+ov_file="$( cat "$tmp/overload-node.ts" )"
+assert_reordered "ts overloads: reordered, not skipped" "$ov_out"
+assert_before "ts overloads: fill above the overloaded method" "$ov_file" "fill(" "pick7731"
+want=$'\tprotected pick7731( x: string ): string;\n\tprotected pick7731( x: number ): number;\n\tprotected pick7731( x: string | number ): string | number {\n\t\treturn x;\n\t}'
+if [[ "$ov_file" == *"$want"* ]]; then
+	echo "✓ ts overloads: signatures stay directly above the implementation"
+else
+	echo "✗ ts overloads: signatures separated from the implementation; got:"
+	echo "$ov_file"
+	fail=1
+fi
+
+# ---- (J3) abstract overload signatures group too ----
+cat > "$tmp/abstract-node.ts" <<'TS'
+abstract class AbstractNode extends Node {
+	abstract pick7731( x: string ): string;
+	abstract pick7731( x: number ): number;
+
+	fill( message: Message ): void {
+		this.pick7731( 'a' );
+	}
+}
+TS
+ab_out="$( node reorder-node-methods.js --write "$tmp/abstract-node.ts" 2>&1 )"
+assert_reordered "ts abstract overloads: reordered, not skipped" "$ab_out"
+want=$'\tabstract pick7731( x: string ): string;\n\tabstract pick7731( x: number ): number;'
+if [[ "$( cat "$tmp/abstract-node.ts" )" == *"$want"* ]]; then
+	echo "✓ ts abstract overloads: signatures stay adjacent"
+else
+	echo "✗ ts abstract overloads: signatures separated"
+	fail=1
+fi
+
+# ---- (J4) a TS access modifier keeps a private method below the public surface ----
+cat > "$tmp/access-svc.ts" <<'TS'
+class AccessSvc {
+	private zed7731(): void {
+	}
+
+	public run7731(): void {
+	}
+}
+TS
+ac_out="$( node reorder-node-methods.js --write "$tmp/access-svc.ts" 2>&1 )"
+assert_reordered "ts access: reordered" "$ac_out"
+assert_before "ts access: public run above private zed" "$( cat "$tmp/access-svc.ts" )" run7731 zed7731
+
+# ---- (K) a .tsx class parses JSX beside its types ----
+cat > "$tmp/panel-node.tsx" <<'TSX'
+class PanelNode extends Node {
+	private helper( n: number ): number {
+		return n;
+	}
+
+	fill( message: Message ): void {
+		this.helper( 1 );
+		const el = <b>{ message.length as number }</b>;
+	}
+}
+TSX
+tsx_file="$( node reorder-node-methods.js --write "$tmp/panel-node.tsx" 2>&1 && cat "$tmp/panel-node.tsx" )"
+assert_before "tsx class: fill above helper" "$tsx_file" "fill(" "helper("
+
 exit "$fail"

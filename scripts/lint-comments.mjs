@@ -27,7 +27,7 @@
  */
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { walkFiles } from './lib/walk-files.mjs';
+import { SOURCE_FILE, walkFiles } from './lib/walk-files.mjs';
 
 /** The column budget every non-exempt comment line fits inside. */
 const MAX_COLS = 80;
@@ -50,7 +50,7 @@ const isExemptPath = ( p ) =>
 	/(^|\/)(tests?|__tests__|__mocks__|node_modules|build|vendor|coverage|dist|release|\.phpstan)\//.test(
 		p
 	) ||
-	/\.test\.[jt]sx?$/.test( p ) ||
+	/\.test\.[cm]?[jt]sx?$/.test( p ) ||
 	// Build/lint config files carry their own explanatory prose; not source.
 	/(^|\/)(\.eslintrc|\.prettierrc|\.stylelintrc|babel\.config|jest\.(config|setup|style-mock)|commitlint\.config|webpack\.config)\.[cm]?js$/.test(
 		p
@@ -309,17 +309,6 @@ function checkFile( path ) {
 	return violations.sort( ( a, b ) => parseInt( a, 10 ) - parseInt( b, 10 ) );
 }
 
-/** The files the gate reads: `.js` and `.jsx` and their `.cjs`/`.mjs` forms. */
-const SOURCE_FILE = /\.[cm]?jsx?$/;
-
-/**
- * Does this path name a file the gate reads?
- *
- * @param {string} p Path to check.
- * @return {boolean} True for `.js` and `.jsx` and their `.cjs`/`.mjs` forms.
- */
-const isSourceFile = ( p ) => SOURCE_FILE.test( p );
-
 /**
  * The files one command-line argument names.
  *
@@ -344,7 +333,7 @@ function* expandArg( arg ) {
 let failed = false;
 for ( const arg of process.argv.slice( 2 ) ) {
 	for ( const path of expandArg( arg ) ) {
-		if ( ! isSourceFile( path ) || isExemptPath( path ) ) {
+		if ( ! SOURCE_FILE.test( path ) || isExemptPath( path ) ) {
 			continue;
 		}
 		for ( const violation of checkFile( path ) ) {

@@ -93,4 +93,10 @@ d=$( fixture unterminated-nested '.widget {
 }' )
 assert_flags "an unterminated declaration closing a nested block is judged" "$d" "(background: #c0ffee;)"
 
+d=$( fixture tsx-rider '.zq-card {
+	color: red;
+}' )
+printf '%s\n' 'export const Card = () => <button className="button zq-card" />;' > "$d/src/card.tsx"
+assert_flags "a class worn by a .tsx component on a canonical control is judged" "$d" "src/widget.scss:2:"
+
 exit $fail

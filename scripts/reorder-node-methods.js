@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * reorder-node-methods.js — newspaper-order the methods of a JS class.
+ * reorder-node-methods.js — newspaper-order the methods of a JS or TS class.
  *
  * Reorders each class body so methods read top-down like a newspaper: an
  * entrypoint, then the functions it calls, then the functions those call — the
@@ -57,7 +57,7 @@ const check = argv.includes( '--check' );
 const files = argv.filter( ( a ) => ! a.startsWith( '--' ) );
 if ( ! files.length ) {
 	console.error(
-		'usage: node reorder-node-methods.js [--check|--write] <file.js> [...]'
+		'usage: node reorder-node-methods.js [--check|--write] <file> [...]'
 	);
 	process.exit( 1 );
 }
@@ -86,17 +86,23 @@ try {
  * Parse one source file into a babel AST.
  *
  * The plugin list covers what the dashboards and the runtime write: JSX, class
- * fields, and private members. Syntax outside it raises, and the caller reports
- * the parse error rather than rewriting a file it cannot see whole.
+ * fields, private members, and TypeScript for `.ts` and `.tsx`, where JSX
+ * belongs to `.tsx` alone because `<T>x` is a cast in a `.ts` file. Syntax
+ * outside it raises, and the caller reports the parse error rather than
+ * rewriting a file it cannot see whole.
  *
- * @param {string} src File contents.
+ * @param {string} src  File contents.
+ * @param {string} file The path, whose extension picks the plugins.
  * @return {Object} The babel File node.
  */
-function parse( src ) {
+function parse( src, file ) {
+	const typed = /\.[cm]?tsx?$/.test( file );
+	const jsx = ! typed || /\.tsx$/.test( file );
 	return parser.parse( src, {
 		sourceType: 'module',
 		plugins: [
-			'jsx',
+			...( jsx ? [ 'jsx' ] : [] ),
+			...( typed ? [ 'typescript' ] : [] ),
 			'classProperties',
 			'classPrivateProperties',
 			'classPrivateMethods',
@@ -173,8 +179,9 @@ const mname = ( m ) => m.key && ( m.key.name ?? ( m.key.id && m.key.id.name ) );
 const isConstructor = ( u ) => u.members[ 0 ].kind === 'constructor';
 /**
  * Whether the unit belongs to the class's public surface — neither the
- * constructor nor an `_`-prefixed name. GENERIC ordering floats these above
- * private helpers within one wave, so a chain reads from its entrypoint down.
+ * constructor, an `_`-prefixed name, nor a TypeScript `private` or `protected`
+ * member. GENERIC ordering floats these above private helpers within one wave,
+ * so a chain reads from its entrypoint down.
  *
  * @param {Object} u A method unit.
  * @return {boolean} True when the unit is public.
@@ -182,7 +189,10 @@ const isConstructor = ( u ) => u.members[ 0 ].kind === 'constructor';
 const isPublic = ( u ) =>
 	! isConstructor( u ) &&
 	typeof u.name === 'string' &&
-	! u.name.startsWith( '_' );
+	! u.name.startsWith( '_' ) &&
+	! [ 'private', 'protected' ].includes(
+		u.members[ u.members.length - 1 ].accessibility
+	);
 
 /**
  * Position in the NODE fixed prefix, or null for a call-graph middle unit.
@@ -334,7 +344,9 @@ function memberTexts( src, ast ) {
  * Nothing is written here. The caller splices `newText` over
  * `[regionStart, regionEnd)`, which spans the first method through the last, so
  * anything declared above the first method stays where it is. A get/set pair
- * sharing a name moves as ONE unit, keeping an accessor beside its counterpart.
+ * sharing a name moves as ONE unit, keeping an accessor beside its counterpart,
+ * and so does a TypeScript overload group: the signatures and the
+ * implementation that follows them.
  *
  * @param {string}  src    The file contents `cls` was parsed from.
  * @param {Object}  cls    The ClassDeclaration to reorder.
@@ -358,6 +370,17 @@ function reorderClass( src, cls, isNode ) {
 			};
 		}
 	}
+	// A run of bodiless signatures and what follows is one overload group.
+	const overloads = new Map();
+	members.forEach( ( m, i ) => {
+		const n = mname( m );
+		const prev = members[ i - 1 ];
+		if ( n && 'TSDeclareMethod' === prev?.type && mname( prev ) === n ) {
+			overloads.get( n ).push( m );
+		} else if ( n && 'TSDeclareMethod' === m.type ) {
+			overloads.set( n, [ m ] );
+		}
+	} );
 	const byStaticName = new Map();
 	for ( const m of members ) {
 		const n = mname( m );
@@ -375,7 +398,7 @@ function reorderClass( src, cls, isNode ) {
 		const kinds = new Set( group.map( ( m ) => m.kind ) );
 		const accessorPair =
 			2 === group.length && kinds.has( 'get' ) && kinds.has( 'set' );
-		if ( ! accessorPair ) {
+		if ( ! accessorPair && overloads.get( n )?.length !== group.length ) {
 			return {
 				skip: true,
 				note: `class ${ cls.id?.name }: skipped (duplicate member '${ n }')`,
@@ -424,12 +447,26 @@ function reorderClass( src, cls, isNode ) {
 		.filter( ( e ) => isMethod( e.m ) );
 	const methods = methodEntries.map( ( e ) => e.m );
 	const methodChunk = methodEntries.map( ( e ) => chunk[ e.i ] );
+	const chunkOf = new Map(
+		methods.map( ( m, i ) => [ m, methodChunk[ i ] ] )
+	);
 
-	// Group adjacent get/set of the same name into one unit (kept together).
+	// Group adjacent get/set pairs and overload groups into one unit each.
 	const units = [];
 	for ( let i = 0; i < methods.length; i++ ) {
 		const m = methods[ i ];
 		const nm = mname( m );
+		const run = overloads.get( nm );
+		if ( run?.includes( m ) ) {
+			if ( run[ 0 ] === m ) {
+				units.push( {
+					name: nm,
+					members: run,
+					text: run.map( ( r ) => chunkOf.get( r ) ).join( '' ),
+				} );
+			}
+			continue;
+		}
 		const prev = units[ units.length - 1 ];
 		if (
 			prev &&
@@ -675,7 +712,7 @@ function isTestPath( file ) {
 		norm.includes( '/tests/' ) ||
 		norm.includes( '/__tests__/' ) ||
 		norm.startsWith( 'tests/' ) ||
-		/\.test\.[cm]?jsx?$/.test( norm )
+		/\.test\.[cm]?[jt]sx?$/.test( norm )
 	);
 }
 
@@ -698,7 +735,7 @@ function reorderFile( file, doWrite ) {
 	const src = fs.readFileSync( file, 'utf8' );
 	let ast;
 	try {
-		ast = parse( src );
+		ast = parse( src, file );
 	} catch ( e ) {
 		return { file, err: 'PARSE ' + e.message };
 	}
@@ -733,7 +770,7 @@ function reorderFile( file, doWrite ) {
 	}
 	let ast2;
 	try {
-		ast2 = parse( out );
+		ast2 = parse( out, file );
 	} catch ( e ) {
 		return { file, err: 'POST-PARSE ' + e.message };
 	}

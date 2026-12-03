@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The build kit compiles TypeScript.** A dashboard entry, a block's `index` and `view`, and a block's `lazy/` scripts may each be `.js`, `.jsx`, `.ts` or `.tsx`, and still build to `<name>.js` and `<name>.asset.php`. A `.ts` file keeps JavaScript's class-field and import semantics, so an import kept only for its side effect still runs. Two entries that would build to the same file are refused, naming both, as is a block with no `index` script; a symlinked `index` or `view` builds as before. Every existing bundle builds byte for byte as it did.
+- **The shared gates read TypeScript.** `reorder-node-methods.js` parses `.ts` and `.tsx`, moves an overloaded method with its signatures as one unit and orders `private` and `protected` members after public ones; `lint-comments.mjs`, `lint-contract.mjs`, `lint-styles.mjs` and `lint-english.mjs` read every `.js`, `.jsx`, `.ts` and `.tsx` file through one extension rule in `scripts/lib/walk-files.mjs`. `lint-contract.mjs` reads the runtime's class table from a `.ts` or `.js` runtime, typed or not, and exits 1 naming the file when a present runtime yields no table or an entry it cannot read, where it used to warn and pass its name rules.
 
 ## [2.171.0] - 2026-12-03
 

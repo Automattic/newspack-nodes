@@ -30,7 +30,7 @@
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { relative } from 'node:path';
-import { walkFiles } from './lib/walk-files.mjs';
+import { SOURCE_FILE, walkFiles } from './lib/walk-files.mjs';
 
 /** The directory a run is scoped to; violations report paths relative to it. */
 const ROOT = process.cwd();
@@ -82,7 +82,7 @@ const NOT_A_COMPONENT_CLASS =
  */
 const ridingClasses = ( dir ) => {
 	const found = new Set();
-	for ( const file of walkFiles( dir, { match: /\.jsx?$/ } ) ) {
+	for ( const file of walkFiles( dir, { match: SOURCE_FILE } ) ) {
 		const source = readFileSync( file, 'utf8' );
 		for ( const match of source.matchAll(
 			/className=(?:"([^"]*)"|\{\s*`([^`]*)`)/g

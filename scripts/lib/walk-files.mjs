@@ -13,6 +13,12 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** The extension of a JavaScript or TypeScript source, as a pattern body. */
+export const SOURCE_EXT = '[cm]?[jt]sx?';
+
+/** A path that names a JavaScript or TypeScript source. */
+export const SOURCE_FILE = new RegExp( `\\.${ SOURCE_EXT }$` );
+
 /** Directories that every gate skips. */
 const SKIP_DIRS = new Set( [
 	'node_modules',

@@ -27,7 +27,7 @@
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { walkFiles } from './lib/walk-files.mjs';
+import { SOURCE_FILE, walkFiles } from './lib/walk-files.mjs';
 
 /** The sentence every hit ends on. */
 const CARVE_OUT =
@@ -667,7 +667,7 @@ function htmlReader( source ) {
 /** Each file type's reader: file to prose, one line of output per line of input. */
 const READERS = [
 	[ /\.php$/, codeReader( PHP_TOKENS, ( s ) => phpResume( s, 0 ) ) ],
-	[ /\.[cm]?jsx?$|\.tsx?$/, codeReader( JS_TOKENS ) ],
+	[ SOURCE_FILE, codeReader( JS_TOKENS ) ],
 	[ /\.scss$/, codeReader( SCSS_TOKENS ) ],
 	[ /\.css$/, codeReader( CSS_TOKENS ) ],
 	[
