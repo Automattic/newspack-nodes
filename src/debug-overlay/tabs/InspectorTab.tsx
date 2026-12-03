@@ -1,7 +1,7 @@
 /**
  * The debug overlay's Console tab: the host page's own live node graph on the
  * shared canvas, beside a REPL that fills that page's own CommandInterpreter,
- * so any dashboard can be read and rewired without leaving it. `tabs/index.js`
+ * so any dashboard can be read and rewired without leaving it. `tabs/index.ts`
  * registers it under the `console` id and DebugPanel hosts it.
  *
  * The two exported geometry helpers are what hold the transcript inside the
@@ -19,6 +19,7 @@ import {
 	useSyncExternalStore,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import type { ReactElement } from 'react';
 import { useContainerRefit } from '../../shared/hooks/useContainerRefit';
 import useNarrow from '../../shared/hooks/useNarrow';
 import { subscribeTabs, getTabsVersion } from '../../shared/tabs/tabRegistry';
@@ -43,6 +44,7 @@ import { useGraphReset } from '../useGraphReset';
 import { CatalogProvider } from '../../topology-console/CatalogContext';
 import { LayoutProvider } from '../../topology-console/LayoutContext';
 import { ChromeProvider } from '../../topology-console/ChromeContext';
+import type { OverlayTabProps } from '../DebugPanel';
 
 /**
  * Measure the TabHost tab bar (`.nodes-tab-host__tabbar`) that the host
@@ -50,15 +52,16 @@ import { ChromeProvider } from '../../topology-console/ChromeContext';
  * hardcoded constant) so it can never drift from TabBar.scss, and
  * returns 0 when there's no bar (single-tab host) or before mount.
  *
- * @param {Element|null} rootEl The inspector body's root element.
- * @return {number} The tab bar's rendered offsetHeight in px, or 0.
+ * @param    rootEl The inspector body's root element.
+ * @return The tab bar's rendered offsetHeight in px, or 0.
  * @testonly Exported for its own unit tests; InspectorTab is the caller.
  */
-export function measureTabBarHeight( rootEl ) {
+export function measureTabBarHeight( rootEl: Element | null ): number {
 	const content = rootEl?.closest?.( '.nodes-tab-host__tab-content' );
-	const bar = /** @type {HTMLElement|null|undefined} */ (
-		content?.previousElementSibling
-	);
+	const bar = content?.previousElementSibling as
+		| HTMLElement
+		| null
+		| undefined;
 	if ( ! bar?.classList?.contains( 'nodes-tab-host__tabbar' ) ) {
 		return 0;
 	}
@@ -74,12 +77,12 @@ export function measureTabBarHeight( rootEl ) {
  * so frame.h excludes its border and needs no further reserve. Floored at 80px
  * so the transcript never collapses on a tiny panel.
  *
- * @param {number} frameHeight  Panel height (frame.h) in px.
- * @param {number} tabBarHeight Measured tab bar height in px (0 without a bar).
- * @return {number} Transcript max-height in px.
+ * @param    frameHeight  Panel height (frame.h) in px.
+ * @param    tabBarHeight Measured tab bar height in px (0 without a bar).
+ * @return Transcript max-height in px.
  * @testonly Exported for its own unit tests; InspectorTab is the caller.
  */
-export function replMaxHeight( frameHeight, tabBarHeight = 0 ) {
+export function replMaxHeight( frameHeight: number, tabBarHeight = 0 ): number {
 	// -4 reserves the resize handle so full height doesn't clip it.
 	return Math.max( 80, frameHeight - 64 - 38 - tabBarHeight - 4 );
 }
@@ -102,19 +105,19 @@ export function replMaxHeight( frameHeight, tabBarHeight = 0 ) {
  * header-less: ConsoleShell renders no header of its own, and this tab pushes
  * its cwd PATH selector up through `publishHeader`.
  *
- * @param {Object}                 props
- * @param {string}                 props.storageKey    Canvas-layout persistence key (per dashboard); the live cwd is appended, so each scope keeps its own node positions.
- * @param {{w: number, h: number}} props.frame         Panel geometry from the host. Only the height is read, to cap the transcript.
- * @param {Function}               props.publishHeader Publish this tab's header extras (the PATH selector) into the panel's shared Header; called with null on unmount to retract them.
- * @param {boolean}                [props.buildRepl]   False while the station's own Console tab is showing, where a second graph and REPL would collide on `_output`; this body then builds neither and points back at that tab.
- * @return {import('react').ReactElement} The Console tab body.
+ * @param props
+ * @param props.storageKey    Canvas-layout persistence key (per dashboard); the live cwd is appended, so each scope keeps its own node positions.
+ * @param props.frame         Panel geometry from the host. Only the height is read, to cap the transcript.
+ * @param props.publishHeader Publish this tab's header extras (the PATH selector) into the panel's shared Header; called with null on unmount to retract them.
+ * @param props.buildRepl     False while the station's own Console tab is showing, where a second graph and REPL would collide on `_output`; this body then builds neither and points back at that tab.
+ * @return The Console tab body.
  */
 export default function InspectorTab( {
 	storageKey,
 	frame,
 	publishHeader,
 	buildRepl = true,
-} ) {
+}: OverlayTabProps ): ReactElement {
 	// Measure the host tab bar so the transcript ceiling reserves its height.
 	const rootRef = useRef( null );
 	const [ tabBarHeight, setTabBarHeight ] = useState( 0 );

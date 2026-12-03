@@ -9,6 +9,8 @@ import { Core } from '../runtime/core';
 import { TO, VALUE } from '../runtime/message';
 import { isCommandAsk } from '../runtime/command-auth';
 import { addressesBrowser } from '../topology-console/utils/scope';
+import type { OutgoingGateNode } from '../topology-console/core/outgoingGate';
+import type { ShellNode } from '../runtime/shell-node';
 
 /** `make_node` and the interpreter alias that mint a node. */
 const CREATE_VERBS = new Set( [ 'make_node', 'make' ] );
@@ -44,10 +46,8 @@ const MUTATING_VERBS = new Set( [
 /**
  * The one empty answer `userNodeIds` gives; a poll that changes none of the
  * console-made nodes hands the canvas the same reference too.
- *
- * @type {Set<string>}
  */
-const NO_USER_NODES = new Set();
+const NO_USER_NODES = new Set< string >();
 
 /**
  * The node a create, remove or move command names, and the name a move gives it:
@@ -63,11 +63,14 @@ const NO_USER_NODES = new Set();
  * first comes back; the rest stay in the console-minted set, where they do not
  * match a live node and so cannot hold the chip on.
  *
- * @param {string}   verb The dispatched verb.
- * @param {string[]} args Its arguments.
- * @return {{target: (string|undefined), renamed: (string|undefined)}} The created, removed or moved node, and a move's new name.
+ * @param verb The dispatched verb.
+ * @param args Its arguments.
+ * @return The created, removed or moved node, and a move's new name.
  */
-function namesOf( verb, args ) {
+function namesOf(
+	verb: string,
+	args: string[]
+): { target: string | undefined; renamed: string | undefined } {
 	const argv = Array.isArray( args ) ? args : [];
 	if ( CREATE_VERBS.has( verb ) ) {
 		return { target: argv[ 1 ], renamed: undefined };
@@ -110,14 +113,14 @@ function namesOf( verb, args ) {
  * timer, `useConsoleGraph`'s bare-mount RemoteIpc — as user-added, and pins the
  * chip on permanently, because resetGraph's rebuild recreates it.
  *
- * @param {Object}   params              Hook options.
- * @param {?Object}  params.gate         The console's outgoing gate; the hook claims its `onForward` tap.
- * @param {?Object}  params.shell        The session Shell; a new one is a rebuilt, canonical graph, which clears `structureDirty`.
- * @param {?Array}   params.nodes        Live graph nodes ({id}), matched against the console-minted names.
- * @param {boolean}  params.isLocalScope The in-browser graph is in view (empty cwd) — a remote worker's graph is not resettable from here.
- * @param {boolean}  params.canRebuild   A rebuild path exists: the overlay passes `Core.rebuildable`, the console passes "not in edit mode".
- * @param {Function} params.markDirty    Layout-dirty hook, called on every structural mutation and by resetGraph so Reset Layout surfaces alongside Reset Graph.
- * @return {{structureDirty: boolean, resetGraph: Function, canResetGraph: boolean, userNodeIds: ?Set<string>}} The dirty flag, the reset action, whether to offer it, and the console-minted nodes on the canvas (null off the local scope: no drift information).
+ * @param params              Hook options.
+ * @param params.gate         The console's outgoing gate; the hook claims its `onForward` tap.
+ * @param params.shell        The session Shell; a new one is a rebuilt, canonical graph, which clears `structureDirty`.
+ * @param params.nodes        Live graph nodes ({id}), matched against the console-minted names.
+ * @param params.isLocalScope The in-browser graph is in view (empty cwd) — a remote worker's graph is not resettable from here.
+ * @param params.canRebuild   A rebuild path exists: the overlay passes `Core.rebuildable`, the console passes "not in edit mode".
+ * @param params.markDirty    Layout-dirty hook, called on every structural mutation and by resetGraph so Reset Layout surfaces alongside Reset Graph.
+ * @return The dirty flag, the reset action, whether to offer it, and the console-minted nodes on the canvas (null off the local scope: no drift information).
  */
 export function useGraphReset( {
 	gate,
@@ -126,7 +129,19 @@ export function useGraphReset( {
 	isLocalScope,
 	canRebuild,
 	markDirty,
-} ) {
+}: {
+	gate: OutgoingGateNode | null;
+	shell: ShellNode | null;
+	nodes: Array< { id: string } > | null;
+	isLocalScope: boolean;
+	canRebuild: boolean;
+	markDirty: () => void;
+} ): {
+	structureDirty: boolean;
+	resetGraph: () => void;
+	canResetGraph: boolean;
+	userNodeIds: Set< string > | null;
+} {
 	const [ structureDirty, setStructureDirty ] = useState( false );
 	// Console-minted names; the set outlives the gate that recorded them.
 	const [ userNames, setUserNames ] = useState( () => new Set() );

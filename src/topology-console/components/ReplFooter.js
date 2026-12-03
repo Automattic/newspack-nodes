@@ -15,16 +15,7 @@ import { streamStatusLabel } from '../utils/streamStatus';
 const TYPING_TARGETS =
 	'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 
-/**
- * One rendered transcript line, in the shape the Dumper stamps.
- *
- * @typedef {Object} TranscriptEntry
- * @property {string} key      React list key.
- * @property {string} kind     Line style: `sent`, `recv`, `info` or `error`.
- * @property {string} text     The line itself.
- * @property {string} [prompt] Prompt a `sent` line renders ahead of its text;
- *                             absent, the current `prompt` prop stands in.
- */
+/** @typedef {import('../../runtime/dumper-node').StampedEntry} StampedEntry */
 
 /**
  * A completion reply, in the shape the CompletionNode publishes.
@@ -148,7 +139,7 @@ function loadStoredHeight() {
  * @param {boolean}                     props.canSend                 False disables the input and shows the connecting placeholder.
  * @param {(command:string)=>void}      props.onSubmit                Receives the trimmed command line on Enter.
  * @param {()=>void}                    [props.onClear]               Clears the transcript; bound to Ctrl/Cmd+L and the ✕ button.
- * @param {TranscriptEntry[]}           [props.transcript]            Entries to render, oldest first.
+ * @param {StampedEntry[]}              [props.transcript]            Entries to render, oldest first.
  * @param {boolean}                     props.expanded                Whether the transcript pane is open.
  * @param {(expanded:boolean)=>void}    [props.onExpandedChange]      Receives the next expanded state, an updater already resolved against the current one.
  * @param {{current:?HTMLInputElement}} [props.inputRef]              External ref to the prompt input, so the parent can blur or refocus it.

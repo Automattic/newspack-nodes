@@ -221,7 +221,7 @@ export function replCeilingFromAppHeight( appHeight ) {
 
 The handle term stays named at `0` so the ceiling reads as the sum of the chrome it accounts for.
 
-**Host B — the debug overlay's Console tab (`InspectorTab`).** Same disease, different frame. It measures *its own* tab bar instead of hardcoding it, and answers `0` where the host renders no bar at all ([`src/debug-overlay/tabs/InspectorTab.js`](../src/debug-overlay/tabs/InspectorTab.js)):
+**Host B — the debug overlay's Console tab (`InspectorTab`).** Same disease, different frame. It measures *its own* tab bar instead of hardcoding it, and answers `0` where the host renders no bar at all ([`src/debug-overlay/tabs/InspectorTab.tsx`](../src/debug-overlay/tabs/InspectorTab.tsx)):
 
 ```js
 export function measureTabBarHeight( rootEl ) {
@@ -234,7 +234,7 @@ export function measureTabBarHeight( rootEl ) {
 }
 ```
 
-and folds that measurement into its ceiling (`replMaxHeight` in `InspectorTab.js`):
+and folds that measurement into its ceiling (`replMaxHeight` in `InspectorTab.tsx`):
 
 ```js
 export function replMaxHeight( frameHeight, tabBarHeight = 0 ) {
@@ -243,7 +243,7 @@ export function replMaxHeight( frameHeight, tabBarHeight = 0 ) {
 }
 ```
 
-`frameHeight` is `frame.h`, the panel's live height from [`useDebugFrame`](../src/debug-overlay/useDebugFrame.js), threaded down as the `frame` prop in `tabProps`. The prompt-bar term is `38` because the transcript's CSS anchor sits at `bottom: 38px` (`.topology-repl__transcript` in [`src/topology-console/styles/graph-view.scss`](../src/topology-console/styles/graph-view.scss)): get that number from the CSS, not from intuition.
+`frameHeight` is `frame.h`, the panel's live height from [`useDebugFrame`](../src/debug-overlay/useDebugFrame.ts), threaded down as the `frame` prop in `tabProps`. The prompt-bar term is `38` because the transcript's CSS anchor sits at `bottom: 38px` (`.topology-repl__transcript` in [`src/topology-console/styles/graph-view.scss`](../src/topology-console/styles/graph-view.scss)): get that number from the CSS, not from intuition.
 
 The canvas stores its camera the same way, and for the same reason. A pan or zoom persists as a DELTA from autofit — `{ dcx, dcy, zoom }` through `deltaFromAutofit` / `viewportFromDelta` ([`src/topology-console/utils/autofitDelta.js`](../src/topology-console/utils/autofitDelta.js)) — never as an absolute viewBox, which goes stale the moment the window, the panel or the transcript changes the canvas size. The zero delta `{ 0, 0, 1 }` *is* autofit, so an untouched view reopens as autofit at any size, and a panned one re-derives against the new fit. Both directions refuse rather than guess: a box without positive width and height, or a stored `zoom` that is zero, negative or unreadable, returns null and leaves the caller at autofit instead of an infinite or mirrored viewBox.
 
@@ -320,7 +320,7 @@ The Console is the worked example, and it declares four: `params: [ 'topology', 
 
 The two hosts are thin wrappers around it:
 
-- **The floating overlay** mounts tabs with `host="overlay"` — the substrate registers Overview and the Console tab from §3 ([`src/debug-overlay/tabs/index.js`](../src/debug-overlay/tabs/index.js)), and a consumer adds its own: event-logger-nodes contributes `eln-current-request`, labelled Request.
+- **The floating overlay** mounts tabs with `host="overlay"` — the substrate registers Overview and the Console tab from §3 ([`src/debug-overlay/tabs/index.ts`](../src/debug-overlay/tabs/index.ts)), and a consumer adds its own: event-logger-nodes contributes `eln-current-request`, labelled Request.
 - **The full-page station** ([`src/station/Station.js`](../src/station/Station.js)) mounts `host="station"` inside a `position: fixed`, full-height admin container positioned against `useAdminMenuWidth()`, so a full-screen canvas tab gets usable height, and passes `syncUrl`, which makes the host own the page's query string. It also gates the floating overlay's REPL off the Console tab, where a second overlay REPL would collide on the shared `_output` infra.
 
 One nuance of `syncUrl` decides whether a deep link works: until the first click retires the initial `?tab=` slug, a slug naming a tab the registry does not hold yet is retried on every registry version bump and the URL is left alone, so a slow lazy bundle, or a consumer's tab registering after the host mounted, can still be reached by link.
@@ -387,7 +387,7 @@ The toy runs `npm run build` and `wp nodes status` and calls it done. Shipping f
 | Alias | Resolves to |
 |---|---|
 | `@newspack-nodes/runtime` | `src/runtime/index.ts` |
-| `@newspack-nodes/debug-overlay` | `src/debug-overlay/DebugOverlay.js` |
+| `@newspack-nodes/debug-overlay` | `src/debug-overlay/DebugOverlay.tsx` |
 | `@newspack-nodes/shared` | `src/shared` (a directory; subpaths append) |
 
 Everything reached through them is *inlined* into each consumer's bundle at build time; the one shared runtime script is the `newspack-nodes-dataviews` handle that `@wordpress/dataviews` resolves to. `src/build-kit` is the fourth shared tree and is not an alias at all: a consumer's `scripts/build.mjs` and `jest.config.js` load it by real path. Either way, editing `ReplFooter`'s ceiling logic or `WP_EXTERNALS` means rebuilding **and redeploying every consumer** — `newspack-nodes` itself, `newspack-event-logger-nodes`, `newspack-intelligence`, and the in-repo example — or the un-rebuilt ones ship the old inline copy.

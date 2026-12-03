@@ -238,16 +238,19 @@ function renderMessage( message ): { kind: string; text: string } | null {
 
 /**
  * One transcript line: the style its `kind` selects ('sent', 'recv', 'info',
- * 'error'), its text, the prompt an echo renders ahead of it, and the `ts`
- * and `key` `_stamp()` adds.
+ * 'error'), its text, the prompt an echo renders ahead of it (absent, the
+ * REPL's current prompt stands in), and the `ts` `_stamp()` keeps when the
+ * entry already carries one.
  */
-interface TranscriptEntry {
+export interface TranscriptEntry {
 	kind: string;
 	text: string;
 	prompt?: string;
 	ts?: number;
-	key?: string;
 }
+
+/** A transcript line `_stamp()` has given a `ts` and a React list `key`. */
+export type StampedEntry = TranscriptEntry & { ts: number; key: string };
 
 /**
  * The `_output` node: owns the `transcript` field React subscribes to, the
@@ -262,7 +265,7 @@ export class DumperNode extends ReactBridge( Node ) {
 
 	declare debugUi: boolean;
 
-	declare _ring: TranscriptEntry[];
+	declare _ring: StampedEntry[];
 
 	declare _head: number;
 
@@ -272,7 +275,7 @@ export class DumperNode extends ReactBridge( Node ) {
 	 * The published transcript, oldest first: a fresh array each flush,
 	 * because React re-renders on a new identity.
 	 */
-	declare transcript: TranscriptEntry[];
+	declare transcript: StampedEntry[];
 
 	declare _sinceFlush: number;
 
@@ -405,7 +408,7 @@ export class DumperNode extends ReactBridge( Node ) {
 	 * @param entries Stamped transcript entries, oldest first; anything else
 	 *                restores an empty transcript.
 	 */
-	restore( entries: TranscriptEntry[] ): void {
+	restore( entries: StampedEntry[] ): void {
 		const list = Array.isArray( entries ) ? entries : [];
 		this._resetRing();
 		const start = Math.max( 0, list.length - TRANSCRIPT_MAX );
@@ -524,7 +527,7 @@ export class DumperNode extends ReactBridge( Node ) {
 	 * @param entry Unstamped transcript entry.
 	 * @return A copy carrying `ts` and `key`.
 	 */
-	_stamp( entry: TranscriptEntry ): TranscriptEntry {
+	_stamp( entry: TranscriptEntry ): StampedEntry {
 		return {
 			...entry,
 			ts: entry.ts ?? Date.now() / 1000,
@@ -540,7 +543,7 @@ export class DumperNode extends ReactBridge( Node ) {
 	 *
 	 * @param entry Stamped transcript entry.
 	 */
-	_writeRing( entry: TranscriptEntry ): void {
+	_writeRing( entry: StampedEntry ): void {
 		this._ring[ this._head ] = entry;
 		this._head = ( this._head + 1 ) % TRANSCRIPT_MAX;
 		this._count = Math.min( this._count + 1, TRANSCRIPT_MAX );
@@ -552,7 +555,7 @@ export class DumperNode extends ReactBridge( Node ) {
 	 *
 	 * @return The live transcript entries, oldest first.
 	 */
-	_materialize(): TranscriptEntry[] {
+	_materialize(): StampedEntry[] {
 		const out = new Array( this._count );
 		const start =
 			( this._head - this._count + TRANSCRIPT_MAX ) % TRANSCRIPT_MAX;

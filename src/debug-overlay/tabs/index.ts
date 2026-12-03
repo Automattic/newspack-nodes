@@ -1,6 +1,6 @@
 /**
  * Register the debug overlay's two tabs: the I/O Overview board and
- * the live-graph Console. `DebugOverlay.js` imports this module for its side
+ * the live-graph Console. `DebugOverlay.tsx` imports this module for its side
  * effect alone, so the tabs exist wherever the overlay bundle loads — the station
  * page included, because the overlay rides every station tab.
  *

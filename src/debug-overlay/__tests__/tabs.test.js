@@ -15,7 +15,7 @@ describe( 'debug-overlay tab registration', () => {
 
 	it( 'registers the Console tab as full-bleed so the host gives it is-full-bleed, not the scroll wrapper', () => {
 		// Import for its side effect (registerTab at import time).
-		require( '../tabs/index.js' );
+		require( '../tabs/index' );
 		const overlayTabs = getTabs( 'overlay' );
 		const console = overlayTabs.find( ( t ) => t.id === 'console' );
 		expect( console ).toBeDefined();
@@ -24,7 +24,7 @@ describe( 'debug-overlay tab registration', () => {
 	} );
 
 	it( 'registers only Overview then Console — Runtime + Logs moved to the console modal', () => {
-		require( '../tabs/index.js' );
+		require( '../tabs/index' );
 		const overlayTabs = getTabs( 'overlay' );
 		expect( overlayTabs.map( ( t ) => t.id ) ).toEqual( [
 			'io-overview',
@@ -37,7 +37,7 @@ describe( 'debug-overlay tab registration', () => {
 	} );
 
 	it( 'no longer registers the Runtime or Logs tabs (nor a host:both tab)', () => {
-		require( '../tabs/index.js' );
+		require( '../tabs/index' );
 		const overlay = getTabs( 'overlay' );
 		const station = getTabs( 'station' );
 		expect( overlay.find( ( t ) => t.id === 'runtime' ) ).toBeUndefined();
@@ -48,7 +48,7 @@ describe( 'debug-overlay tab registration', () => {
 	it( 'does NOT collide with the station Overview tab id in the shared registry', () => {
 		// Registry is keyed by id; overlay Overview must not reuse 'overview'.
 		require( '../../event-dashboards/tabs' ); // station Overview, id 'overview'
-		require( '../tabs/index.js' ); // overlay tabs
+		require( '../tabs/index' ); // overlay tabs
 		const stationOverview = getTabs( 'station' ).find(
 			( t ) => t.id === 'overview'
 		);
@@ -60,7 +60,7 @@ describe( 'debug-overlay tab registration', () => {
 	} );
 
 	it( 'lets Overview scroll its own body inside the page inset', () => {
-		require( '../tabs/index.js' );
+		require( '../tabs/index' );
 		const overview = getTabs( 'overlay' ).find(
 			( t ) => t.id === 'io-overview'
 		);

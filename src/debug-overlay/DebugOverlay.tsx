@@ -1,5 +1,6 @@
 import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import type { ReactElement } from 'react';
 import { initSkin } from '@newspack-nodes/shared/theme';
 import { BodyPortal } from '@newspack-nodes/shared/components/Modal';
 import { isDebugEnabled } from './isDebugEnabled';
@@ -32,18 +33,22 @@ import './debug-overlay.scss';
  * developer chrome must never be. The portal host wears the skin classes, so
  * the overlay inherits a provider wherever it is mounted and supplies none.
  *
- * @param {Object}  props
- * @param {string}  [props.search]     `window.location.search` the gate reads; tests inject it.
- * @param {string}  [props.storageKey] Canvas-layout localStorage key, per dashboard so node positions never collide. The panel's frame geometry is global and ignores it.
- * @param {boolean} [props.buildRepl]  When false the Console tab builds no graph or REPL infra and points at the page's own console; Overview is unaffected.
- * @return {import('react').ReactElement|null} The overlay, or null when debug is disabled.
+ * @param props
+ * @param props.search     `window.location.search` the gate reads; tests inject it.
+ * @param props.storageKey Canvas-layout localStorage key, per dashboard so node positions never collide. The panel's frame geometry is global and ignores it.
+ * @param props.buildRepl  When false the Console tab builds no graph or REPL infra and points at the page's own console; Overview is unaffected.
+ * @return The overlay, or null when debug is disabled.
  */
 export default function DebugOverlay( {
 	search,
 	storageKey = 'newspack-nodes:debug',
 	// false on the station's Console tab: its graph and REPL would collide.
 	buildRepl = true,
-} ) {
+}: {
+	search?: string;
+	storageKey?: string;
+	buildRepl?: boolean;
+} ): ReactElement | null {
 	const enabled = isDebugEnabled( search );
 	const [ open, setOpen ] = useState( false );
 

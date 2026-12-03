@@ -27,20 +27,19 @@ import { clientBox, scrollbarWidth } from '../shared/utils/viewportChrome';
 /** Reason key for the hold the pointer takes on entering the panel. */
 const POINTER = 'pointer';
 
-/**
- * Every reason currently holding the lock. Empty means the page scrolls.
- *
- * @type {Set<string>}
- */
-const holds = new Set();
+/** Every reason currently holding the lock. Empty means the page scrolls. */
+const holds = new Set< string >();
 
 /**
  * The inline styles the first hold captures and the last release writes back.
  * Null while there is no hold.
- *
- * @type {?{htmlOverflow:string,htmlPaddingLeft:string,htmlPaddingRight:string,bodyOverflow:string}}
  */
-let saved = null;
+let saved: {
+	htmlOverflow: string;
+	htmlPaddingLeft: string;
+	htmlPaddingRight: string;
+	bodyOverflow: string;
+} | null = null;
 
 /**
  * Does this browser need the CSS lock?
@@ -51,9 +50,9 @@ let saved = null;
  * test available, because there is no feature query that reports whether a
  * wheel `preventDefault()` will be honored.
  *
- * @return {boolean} True on WebKit browsers that are not Chromium.
+ * @return True on WebKit browsers that are not Chromium.
  */
-function needsCssScrollLock() {
+function needsCssScrollLock(): boolean {
 	const ua = window.navigator?.userAgent || '';
 	return /AppleWebKit/.test( ua ) && ! /Chrome|Chromium|Edg|OPR/.test( ua );
 }
@@ -64,10 +63,9 @@ function needsCssScrollLock() {
  * Re-taking a hold already held is a no-op, so a repeated pointer-enter cannot
  * save the hidden values over the originals and strand the page unscrollable.
  *
- * @param {string} reason Who is holding the lock.
- * @return {void}
+ * @param reason Who is holding the lock.
  */
-export function holdPageScroll( reason ) {
+export function holdPageScroll( reason: string ): void {
 	if ( holds.has( reason ) ) {
 		return;
 	}
@@ -99,10 +97,9 @@ export function holdPageScroll( reason ) {
  * Dropping a hold that was never taken is a no-op, which is what lets the
  * panel release unconditionally when its ref detaches.
  *
- * @param {string} reason Who is releasing.
- * @return {void}
+ * @param reason Who is releasing.
  */
-export function releasePageScroll( reason ) {
+export function releasePageScroll( reason: string ): void {
 	if ( ! holds.delete( reason ) || holds.size ) {
 		return;
 	}
@@ -121,10 +118,8 @@ export function releasePageScroll( reason ) {
  * that spares the reflow. It takes no arguments because it is wired straight
  * to `onPointerEnter`, which would otherwise hand its event along as the
  * reason.
- *
- * @return {void}
  */
-export function lockPageScroll() {
+export function lockPageScroll(): void {
 	if ( needsCssScrollLock() ) {
 		holdPageScroll( POINTER );
 	}
@@ -137,9 +132,7 @@ export function lockPageScroll() {
  * It skips the `needsCssScrollLock()` test its counterpart makes: a hold once
  * taken must come off whatever the browser now reports, and a release without
  * a hold is already a no-op.
- *
- * @return {void}
  */
-export function unlockPageScroll() {
+export function unlockPageScroll(): void {
 	releasePageScroll( POINTER );
 }

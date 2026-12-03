@@ -19,6 +19,15 @@
 
 import { maxOf } from '@newspack-nodes/shared/utils/buildAlignedSeries';
 
+/** One TimeChart series: a ring column's points and their largest value. */
+interface ChartSeries {
+	points: Array< { ts: number; value: number } >;
+	max: number;
+}
+
+/** One TimeChart panel: its series by label. */
+export type ChartPanel = Record< string, ChartSeries >;
+
 /** Ring column: the sample instant, in whole seconds. */
 const T = 0;
 
@@ -41,11 +50,11 @@ const BYTE_OUT = 4;
  * draws first. An empty ring yields empty points with a zero max, which
  * TimeChart renders as a blank panel.
  *
- * @param {Array<Array<number>>} ring The rate ring, oldest row first.
- * @param {number}               col  Column index to read from each row.
- * @return {{points:Array<{ts:number,value:number}>,max:number}} One chart series.
+ * @param ring The rate ring, oldest row first.
+ * @param col  Column index to read from each row.
+ * @return One chart series.
  */
-function seriesFromColumn( ring, col ) {
+function seriesFromColumn( ring: number[][], col: number ): ChartSeries {
 	const points = ring.map( ( row ) => ( {
 		ts: row[ T ],
 		value: row[ col ],
@@ -56,11 +65,13 @@ function seriesFromColumn( ring, col ) {
 /**
  * Split the rate ring into the two In/Out panels the Overview tab renders.
  *
- * @param {Array<Array<number>>} ring IoTelemetry's rate ring, from `getSeries()`.
- * @return {{msgRate:Object<string,{points:Array<{ts:number,value:number}>,max:number}>,byteRate:Object<string,{points:Array<{ts:number,value:number}>,max:number}>}}
- *   The message-rate and byte-rate panels, each keyed `In` and `Out`.
+ * @param ring IoTelemetry's rate ring, from `getSeries()`.
+ * @return The message-rate and byte-rate panels, each keyed `In` and `Out`.
  */
-export function overviewChartSeries( ring ) {
+export function overviewChartSeries( ring: number[][] ): {
+	msgRate: ChartPanel;
+	byteRate: ChartPanel;
+} {
 	return {
 		msgRate: {
 			In: seriesFromColumn( ring, MSG_IN ),

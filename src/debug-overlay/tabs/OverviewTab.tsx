@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import type { ReactElement } from 'react';
 import { StatTile, StatTiles } from '@newspack-nodes/shared/blocks/stats';
 import { TimeChartPanels } from '@newspack-nodes/shared/blocks/time-chart';
 import {
@@ -12,6 +13,7 @@ import {
 import { useOverviewStats } from '../useOverviewStats';
 import { IoTelemetry } from '../../runtime/io-telemetry';
 import { Core } from '../../runtime/core';
+import type { OverlayTabProps } from '../DebugPanel';
 // Overlay-only additions, panel-scoped so they can't bleed into the station.
 import './overview-tab.scss';
 
@@ -21,8 +23,6 @@ import './overview-tab.scss';
  * `recordError` / `recordWarning` / `recordDebug` push onto the message ring,
  * because the visibility map below is keyed by it — spell one differently and
  * that chip toggles nothing.
- *
- * @type {Array<{level:string,label:string}>}
  */
 const MSG_LEVELS = [
 	{ level: 'error', label: 'err' },
@@ -36,11 +36,11 @@ const MSG_LEVELS = [
  * cell, so the arrows hold their column as the digit count changes rather
  * than sliding around under them.
  *
- * @param {string} inbound  Formatted inbound value.
- * @param {string} outbound Formatted outbound value.
- * @return {import('react').ReactElement} The two cells, as a fragment.
+ * @param inbound  Formatted inbound value.
+ * @param outbound Formatted outbound value.
+ * @return The two cells, as a fragment.
  */
-function inOut( inbound, outbound ) {
+function inOut( inbound: string, outbound: string ): ReactElement {
 	return (
 		<>
 			<span className="nodes-card__io">
@@ -74,11 +74,13 @@ function inOut( inbound, outbound ) {
  * `overview-tab.scss`. It publishes nothing to that header, because the
  * Overview has no graph cwd to navigate.
  *
- * @param {Object}   props
- * @param {Function} props.publishHeader Publish header extras to the panel's shared Header; the Overview clears them.
- * @return {import('react').ReactElement} The Overview tab.
+ * @param props
+ * @param props.publishHeader Publish header extras to the panel's shared Header; the Overview clears them.
+ * @return The Overview tab.
  */
-export default function OverviewTab( { publishHeader } ) {
+export default function OverviewTab( {
+	publishHeader,
+}: Pick< OverlayTabProps, 'publishHeader' > ): ReactElement {
 	const { totals, rates, msgRateSeries, byteRateSeries } = useOverviewStats();
 
 	// The Overview owns no header controls — clear any the Console left behind.

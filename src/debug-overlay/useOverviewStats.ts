@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { IoTelemetry } from '../runtime/io-telemetry';
+import type { TelemetrySnapshot } from '../runtime/io-telemetry';
 import { overviewChartSeries } from './overviewChartSeries';
+import type { ChartPanel } from './overviewChartSeries';
 import { RateSmoother } from '../shared/rateSmoother';
 
 /**
@@ -22,12 +24,16 @@ const TICK_MS = 50;
  * In/Out CHARTS stay on the 5-second sampled series, re-rendered once per
  * sample tick, so the fast card refresh never thrashes the chart redraw.
  *
- * @return {{totals:Object,rates:{byteIn:number,byteOut:number,msgIn:number,msgOut:number},msgRateSeries:Object<string,Object>,byteRateSeries:Object<string,Object>}}
- *   The whole `IoTelemetry.snapshot()` — cumulative counters, the SSE connect
- *   stamp and the classified message ring — the smoothed per-second In/Out
- *   rates, and the Message/Byte chart panels, each keyed `In` and `Out`.
+ * @return The whole `IoTelemetry.snapshot()` — cumulative counters, the SSE
+ *   connect stamp and the classified message ring — the smoothed per-second
+ *   In/Out rates, and the Message/Byte chart panels, each keyed `In` and `Out`.
  */
-export function useOverviewStats() {
+export function useOverviewStats(): {
+	totals: TelemetrySnapshot;
+	rates: { byteIn: number; byteOut: number; msgIn: number; msgOut: number };
+	msgRateSeries: ChartPanel;
+	byteRateSeries: ChartPanel;
+} {
 	// Re-render trigger; the values themselves are read from refs at render.
 	const [ , force ] = useState( 0 );
 	const ratesRef = useRef( { byteIn: 0, byteOut: 0, msgIn: 0, msgOut: 0 } );

@@ -81,6 +81,20 @@ interface TelemetryLine {
 	ts: number;
 }
 
+/** The counters `snapshot()` reads out for one render pass. */
+export interface TelemetrySnapshot {
+	bytesIn: number;
+	bytesOut: number;
+	msgsIn: number;
+	msgsOut: number;
+	warnings: number;
+	errors: number;
+	debug: number;
+	sseConnectedAt: number | null;
+	messages: TelemetryLine[];
+	messageSeq: number;
+}
+
 /**
  * The accumulator: cumulative counters, the classified-line ring, the sampled
  * rate series, and the subscriber set the readers re-render on.
@@ -414,18 +428,7 @@ class IoTelemetryImpl {
 	 * @return The cumulative counters, the SSE connect stamp, and the
 	 *   classified lines with the seq to key them on.
 	 */
-	snapshot(): {
-		bytesIn: number;
-		bytesOut: number;
-		msgsIn: number;
-		msgsOut: number;
-		warnings: number;
-		errors: number;
-		debug: number;
-		sseConnectedAt: number | null;
-		messages: TelemetryLine[];
-		messageSeq: number;
-	} {
+	snapshot(): TelemetrySnapshot {
 		return {
 			bytesIn: this.bytesIn,
 			bytesOut: this.bytesOut,

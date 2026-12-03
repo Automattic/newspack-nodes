@@ -1,10 +1,26 @@
 import { useEffect, useCallback, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import type { ReactElement } from 'react';
 import TabHost from '@newspack-nodes/shared/tabs/TabHost';
 import Header from '../shared/components/Header';
 import { isTypingTarget } from '../shared/utils/isTypingTarget';
 import { lockPageScroll, unlockPageScroll } from './pageScrollLock';
 import { useDebugFrame } from './useDebugFrame';
+import type { Frame } from './useDebugFrame';
+
+/**
+ * How a tab hands the panel's shared Header its extras, spread over the
+ * Header's props; null retracts them.
+ */
+type PublishHeader = ( extras: Record< string, unknown > | null ) => void;
+
+/** The props the panel hands every `overlay` tab, through `tabProps`. */
+export interface OverlayTabProps {
+	storageKey: string;
+	frame: Frame;
+	publishHeader: PublishHeader;
+	buildRepl?: boolean;
+}
 
 /**
  * The overlay's panel. It owns the floating-window concerns (draggable/resizable
@@ -22,17 +38,21 @@ import { useDebugFrame } from './useDebugFrame';
  * hooks construct their infra BEFORE the subtree's first render; closing the
  * panel unmounts this component and tears that infra down.
  *
- * @param {Object}   props
- * @param {string}   props.storageKey  Canvas-layout persistence key (per dashboard).
- * @param {Function} props.onClose     Close the panel (parent's setOpen(false)).
- * @param {boolean}  [props.buildRepl] False while the station's own Console tab is active, where a second graph and REPL would collide on `_output`; the overlay's Console tab then builds neither.
- * @return {import('react').ReactElement} The panel.
+ * @param props
+ * @param props.storageKey Canvas-layout persistence key (per dashboard).
+ * @param props.onClose    Close the panel (parent's setOpen(false)).
+ * @param props.buildRepl  False while the station's own Console tab is active, where a second graph and REPL would collide on `_output`; the overlay's Console tab then builds neither.
+ * @return The panel.
  */
 export default function DebugPanel( {
 	storageKey,
 	onClose,
 	buildRepl = true,
-} ) {
+}: {
+	storageKey: string;
+	onClose: () => void;
+	buildRepl?: boolean;
+} ): ReactElement {
 	// Panel ref created before the frame hook so it mutates style on drag.
 	const panelRef = useRef( null );
 
@@ -95,11 +115,7 @@ export default function DebugPanel( {
 		}
 	}, [] );
 
-	// The hook types these bare; each takes the div's pointerdown.
-	const resizeHandlers =
-		/** @type {Object<string,{onPointerDown:import('react').PointerEventHandler<HTMLDivElement>}>} */ (
-			getResizeHandlers()
-		);
+	const resizeHandlers = getResizeHandlers();
 
 	return (
 		// The overlay root provides the skin; a provider here would nest.
@@ -122,7 +138,7 @@ export default function DebugPanel( {
 					onPointerDown={ onHeaderPointerDown }
 					onDoubleClick={ ( e ) => {
 						// Don't maximize from an interactive header control.
-						const el = /** @type {HTMLElement} */ ( e.target );
+						const el = e.target as Element;
 						if (
 							isTypingTarget( el ) ||
 							el?.closest?.( 'button' )
@@ -141,12 +157,14 @@ export default function DebugPanel( {
 				</div>
 				<TabHost
 					host="overlay"
-					tabProps={ {
-						storageKey,
-						frame,
-						publishHeader: setHeaderExtras,
-						buildRepl,
-					} }
+					tabProps={
+						{
+							storageKey,
+							frame,
+							publishHeader: setHeaderExtras,
+							buildRepl,
+						} satisfies OverlayTabProps
+					}
 				/>
 				{ Object.entries( resizeHandlers ).map( ( [ key, h ] ) => (
 					<div

@@ -23,7 +23,7 @@ import { Core } from '../../runtime/core';
 import { canonicalReverseCwd } from '../../runtime/metadata-node';
 import { SIDECAR_POLLER } from './useSidecarRows';
 
-/** @typedef {{ kind: string, text: string, prompt?: string }} TranscriptEntry */
+/** @typedef {import('../../runtime/dumper-node').TranscriptEntry} TranscriptEntry */
 
 /** The catalog a caller passing none gets: one array, so the memo holds. */
 const NO_CLASSES = [];

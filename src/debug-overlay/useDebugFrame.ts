@@ -18,6 +18,12 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import type {
+	CSSProperties,
+	PointerEvent,
+	PointerEventHandler,
+	RefObject,
+} from 'react';
 import { holdPageScroll, releasePageScroll } from './pageScrollLock';
 import { adminChromeRects, clientBox } from '../shared/utils/viewportChrome';
 import { isTypingTarget } from '../shared/utils/isTypingTarget';
@@ -31,6 +37,22 @@ const MIN_W = 200;
 
 /** Shortest a resize may leave the panel, in px. */
 const MIN_H = 120;
+
+/** A panel frame: its origin and size, in viewport px. */
+export interface Frame {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
+/** A box the panel may occupy, in viewport px. */
+type Bounds = ReturnType< typeof clientBox >;
+
+/** Options for measuring the usable bounds. */
+interface BoundsOptions {
+	ignoreScrollbar?: boolean;
+}
 
 /**
  * Reason key for the page-scroll hold a maximized panel takes.
@@ -48,10 +70,11 @@ const MAXIMIZE = 'maximize';
  * A corner carries both of its edges, so the resize math reads `l`, `r`, `t`
  * and `b` off one entry with no branch per handle, and `getResizeHandlers`
  * walks this map to build all eight handlers.
- *
- * @type {Object<string,{l?:number,r?:number,t?:number,b?:number}>}
  */
-const HANDLE_DIRS = {
+const HANDLE_DIRS: Record<
+	string,
+	{ l?: number; r?: number; t?: number; b?: number }
+> = {
 	n: { t: 1 },
 	s: { b: 1 },
 	w: { l: 1 },
@@ -67,9 +90,8 @@ const HANDLE_DIRS = {
  *
  * Each entry is spread onto its handle element, so the handler takes the
  * element's own pointerdown and starts the gesture that moves those edges.
- *
- * @typedef {Object<string,{onPointerDown:(event:import('react').PointerEvent)=>void}>} ResizeHandlers
  */
+type ResizeHandlers = Record< string, { onPointerDown: PointerEventHandler } >;
 
 /**
  * Build the frame a panel opens with when nothing is stored for its key.
@@ -80,9 +102,9 @@ const HANDLE_DIRS = {
  * button's own offset, and 84px up from the bottom, which clears its 48px
  * height and leaves a gap.
  *
- * @return {{x:number,y:number,w:number,h:number}} Frame in viewport px.
+ * @return Frame in viewport px.
  */
-function defaultFrame() {
+function defaultFrame(): Frame {
 	const w = Math.min( 1100, Math.round( window.innerWidth * 0.7 ) );
 	const h = Math.round( window.innerHeight * 0.7 );
 	return {
@@ -104,11 +126,13 @@ function defaultFrame() {
  * sits on, the left or, as RTL draws it, the right, wherever they sit. Chrome
  * that is absent — a front-end page — measures zero and gives that edge back.
  *
- * @param {Object}  [root0]                 Options.
- * @param {boolean} [root0.ignoreScrollbar] Count the gutter as usable. A maximized panel does, because the page-scroll lock it holds has hidden the scrollbar. Absent, the gutter is left out.
- * @return {{left:number,top:number,right:number,bottom:number}} Usable box in viewport px.
+ * @param root0                 Options.
+ * @param root0.ignoreScrollbar Count the gutter as usable. A maximized panel does, because the page-scroll lock it holds has hidden the scrollbar. Absent, the gutter is left out.
+ * @return Usable box in viewport px.
  */
-function getAvailableBounds( { ignoreScrollbar = false } = {} ) {
+function getAvailableBounds( {
+	ignoreScrollbar = false,
+}: BoundsOptions = {} ): Bounds {
 	const box = ignoreScrollbar
 		? { left: 0, right: window.innerWidth, bottom: window.innerHeight }
 		: clientBox();
@@ -132,12 +156,20 @@ function getAvailableBounds( { ignoreScrollbar = false } = {} ) {
  * where the alternative puts its origin off-screen and the header out of
  * reach.
  *
- * @param {{x:number,y:number,w:number,h:number}}                root0  Frame to fit.
- * @param {Object}                                               opts   Forwarded to `getAvailableBounds` when it has to measure.
- * @param {?{left:number,top:number,right:number,bottom:number}} bounds Bounds read once at gesture start. `getAvailableBounds` reads the chrome's and the client box's rectangles, which force a synchronous reflow, and paying that per pointermove stutters on a dashboard that keeps dirtying its own layout.
- * @return {{x:number,y:number,w:number,h:number}} The fitted frame.
+ * @param root0   Frame to fit.
+ * @param root0.x Its left edge.
+ * @param root0.y Its top edge.
+ * @param root0.w Its width.
+ * @param root0.h Its height.
+ * @param opts    Forwarded to `getAvailableBounds` when it has to measure.
+ * @param bounds  Bounds read once at gesture start. `getAvailableBounds` reads the chrome's and the client box's rectangles, which force a synchronous reflow, and paying that per pointermove stutters on a dashboard that keeps dirtying its own layout.
+ * @return The fitted frame.
  */
-function clampFrame( { x, y, w, h }, opts = {}, bounds = null ) {
+function clampFrame(
+	{ x, y, w, h }: Frame,
+	opts: BoundsOptions = {},
+	bounds: Bounds | null = null
+): Frame {
 	const b = bounds || getAvailableBounds( opts );
 	const availW = b.right - b.left;
 	const availH = b.bottom - b.top;
@@ -164,12 +196,23 @@ function clampFrame( { x, y, w, h }, opts = {}, bounds = null ) {
  * outruns the panel keeps dragging it, and the consumer only spreads the
  * returned handlers onto the header and the eight handle elements.
  *
- * @param {string}  storageKey localStorage key. Panel layout is keyed per dashboard.
- * @param {boolean} [visible]  Whether the panel is on screen. Going false while maximized hands the page its scrollbar back.
- * @param {Object}  [panelRef] Ref to the panel DOM node. Given one, a gesture mutates its style per pointermove and commits to React state only on pointerup; without one, nothing moves until the gesture ends.
- * @return {{frame:{x:number,y:number,w:number,h:number},style:Object,onHeaderPointerDown:(event:import('react').PointerEvent)=>void,getResizeHandlers:()=>ResizeHandlers,toggleMaximize:()=>void,maximized:boolean}} The frame, the inline style carrying it, the header drag handler, a factory returning the eight edge and corner handlers, a toggle between the saved frame and a full-bleed one, and whether the panel is maximized now.
+ * @param storageKey localStorage key. Panel layout is keyed per dashboard.
+ * @param visible    Whether the panel is on screen. Going false while maximized hands the page its scrollbar back.
+ * @param panelRef   Ref to the panel DOM node. Given one, a gesture mutates its style per pointermove and commits to React state only on pointerup; without one, nothing moves until the gesture ends.
+ * @return The frame, the inline style carrying it, the header drag handler, a factory returning the eight edge and corner handlers, a toggle between the saved frame and a full-bleed one, and whether the panel is maximized now.
  */
-export function useDebugFrame( storageKey, visible = true, panelRef = null ) {
+export function useDebugFrame(
+	storageKey: string,
+	visible = true,
+	panelRef: RefObject< HTMLElement > | null = null
+): {
+	frame: Frame;
+	style: CSSProperties;
+	onHeaderPointerDown: PointerEventHandler;
+	getResizeHandlers: () => ResizeHandlers;
+	toggleMaximize: () => void;
+	maximized: boolean;
+} {
 	const [ frame, setFrame ] = useState( () => {
 		try {
 			const raw = window.localStorage.getItem( storageKey );
@@ -193,8 +236,6 @@ export function useDebugFrame( storageKey, visible = true, panelRef = null ) {
 	 * The restore runs back through `clampFrame`, because the viewport can
 	 * shrink while the panel is maximized and the saved frame would then put
 	 * the header out of reach.
-	 *
-	 * @return {void}
 	 */
 	const toggleMaximize = useCallback( () => {
 		if ( preMaximizeRef.current ) {
@@ -268,31 +309,37 @@ export function useDebugFrame( storageKey, visible = true, panelRef = null ) {
 	 * `window`, which is what keeps a gesture alive once the pointer has left
 	 * the small element it started on.
 	 *
-	 * @param {import('react').PointerEvent} e      The pointerdown.
-	 * @param {(dx:number,dy:number)=>void}  apply  Called per move with the offset from the pointerdown, never with absolute coordinates.
-	 * @param {?()=>void}                    commit Called once on pointerup.
-	 * @return {void}
+	 * @param e      The pointerdown.
+	 * @param apply  Called per move with the offset from the pointerdown, never with absolute coordinates.
+	 * @param commit Called once on pointerup.
 	 */
-	const beginDrag = useCallback( ( e, apply, commit ) => {
-		if ( e.button !== undefined && e.button !== 0 ) {
-			return;
-		}
-		const startX = e.clientX;
-		const startY = e.clientY;
-		const onMove = ( ev ) => {
-			ev.preventDefault();
-			apply( ev.clientX - startX, ev.clientY - startY );
-		};
-		const onUp = ( ev ) => {
-			ev.preventDefault?.();
-			window.removeEventListener( 'pointermove', onMove );
-			window.removeEventListener( 'pointerup', onUp );
-			commit?.();
-		};
-		window.addEventListener( 'pointermove', onMove );
-		window.addEventListener( 'pointerup', onUp );
-		e.preventDefault?.();
-	}, [] );
+	const beginDrag = useCallback(
+		(
+			e: PointerEvent,
+			apply: ( dx: number, dy: number ) => void,
+			commit: ( () => void ) | null
+		): void => {
+			if ( e.button !== undefined && e.button !== 0 ) {
+				return;
+			}
+			const startX = e.clientX;
+			const startY = e.clientY;
+			const onMove = ( ev ) => {
+				ev.preventDefault();
+				apply( ev.clientX - startX, ev.clientY - startY );
+			};
+			const onUp = ( ev ) => {
+				ev.preventDefault?.();
+				window.removeEventListener( 'pointermove', onMove );
+				window.removeEventListener( 'pointerup', onUp );
+				commit?.();
+			};
+			window.addEventListener( 'pointermove', onMove );
+			window.addEventListener( 'pointerup', onUp );
+			e.preventDefault?.();
+		},
+		[]
+	);
 
 	/**
 	 * Start a move from the header, dragging the panel by its whole box.
@@ -302,14 +349,13 @@ export function useDebugFrame( storageKey, visible = true, panelRef = null ) {
 	 * preventDefault its way through the click that control exists for.
 	 * `isTypingTarget()` and the `closest` guard catch an icon inside one.
 	 *
-	 * @param {import('react').PointerEvent} e The pointerdown.
-	 * @return {void}
+	 * @param e The pointerdown.
 	 */
 	const onHeaderPointerDown = useCallback(
-		( e ) => {
+		( e: PointerEvent ): void => {
 			if (
 				isTypingTarget( e.target ) ||
-				e.target?.closest?.( 'button' )
+				( e.target as Element )?.closest?.( 'button' )
 			) {
 				return;
 			}
@@ -363,11 +409,10 @@ export function useDebugFrame( storageKey, visible = true, panelRef = null ) {
 	 * the origin and the size together, so the opposite edge stays put, and it
 	 * stops moving once the size has reached its minimum.
 	 *
-	 * @return {ResizeHandlers} Props to spread onto each handle element.
+	 * @return Props to spread onto each handle element.
 	 */
 	const getResizeHandlers = useCallback( () => {
-		/** @type {ResizeHandlers} */
-		const out = {};
+		const out: ResizeHandlers = {};
 		for ( const [ key, dirs ] of Object.entries( HANDLE_DIRS ) ) {
 			out[ key ] = {
 				onPointerDown: ( e ) => {

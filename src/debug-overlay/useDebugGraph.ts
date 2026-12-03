@@ -3,6 +3,12 @@ import { Core } from '../runtime/core';
 import { snapToGrid } from '../topology-console/utils/autoLayout';
 import { useGraphSource } from '../topology-console/hooks/useGraphSource';
 import { useGraphHandlers } from '../topology-console/hooks/useGraphHandlers';
+import type {
+	DropStage,
+	GraphHandlers,
+} from '../topology-console/hooks/useGraphHandlers';
+import type { CanvasLayout } from '../topology-console/hooks/useCanvasLayout';
+import type { ShellNode } from '../runtime/shell-node';
 import names from '../runtime/reserved-node-names.json';
 
 /**
@@ -20,44 +26,49 @@ import names from '../runtime/reserved-node-names.json';
  *
  * Every gesture but `invoke` and a compose becomes a command line handed to
  * `sendLine`, the path the REPL prompt uses. That one path owns the transcript
- * echo and the cwd mirror, and a second one would let `trace` skip both. A compose arrives already minted, so the handlers
- * fill it into the Shell's gate themselves.
+ * echo and the cwd mirror, and a second one would let `trace` skip both. A
+ * compose arrives already minted, so the handlers fill it into the Shell's
+ * gate themselves.
  *
- * @param {boolean}                _active          Forwarded to `useGraphSource`, which never reads
- *                                                  it: the subscription is
- *                                                  inert on its own without a
- *                                                  mounted `_metadata` node. It
- *                                                  holds the first position, so
- *                                                  `shell` keeps the second.
- * @param {Object}                 shell            Shell instance owned by DebugOverlay; sink wired
- *                                                  to the local interpreter. Its `prefix` and
- *                                                  `replyFrom` scope an invoke to the current cwd.
- * @param {Array}                  catalogClasses   Class catalog entries. `is_interpreter` decides
- *                                                  whether an invoke targets the node or its
- *                                                  `:config` sibling, and `arguments` becomes the
- *                                                  drop modal's argument schema.
- * @param {?Function}              onPositionChange `( id, { x, y } ) => void` — invoked on a palette
- *                                                  drop so the dropped node renders at the drop site
- *                                                  (snapped to the grid) when the metadata poll
- *                                                  surfaces it, instead of at autoLayout's choice.
- * @param {(line: string) => void} sendLine         `( line ) => void` — THE dispatch path, the same
- *                                                  one the prompt injects (echo, cwd mirror).
- * @param {() => void}             onReplSend       `() => void` — the hook's one rule for when the
- *                                                  REPL shows; see `useGraphHandlers`.
- * @return {{ graph: { nodes: Array, edges: Array }, ready: boolean, handlers: Object, pendingDrop: ?Object, commitDrop: (node: { name: string, args: string }) => void, cancelDrop: () => void }} The live graph,
- *   readiness flag, gesture handlers, and the palette-drop staging trio: `pendingDrop` is
- *   the staged `{ shellName, defaultName, argSchema, x, y }` payload (null
- *   unless a drop is pending), `commitDrop({ name, args })` makes the node,
- *   `cancelDrop()` discards it.
+ * @param _active          Forwarded to `useGraphSource`, which never reads it:
+ *                         the subscription is inert on its own without a
+ *                         mounted `_metadata` node. It holds the first
+ *                         position, so `shell` keeps the second.
+ * @param shell            Shell instance owned by DebugOverlay; sink wired
+ *                         to the local interpreter. Its `prefix` and
+ *                         `replyFrom` scope an invoke to the current cwd.
+ * @param catalogClasses   Class catalog entries. `is_interpreter` decides
+ *                         whether an invoke targets the node or its
+ *                         `:config` sibling, and `arguments` becomes the
+ *                         drop modal's argument schema.
+ * @param onPositionChange Invoked on a palette drop so the dropped node
+ *                         renders at the drop site (snapped to the grid)
+ *                         when the metadata poll surfaces it, instead of at
+ *                         autoLayout's choice.
+ * @param sendLine         THE dispatch path, the same one the prompt injects
+ *                         (echo, cwd mirror).
+ * @param onReplSend       The hook's one rule for when the REPL shows; see
+ *                         `useGraphHandlers`.
+ * @return The live graph, readiness flag, gesture handlers, and the
+ *   palette-drop staging trio: `pendingDrop` is the staged `DropStage` (null
+ *   unless a drop is pending), `commitDrop` makes the node, `cancelDrop`
+ *   discards it.
  */
 export function useDebugGraph(
-	_active,
-	shell,
-	catalogClasses,
-	onPositionChange,
-	sendLine,
-	onReplSend
-) {
+	_active: boolean,
+	shell: ShellNode,
+	catalogClasses: unknown[],
+	onPositionChange: CanvasLayout[ 'onPositionChange' ] | null,
+	sendLine: ( line: string ) => void,
+	onReplSend: () => void
+): {
+	graph: ReturnType< typeof useGraphSource >[ 'graph' ];
+	ready: boolean;
+	handlers: GraphHandlers;
+	pendingDrop: DropStage | null;
+	commitDrop: ( node: { name: string; args: string } ) => void;
+	cancelDrop: () => void;
+} {
 	// A drop stages here; commitDrop reads the ref, so its identity holds.
 	const [ pendingDrop, setPendingDrop ] = useState( null );
 	const pendingDropRef = useRef( null );

@@ -25,7 +25,7 @@ import { TimerNode } from '../runtime/timer-node';
 /** An unnamed timer whose every fire takes one sample. */
 class SamplerTimer extends TimerNode {
 	/** Take the sample; there is no message to send. */
-	fire() {
+	fire(): void {
 		IoTelemetry.sample();
 	}
 }
@@ -44,10 +44,10 @@ const GLOBAL_KEY = '__newspackNodesOverviewSamplerTimer';
  * deleting the property — how the unit test resets between cases — yields a
  * clean record instead of a stale one this module still points at.
  *
- * @return {{ timer: ?TimerNode, refs: number }} The armed timer, null while
- *   stopped, and the count of live references.
+ * @return The armed timer, null while stopped, and the count of live
+ *   references.
  */
-function store() {
+function store(): { timer: TimerNode | null; refs: number } {
 	if ( ! window[ GLOBAL_KEY ] ) {
 		window[ GLOBAL_KEY ] = { timer: null, refs: 0 };
 	}
@@ -58,10 +58,8 @@ function store() {
  * Take a reference on the shared sampler, starting the `IoTelemetry.sample()`
  * timer if this is the first caller. Every start must be balanced by a
  * `stopOverviewSampler()`, or the timer outlives the overlay that wanted it.
- *
- * @return {void}
  */
-export function startOverviewSampler() {
+export function startOverviewSampler(): void {
 	const s = store();
 	s.refs += 1;
 	if ( null === s.timer ) {
@@ -78,10 +76,8 @@ export function startOverviewSampler() {
  * already released: the count floors at zero, where a count left negative would
  * carry into the next start and leave its timer running after every holder
  * has let go.
- *
- * @return {void}
  */
-export function stopOverviewSampler() {
+export function stopOverviewSampler(): void {
 	const s = store();
 	if ( s.refs > 0 ) {
 		s.refs -= 1;

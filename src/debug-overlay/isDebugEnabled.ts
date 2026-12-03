@@ -32,10 +32,10 @@ const KEY = 'newspack-nodes:debug';
  * localStorage that throws — disabled, or blocked by the browser — leaves the
  * parameter deciding alone, so debug lasts that one page load.
  *
- * @param {string} [search] window.location.search, injectable for tests.
- * @return {boolean} Whether the debug overlay should mount.
+ * @param search window.location.search, injectable for tests.
+ * @return Whether the debug overlay should mount.
  */
-export function isDebugEnabled( search = window.location.search ) {
+export function isDebugEnabled( search = window.location.search ): boolean {
 	let param = null;
 	try {
 		param = new URLSearchParams( search ).get( 'nodes-debug' );

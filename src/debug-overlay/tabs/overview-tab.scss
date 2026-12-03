@@ -1,5 +1,5 @@
 /**
- * Overview-tab styles, co-located with OverviewTab.js. Its tiles and charts
+ * Overview-tab styles, co-located with OverviewTab.tsx. Its tiles and charts
  * bring their own sheets from the shared blocks; everything HERE is
  * overlay-only and scoped under the panel so none of it bleeds into the
  * station dashboard's identical class names when both load on one page.

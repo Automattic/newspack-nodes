@@ -27,8 +27,11 @@ import {
 import { Core } from '../runtime/core';
 import { aimHttp } from '../runtime/exospine';
 import { splitStatements } from '../runtime/shell-node';
+import type { ShellNode } from '../runtime/shell-node';
+import type { CommandInterpreterNode } from '../runtime/command-interpreter-node';
 import { makeSkinHost } from '../topology-console/core/skinCommands';
 import { DumperNode } from '../runtime/dumper-node';
+import type { StampedEntry, TranscriptEntry } from '../runtime/dumper-node';
 import { StdoutNode } from '../runtime/stdout-node';
 import { OutgoingGateNode } from '../topology-console/core/outgoingGate';
 import {
@@ -45,6 +48,9 @@ import {
 	loadDebugUi,
 	saveDebugUi,
 } from '../topology-console/core/consolePersistence';
+
+/** Applies a resolved skin slug; the `set_skin` builtin calls it. */
+type SetSkin = ( slug: string ) => void;
 
 /**
  * The empty-transcript fallback, hoisted so every render that finds no Dumper
@@ -64,11 +70,10 @@ const EMPTY_TRANSCRIPT = [];
  * the only way in. That is what makes its forward tap a safe place for the
  * Reset Graph chip to watch, since a routed message cannot reach it.
  *
- * @param {Object} interpreter Fallback sink when the `_shell` Tap is not
- *                             mounted.
- * @return {OutgoingGateNode} The gate, sunk and ready for `shell.sink`.
+ * @param interpreter Fallback sink when the `_shell` Tap is not mounted.
+ * @return The gate, sunk and ready for `shell.sink`.
  */
-function makeGate( interpreter ) {
+function makeGate( interpreter: CommandInterpreterNode ): OutgoingGateNode {
 	const gate = new OutgoingGateNode();
 	gate.sink = Core.node( names.CONSOLE_TAP ) || interpreter;
 	return gate;
@@ -82,13 +87,18 @@ function makeGate( interpreter ) {
  * An already-registered `_stdout` is reused rather than replaced, which is what
  * keeps StrictMode's double-invoked initializer from colliding on the name.
  *
- * @param {Object}   shell       Shell owned by the overlay's Inspector tab.
- * @param {Object}   dumper      The `_output` Dumper owning the transcript.
- * @param {Function} onSetSkin   Applies a resolved skin slug.
- * @param {?Object}  interpreter The `_command_interpreter`, its sink.
- * @return {StdoutNode} The mounted `_stdout` node.
+ * @param shell       Shell owned by the overlay's Inspector tab.
+ * @param dumper      The `_output` Dumper owning the transcript.
+ * @param onSetSkin   Applies a resolved skin slug.
+ * @param interpreter The `_command_interpreter`, its sink.
+ * @return The mounted `_stdout` node.
  */
-function wireStdout( shell, dumper, onSetSkin, interpreter ) {
+function wireStdout(
+	shell: ShellNode,
+	dumper: DumperNode,
+	onSetSkin: SetSkin,
+	interpreter: CommandInterpreterNode | null
+): StdoutNode {
 	const stdout =
 		Core.node( names.STDOUT ) ||
 		new StdoutNode( { write: ( text ) => dumper.appendText( text ) } );
@@ -124,15 +134,19 @@ function wireStdout( shell, dumper, onSetSkin, interpreter ) {
  * empty cwd leaves `_cwd.target` empty, which stamps no TO and keeps the poll
  * in the local realm.
  *
- * @param {Object}   shell         Shell owned by the overlay's Inspector tab.
- * @param {Object}   debugLevelRef Ref carrying the REPL verbosity; the Dumper
- *                                 reads it per delivered message.
- * @param {Function} onSetSkin     Applies a resolved skin slug.
- * @return {{ dumper: Object, gate: OutgoingGateNode, teardown: Function }} The
- *   `_output` Dumper, the gate bound as `shell.sink`, and a teardown that drops
- *   its persistence listeners and removes every node this build mounted.
+ * @param shell         Shell owned by the overlay's Inspector tab.
+ * @param debugLevelRef Ref carrying the REPL verbosity; the Dumper reads it per
+ *                      delivered message.
+ * @param onSetSkin     Applies a resolved skin slug.
+ * @return The `_output` Dumper, the gate bound as `shell.sink`, and a teardown
+ *   that drops its persistence listeners and removes every node this build
+ *   mounted.
  */
-function buildInfra( shell, debugLevelRef, onSetSkin ) {
+function buildInfra(
+	shell: ShellNode,
+	debugLevelRef: DumperNode[ 'debugLevelRef' ],
+	onSetSkin: SetSkin
+) {
 	const interpreter = Core.node( names.COMMAND_INTERPRETER );
 	// Idempotent under StrictMode's double-invoke: reuse an existing Dumper.
 	const existing = Core.node( names.OUTPUT );
@@ -213,23 +227,34 @@ function buildInfra( shell, debugLevelRef, onSetSkin ) {
  * changes, so the overlay's "Reset Graph" reconstructs these nodes on the fresh
  * backbone alongside everyone else's.
  *
- * @param {boolean}  active      When false nothing is built, and standing infra
- *                               is torn down — which empties the transcript
- *                               along with the Dumper that owned it.
- * @param {Object}   shell       Shell instance owned by the overlay's Inspector
- *                               tab; its sink is bound here, to the local
- *                               interpreter.
- * @param {Function} [onSetSkin] Apply a skin slug — drives the `set_skin`
- *                               builtin.
- * @return {{ transcript: Array, sendLine: (line: string) => void, gate: ?OutgoingGateNode, append: Function, clear: Function, cwd: string, setPath: Function, ready: boolean, debugLevel: number }}
- *   The reactive transcript, plus a `sendLine( line )` that splits the line
- *   and fills each statement into the Shell; `gate` is the Shell's sink, null
- *   until mounted, for the Reset Graph tap; `append` and `clear` write the
+ * @param active    When false nothing is built, and standing infra is torn
+ *                  down — which empties the transcript along with the Dumper
+ *                  that owned it.
+ * @param shell     Shell instance owned by the overlay's Inspector tab; its
+ *                  sink is bound here, to the local interpreter.
+ * @param onSetSkin Apply a skin slug — drives the `set_skin` builtin.
+ * @return The reactive transcript, plus a `sendLine( line )` that splits the
+ *   line and fills each statement into the Shell; `gate` is the Shell's sink,
+ *   null until mounted, for the Reset Graph tap; `append` and `clear` write the
  *   transcript directly, `cwd` mirrors `shell.path` and `setPath` changes it,
  *   `ready` is true once the infra nodes are mounted, and `debugLevel` is the
  *   REPL verbosity.
  */
-export function useDebugRepl( active = true, shell, onSetSkin = () => {} ) {
+export function useDebugRepl(
+	active = true,
+	shell: ShellNode,
+	onSetSkin: SetSkin = () => {}
+): {
+	transcript: StampedEntry[];
+	sendLine: ( line: string ) => void;
+	gate: OutgoingGateNode | null;
+	append: ( entry: TranscriptEntry ) => void;
+	clear: () => void;
+	cwd: string;
+	setPath: ( path: string ) => void;
+	ready: boolean;
+	debugLevel: number;
+} {
 	// Stable refs so re-renders don't rebuild the Shell or remap the Dumper.
 	const shellRef = useRef( null );
 	const dumperRef = useRef( null );
@@ -303,9 +328,9 @@ export function useDebugRepl( active = true, shell, onSetSkin = () => {} ) {
 	 * how the overlay reports its own events, an invoke echo or an SSE error:
 	 * neither was ever a message, so neither has anything to dispatch.
 	 *
-	 * @param {Object} entry Transcript entry, in the Dumper's own shape.
+	 * @param entry Transcript entry, in the Dumper's own shape.
 	 */
-	const append = useCallback( ( entry ) => {
+	const append = useCallback( ( entry: TranscriptEntry ) => {
 		dumperRef.current?.append( entry );
 	}, [] );
 
@@ -322,10 +347,10 @@ export function useDebugRepl( active = true, shell, onSetSkin = () => {} ) {
 	 * point (ADR-1), so a typed line and a canvas gesture arrive by the same
 	 * door and pick up the same transcript echo.
 	 *
-	 * @param {string} statement One statement, already split off the line; a
-	 *                           blank one dispatches without echoing.
+	 * @param statement One statement, already split off the line; a blank one
+	 *                  dispatches without echoing.
 	 */
-	const dispatchStatement = useCallback( ( statement ) => {
+	const dispatchStatement = useCallback( ( statement: string ) => {
 		const s = shellRef.current;
 		const dumper = dumperRef.current;
 		if ( ! s || ! dumper ) {
@@ -355,10 +380,10 @@ export function useDebugRepl( active = true, shell, onSetSkin = () => {} ) {
 	 * whole next line, so the line is not split on `;`. That semicolon is part
 	 * of the statement the user is still typing.
 	 *
-	 * @param {string} line One raw line from the REPL input.
+	 * @param line One raw line from the REPL input.
 	 */
 	const sendLine = useCallback(
-		( line ) => {
+		( line: string ) => {
 			const shellNode = shellRef.current;
 			const stmts = shellNode?.hasPending()
 				? [ line ]
@@ -386,10 +411,10 @@ export function useDebugRepl( active = true, shell, onSetSkin = () => {} ) {
 	 * Sends the `cd` line instead of assigning `shell.path`, so the echo,
 	 * `_cwd` and the canvas repaint all follow the one dispatch path.
 	 *
-	 * @param {string} path Destination path, without the leading slash.
+	 * @param path Destination path, without the leading slash.
 	 */
 	const setPath = useCallback(
-		( path ) => {
+		( path: string ) => {
 			sendLine( `cd /${ path }` );
 		},
 		[ sendLine ]
