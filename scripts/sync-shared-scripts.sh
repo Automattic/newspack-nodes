@@ -31,7 +31,7 @@ SHARED="reorder-node-methods.php reorder-node-methods.js coverage-gate-js.mjs
 	coverage-gate.py lint-comments.mjs lint-comments.php fix-blank-lines.php
 	lint-contract.mjs lint-styles.mjs lint-english.mjs lint-wp-pin.mjs
 	lint-private-data.py tsconfig.base.json tsconfig.consumer.json
-	eslint-typescript.cjs babel-typescript.cjs
+	eslint-typescript.cjs babel-typescript.cjs make-pot.mjs
 	check-substrate-floor.sh phpstan-substrate-floor.php phpstan-floor.neon
 	substrate-floor-index.php
 	pre-commit commit-msg pre-push .shellcheckrc lint-docs.sh
@@ -62,10 +62,10 @@ fi
 for f in $SHARED; do
 	src="$SUBSTRATE_DIR/scripts/$f"
 	[ -f "$src" ] || continue
-	# The JS reorder twin and the TypeScript configs serve a src/ tree alone.
+	# The JS reorder twin and the TypeScript tooling serve a src/ tree alone.
 	case "$f" in
 		reorder-node-methods.js|tsconfig.base.json|tsconfig.consumer.json|\
-		eslint-typescript.cjs|babel-typescript.cjs)
+		eslint-typescript.cjs|babel-typescript.cjs|make-pot.mjs)
 			[ -d "$PLUGIN_DIR/src" ] || continue ;;
 		# The renderer and its cropper serve docs/img sheets alone.
 		render-diagram.sh|autocrop.py)

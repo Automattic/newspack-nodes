@@ -9,10 +9,251 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-03T07:21:24+00:00\n"
+"POT-Creation-Date: 2026-12-03T23:36:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: newspack-nodes\n"
+
+#: src/debug-overlay/DebugOverlay.tsx:97
+msgid "Toggle node debugger"
+msgstr ""
+
+#: src/debug-overlay/DebugPanel.tsx:152
+msgid "Debug Overlay"
+msgstr ""
+
+#: src/debug-overlay/tabs/index.ts:28
+#: src/event-dashboards/tabs.js:35
+msgid "Overview"
+msgstr ""
+
+#: src/debug-overlay/tabs/index.ts:38
+#: src/topology-console/tabMeta.js:38
+msgid "Console"
+msgstr ""
+
+#: src/debug-overlay/tabs/InspectorTab.tsx:297
+msgid "The graph and REPL live in this page's own Console tab. Switch to Overview to watch this browser's <nb>I/O</nb>."
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:121
+msgid "Messages (this browser)"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:182
+#: src/debug-overlay/tabs/OverviewTab.tsx:249
+msgid "Byte Rate"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:190
+#: src/debug-overlay/tabs/OverviewTab.tsx:242
+msgid "Message Rate"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:198
+msgid "Total Messages"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:206
+msgid "Total Bytes"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:214
+msgid "Warnings"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:219
+#: src/event-dashboards/blocks/probe-table.js:178
+#: src/event-dashboards/views.js:251
+msgid "Errors"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:224
+#: src/shared/components/LogStreamViewer.js:391
+msgid "Debug"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:229
+msgid "Client Uptime"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:234
+msgid "SSE Uptime"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:243
+#: src/event-dashboards/views.js:166
+#: src/topology-console/components/Inspector.js:2686
+msgid "Messages"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:250
+#: src/event-dashboards/views.js:174
+msgid "Bytes"
+msgstr ""
+
+#: src/debug-overlay/tabs/OverviewTab.tsx:262
+msgid "Reset stats"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:346
+msgid "Edit the layout on a wider screen."
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:357
+msgid "Back"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:395
+msgid "Start from"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:402
+msgid "Choose a pattern"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:422
+#: src/shared/composition/CompositionEditor.tsx:476
+#: src/shared/composition/page/ComposedLayout.tsx:90
+#: src/shared/composition/page/ComposedLayout.tsx:108
+msgid "Restore default"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:430
+#: src/shared/composition/CompositionEditor.tsx:477
+#: src/shared/composition/page/ComposedLayout.tsx:109
+#: src/sessions/SessionsAdmin.js:150
+#: src/sessions/SessionsAdmin.js:434
+#: src/topology-console/components/Inspector.js:1442
+#: src/topology-console/components/Inspector.js:1635
+#: src/topology-console/components/Inspector.js:1859
+#: src/topology-console/components/Modal.js:297
+#: src/topology-console/components/Modal.js:363
+#: src/topology-console/components/Modal.js:531
+#: src/topology-console/components/OpenTopologyModal.js:123
+#: src/topology-console/TopologyConsole.js:1959
+#: src/topology-console/TopologyConsole.js:2035
+#: src/vault/VaultAdmin.js:71
+#: src/vault/VaultAdmin.js:526
+msgid "Cancel"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:438
+#: src/topology-console/components/CanvasFrame.js:111
+msgid "Save layout"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:454
+#: src/shared/composition/page/ComposedPageFrame.tsx:178
+msgid "Discard your changes to this layout?"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:458
+#: src/shared/composition/page/ComposedPageFrame.tsx:182
+msgid "Discard changes"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:459
+#: src/shared/composition/page/ComposedPageFrame.tsx:183
+#: src/topology-console/TopologyConsole.js:1932
+msgid "Keep editing"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:468
+#: src/shared/composition/page/ComposedLayout.tsx:100
+msgid "Restore the default layout?"
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:472
+#: src/shared/composition/page/ComposedLayout.tsx:104
+msgid "Everyone who opens this page will see the default."
+msgstr ""
+
+#: src/shared/composition/page/ComposedLayout.tsx:80
+msgid "This layout names a block or a setting this version does not have."
+msgstr ""
+
+#: src/shared/composition/page/ComposedLayout.tsx:142
+msgid "A plugin’s composition declaration was refused. The server log says why."
+msgstr ""
+
+#: src/shared/composition/page/ComposedPageFrame.tsx:141
+msgid "Layout actions"
+msgstr ""
+
+#: src/shared/composition/page/editMode.ts:110
+msgid "Edit layout"
+msgstr ""
+
+#: src/shared/theme.ts:51
+msgid "Newspack"
+msgstr ""
+
+#: src/shared/theme.ts:52
+msgid "Newspack Brand"
+msgstr ""
+
+#: src/shared/theme.ts:53
+msgid "Drafting Plotter"
+msgstr ""
+
+#: src/shared/theme.ts:54
+msgid "Cyanotype Blueprint"
+msgstr ""
+
+#: src/shared/theme.ts:55
+msgid "CRT Phosphor Terminal"
+msgstr ""
+
+#: src/shared/theme.ts:56
+msgid "CRT Phosphor Terminal (true color)"
+msgstr ""
+
+#: src/shared/theme.ts:57
+msgid "Swiss Brutalist"
+msgstr ""
+
+#: src/shared/theme.ts:58
+msgid "Synthwave Outrun"
+msgstr ""
+
+#: src/shared/theme.ts:59
+msgid "Nord Frost"
+msgstr ""
+
+#: src/shared/theme.ts:60
+msgid "Aurora Glass"
+msgstr ""
+
+#: src/shared/theme.ts:61
+msgid "Solarized Workshop"
+msgstr ""
+
+#: src/shared/theme.ts:62
+msgid "Botanical Naturalist"
+msgstr ""
+
+#: src/shared/theme.ts:63
+msgid "Bauhaus Constructivist"
+msgstr ""
+
+#: src/shared/theme.ts:64
+msgid "Neo-Tokyo HUD"
+msgstr ""
+
+#: src/shared/theme.ts:65
+msgid "Pastel Toy"
+msgstr ""
+
+#: src/shared/theme.ts:66
+msgid "Control-Room SCADA"
+msgstr ""
+
+#: src/shared/utils/formatters.ts:221
+#: src/event-dashboards/blocks/probe-table.js:109
+#: src/event-dashboards/TopologyRow.js:99
+msgid "stalled"
+msgstr ""
 
 #. Plugin Name of the plugin
 #: newspack-nodes.php
@@ -517,94 +758,6 @@ msgstr ""
 msgid "Reset to default (toggle, then Save)"
 msgstr ""
 
-#: src/build-kit/__tests__/fixtures/blocks/kea-card/edit.js:11
-msgid "Kea card 4417"
-msgstr ""
-
-#: src/debug-overlay/DebugOverlay.js:92
-msgid "Toggle node debugger"
-msgstr ""
-
-#: src/debug-overlay/DebugPanel.js:136
-msgid "Debug Overlay"
-msgstr ""
-
-#: src/debug-overlay/tabs/index.js:28
-#: src/event-dashboards/tabs.js:35
-#: src/event-dashboards/__tests__/tabs.test.js:29
-msgid "Overview"
-msgstr ""
-
-#: src/debug-overlay/tabs/index.js:38
-#: src/topology-console/tabMeta.js:38
-#: src/topology-console/__tests__/tabs.test.js:22
-msgid "Console"
-msgstr ""
-
-#: src/debug-overlay/tabs/InspectorTab.js:294
-msgid "The graph and REPL live in this page's own Console tab. Switch to Overview to watch this browser's <nb>I/O</nb>."
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:119
-msgid "Messages (this browser)"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:180
-#: src/debug-overlay/tabs/OverviewTab.js:247
-msgid "Byte Rate"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:188
-#: src/debug-overlay/tabs/OverviewTab.js:240
-msgid "Message Rate"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:196
-msgid "Total Messages"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:204
-msgid "Total Bytes"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:212
-msgid "Warnings"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:217
-#: src/event-dashboards/blocks/probe-table.js:178
-#: src/event-dashboards/views.js:251
-msgid "Errors"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:222
-#: src/shared/components/LogStreamViewer.js:391
-msgid "Debug"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:227
-msgid "Client Uptime"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:232
-msgid "SSE Uptime"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:241
-#: src/event-dashboards/views.js:166
-#: src/topology-console/components/Inspector.js:2686
-msgid "Messages"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:248
-#: src/event-dashboards/views.js:174
-msgid "Bytes"
-msgstr ""
-
-#: src/debug-overlay/tabs/OverviewTab.js:260
-msgid "Reset stats"
-msgstr ""
-
 #: src/event-aggregator/aggregatorSources.js:52
 msgid "Aggregator summary"
 msgstr ""
@@ -761,7 +914,6 @@ msgid "No servers configured. Add a server in the Vault tab, then wire a Remote_
 msgstr ""
 
 #: src/event-aggregator/tabMeta.js:21
-#: src/event-aggregator/__tests__/tabs.test.js:21
 msgid "Aggregator"
 msgstr ""
 
@@ -806,12 +958,6 @@ msgstr ""
 
 #: src/event-dashboards/blocks/probe-table.js:83
 msgid "Last run"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:109
-#: src/event-dashboards/TopologyRow.js:99
-#: src/shared/utils/formatters.js:220
-msgid "stalled"
 msgstr ""
 
 #: src/event-dashboards/blocks/probe-table.js:130
@@ -867,7 +1013,6 @@ msgstr ""
 
 #: src/event-dashboards/blocks/probe-table.js:220
 #: src/event-dashboards/tabs.js:46
-#: src/event-dashboards/__tests__/tabs.test.js:57
 msgid "Jobs"
 msgstr ""
 
@@ -877,7 +1022,6 @@ msgstr ""
 
 #: src/event-dashboards/blocks/probe-table.js:228
 #: src/event-dashboards/tabs.js:57
-#: src/event-dashboards/__tests__/tabs.test.js:106
 msgid "Tables"
 msgstr ""
 
@@ -936,7 +1080,6 @@ msgstr ""
 
 #: src/event-dashboards/ConfigAudit.js:155
 #: src/event-dashboards/tabs.js:79
-#: src/event-dashboards/__tests__/tabs.test.js:92
 msgid "Config Audit"
 msgstr ""
 
@@ -1036,7 +1179,6 @@ msgstr ""
 
 #: src/event-dashboards/LogViewer.js:312
 #: src/event-dashboards/tabs.js:68
-#: src/event-dashboards/__tests__/tabs.test.js:75
 msgid "Log Viewer"
 msgstr ""
 
@@ -1369,25 +1511,6 @@ msgstr ""
 msgid "Revoke"
 msgstr ""
 
-#: src/sessions/SessionsAdmin.js:150
-#: src/sessions/SessionsAdmin.js:434
-#: src/shared/composition/CompositionEditor.js:384
-#: src/shared/composition/CompositionEditor.js:431
-#: src/shared/composition/page/ComposedLayout.js:88
-#: src/topology-console/components/Inspector.js:1442
-#: src/topology-console/components/Inspector.js:1635
-#: src/topology-console/components/Inspector.js:1859
-#: src/topology-console/components/Modal.js:297
-#: src/topology-console/components/Modal.js:363
-#: src/topology-console/components/Modal.js:531
-#: src/topology-console/components/OpenTopologyModal.js:123
-#: src/topology-console/TopologyConsole.js:1959
-#: src/topology-console/TopologyConsole.js:2035
-#: src/vault/VaultAdmin.js:71
-#: src/vault/VaultAdmin.js:526
-msgid "Cancel"
-msgstr ""
-
 #: src/sessions/SessionsAdmin.js:184
 msgid "(unlabelled)"
 msgstr ""
@@ -1509,7 +1632,6 @@ msgid "No connections approved."
 msgstr ""
 
 #: src/sessions/tabMeta.js:31
-#: src/sessions/__tests__/tabs.test.js:18
 msgid "Sessions"
 msgstr ""
 
@@ -1867,76 +1989,6 @@ msgstr ""
 msgid "This could not be read just now."
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.js:300
-msgid "Edit the layout on a wider screen."
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.js:311
-msgid "Back"
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.js:349
-msgid "Start from"
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.js:356
-msgid "Choose a pattern"
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.js:376
-#: src/shared/composition/CompositionEditor.js:430
-#: src/shared/composition/page/ComposedLayout.js:69
-#: src/shared/composition/page/ComposedLayout.js:87
-msgid "Restore default"
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.js:392
-#: src/topology-console/components/CanvasFrame.js:111
-msgid "Save layout"
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.js:408
-#: src/shared/composition/page/ComposedPageFrame.js:166
-msgid "Discard your changes to this layout?"
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.js:412
-#: src/shared/composition/page/ComposedPageFrame.js:170
-msgid "Discard changes"
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.js:413
-#: src/shared/composition/page/ComposedPageFrame.js:171
-#: src/topology-console/TopologyConsole.js:1932
-msgid "Keep editing"
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.js:422
-#: src/shared/composition/page/ComposedLayout.js:79
-msgid "Restore the default layout?"
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.js:426
-#: src/shared/composition/page/ComposedLayout.js:83
-msgid "Everyone who opens this page will see the default."
-msgstr ""
-
-#: src/shared/composition/page/ComposedLayout.js:59
-msgid "This layout names a block or a setting this version does not have."
-msgstr ""
-
-#: src/shared/composition/page/ComposedLayout.js:114
-msgid "A plugin’s composition declaration was refused. The server log says why."
-msgstr ""
-
-#: src/shared/composition/page/ComposedPageFrame.js:129
-msgid "Layout actions"
-msgstr ""
-
-#: src/shared/composition/page/editMode.js:99
-msgid "Edit layout"
-msgstr ""
-
 #. translators: %s: the chart's title.
 #: src/shared/hooks/useChartExpand.js:27
 #, js-format
@@ -1982,70 +2034,6 @@ msgstr ""
 
 #: src/shared/tabs/TabHost.js:226
 msgid "Developer tools"
-msgstr ""
-
-#: src/shared/theme.js:51
-msgid "Newspack"
-msgstr ""
-
-#: src/shared/theme.js:52
-msgid "Newspack Brand"
-msgstr ""
-
-#: src/shared/theme.js:53
-msgid "Drafting Plotter"
-msgstr ""
-
-#: src/shared/theme.js:54
-msgid "Cyanotype Blueprint"
-msgstr ""
-
-#: src/shared/theme.js:55
-msgid "CRT Phosphor Terminal"
-msgstr ""
-
-#: src/shared/theme.js:56
-msgid "CRT Phosphor Terminal (true color)"
-msgstr ""
-
-#: src/shared/theme.js:57
-msgid "Swiss Brutalist"
-msgstr ""
-
-#: src/shared/theme.js:58
-msgid "Synthwave Outrun"
-msgstr ""
-
-#: src/shared/theme.js:59
-msgid "Nord Frost"
-msgstr ""
-
-#: src/shared/theme.js:60
-msgid "Aurora Glass"
-msgstr ""
-
-#: src/shared/theme.js:61
-msgid "Solarized Workshop"
-msgstr ""
-
-#: src/shared/theme.js:62
-msgid "Botanical Naturalist"
-msgstr ""
-
-#: src/shared/theme.js:63
-msgid "Bauhaus Constructivist"
-msgstr ""
-
-#: src/shared/theme.js:64
-msgid "Neo-Tokyo HUD"
-msgstr ""
-
-#: src/shared/theme.js:65
-msgid "Pastel Toy"
-msgstr ""
-
-#: src/shared/theme.js:66
-msgid "Control-Room SCADA"
 msgstr ""
 
 #: src/station/Station.js:57
@@ -2812,33 +2800,33 @@ msgstr ""
 msgid "%d dbg"
 msgstr ""
 
-#: src/topology-console/components/ReplFooter.js:517
+#: src/topology-console/components/ReplFooter.js:508
 msgid "Drag to resize transcript"
 msgstr ""
 
-#: src/topology-console/components/ReplFooter.js:521
+#: src/topology-console/components/ReplFooter.js:512
 msgid "Resize transcript"
 msgstr ""
 
-#: src/topology-console/components/ReplFooter.js:549
-#: src/topology-console/components/ReplFooter.js:553
+#: src/topology-console/components/ReplFooter.js:540
+#: src/topology-console/components/ReplFooter.js:544
 msgid "Minimize transcript"
 msgstr ""
 
-#: src/topology-console/components/ReplFooter.js:569
+#: src/topology-console/components/ReplFooter.js:560
 msgid "Clear and minimize transcript (Ctrl+L clears only)"
 msgstr ""
 
-#: src/topology-console/components/ReplFooter.js:573
+#: src/topology-console/components/ReplFooter.js:564
 msgid "Clear and minimize transcript"
 msgstr ""
 
-#: src/topology-console/components/ReplFooter.js:605
+#: src/topology-console/components/ReplFooter.js:596
 msgid "Connecting…"
 msgstr ""
 
-#: src/topology-console/components/ReplFooter.js:635
-#: src/topology-console/components/ReplFooter.js:636
+#: src/topology-console/components/ReplFooter.js:626
+#: src/topology-console/components/ReplFooter.js:627
 msgid "Restore transcript"
 msgstr ""
 
@@ -3278,7 +3266,6 @@ msgid "Closed"
 msgstr ""
 
 #: src/vault/tabMeta.js:30
-#: src/vault/__tests__/tabs.test.js:20
 msgid "Vault"
 msgstr ""
 
@@ -3433,14 +3420,4 @@ msgstr ""
 
 #: src/vault/VaultAdmin.js:647
 msgid "No servers configured."
-msgstr ""
-
-#: src/build-kit/__tests__/fixtures/blocks/kea-card/block.json
-msgctxt "block title"
-msgid "Kea's \"Card\""
-msgstr ""
-
-#: src/build-kit/__tests__/fixtures/blocks/wren-note/block.json
-msgctxt "block title"
-msgid "Wren note"
 msgstr ""
