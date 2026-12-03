@@ -1,2 +1,3 @@
-# The runtime JavaScript-to-TypeScript rename (annotations only).
+# The JavaScript-to-TypeScript renames (annotations only), one per directory.
 d740565bbff408c8789d27bce03347e43fd04979
+e2684b60906803926bd1b43fc4fdd218e037869a
