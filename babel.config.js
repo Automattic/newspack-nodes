@@ -13,20 +13,12 @@
  * Nothing under `src/` imports `React`; every component takes its element
  * factory from `@wordpress/element`, so the classic runtime would fail each
  * JSX file on an undefined `React`.
- *
- * `@babel/preset-typescript` strips types from `.ts` and `.tsx` files alone,
- * with the semantics esbuild's `TS_SEMANTICS` gives the bundle: a `declare`
- * field emits nothing (`allowDeclareFields`), and an import is removed only
- * when written `import type` (`onlyRemoveTypeImports`).
  */
 
 module.exports = {
 	presets: [
 		[ '@babel/preset-env', { targets: { node: 'current' } } ],
 		[ '@babel/preset-react', { runtime: 'automatic' } ],
-		[
-			'@babel/preset-typescript',
-			{ onlyRemoveTypeImports: true, allowDeclareFields: true },
-		],
+		require( './scripts/babel-typescript.cjs' ),
 	],
 };

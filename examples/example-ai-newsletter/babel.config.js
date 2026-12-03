@@ -21,17 +21,14 @@
  * the tests import `act` from `react` by name — so the classic runtime would
  * fail every JSX file on an undefined `React`.
  *
- * `@babel/preset-typescript` takes the substrate config's options, so the
- * substrate's `.ts` modules this suite imports compile as they do there.
+ * The TypeScript preset is the substrate's own entry, so the substrate's `.ts`
+ * modules this suite imports compile as they do there.
  */
 
 module.exports = {
 	presets: [
 		[ '@babel/preset-env', { targets: { node: 'current' } } ],
 		[ '@babel/preset-react', { runtime: 'automatic' } ],
-		[
-			'@babel/preset-typescript',
-			{ onlyRemoveTypeImports: true, allowDeclareFields: true },
-		],
+		require( '../../scripts/babel-typescript.cjs' ),
 	],
 };

@@ -55,16 +55,23 @@ if [[ -z "${HOOK_BASH:-}" ]]; then
 		&& pass "AGENTS.md lists the deferrable gates" \
 		|| bad "deferrable and AGENTS.md's list differ: $( diff <( echo "$declared" ) <( echo "$documented" ) | tr '\n' ' ' )"
 
-	# (M) a sibling's sync vendors the type-check base and the ESLint override.
+	# (M) a sibling with a src/ tree vendors the TypeScript configs every
+	# plugin shares, and one without (cache-cozy) vendors none of them.
 	sync="$tmp/sync"
-	mkdir -p "$sync/consumer/scripts"
+	mkdir -p "$sync/consumer/scripts" "$sync/consumer/src" "$sync/bare/scripts"
 	ln -s "$here/.." "$sync/newspack-nodes"
-	cp "$here/sync-shared-scripts.sh" "$sync/consumer/scripts/"
-	git -C "$sync/consumer" init -q
-	"$sync/consumer/scripts/sync-shared-scripts.sh" run >/dev/null
-	for f in tsconfig.base.json eslint-typescript.cjs; do
+	for plugin in consumer bare; do
+		cp "$here/sync-shared-scripts.sh" "$sync/$plugin/scripts/"
+		git -C "$sync/$plugin" init -q
+		"$sync/$plugin/scripts/sync-shared-scripts.sh" run >/dev/null
+	done
+	for f in tsconfig.base.json tsconfig.consumer.json eslint-typescript.cjs \
+		babel-typescript.cjs; do
 		[[ -f "$here/$f" ]] && cmp -s "$here/$f" "$sync/consumer/scripts/$f" \
 			&& pass "the sync vendors $f" || bad "the sync does not vendor $f"
+		[[ ! -e "$sync/bare/scripts/$f" ]] \
+			&& pass "a plugin with no src/ gets no $f" \
+			|| bad "the sync vendors $f into a plugin with no src/"
 	done
 fi
 

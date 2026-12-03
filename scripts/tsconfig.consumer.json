@@ -1,0 +1,46 @@
+{
+  "$comment": "The type-check config every consumer's tsconfig.check.json extends; this repo's own does not. Every path is written from ${configDir}, the directory of the consumer's tsconfig.check.json, never from this file's scripts/. Each `paths` entry mirrors TARGETS in newspack-nodes' src/build-kit/alias-map.cjs without its extension, so a .js or .ts source resolves, and lists the SIBLING substrate checkout first and `.newspack-nodes`, where CI checks the pinned substrate out, second. Without them the build aliases are invisible and every aliased import reads as a missing module. The `react` / `react/*` entries are NOT redundant: the consumer and the sibling substrate each carry their own @types/react, so shared components pulled in through the aliases resolve a DIFFERENT nominal CSSProperties than the consumer's JSX expects, and every style prop crossing the boundary fails. Pinning both to the consumer's copy gives the two trees one identity.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@newspack-nodes/runtime": [
+        "${configDir}/../newspack-nodes/src/runtime/index",
+        "${configDir}/.newspack-nodes/src/runtime/index"
+      ],
+      "@newspack-nodes/debug-overlay": [
+        "${configDir}/../newspack-nodes/src/debug-overlay/DebugOverlay",
+        "${configDir}/.newspack-nodes/src/debug-overlay/DebugOverlay"
+      ],
+      "@newspack-nodes/shared/*": [
+        "${configDir}/../newspack-nodes/src/shared/*",
+        "${configDir}/.newspack-nodes/src/shared/*"
+      ],
+      "@newspack-nodes/shared": [
+        "${configDir}/../newspack-nodes/src/shared",
+        "${configDir}/.newspack-nodes/src/shared"
+      ],
+      "react": [
+        "${configDir}/node_modules/@types/react"
+      ],
+      "react/*": [
+        "${configDir}/node_modules/@types/react/*"
+      ]
+    }
+  },
+  "include": [
+    "${configDir}/src/**/*.js",
+    "${configDir}/src/**/*.jsx",
+    "${configDir}/src/**/*.ts",
+    "${configDir}/src/**/*.tsx",
+    "${configDir}/types/**/*.d.ts",
+    "${configDir}/../newspack-nodes/types/react-inert.d.ts",
+    "${configDir}/.newspack-nodes/types/react-inert.d.ts"
+  ],
+  "exclude": [
+    "${configDir}/**/__tests__/**",
+    "${configDir}/**/*.test.*"
+  ]
+}
