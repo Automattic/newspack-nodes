@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import postcss from 'postcss';
+import { esbuildAlias } from '../../build-kit/alias-map.cjs';
 
 const ROOT = path.resolve( __dirname, '../../..' );
 const BUILD_SCRIPT = path.join( ROOT, 'scripts/build.mjs' );
@@ -72,17 +73,7 @@ it( 'delivers graph CSS only in the graph bundle after a fresh isolated build', 
 				entry,
 				outDir: outputDirs.get( entry ),
 			} ) ),
-			alias: {
-				'@newspack-nodes/runtime': path.join(
-					ROOT,
-					'src/runtime/index.js'
-				),
-				'@newspack-nodes/debug-overlay': path.join(
-					ROOT,
-					'src/debug-overlay/DebugOverlay.js'
-				),
-				'@newspack-nodes/shared': path.join( ROOT, 'src/shared' ),
-			},
+			alias: esbuildAlias( path.join( ROOT, 'src' ) ),
 		} );
 
 		const graphCssPath = path.join(

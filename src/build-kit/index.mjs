@@ -44,7 +44,7 @@ import { fileURLToPath } from 'node:url';
 import aliasMap from './alias-map.cjs';
 import { phpExport } from './php-export.mjs';
 
-const { aliasImporter } = aliasMap;
+const { aliasImporter, SCRIPT_EXTENSIONS } = aliasMap;
 
 /**
  * The substrate version, stamped as a banner comment into every bundle the kit
@@ -77,13 +77,21 @@ export function substrateVersion() {
  * or a release.yml that never set `NEWSPACK_NODES_SRC` — dies deep inside
  * esbuild with ERR_MODULE_NOT_FOUND and no hint of which path was wrong.
  *
+ * A mapped path exists when it names a file or directory as written, or, like
+ * the extensionless targets `alias-map.cjs` writes, a script file once one of
+ * its `SCRIPT_EXTENSIONS` is added.
+ *
  * @param {Object<string,string>} alias esbuild alias map, specifier → absolute
  *                                      path, as `alias-map.cjs` projects it.
  * @throws {Error} When a mapped path does not exist.
  */
 export function assertAliasPathsExist( alias ) {
 	for ( const [ key, aliasPath ] of Object.entries( alias ) ) {
-		if ( existsSync( aliasPath ) ) {
+		if (
+			[ '', ...SCRIPT_EXTENSIONS ].some( ( extension ) =>
+				existsSync( aliasPath + extension )
+			)
+		) {
 			continue;
 		}
 		// ONE knob; a per-alias name would hit assertNoRetiredOverrides.
@@ -761,15 +769,19 @@ async function copyIfPresent( from, to ) {
 }
 
 /**
- * The script files directly in a directory, sorted: `.js`, `.jsx`, `.ts` and
- * `.tsx`, declaration files apart. A symlink counts when its target is a file.
+ * The script files directly in a directory, sorted: each name ending in one of
+ * `SCRIPT_EXTENSIONS`, declaration files apart. A symlink counts when its
+ * target is a file.
  *
  * @param {string} dir Absolute directory.
  * @return {Promise<string[]>} The file names.
  */
 async function scriptFiles( dir ) {
 	const named = ( await readdir( dir, { withFileTypes: true } ) ).filter(
-		( d ) => /\.(jsx?|tsx?)$/.test( d.name ) && ! d.name.endsWith( '.d.ts' )
+		( d ) =>
+			SCRIPT_EXTENSIONS.some( ( extension ) =>
+				d.name.endsWith( extension )
+			) && ! d.name.endsWith( '.d.ts' )
 	);
 	const isFile = await Promise.all(
 		named.map(

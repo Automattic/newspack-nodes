@@ -10,7 +10,10 @@
  */
 
 const path = require( 'node:path' );
-const { jestModuleNameMapper } = require( './alias-map.cjs' );
+const {
+	jestModuleNameMapper,
+	SCRIPT_EXTENSIONS,
+} = require( './alias-map.cjs' );
 
 /**
  * @param {Object}   opts
@@ -62,6 +65,14 @@ function createJestConfig( {
 			'<rootDir>/jest.setup.js',
 		],
 		testMatch: [ '**/__tests__/**/*.test.[jt]s?(x)' ],
+		// esbuild's order, so a stem's `.ts` wins over its `.js` here too.
+		moduleFileExtensions: [
+			...SCRIPT_EXTENSIONS.map( ( extension ) => extension.slice( 1 ) ),
+			'mjs',
+			'cjs',
+			'json',
+			'node',
+		],
 		// Full heaps outlast Jest's 500ms exit grace.
 		workerIdleMemoryLimit: '300MB',
 		// A test or a test helper is not code the coverage gate holds.

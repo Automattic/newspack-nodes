@@ -54,6 +54,18 @@ if [[ -z "${HOOK_BASH:-}" ]]; then
 	[[ "$declared" == "$documented" ]] \
 		&& pass "AGENTS.md lists the deferrable gates" \
 		|| bad "deferrable and AGENTS.md's list differ: $( diff <( echo "$declared" ) <( echo "$documented" ) | tr '\n' ' ' )"
+
+	# (M) a sibling's sync vendors the type-check base and the ESLint override.
+	sync="$tmp/sync"
+	mkdir -p "$sync/consumer/scripts"
+	ln -s "$here/.." "$sync/newspack-nodes"
+	cp "$here/sync-shared-scripts.sh" "$sync/consumer/scripts/"
+	git -C "$sync/consumer" init -q
+	"$sync/consumer/scripts/sync-shared-scripts.sh" run >/dev/null
+	for f in tsconfig.base.json eslint-typescript.cjs; do
+		[[ -f "$here/$f" ]] && cmp -s "$here/$f" "$sync/consumer/scripts/$f" \
+			&& pass "the sync vendors $f" || bad "the sync does not vendor $f"
+	done
 fi
 
 # A repository carrying the hook and a stub .local naming a fake container.

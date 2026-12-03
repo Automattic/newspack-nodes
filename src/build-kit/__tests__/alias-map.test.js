@@ -21,10 +21,10 @@ const BASE = path.resolve( '/fake/substrate/src' );
 describe( 'esbuildAlias', () => {
 	it( 'derives every alias from the base it is given', () => {
 		expect( esbuildAlias( BASE ) ).toEqual( {
-			'@newspack-nodes/runtime': path.join( BASE, 'runtime/index.js' ),
+			'@newspack-nodes/runtime': path.join( BASE, 'runtime/index' ),
 			'@newspack-nodes/debug-overlay': path.join(
 				BASE,
-				'debug-overlay/DebugOverlay.js'
+				'debug-overlay/DebugOverlay'
 			),
 			'@newspack-nodes/shared': path.join( BASE, 'shared' ),
 		} );
@@ -39,10 +39,10 @@ describe( 'esbuildAlias', () => {
 describe( 'jestModuleNameMapper', () => {
 	it( 'derives every mapper from the base it is given', () => {
 		expect( jestModuleNameMapper( BASE ) ).toEqual( {
-			'^@newspack-nodes/runtime$': path.join( BASE, 'runtime/index.js' ),
+			'^@newspack-nodes/runtime$': path.join( BASE, 'runtime/index' ),
 			'^@newspack-nodes/debug-overlay$': path.join(
 				BASE,
-				'debug-overlay/DebugOverlay.js'
+				'debug-overlay/DebugOverlay'
 			),
 			'^@newspack-nodes/shared/(.*)$': path.join( BASE, 'shared/$1' ),
 			'^@newspack-nodes/shared$': path.join( BASE, 'shared' ),
@@ -140,7 +140,7 @@ describe( 'sassImporter', () => {
 			path.join( BASE, 'shared' )
 		);
 		expect( findFileUrl( '@newspack-nodes/runtime' ).pathname ).toBe(
-			path.join( BASE, 'runtime/index.js' )
+			path.join( BASE, 'runtime/index' )
 		);
 	} );
 

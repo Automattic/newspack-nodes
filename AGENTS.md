@@ -31,7 +31,7 @@ npm run lint:scss             # stylelint, then scripts/lint-styles.mjs
 npm run lint:shell
 npm run lint:types
 npm run lint:deadcode         # PHPStan level 10 + shipmonk dead code; lint-staged runs it on staged .php
-npm run lint:deadcode:js      # knip; lint-staged runs it on staged .js/.jsx
+npm run lint:deadcode:js      # knip; lint-staged runs it on staged .js/.jsx/.ts/.tsx
 ```
 
 The `nodes-workflow` skill carries the full test, deploy and restart loop. Three rules hold everywhere:

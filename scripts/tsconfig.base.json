@@ -1,0 +1,16 @@
+{
+  "$comment": "The type-check base every plugin's tsconfig.check.json extends. Type-check ONLY (noEmit): esbuild compiles the bundles and babel-jest the tests, and neither reads it. useDefineForClassFields and verbatimModuleSyntax match TS_SEMANTICS in newspack-nodes' src/build-kit/index.mjs, so tsc checks the semantics the bundle ships.",
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "useDefineForClassFields": true,
+    "strict": true,
+    "allowJs": false
+  }
+}

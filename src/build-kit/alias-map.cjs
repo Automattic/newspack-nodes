@@ -27,12 +27,21 @@ const { pathToFileURL } = require( 'node:url' );
 /**
  * Where each alias points, relative to the substrate `src` directory. The single
  * place a path is written down; both shapes below are projections of this.
+ * A target names no extension, so esbuild and jest each resolve it to the
+ * first of `SCRIPT_EXTENSIONS` that exists.
  */
 const TARGETS = {
-	runtime: 'runtime/index.js',
-	'debug-overlay': 'debug-overlay/DebugOverlay.js',
+	runtime: 'runtime/index',
+	'debug-overlay': 'debug-overlay/DebugOverlay',
 	shared: 'shared',
 };
+
+/**
+ * The source script extensions, in esbuild's resolve order, so a stem holding
+ * both a `.ts` and a `.js` file resolves to the `.ts` in the bundle and under
+ * jest alike.
+ */
+const SCRIPT_EXTENSIONS = [ '.tsx', '.ts', '.jsx', '.js' ];
 
 /**
  * Fail loud rather than guessing a base. A wrong-but-plausible default is how a
@@ -163,6 +172,7 @@ function assertNoRetiredOverrides( env ) {
 }
 
 module.exports = {
+	SCRIPT_EXTENSIONS,
 	esbuildAlias,
 	aliasImporter,
 	sassImporter,

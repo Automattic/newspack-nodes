@@ -166,6 +166,28 @@ describe( 'build-kit pure exports', () => {
 		).not.toThrow();
 	} );
 
+	test( 'assertAliasPathsExist passes an extensionless path a .ts file answers', () => {
+		expect( () =>
+			kit.assertAliasPathsExist( {
+				'@newspack-nodes/runtime': require( 'node:path' ).join(
+					__dirname,
+					'fixtures/ts-entries/marker'
+				),
+			} )
+		).not.toThrow();
+	} );
+
+	test( 'assertAliasPathsExist refuses an extensionless path no file answers', () => {
+		expect( () =>
+			kit.assertAliasPathsExist( {
+				'@newspack-nodes/runtime': require( 'node:path' ).join(
+					__dirname,
+					'fixtures/ts-entries/absent-5108'
+				),
+			} )
+		).toThrow( /@newspack-nodes\/runtime.*NEWSPACK_NODES_SRC/s );
+	} );
+
 	test( 'buildDashboards fails fast on a dead alias path, before esbuild', async () => {
 		await expect(
 			kit.buildDashboards( {

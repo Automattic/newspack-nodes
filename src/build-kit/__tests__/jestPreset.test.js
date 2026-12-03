@@ -38,10 +38,10 @@ describe( 'createJestConfig', () => {
 	test( 'maps the @newspack-nodes/* surface against aliasBase', () => {
 		const m = createJestConfig( { aliasBase } ).moduleNameMapper;
 		expect( m[ '^@newspack-nodes/runtime$' ] ).toBe(
-			path.join( aliasBase, 'runtime/index.js' )
+			path.join( aliasBase, 'runtime/index' )
 		);
 		expect( m[ '^@newspack-nodes/debug-overlay$' ] ).toBe(
-			path.join( aliasBase, 'debug-overlay/DebugOverlay.js' )
+			path.join( aliasBase, 'debug-overlay/DebugOverlay' )
 		);
 		expect( m[ '^@newspack-nodes/shared/(.*)$' ] ).toBe(
 			path.join( aliasBase, 'shared/$1' )

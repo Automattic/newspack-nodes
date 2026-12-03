@@ -9,7 +9,9 @@
  * else. `root: true` stops eslint walking out of the plugin into the
  * surrounding checkout. `recommended` also selects `@babel/eslint-parser`,
  * which reads the repo's own `babel.config.js`; JSX and the automatic runtime
- * are configured there, which is why this file sets no parser options.
+ * are configured there, which is why this file sets no parser options. A `.ts`
+ * or `.tsx` source parses through `@typescript-eslint/parser` instead and
+ * takes the override every plugin shares, `scripts/eslint-typescript.cjs`.
  *
  * Two settings carry the `@newspack-nodes/*` imports past the resolver, which
  * sees neither the esbuild alias nor jest's `moduleNameMapper`.
@@ -20,6 +22,8 @@
  * canonical home, and importing through the alias dogfoods the specifiers
  * consumers write.
  */
+const typescript = require( './scripts/eslint-typescript.cjs' );
+
 module.exports = {
 	root: true,
 	extends: [
@@ -42,12 +46,8 @@ module.exports = {
 		// The runtime's stderr sink is `console.warn`, so warn and error are
 		// real logging; a stray console.log/debug/info still fails.
 		'no-console': [ 'error', { allow: [ 'warn', 'error' ] } ],
-		// A `_`-prefixed argument is deliberately unused: it holds a position
-		// in a signature an override has to match.
-		'no-unused-vars': [
-			'error',
-			{ ignoreRestSiblings: true, argsIgnorePattern: '^_' },
-		],
+		// The `.ts` rule's options, so the two languages agree.
+		'no-unused-vars': [ 'error', typescript.unusedVars ],
 		'react/forbid-component-props': [
 			'error',
 			{
@@ -110,7 +110,10 @@ module.exports = {
 	overrides: [
 		{
 			// Unit tests run under jest — its globals and its rule set.
-			files: [ '**/@(test|__tests__)/**/*.js', '**/?(*.)test.js' ],
+			files: [
+				'**/@(test|__tests__)/**/*.@(js|jsx|ts|tsx)',
+				'**/?(*.)test.@(js|jsx|ts|tsx)',
+			],
 			extends: [ 'plugin:@wordpress/eslint-plugin/test-unit' ],
 			// jest.setup.js defines this helper: a test declares the
 			// console.warn it expects, and undeclared output fails the test.
@@ -132,6 +135,7 @@ module.exports = {
 				'jsdoc/require-param': 'off',
 			},
 		},
+		typescript.override,
 	],
 	settings: {
 		'import/core-modules': [

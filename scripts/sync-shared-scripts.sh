@@ -30,7 +30,7 @@ SELF="sync-shared-scripts.sh"
 SHARED="reorder-node-methods.php reorder-node-methods.js coverage-gate-js.mjs
 	coverage-gate.py lint-comments.mjs lint-comments.php fix-blank-lines.php
 	lint-contract.mjs lint-styles.mjs lint-english.mjs lint-wp-pin.mjs
-	lint-private-data.py
+	lint-private-data.py tsconfig.base.json eslint-typescript.cjs
 	check-substrate-floor.sh phpstan-substrate-floor.php phpstan-floor.neon
 	substrate-floor-index.php
 	pre-commit commit-msg pre-push .shellcheckrc lint-docs.sh

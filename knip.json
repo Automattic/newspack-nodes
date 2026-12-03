@@ -1,31 +1,31 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"entry": [
-		"src/*/index.js",
-		"src/*/layout-editor.js",
-		"src/shared/**/*.js",
+		"src/*/index.{js,jsx,ts,tsx}",
+		"src/*/layout-editor.{js,jsx,ts,tsx}",
+		"src/shared/**/*.{js,jsx,ts,tsx}",
 		"!src/shared/**/__tests__/**",
 		"src/build-kit/**/*.{js,cjs,mjs}",
 		"scripts/*.{js,mjs}"
 	],
 	"project": [
-		"src/**/*.js",
+		"src/**/*.{js,jsx,ts,tsx}",
 		"!src/**/__tests__/**",
 		"!src/**/__mocks__/**",
 		"!src/**/test-utils/**"
 	],
 	"paths": {
 		"@newspack-nodes/runtime": [
-			"src/runtime/index.js"
+			"src/runtime/index"
 		],
 		"@newspack-nodes/shared/*": [
 			"src/shared/*"
 		],
 		"@newspack-nodes/shared": [
-			"src/shared/index.js"
+			"src/shared/index"
 		],
 		"@newspack-nodes/debug-overlay": [
-			"src/debug-overlay/DebugOverlay.js"
+			"src/debug-overlay/DebugOverlay"
 		],
 		"@newspack-nodes/build-kit": [
 			"src/build-kit/index.mjs"
