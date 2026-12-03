@@ -14,6 +14,8 @@ import {
 import { parseCrumb } from '../../runtime/log-position';
 import { LogStreamViewNode } from '../../shared/nodes/log-stream-view-node';
 
+/** @typedef {import('../../shared/nodes/seekTracker').StreamControl} StreamControl */
+
 /**
  * Longest `content` and `value` a row keeps, past which both are clipped with
  * an ellipsis. A table cell shows one line, so the rest would never be read
@@ -111,6 +113,8 @@ class LogViewerRow {
  *
  * The node is terminal: it publishes a model and forwards nothing, which is
  * what `has_target: false` in the schema says.
+ *
+ * @augments {LogStreamViewNode<LogViewerRow>}
  */
 export class LogViewerViewNode extends LogStreamViewNode {
 	/**
@@ -169,7 +173,7 @@ export class LogViewerViewNode extends LogStreamViewNode {
 	 * produced the selection, so a later catalog cannot yank a reader out of
 	 * a replay.
 	 *
-	 * @param {?{action?: string, log?: string, logs?: Array<{key?: string, label: string, available: boolean}>}} value The control payload; `action` picks the control.
+	 * @param {?(StreamControl & {logs?: Array<{key?: string, label: string, available: boolean}>})} value The control payload; `action` picks the control.
 	 */
 	_control( value ) {
 		const action = value?.action;

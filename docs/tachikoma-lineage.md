@@ -331,7 +331,7 @@ Upstream has no Graphite node: `TopicProbeToGraphite.pm` formats the lines and s
 
 `TopicProbe.pm` stamps FROM with the bare node name and puts the writer's location in the payload: a `hostname:` field and the prefix argument. [`Probe_Node`](../includes/class-probe-node.php) stamps FROM `{worker-id}/{probe-name}` through `Probe_Node::from()` when a worker is bound, and the bare name otherwise. This applies to `Topic_Probe_Node`, `Job_Probe_Node` and `Table_Probe_Node` alike.
 
-**Why:** every worker's probe appends to one shared log, so there is no per-worker boundary to stamp the record. The worker id is also the path the console already uses to address that node, so FROM names it without a second spelling. A positional record keeps no location slot, and adding one would change three layouts and their parity pins for what FROM already carries. [`workerOfFrom()`](../src/shared/utils/workerId.js) is the one reader (ADR-22).
+**Why:** every worker's probe appends to one shared log, so there is no per-worker boundary to stamp the record. The worker id is also the path the console already uses to address that node, so FROM names it without a second spelling. A positional record keeps no location slot, and adding one would change three layouts and their parity pins for what FROM already carries. [`workerOfFrom()`](../src/shared/utils/workerId.ts) is the one reader (ADR-22).
 
 ### A Partition record names its log by stamp
 

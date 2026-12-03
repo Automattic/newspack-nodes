@@ -1,6 +1,6 @@
 /**
  * The head script puts the stored skin on `<html>` before first paint, from
- * the same store and slug list `theme.js` reads.
+ * the same store and slug list `theme.ts` reads.
  */
 import { THEME_STORAGE_KEY } from '../../shared/skinStore';
 

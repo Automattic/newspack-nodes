@@ -1516,7 +1516,7 @@ read by any worker. Two grammars that disagree let one pass retire a directory a
 and `CLI::parse_worker_id()` the only reader. The reader accepts exactly the strings the
 writer can produce — a type holding no `/` or NUL, then the final `.p{N}` with no leading
 zero — and answers null for anything else. Their JS twins, `workerId()` and
-`parseWorkerId()` in [`src/shared/utils/workerId.js`](../src/shared/utils/workerId.js),
+`parseWorkerId()` in [`src/shared/utils/workerId.ts`](../src/shared/utils/workerId.ts),
 read one case list with the PHP pair, [`tests/fixtures/worker-ids.json`](../tests/fixtures/worker-ids.json).
 
 Two layouts hang off the id, and each has one owner.
@@ -1544,7 +1544,7 @@ stamp prefix: `stamp_for()` refuses a log dir named `logs`, `offsets`, `deadlett
 `sources`, so a bare stamp is never one, and a Partition or Log declaration refuses it too; the
 first three name a root dir, while `sources` names a registry entry, not a dir). The stamp's
 own writer, reader and resolvers are [ADR-29](#adr-29-a-log-stamp-has-one-writer-one-reader-and-one-resolver-per-kind).
-[`workerOfFrom()`](../src/shared/utils/workerId.js) strips that stamp through
+[`workerOfFrom()`](../src/shared/utils/workerId.ts) strips that stamp through
 [`splitStamp()`](../src/runtime/log-stamp.ts), which `tests/fixtures/log-stamps.json` holds
 to PHP `Log_Discovery::dir_from_stamp()`, and reads what remains, `{worker}/{name}`, validating the worker through
 `parseWorkerId()`; any other shape — a malformed or foreign FROM — does not name a worker. It is the one reader of a FROM trail's

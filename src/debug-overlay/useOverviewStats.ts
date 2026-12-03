@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { IoTelemetry } from '../runtime/io-telemetry';
 import type { TelemetrySnapshot } from '../runtime/io-telemetry';
 import { overviewChartSeries } from './overviewChartSeries';
-import type { ChartPanel } from './overviewChartSeries';
+import type { ChartPanel } from '../shared/utils/buildAlignedSeries';
 import { RateSmoother } from '../shared/rateSmoother';
 
 /**

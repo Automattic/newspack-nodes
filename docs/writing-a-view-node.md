@@ -5,7 +5,7 @@ lands on that slice — one command reply per poll, or a stream's records —
 parses it into a render model, publishes the model for a React widget, and
 forwards nothing. This is the one-page contract; the full walkthrough is
 [writing-a-dashboard.md](writing-a-dashboard.md), and the base most views extend
-is [`@newspack-nodes/shared/nodes/slice-view-node`](../src/shared/nodes/slice-view-node.js).
+is [`@newspack-nodes/shared/nodes/slice-view-node`](../src/shared/nodes/slice-view-node.ts).
 
 ## Declare it; subclass only when the view owns more than its slice
 
@@ -60,7 +60,7 @@ registered ([ADR-16](architecture-decisions.md#adr-16-js-node-class-resolution--
 
 `sliceView()` alone returns one class, which is what a view shared across
 dashboards wants instead: `CatalogListViewNode` is declared that way in
-[`src/shared/nodes/catalog-list-view-node.js`](../src/shared/nodes/catalog-list-view-node.js), and [`useStreamGraph.js`](../src/shared/hooks/useStreamGraph.js) registers
+[`src/shared/nodes/catalog-list-view-node.ts`](../src/shared/nodes/catalog-list-view-node.ts), and [`useStreamGraph.js`](../src/shared/hooks/useStreamGraph.js) registers
 it under the name `CatalogListView`.
 
 Subclass `SliceViewNode` when the view owns more than a slice — its own `fill()`,
@@ -180,7 +180,7 @@ a ring is never copied. `dump_node <name> view` still prints the field whole.
 A dashboard that drives its own slice — a modal opening, a Pause button, a
 refused id — fills a control straight into the view instead of waiting for a
 reply. Both halves live in
-[`@newspack-nodes/shared/helpers/controlMsg`](../src/shared/helpers/controlMsg.js):
+[`@newspack-nodes/shared/helpers/controlMsg`](../src/shared/helpers/controlMsg.ts):
 `controlMsg( view, value )` mints one and `isControl( view, message )` admits it.
 
 A control is recognised by **who sent it**, never by what its payload looks
@@ -252,9 +252,9 @@ unregistered base is an import and nothing more: a TSL line can never name it.
 
 | Class | Registers as | Where | Base, and what it owns |
 |---|---|---|---|
-| `SliceViewNode` | — | [`src/shared/nodes/slice-view-node.js`](../src/shared/nodes/slice-view-node.js) | `ReactBridge( Node )`; the contract above, plus `sliceView()` and `registerSliceViews()` |
-| `CatalogListViewNode` | `CatalogListView` | [`src/shared/nodes/catalog-list-view-node.js`](../src/shared/nodes/catalog-list-view-node.js) | A `sliceView()` declaration; a picker's rows, published under `items` for `useLogCatalog` |
-| `LogStreamViewNode` | — | [`src/shared/nodes/log-stream-view-node.js`](../src/shared/nodes/log-stream-view-node.js) | `ReactBridge( Node )`; the log-stream base — a newest-first ring capped at `maxLines` (100,000 by default), pause and step, decaying lines/s, seek breadcrumbs, and the `pause` / `step` / `connection` / `browse` / `follow` / `clear` / `filter` / `select` controls. Subclasses implement `shapeRow()` and extend `_control()`, `viewModel()` and `matchesFilter()` |
+| `SliceViewNode` | — | [`src/shared/nodes/slice-view-node.ts`](../src/shared/nodes/slice-view-node.ts) | `ReactBridge( Node )`; the contract above, plus `sliceView()` and `registerSliceViews()` |
+| `CatalogListViewNode` | `CatalogListView` | [`src/shared/nodes/catalog-list-view-node.ts`](../src/shared/nodes/catalog-list-view-node.ts) | A `sliceView()` declaration; a picker's rows, published under `items` for `useLogCatalog` |
+| `LogStreamViewNode` | — | [`src/shared/nodes/log-stream-view-node.ts`](../src/shared/nodes/log-stream-view-node.ts) | `ReactBridge( Node )`; the log-stream base — a newest-first ring capped at `maxLines` (100,000 by default), pause and step, decaying lines/s, seek breadcrumbs, and the `pause` / `step` / `connection` / `browse` / `follow` / `clear` / `filter` / `select` controls. Subclasses implement `shapeRow()` and extend `_control()`, `viewModel()` and `matchesFilter()` |
 | — | `ClassCatalogView`, `TopologyListView` | [`src/topology-console/nodes/register.js`](../src/topology-console/nodes/register.js) | `sliceView()` declarations; the palette's classes and formatters, and the OPEN dialog's topologies |
 | — | `AggregatorSummaryView`, `AggregatorServersView` | [`src/event-aggregator/nodes/register.js`](../src/event-aggregator/nodes/register.js) | `sliceView()` declarations; the header strip and the server cards |
 | — | `SessionListView` | [`src/sessions/nodes/register.js`](../src/sessions/nodes/register.js) | A `sliceView()` declaration; the issued sessions, the TTL ceiling and the scope ladder in one slice |
@@ -316,7 +316,7 @@ Tables tab's view under `tables`, where a Table's operation calls ride as
 A view holds a model that keeps arriving — a poll's replies, or a stream's
 records. A command with a caller waiting on its answer — a save, a delete, a
 test — lands on
-[`CommandResultNode`](../src/shared/nodes/command-result-node.js) instead, which
+[`CommandResultNode`](../src/shared/nodes/command-result-node.ts) instead, which
 [`useCommandOnce`](../src/shared/hooks/useCommandOnce.js) builds. The two are
 deliberate opposites, as the sheet under the `view` field draws: a one-shot
 notifies each reply on `result`, refusals included, and holds none of them:

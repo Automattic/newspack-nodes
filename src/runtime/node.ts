@@ -91,6 +91,9 @@ interface SchemaHook {
 /** A node class, with the schema hook a subclass may declare. */
 export type NodeClass = typeof Node & SchemaHook;
 
+/** A node class, or the name a bundle registered it under (ADR-16). */
+export type NodeClassOrName = string | NodeClass;
+
 /**
  * The name a stub carries: a node standing in for a class this runtime cannot
  * construct declares the class it STANDS FOR.

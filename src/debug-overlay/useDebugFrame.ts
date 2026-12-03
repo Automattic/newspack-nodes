@@ -27,6 +27,7 @@ import type {
 import { holdPageScroll, releasePageScroll } from './pageScrollLock';
 import { adminChromeRects, clientBox } from '../shared/utils/viewportChrome';
 import { isTypingTarget } from '../shared/utils/isTypingTarget';
+import type { Box } from '../shared/utils/keyboardNav';
 
 /**
  * Narrowest a resize may leave the panel, in px. The floor keeps the header
@@ -39,12 +40,7 @@ const MIN_W = 200;
 const MIN_H = 120;
 
 /** A panel frame: its origin and size, in viewport px. */
-export interface Frame {
-	x: number;
-	y: number;
-	w: number;
-	h: number;
-}
+export type Frame = Box;
 
 /** A box the panel may occupy, in viewport px. */
 type Bounds = ReturnType< typeof clientBox >;

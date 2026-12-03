@@ -3,7 +3,7 @@
  * storage keys of what each browser remembers about the console shell: the
  * collapse state of its two flanking panels, and which canvas it draws.
  *
- * The skin catalog and its storage helpers live in `src/shared/theme.js`, so
+ * The skin catalog and its storage helpers live in `src/shared/theme.ts`, so
  * sibling dashboards import the same contract through
  * `@newspack-nodes/shared/theme`. This file re-exports the four entry points
  * the console reaches for and declares the storage keys beside them, giving

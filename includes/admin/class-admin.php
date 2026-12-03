@@ -1036,9 +1036,9 @@ class Admin {
 	 * Enqueue the head script that puts the stored skin's `theme-<slug>` on
 	 * `<html>` before first paint, registering it, source-less, the first time a
 	 * page asks. Its body is the `early-skin` bundle the build emits from
-	 * `src/shared/skinStore.js`, inlined whole, so it reads the same store and
-	 * the same exact slug list `theme.js` does. An unbuilt plugin enqueues
-	 * nothing, and `theme.js` applies the skin at load; a built one missing the
+	 * `src/shared/skinStore.ts`, inlined whole, so it reads the same store and
+	 * the same exact slug list `theme.ts` does. An unbuilt plugin enqueues
+	 * nothing, and `theme.ts` applies the skin at load; a built one missing the
 	 * entry is a broken build, and throws.
 	 *
 	 * @throws \LogicException When the plugin is built but the entry is not.

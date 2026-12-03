@@ -20,12 +20,44 @@
 
 import fs from 'fs';
 import path from 'path';
+import { parseScript, walkAst } from '../shared/test-utils/scriptAst';
 
 const SRC = path.resolve( __dirname, '..' );
 
-/** Appearance in an inline style object, by property name. */
-const INLINE_APPEARANCE_PROPERTY =
-	/\b(?:appearance|background(?:[A-Z]\w*)?|border(?:[A-Z]\w*)?|boxShadow|color|cursor|filter|fontFamily|fontWeight|opacity|outline|textDecoration|textTransform|letterSpacing)\s*:/;
+/** The properties that paint, `*` marking a shorthand that takes longhands. */
+const PAINT = [
+	'appearance',
+	'background*',
+	'border*',
+	'boxShadow',
+	'color',
+	'cursor',
+	'filter',
+	'fontFamily',
+	'fontWeight',
+	'opacity',
+	'outline',
+	'textDecoration',
+	'textTransform',
+	'letterSpacing',
+];
+
+/** An appearance property's name, as an object literal keys it. */
+const APPEARANCE_PROPERTY = new RegExp(
+	`^(?:${ PAINT.map( ( name ) => name.replace( '*', '(?:[A-Z]\\w*)?' ) ).join(
+		'|'
+	) })$`
+);
+
+/** An appearance declaration in CSS text, `background-color:` its spelling. */
+const CSS_APPEARANCE = new RegExp(
+	`(?<![\\w-])(?:${ PAINT.map( ( name ) =>
+		name
+			.replace( /[A-Z]/g, ( upper ) => `-${ upper.toLowerCase() }` )
+			.replace( '*', '(?:-[a-z]+)*' )
+	).join( '|' ) })\\s*:`,
+	'g'
+);
 
 /**
  * Deliberate exceptions, by path relative to `src`, each matched against the
@@ -52,8 +84,61 @@ const ALLOWLIST = new Map( [
 	],
 ] );
 
-/** A comment or a docblock line — prose, not a style object. */
-const IS_COMMENT = /^\s*(?:\/\/|\/\*|\*)/;
+/**
+ * The lines of a source that set appearance, counted from 1, each once.
+ *
+ * A line counts when it holds an object literal's property keyed by an
+ * appearance name, or CSS text, in a string or a template literal, that
+ * declares one. A shorthand property counts only in an object under a JSX
+ * `style` attribute, where nothing but paint can stand: elsewhere `{ color }`
+ * passes a variable by name into a data record, as `formatUtils.ts`'s rules
+ * do. A type member, a declared field, an annotation and a destructuring
+ * pattern are other node types, so none of them counts.
+ *
+ * @param {string} file   The file's path, whose extension picks the parser.
+ * @param {string} source Its text.
+ * @return {number[]} Each such line, ascending.
+ */
+const appearanceLines = ( file, source ) => {
+	const lines = new Set();
+	const styleObjects = new Set();
+	const cssLines = ( text, first ) => {
+		for ( const match of text.matchAll( CSS_APPEARANCE ) ) {
+			const before = text.slice( 0, match.index );
+			lines.add( first + before.split( '\n' ).length - 1 );
+		}
+	};
+	walkAst( parseScript( file, source ), ( node ) => {
+		if ( 'StringLiteral' === node.type ) {
+			cssLines( node.value, node.loc.start.line );
+		} else if ( 'TemplateElement' === node.type ) {
+			cssLines( node.value.raw, node.loc.start.line );
+		} else if (
+			'JSXAttribute' === node.type &&
+			'style' === node.name.name &&
+			'JSXExpressionContainer' === node.value?.type
+		) {
+			walkAst( node.value.expression, ( inner ) => {
+				if ( 'ObjectExpression' === inner.type ) {
+					styleObjects.add( inner );
+				}
+			} );
+		} else if ( 'ObjectExpression' === node.type ) {
+			for ( const property of node.properties ) {
+				const name = property.key?.name ?? property.key?.value;
+				if (
+					'ObjectProperty' === property.type &&
+					! property.computed &&
+					( ! property.shorthand || styleObjects.has( node ) ) &&
+					APPEARANCE_PROPERTY.test( name )
+				) {
+					lines.add( property.loc.start.line );
+				}
+			}
+		}
+	} );
+	return [ ...lines ].sort( ( a, b ) => a - b );
+};
 
 const walkSource = ( root ) =>
 	fs.readdirSync( root, { withFileTypes: true } ).flatMap( ( entry ) => {
@@ -71,24 +156,115 @@ describe( 'appearance ownership', () => {
 		);
 	} );
 
+	it.each( [
+		[
+			'a declared field',
+			'a.ts',
+			'class A {\n\tdeclare filter: string;\n}',
+		],
+		[
+			'an annotated parameter',
+			'a.ts',
+			'const paint = ( color: SeriesColor ) => color;',
+		],
+		[ 'a destructured prop', 'a.js', 'const { color: c } = props;' ],
+		[
+			'a type member',
+			'a.ts',
+			'interface Swatch {\n\tcolor: string;\n\topacity?: number;\n}',
+		],
+		[
+			'a shorthand in a data record',
+			'a.js',
+			'const rule = { regex, color };',
+		],
+		[
+			'geometry in a CSS string',
+			'a.js',
+			"el.style.cssText = 'margin-top: 6px';",
+		],
+	] )( 'leaves %s alone', ( _what, file, source ) => {
+		expect( appearanceLines( file, source ) ).toEqual( [] );
+	} );
+
+	it.each( [
+		[
+			'an inline style',
+			'a.js',
+			"const A = () => (\n\t<b style={ { color: 'red' } } />\n);",
+			[ 2 ],
+		],
+		[
+			'a hoisted style object',
+			'a.ts',
+			'const fade = 0.4;\nconst s = {\n\topacity: fade,\n};',
+			[ 3 ],
+		],
+		[
+			'a value held in a variable named for a type',
+			'a.js',
+			'const number = 0.25;\nconst s = { opacity: number };',
+			[ 2 ],
+		],
+		[
+			'one line setting two properties, once',
+			'a.js',
+			"const s = {\n\tborder: { color: 'red', style: 'dashed' },\n};",
+			[ 2 ],
+		],
+		[
+			'a shorthand in a style attribute',
+			'a.js',
+			'const A = ( { color } ) => (\n\t<b style={ { width: 3, color } } />\n);',
+			[ 2 ],
+		],
+		[
+			'a shorthand in a style attribute, under a condition or a spread',
+			'a.js',
+			'const A = ( { on, color } ) => (\n\t<b style={ on ? { color } : {} } />\n);\n' +
+				'const B = ( { on, opacity } ) => (\n\t<i style={ { ...( on && { opacity } ) } } />\n);',
+			[ 2, 5 ],
+		],
+		[
+			'a cssText string',
+			'a.js',
+			"el.style.cssText = 'width: 3px; color:teal';",
+			[ 1 ],
+		],
+		[
+			'a template literal, by its own line',
+			'a.ts',
+			'const css = `\n\twidth: 3px;\n\tbackground-color: ${ tint };\n`;',
+			[ 3 ],
+		],
+		[
+			'a style attribute string',
+			'a.js',
+			"el.setAttribute( 'style', `border-top: 2px solid ${ tint }` );",
+			[ 1 ],
+		],
+	] )( 'flags %s', ( _what, file, source, lines ) => {
+		expect( appearanceLines( file, source ) ).toEqual( lines );
+	} );
+
 	it( 'contains no hardcoded inline appearance', () => {
 		const offenders = [];
 
 		for ( const file of walkSource( SRC ) ) {
 			const relative = path.relative( SRC, file );
 			const allowed = ALLOWLIST.get( relative ) || [];
-			const lines = fs.readFileSync( file, 'utf8' ).split( '\n' );
-			lines.forEach( ( line, index ) => {
-				const declaration = lines.slice( index, index + 3 ).join( ' ' );
+			const source = fs.readFileSync( file, 'utf8' );
+			const lines = source.split( '\n' );
+			for ( const line of appearanceLines( file, source ) ) {
+				const declaration = lines
+					.slice( line - 1, line + 2 )
+					.join( ' ' );
 				if (
-					IS_COMMENT.test( line ) ||
-					! INLINE_APPEARANCE_PROPERTY.test( line ) ||
-					allowed.some( ( pattern ) => pattern.test( declaration ) )
+					! allowed.some( ( pattern ) => pattern.test( declaration ) )
 				) {
-					return;
+					offenders.push( `${ relative }:${ line }` );
 				}
-				offenders.push( `${ relative }:${ index + 1 }` );
-			} );
+			}
 		}
 
 		expect( offenders ).toEqual( [] );

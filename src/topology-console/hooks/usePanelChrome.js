@@ -14,7 +14,7 @@
  * the reader last chose; only the toggles store.
  *
  * The skin is not part of this chrome. It is the global `<html>.theme-<slug>`
- * class that `applySkin` sets, in `src/shared/theme.js`.
+ * class that `applySkin` sets, in `src/shared/theme.ts`.
  */
 
 import { INSPECTOR_COLLAPSED_STORAGE_KEY } from '../themes';

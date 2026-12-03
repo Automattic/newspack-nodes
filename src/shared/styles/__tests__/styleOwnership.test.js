@@ -4,12 +4,10 @@
 import fs from 'fs';
 import path from 'path';
 import * as sass from 'sass';
-// Babel/Jest already installs the parser used for source-level JSX ownership.
-// eslint-disable-next-line import/no-extraneous-dependencies
-import { parse as parseJavaScript } from '@babel/parser';
 import postcss from 'postcss';
 import scss from 'postcss-scss';
 import { DARK_SKINS } from '../../test-utils/schemes';
+import { parseScript, walkAst } from '../../test-utils/scriptAst';
 
 const NODES_SRC = path.resolve( __dirname, '../../..' );
 const UI_ENTRY = path.join( NODES_SRC, 'ui/newspack-nodes-ui.scss' );
@@ -189,14 +187,6 @@ const walkJavaScript = ( root ) =>
 		return /\.[jt]sx?$/.test( entry.name ) ? [ absolute ] : [];
 	} );
 
-// A `.ts` file parses without `jsx`, whose `<T>` casts it would misread.
-const scriptPlugins = ( file ) => {
-	if ( file.endsWith( '.ts' ) ) {
-		return [ 'typescript' ];
-	}
-	return file.endsWith( '.tsx' ) ? [ 'typescript', 'jsx' ] : [ 'jsx' ];
-};
-
 const sourceFiles = () => walkScss( NODES_SRC ).sort();
 
 const parse = ( file ) =>
@@ -207,27 +197,6 @@ const compile = ( file ) =>
 		sass.compile( file, { importers: [ SHARED_IMPORTER ] } ).css,
 		{ from: file }
 	);
-
-const walkAst = ( node, visit ) => {
-	if ( ! node || 'object' !== typeof node ) {
-		return;
-	}
-	visit( node );
-	for ( const [ key, value ] of Object.entries( node ) ) {
-		if (
-			[ 'comments', 'end', 'extra', 'loc', 'start', 'tokens' ].includes(
-				key
-			)
-		) {
-			continue;
-		}
-		if ( Array.isArray( value ) ) {
-			value.forEach( ( child ) => walkAst( child, visit ) );
-		} else {
-			walkAst( value, visit );
-		}
-	}
-};
 
 const classTokens = ( attribute ) => {
 	const tokens = new Set();
@@ -251,11 +220,7 @@ const jsxClassRecords = () => {
 	const records = [];
 	for ( const file of walkJavaScript( NODES_SRC ).sort() ) {
 		const source = fs.readFileSync( file, 'utf8' );
-		const ast = parseJavaScript( source, {
-			sourceType: 'module',
-			plugins: scriptPlugins( file ),
-		} );
-		walkAst( ast, ( node ) => {
+		walkAst( parseScript( file, source ), ( node ) => {
 			if ( 'JSXOpeningElement' !== node.type ) {
 				return;
 			}
@@ -338,12 +303,8 @@ const isFocusProperty = ( property ) =>
 // the node environment, so a component carrying the number cannot be imported;
 // its AST is how that number is held to the stylesheet it was copied from.
 const numericConstant = ( file, name ) => {
-	const ast = parseJavaScript( fs.readFileSync( file, 'utf8' ), {
-		sourceType: 'module',
-		plugins: [ 'jsx' ],
-	} );
 	let value;
-	walkAst( ast, ( node ) => {
+	walkAst( parseScript( file, fs.readFileSync( file, 'utf8' ) ), ( node ) => {
 		if (
 			'VariableDeclarator' === node.type &&
 			name === node.id?.name &&

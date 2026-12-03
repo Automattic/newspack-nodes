@@ -14,9 +14,7 @@ import { THEMES } from '../../shared/theme';
 import { PHOSPHOR_COUNT } from '../../shared/utils/formatUtils';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SidecarsPopover from '../../topology-console/components/SidecarsPopover';
-// Babel/Jest already installs the parser used to discover real SVG text nodes.
-// eslint-disable-next-line import/no-extraneous-dependencies
-import { parse as parseJavaScript } from '@babel/parser';
+import { parseScript, walkAst } from '../../shared/test-utils/scriptAst';
 import postcss from 'postcss';
 import postcssScss from 'postcss-scss';
 
@@ -27,7 +25,7 @@ const GRAPH_SCSS = path.join(
 	ROOT,
 	'src/topology-console/styles/graph-view.scss'
 );
-const FORMAT_UTILS_JS = path.join( ROOT, 'src/shared/utils/formatUtils.js' );
+const FORMAT_UTILS = path.join( ROOT, 'src/shared/utils/formatUtils.ts' );
 const NODE_CARD = path.join(
 	ROOT,
 	'src/topology-console/components/NodeCard.js'
@@ -444,20 +442,6 @@ for ( const file of [ ...productionStylePaths ].sort() ) {
 	} );
 }
 
-const walkAst = ( node, visit ) => {
-	if ( ! node || 'object' !== typeof node ) {
-		return;
-	}
-	visit( node );
-	for ( const value of Object.values( node ) ) {
-		if ( Array.isArray( value ) ) {
-			value.forEach( ( child ) => walkAst( child, visit ) );
-		} else if ( value && 'object' === typeof value && value.type ) {
-			walkAst( value, visit );
-		}
-	}
-};
-
 const staticJsxAttribute = ( node, name ) =>
 	node.attributes.find(
 		( attribute ) =>
@@ -497,10 +481,7 @@ const schematicNodeStateClasses = new Set();
 const schematicTextRecords = [];
 let schematicHeaderHeight = null;
 const schematicSource = fs.readFileSync( NODE_CARD, 'utf8' );
-const schematicAst = parseJavaScript( schematicSource, {
-	sourceType: 'module',
-	plugins: [ 'jsx' ],
-} );
+const schematicAst = parseScript( NODE_CARD, schematicSource );
 walkAst( schematicAst, ( node ) => {
 	if (
 		'JSXOpeningElement' !== node.type ||
@@ -1991,7 +1972,7 @@ describe( 'theme skin ramps', () => {
 	} );
 
 	it( 'keeps the duplicate JavaScript status-text API absent', () => {
-		const formatUtilsSource = fs.readFileSync( FORMAT_UTILS_JS, 'utf8' );
+		const formatUtilsSource = fs.readFileSync( FORMAT_UTILS, 'utf8' );
 		expect( formatUtilsSource ).not.toMatch( /\bSTATUS_TEXT_COLORS\b/ );
 		expect( formatUtilsSource ).not.toMatch( /\bgetStatusTextColor\b/ );
 	} );

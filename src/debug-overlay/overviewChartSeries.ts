@@ -18,15 +18,10 @@
  */
 
 import { maxOf } from '@newspack-nodes/shared/utils/buildAlignedSeries';
-
-/** One TimeChart series: a ring column's points and their largest value. */
-interface ChartSeries {
-	points: Array< { ts: number; value: number } >;
-	max: number;
-}
-
-/** One TimeChart panel: its series by label. */
-export type ChartPanel = Record< string, ChartSeries >;
+import type {
+	ChartPanel,
+	ChartSeries,
+} from '@newspack-nodes/shared/utils/buildAlignedSeries';
 
 /** Ring column: the sample instant, in whole seconds. */
 const T = 0;

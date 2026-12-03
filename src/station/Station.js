@@ -17,7 +17,7 @@
  * The frame, the skin provider, the header and the overlay are the shared
  * `DashboardShell`'s, run full-bleed, because the tab host insets each tab
  * itself; the live skin is the single `theme-<slug>` class on `<html>` (see
- * shared/theme.js).
+ * shared/theme.ts).
  */
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';

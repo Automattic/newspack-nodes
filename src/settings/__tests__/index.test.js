@@ -71,10 +71,19 @@ describe( 'settings bundle dependencies', () => {
 					external.push( spec );
 					continue;
 				}
-				visit( target.endsWith( '.js' ) ? target : `${ target }.js` );
+				visit(
+					/\.[jt]sx?$/.test( target )
+						? target
+						: [ '.js', '.jsx', '.ts', '.tsx' ]
+								.map( ( ext ) => `${ target }${ ext }` )
+								.find( ( candidate ) =>
+									fs.existsSync( candidate )
+								)
+				);
 			}
 		};
 		visit( path.join( SRC, 'settings/index.js' ) );
+		expect( seen ).toContain( path.join( SRC, 'shared/skinStore.ts' ) );
 		expect( external ).toEqual( [] );
 	} );
 } );

@@ -13,7 +13,7 @@
 import { isCommandAsk, isCommandStruct, markLocal } from './command-auth';
 import { bindCommandArgs } from './command-args';
 import { Node } from './node';
-import type { NodeClass, NodeSchemaRecord } from './node';
+import type { NodeClass, NodeClassOrName, NodeSchemaRecord } from './node';
 import type { NodeRegistry } from './node-registry';
 import { TeeNode } from './tee-node';
 import { TapNode } from './tap-node';
@@ -408,7 +408,7 @@ export class CommandInterpreterNode extends Node {
 	 * @param args Constructor argument tokens.
 	 * @return The constructed node, named and sunk to this interpreter.
 	 */
-	makeNode( type: string | NodeClass, name: string, args: string[] = [] ) {
+	makeNode( type: NodeClassOrName, name: string, args: string[] = [] ) {
 		const NodeClass =
 			'function' === typeof type
 				? type
