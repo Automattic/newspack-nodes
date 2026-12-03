@@ -138,6 +138,16 @@ describe( 'compare', () => {
 		expect( of( grouped( false ), grouped( true ) ) ).toEqual( same );
 	} );
 
+	it( 'finds a node that is solid, or no longer is', () => {
+		const [ a, ...rest ] = ABCD;
+		const solid = build( [ { ...a, solid: true }, ...rest ], AB_BC );
+		expect( of( four(), solid ) ).toEqual( changed );
+		expect( of( solid, four() ) ).toEqual( changed );
+		const docked = ( flag ) =>
+			build( [ { ...a, dock: true, solid: flag }, ...rest ], AB_BC );
+		expect( of( docked( false ), docked( true ) ) ).toEqual( same );
+	} );
+
 	it( 'finds a link that turns loose, or no longer is', () => {
 		const loose = [
 			link( 'a', 'b', { loose: true } ),

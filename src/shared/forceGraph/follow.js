@@ -3,14 +3,15 @@
  * before it, what a model of the same shape takes over, where a new model's
  * leaves start, and which of them crowd a sibling.
  *
- * Shape is the nodes, which of them are centered, their charges, the links'
- * ends, distances and strengths, which links are loose and the tree of hulls.
+ * Shape is the nodes, which of them are centered, docked or solid, their
+ * charges, the links' ends, distances and strengths, which links are loose and
+ * the tree of hulls.
  * Text, classes, weights and extents are not shape: a model takes those over in
  * place.
  */
 
 import { boxLeaves, updateBoxes } from './forces';
-import { docks } from './model';
+import { docks, solid } from './model';
 
 /** @typedef {import('./model').Model} Model */
 /** @typedef {import('./model').Leaf} Leaf */
@@ -131,6 +132,7 @@ export const compare = ( was, next ) => {
 				old.parent?.id === leaf.parent?.id &&
 				!! old.node.center === !! leaf.node.center &&
 				docks( old.node ) === docks( leaf.node ) &&
+				solid( old.node ) === solid( leaf.node ) &&
 				old.node.charge === leaf.node.charge
 			);
 		} ) &&

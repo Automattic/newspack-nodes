@@ -3,8 +3,9 @@
  * them together, built once from the host's nodes, links and groups.
  *
  * A body is a leaf (one node) or a branch (a group that draws a hull). Bodies
- * nest, and only siblings holding a hull part, so the model hands the layout
- * its sibling lists and each body's neighbors outside itself.
+ * nest, and siblings part only where one draws a hull or both are solid
+ * leaves, so the model hands the layout its sibling lists and each body's
+ * neighbors outside itself.
  */
 
 /** Half the height of a label rect, in pixels. */
@@ -37,6 +38,7 @@ const MEETING_CHILDREN = 2;
  * @property {boolean=} center   Whether the layout holds it at the centre of the canvas.
  * @property {number=}  charge   What it carries, negative to repel; the layout's own without one.
  * @property {boolean=} dock     Whether the layout pins it in a row under the rest, unless it is centred or grouped.
+ * @property {boolean=} solid    Whether it parts, as a hull does, from a sibling node that is solid too; never while docked.
  * @property {boolean=} landmark Whether its label shows at every scale.
  * @property {boolean=} quiet    Whether its label shows only under the pointer, selected or near.
  */
@@ -164,6 +166,15 @@ const holds = ( body, leaf ) => body === leaf || leaf.ancestors.has( body );
  * @return {boolean} Whether it docks.
  */
 export const docks = ( node ) => !! node.dock && ! node.center && ! node.group;
+
+/**
+ * Whether the layout parts a node from a solid sibling as it parts a hull: one
+ * asking to, not docked, since its row holds it nearer than the gap.
+ *
+ * @param {HostNode} node Host node.
+ * @return {boolean} Whether it is solid.
+ */
+export const solid = ( node ) => !! node.solid && ! docks( node );
 
 /**
  * A leaf for one node: a sized node's circle, at its room where it has one,

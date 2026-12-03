@@ -47,6 +47,7 @@ const NO_GROUPS = [];
  * @property {boolean=} landmark  Whether its label shows at every scale, at one size on screen times its `scale`.
  * @property {boolean=} quiet     Whether its label shows only under the pointer, selected or at `NEAR_ZOOM`.
  * @property {boolean=} dock      Whether the layout pins it in a row under the rest, unless it is centred or grouped.
+ * @property {boolean=} solid     Whether it parts, as a hull does, from a sibling node that is solid too; never while docked.
  * @property {string=}  detail    Text in the circle.
  * @property {number=}  rate      Messages a second; above zero it is live.
  * @property {string=}  title     Native tooltip.

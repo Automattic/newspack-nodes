@@ -397,6 +397,56 @@ describe( 'forceSiblings', () => {
 		] );
 	} );
 
+	// Two circles of radius 20, `b` 10 pixels right of `a`, with the flags given.
+	const pair = ( one, two ) => {
+		const model = build( [
+			node( 'a', { size: 20, ...one } ),
+			node( 'b', { size: 20, ...two } ),
+		] );
+		at( model, [
+			[ 100, 100 ],
+			[ 110, 100 ],
+		] );
+		forceSiblings( model )( 0.9 );
+		return model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat();
+	};
+
+	it( 'parts two overlapping solid nodes as a hull, half each', () => {
+		// Clearing `a`'s right edge, 120, from `b`'s left, 90, by 30.
+		expect( pair( { solid: true }, { solid: true } ) ).toEqual( [
+			-30, 0, 30, 0,
+		] );
+	} );
+
+	it( 'leaves two overlapping nodes alone unless both are solid', () => {
+		expect( pair( {}, {} ) ).toEqual( [ 0, 0, 0, 0 ] );
+		expect( pair( { solid: true }, {} ) ).toEqual( [ 0, 0, 0, 0 ] );
+		expect( pair( {}, { solid: true } ) ).toEqual( [ 0, 0, 0, 0 ] );
+	} );
+
+	it( 'moves a solid node the whole way off a pinned solid one', () => {
+		expect(
+			pair( { solid: true, center: true }, { solid: true } )
+		).toEqual( [ 0, 0, 60, 0 ] );
+	} );
+
+	it( 'leaves a solid node alone beside a docked solid one, which its row holds nearer than the gap', () => {
+		const model = build( [
+			node( 'a', { size: 10, solid: true } ),
+			node( 'd', { size: 10, solid: true, dock: true } ),
+		] );
+		at( model, [
+			[ 300, 200 ],
+			[ 0, 0 ],
+		] );
+		forceDock( model )();
+		const [ a, d ] = model.leaves;
+		[ d.x, d.y ] = [ d.fx, d.fy ];
+		forceSiblings( model )( 0.9 );
+
+		expect( [ a.vx, a.vy, d.vx, d.vy ] ).toEqual( [ 0, 0, 0, 0 ] );
+	} );
+
 	it( 'moves a hull the whole way off a pinned node, which takes no share', () => {
 		const model = build(
 			[ node( 'hub', { center: true } ), node( 'b', { group: 'g' } ) ],

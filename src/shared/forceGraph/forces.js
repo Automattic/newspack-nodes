@@ -8,7 +8,7 @@
 
 import { hierarchy, pack } from 'd3';
 import { HULL_PADDING } from './hulls';
-import { docks } from './model';
+import { docks, solid } from './model';
 
 /**
  * @typedef {import('./model').Leaf & {boxMinX: number, boxMaxX: number, boxMinY: number, boxMaxY: number}} BoxedLeaf
@@ -245,14 +245,14 @@ const pinned = ( body ) =>
 	'leaf' === body.type && ( !! body.node.center || docks( body.node ) );
 
 /**
- * Part overlapping siblings, at least one of them a hull (a branch by its box,
- * a leaf by its circle), along the nearest exit, to `HULL_GAP`, each the share of
- * the way the other's leaves hold, so a part's common centre never moves. Two
- * leaves are left to the charge. The push is exactly zero at the gap and
- * ignores alpha, so the layout ends with every hull clear of its siblings.
- * Siblings sorted by left edge test only the neighbors their box can still
- * reach in x. A branch's push moves all of its leaves; its box is as
- * `updateBoxes` last left it.
+ * Part overlapping siblings, at least one of them a hull, or both solid leaves
+ * (a branch by its box, a leaf by its circle), along the nearest exit, to
+ * `HULL_GAP`, each the share of the way the other's leaves hold, so a part's
+ * common centre never moves. Any other two leaves are left to the charge. The
+ * push is exactly zero at the gap and ignores alpha, so the layout ends with
+ * every pair it parts clear. Siblings sorted by left edge test only the
+ * neighbors their box can still reach in x. A branch's push moves all of its
+ * leaves; its box is as `updateBoxes` last left it.
  *
  * @param {import('./model').Model} model Model whose leaves move.
  * @return {function(): void} Force.
@@ -275,7 +275,11 @@ export const forceSiblings = ( model ) => {
 					if ( two.boxMinX > one.boxMaxX + HULL_GAP ) {
 						break;
 					}
-					if ( 'leaf' === one.type && 'leaf' === two.type ) {
+					if (
+						'leaf' === one.type &&
+						'leaf' === two.type &&
+						! ( solid( one.node ) && solid( two.node ) )
+					) {
 						continue;
 					}
 					// Each way `two` could move to clear `one`.

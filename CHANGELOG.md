@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Two overlapping nodes part when the host marks both `solid`.** A force graph node takes `solid`, and `forceSiblings` parts two sibling leaves that are both solid as it parts a hull, to 30 pixels along the nearest exit, each the share the other's leaves hold, a pinned one giving its share to the other. A docked node is never solid, since its row holds it 24 pixels under the rest, and a change to `solid` is a change of shape, which reheats the layout. Two leaves that are not both solid stay left to the charge, so the console, Intelligence and the event logger lay out as before.
+
 ## [2.170.2] - 2026-12-01
 
 ### Changed
