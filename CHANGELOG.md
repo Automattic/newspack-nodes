@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CI type-checks every push to main and every pull request** (`.github/workflows/types.yml`, read-only token, no secrets). The version bump repins the substrate commit in every workflow that checks newspack-nodes out, not only `release.yml`, lists each file it repinned, and refuses before editing anything when such a checkout carries no `ref:` or a file will not take the new pin.
 - **The browser runtime is TypeScript.** Every file under `src/runtime/` but `react-bridge.js` and `schema-reflection.js` is now `.ts`, its JSDoc types carried into annotations; consumers import it through `@newspack-nodes/runtime` as before. The bundles hold the same code: built without identifier mangling, each differs from the last release only in the `.ts` module keys esbuild writes.
 
+### Fixed
+
+- **A removed fan-out node keeps a list target.** `TeeNode.removeNode()`, and a stub's standing in for a fan-out class, leave the target `[]`, where the base reset left them `''`. A remote link whose Tee was removed therefore no longer throws `tee.target.map is not a function` when it checks which views are streaming. `disconnectNode( '' )` on a Tee or such a stub clears every target, as PHP `Fanout_Targets::disconnect_node( '' )` does; it used to remove nothing.
+- **The browser's `remove_node` and `move_node` refuse an owned sibling, as PHP's do.** `remove_node` answers `refusing to destroy owned node: <name>, owned by <owner>` among its results, and `move_node` throws `refusing to rename owned node: <name>, owned by <owner>`. Removing or renaming a remote link's Tee, `<link>:<stamp>`, used to strand its stamp: the link kept the dead Tee and the source aimed at it, so the next `attachView()` on the stamp threw `add_source '<stamp>' already goes to '<link>:<stamp>'`.
+
 ## [2.171.0] - 2026-12-03
 
 ### Changed

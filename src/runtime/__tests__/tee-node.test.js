@@ -138,6 +138,21 @@ test( 'fill does not mutate caller TO when fanning out', () => {
 	expect( m[ TO ] ).toBe( 'caller-set' );
 } );
 
+test( 'removeNode leaves a Tee a list target, and a plain node a path', () => {
+	const tee = new TeeNode();
+	tee.name = 'plover-tee';
+	tee.connectNode( 'kestrel/view' );
+	const plain = new Node();
+	plain.name = 'plover-plain';
+	plain.connectNode( 'merlin/view' );
+
+	tee.removeNode();
+	plain.removeNode();
+
+	expect( tee.target ).toEqual( [] );
+	expect( plain.target ).toBe( '' );
+} );
+
 test( 'disconnectNode removes one target from the fan-out array', () => {
 	const t = new TeeNode();
 	t.connectNode( 'a' );
@@ -146,13 +161,12 @@ test( 'disconnectNode removes one target from the fan-out array', () => {
 	expect( t.target ).toEqual( [ 'b' ] );
 } );
 
-test( 'disconnectNode with a bare target is a value-filter no-op (matches PHP)', () => {
-	// Tee::disconnect_node('') filters out '' entries — removes nothing here.
+test( 'disconnectNode with a bare target clears every target (matches PHP)', () => {
 	const t = new TeeNode();
-	t.connectNode( 'a' );
-	t.connectNode( 'b' );
+	t.connectNode( 'grebe' );
+	t.connectNode( 'shrike/view' );
 	t.disconnectNode();
-	expect( t.target ).toEqual( [ 'a', 'b' ] );
+	expect( t.target ).toEqual( [] );
 } );
 
 test( 'disconnectNode for a missing target leaves the array untouched', () => {
@@ -188,19 +202,5 @@ test( 'fill prunes a path-shaped target whose HEAD node is dead', () => {
 	t.target = [ 'gone/workers' ];
 	t.fill( newMessage() );
 
-	expect( t.target ).toEqual( [] );
-} );
-
-test( 'connectNode normalizes a string target before appending', () => {
-	const t = new TeeNode();
-	t.target = 'a';
-	t.connectNode( 'b' );
-	expect( t.target ).toEqual( [ 'a', 'b' ] );
-} );
-
-test( 'disconnectNode clears a non-array target shape', () => {
-	const t = new TeeNode();
-	t.target = 'a';
-	t.disconnectNode( 'a' );
 	expect( t.target ).toEqual( [] );
 } );

@@ -800,15 +800,7 @@ export class CommandInterpreterNode extends Node {
 				throw new Error( 'usage: disconnect_node <node> [<target>]' );
 			}
 		}
-		if ( 'function' === typeof src.disconnectNode ) {
-			// Primary path: base Node and Tee both implement disconnectNode.
-			src.disconnectNode( target );
-		} else if ( Array.isArray( src.target ) ) {
-			// Fallback if a node lacks disconnectNode: filter from fan-out.
-			src.target = src.target.filter( ( t ) => t !== target );
-		} else if ( src.target === target ) {
-			src.target = '';
-		}
+		src.disconnectNode( target );
 		return 'ok';
 	}
 
@@ -884,7 +876,9 @@ export class CommandInterpreterNode extends Node {
 
 	/**
 	 * `move_node <old> <new>` — rename a node in place. Node's name setter
-	 * re-keys the registry and rejects a collision, so this only resolves.
+	 * re-keys the registry and rejects a collision, so this only resolves. An
+	 * owned sibling is refused, as PHP refuses it: its owner addresses it by
+	 * the name it spells.
 	 *
 	 * @param args Command tokens: current name, then new name.
 	 * @return 'ok'; every refusal throws.
@@ -898,13 +892,19 @@ export class CommandInterpreterNode extends Node {
 		if ( null === node ) {
 			throw new Error( `can't find node "${ name }"` );
 		}
+		if ( node.patron ) {
+			throw new Error(
+				`refusing to rename owned node: ${ name }, owned by ${ node.patron.name }`
+			);
+		}
 		node.name = newName;
 		return 'ok';
 	}
 
 	/**
 	 * `remove_node <name>...` or `remove_node -a <regex>` — full teardown of
-	 * each named node. An unnamed node is skipped; one that cannot be found is
+	 * each named node. An unnamed node is skipped; one that cannot be found,
+	 * or an owned sibling, which only its owner tears down, as in PHP, is
 	 * reported without stopping the rest.
 	 *
 	 * @param args Node names, or `-a` and an anchored regex glob.
@@ -957,6 +957,12 @@ export class CommandInterpreterNode extends Node {
 			const node = this.childRegistry.node( name );
 			if ( null === node ) {
 				errors.push( `can't find node "${ name }"` );
+				continue;
+			}
+			if ( node.patron ) {
+				errors.push(
+					`refusing to destroy owned node: ${ name }, owned by ${ node.patron.name }`
+				);
 				continue;
 			}
 			// Full teardown, own name LAST (PHP Node::remove_node).

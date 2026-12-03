@@ -121,8 +121,6 @@ class CoreImpl {
 
 	declare _lastPrint: Map< string, number >;
 
-	declare _countSince: Map< string, number >;
-
 	declare recentLog: string[];
 
 	declare _inStderr: boolean;
@@ -168,8 +166,6 @@ class CoreImpl {
 		this._msgCounter = 0;
 		// Throttle key to the wall-clock ms it last printed at.
 		this._lastPrint = new Map();
-		// Unread; printLessOften throttles on _lastPrint alone.
-		this._countSince = new Map();
 		this.recentLog = []; // bounded stderr tail for the dmesg command
 		this._inStderr = false; // re-entry guard for the stderr reply-sink emit
 		this.initTime = this.now(); // uptime baseline (PHP Core::$init_time)

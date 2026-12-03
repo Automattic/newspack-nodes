@@ -812,14 +812,12 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 	}
 
 	/**
-	 * @param source        A declared source.
-	 * @param source.stamp  The stamp it reads, which names its Tee.
-	 * @param source.target The node it aims at, which must be that Tee.
+	 * @param source A declared source.
 	 * @return The stamp's Tee, when the source aims at it.
 	 */
-	_teeOf( { stamp, target }: Source ): TeeNode | undefined {
-		const tee = this.tees.get( stamp );
-		return tee?.name === target ? tee : undefined;
+	_teeOf( source: Source ): TeeNode | undefined {
+		const tee = this.tees.get( source.stamp );
+		return tee?.name === source.target ? tee : undefined;
 	}
 
 	/**

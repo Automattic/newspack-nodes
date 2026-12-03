@@ -79,41 +79,40 @@ export class TeeNode extends Node {
 	 * @return The targets still alive, in connect order.
 	 */
 	liveTargets(): string[] {
-		const targets = Array.isArray( this.target ) ? this.target : [];
-		this.target = targets.filter(
+		this.target = this.target.filter(
 			( t ) => null !== this.registry.node( t.split( '/' )[ 0 ] )
 		);
 		return this.target;
 	}
 
 	/**
-	 * Append a fan-out target, promoting a single-path `target` to a list first
-	 * (`removeNode` resets it to the empty string). A repeat connect is ignored,
-	 * so re-wiring an existing edge cannot deliver to that target twice.
+	 * Append a fan-out target. A repeat connect is ignored, so re-wiring an
+	 * existing edge cannot deliver to that target twice.
 	 *
 	 * @param owner Node name or path each message is copied to.
 	 */
 	connectNode( owner: string ): void {
-		if ( ! Array.isArray( this.target ) ) {
-			this.target = '' === this.target ? [] : [ this.target ];
-		}
 		if ( ! this.target.includes( owner ) ) {
 			this.target.push( owner );
 		}
 	}
 
 	/**
-	 * Drop one fan-out target and leave the rest connected. A `target` that is
-	 * not a list yet holds nothing to prune, so it becomes the empty list.
+	 * Drop one fan-out target and leave the rest connected, or clear every
+	 * target for an empty `target`, as PHP `Fanout_Targets::disconnect_node`
+	 * does.
 	 *
-	 * @param target Target path to remove.
+	 * @param target Target path to remove; empty clears the list.
 	 */
 	disconnectNode( target = '' ): void {
-		if ( ! Array.isArray( this.target ) ) {
-			this.target = [];
-			return;
-		}
-		this.target = this.target.filter( ( t ) => t !== target );
+		this.target =
+			'' === target ? [] : this.target.filter( ( t ) => t !== target );
+	}
+
+	/** Tear down as the base does, leaving the fan-out list empty. */
+	removeNode(): void {
+		super.removeNode();
+		this.target = [];
 	}
 
 	/**

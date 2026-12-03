@@ -71,4 +71,35 @@ describe( 'StubNode', () => {
 
 		expect( node.counter ).toBe( before + 1 );
 	} );
+
+	it( 'keeps a list target removed while it fans out, a path otherwise', () => {
+		const fan = new StubNode();
+		fan.shellName = 'Topic';
+		fan.name = 'osprey-fan';
+		fan.fansOut = true;
+		fan.connectNode( 'grebe' );
+		const single = new StubNode();
+		single.shellName = 'Consumer';
+		single.name = 'osprey-single';
+		single.connectNode( 'shrike' );
+
+		fan.removeNode();
+		single.removeNode();
+
+		expect( fan.target ).toEqual( [] );
+		expect( single.target ).toBe( '' );
+	} );
+
+	it( 'clears every target on a bare disconnect when it fans out', () => {
+		const node = new StubNode();
+		node.shellName = 'Topic';
+		node.name = 'osprey';
+		node.fansOut = true;
+		node.connectNode( 'grebe' );
+		node.connectNode( 'shrike/view' );
+
+		node.disconnectNode();
+
+		expect( node.target ).toEqual( [] );
+	} );
 } );

@@ -15,6 +15,7 @@
  */
 
 import { Node } from './node';
+import { TeeNode } from './tee-node';
 
 /**
  * Stands in for a declared node whose class has no JS implementation.
@@ -124,8 +125,8 @@ export class StubNode extends Node {
 	}
 
 	/**
-	 * Point this stub at `target`, appending when it fans out and replacing
-	 * otherwise, so `connect_node` means on a stub what it means on the class
+	 * Point this stub at `target`, appending as a Tee does when it fans out and
+	 * replacing otherwise, so `connect_node` means on a stub what it means on the class
 	 * being described.
 	 *
 	 * @param target Node name, optionally with a `/`-path suffix.
@@ -135,29 +136,29 @@ export class StubNode extends Node {
 			super.connectNode( target );
 			return;
 		}
-		// `removeNode` resets `target` to '', so normalise it again.
-		if ( ! Array.isArray( this.target ) ) {
-			this.target = '' === this.target ? [] : [ this.target ];
-		}
-		if ( ! this.target.includes( target ) ) {
-			this.target.push( target );
-		}
+		TeeNode.prototype.connectNode.call( this, target );
 	}
 
 	/**
-	 * Drop `target`, pruning the one entry when this stub fans out and
-	 * clearing the single target otherwise.
+	 * Drop `target`, pruning as a Tee does when this stub fans out and clearing
+	 * the single target otherwise.
 	 *
-	 * @param target Entry to prune when this stub fans out; the base clears the
-	 *               one target whatever is passed.
+	 * @param target Entry to prune when this stub fans out, where empty clears
+	 *               the list; the base clears the one target whatever is passed.
 	 */
 	disconnectNode( target = '' ): void {
 		if ( ! this._fansOut ) {
 			super.disconnectNode( target );
 			return;
 		}
-		this.target = Array.isArray( this.target )
-			? this.target.filter( ( t ) => t !== target )
-			: [];
+		TeeNode.prototype.disconnectNode.call( this, target );
+	}
+
+	/** Tear down as the base does, keeping a fan-out stub's list shape. */
+	removeNode(): void {
+		super.removeNode();
+		if ( this._fansOut ) {
+			this.target = [];
+		}
 	}
 }

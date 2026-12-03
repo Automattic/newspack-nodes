@@ -717,6 +717,54 @@ describe( 'sources — the routes one link carries', () => {
 		);
 	} );
 
+	it( 'a removed Tee holds no view', () => {
+		const { link } = makeShared();
+		link.attachView( 'heron.p4', 'heron-view:stream' );
+		link.attachView( 'egret.p6', 'egret-view:stream' );
+		Core.node( '_stream:heron.p4' ).removeNode();
+		expect( () =>
+			link.checkView( 'egret.p6', 'ibis-view:stream', null )
+		).toThrow( /egret-view:stream is streaming/ );
+	} );
+
+	it( 'remove_node refuses a Tee, which its link alone retracts', () => {
+		const { link } = makeShared();
+		link.attachView( 'heron.p4', 'heron-view:stream' );
+
+		const reply = Core.node( names.COMMAND_INTERPRETER ).dispatch(
+			'remove_node',
+			[ '_stream:heron.p4' ]
+		);
+
+		expect( reply ).toBe(
+			'refusing to destroy owned node: _stream:heron.p4, owned by _stream'
+		);
+		link.attachView( 'heron.p4', 'kite-view:stream' );
+		expect( Core.node( '_stream:heron.p4' ).target ).toEqual( [
+			'heron-view:stream',
+			'kite-view:stream',
+		] );
+	} );
+
+	it( 'move_node refuses a Tee, which answers to the name its link spells', () => {
+		const { link } = makeShared();
+		link.attachView( 'heron.p4', 'heron-view:stream' );
+
+		expect( () =>
+			Core.node( names.COMMAND_INTERPRETER ).dispatch( 'move_node', [
+				'_stream:heron.p4',
+				'plover-tee',
+			] )
+		).toThrow(
+			'refusing to rename owned node: _stream:heron.p4, owned by _stream'
+		);
+		expect( Core.node( 'plover-tee' ) ).toBeNull();
+		link.attachView( 'heron.p4', 'kite-view:stream' );
+		expect( link.sources ).toEqual( [
+			{ stamp: 'heron.p4', target: '_stream:heron.p4' },
+		] );
+	} );
+
 	it( 'a glob’s Tee takes every stamp it carries; an exact one’s, its own', async () => {
 		const { link, delivered } = makeShared();
 		link.attachView( 'errors.*', 'glob:stream' );
