@@ -546,7 +546,7 @@ class Node {
 	 * any depth of `arguments` is masked as surely as a `--password=…` token.
 	 * This is the one place a VALUE's arguments become string tokens: a keyed
 	 * map yields its values, and a non-scalar yields ''. `commandSummary()` in
-	 * `src/runtime/node.js` prints the same line.
+	 * `src/runtime/node.ts` prints the same line.
 	 *
 	 * A request's array VALUE that does not name a verb is summarised all the
 	 * same, its verb '', because a request is what carries the envelope; a

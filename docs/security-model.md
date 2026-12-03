@@ -109,7 +109,7 @@ The Vault seals each password with [`sodium_crypto_secretbox`](https://www.php.n
 
 Everything else renders through React text nodes; browser storage holds layout, theme, panel heights and telemetry counters; the two `style` values built from data are numeric percentages; and neither tree holds an `innerHTML`, `eval`, `new Function`, `document.write` or `postMessage` listener.
 
-The [browser runtime](architecture-guide.md#browser-topology-console-srctopology-console-srcruntime) carries no reply allowlist on its `HttpOutNode`, because its remote is the server the operator is logged into and the browser itself mints every address that comes back ([`src/runtime/http-out-node.js:277`](../src/runtime/http-out-node.js#L277)).
+The [browser runtime](architecture-guide.md#browser-topology-console-srctopology-console-srcruntime) carries no reply allowlist on its `HttpOutNode`, because its remote is the server the operator is logged into and the browser itself mints every address that comes back ([`src/runtime/http-out-node.ts:277`](../src/runtime/http-out-node.ts#L277)).
 
 Every `@wordpress/*` runtime package is pinned to the `wp-7.0` dist tag, and each build externalises them to the copy WordPress loads. An advisory reachable only past the pin is dismissed with a written reason.
 

@@ -202,7 +202,7 @@ class RouterTimerTest extends TestCase {
 	 * A no-ms rider fires at the router's own cadence, and list_timers prints
 	 * interval_ms — so the value has to BE that cadence, not a 0 sentinel, or
 	 * the same node reads differently in a worker than in a browser graph.
-	 * Mirrors src/runtime/timer-node.js.
+	 * Mirrors src/runtime/timer-node.ts.
 	 */
 	public function test_no_ms_hitchhike_reports_the_router_cadence(): void {
 		$router = new Router_Node();

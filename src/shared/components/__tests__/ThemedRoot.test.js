@@ -157,7 +157,7 @@ describe( 'SKIN_ROOT_CLASSES', () => {
 	const SRC = path.resolve( __dirname, '..', '..', '..' );
 
 	/**
-	 * Every `.js` file under a directory, tests aside.
+	 * Every `.js`, `.jsx`, `.ts` or `.tsx` file under a directory, tests aside.
 	 *
 	 * @param {string} dir The directory.
 	 * @return {string[]} The files.
@@ -168,12 +168,18 @@ describe( 'SKIN_ROOT_CLASSES', () => {
 			if ( entry.isDirectory() ) {
 				return '__tests__' === entry.name ? [] : sources( full );
 			}
-			return entry.name.endsWith( '.js' ) ? [ full ] : [];
+			return /\.[jt]sx?$/.test( entry.name ) ? [ full ] : [];
 		} );
 
 	it( 'names the skin root, the theme and the UI scope', () => {
 		expect( SKIN_ROOT_CLASSES ).toBe(
 			'newspack-nodes-skin-root newspack-nodes-theme newspack-nodes-ui'
+		);
+	} );
+
+	it( 'walks the TypeScript sources too', () => {
+		expect( sources( SRC ) ).toContain(
+			path.join( SRC, 'runtime', 'exospine.ts' )
 		);
 	} );
 

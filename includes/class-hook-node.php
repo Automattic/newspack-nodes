@@ -28,7 +28,7 @@ namespace Newspack_Nodes;
  * stamped it; the inherited `fill()` stamps TO from `target` when TO is empty,
  * as it does for every forwarder.
  *
- * `src/runtime/hook-node.js` shares the name and nothing else: the browser has
+ * `src/runtime/hook-node.ts` shares the name and nothing else: the browser has
  * no WordPress hooks, so that class gates each message on a closure instead.
  */
 class Hook_Node extends Node {

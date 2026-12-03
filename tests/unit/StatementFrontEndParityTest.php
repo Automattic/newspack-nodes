@@ -6,7 +6,7 @@
  * and the jest suite (src/runtime/__tests__/parse-statements.fixture.test.js)
  * asserts JS parseStatements() reproduces the same JSON. A change to either
  * front-end or tokenizer that isn't mirrored fails one side's suite immediately
- * (the Probe_Record / probe-record.js parity precedent, one level up).
+ * (the Probe_Record / probe-record.ts parity precedent, one level up).
  *
  * Regenerate after an intentional grammar change:
  *   NEWSPACK_NODES_REGEN_STATEMENTS=1 phpunit --filter StatementFrontEndParity

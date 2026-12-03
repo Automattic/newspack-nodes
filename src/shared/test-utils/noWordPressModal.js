@@ -95,7 +95,8 @@ export function importsWordPressModal( source ) {
 }
 
 /**
- * The `.js` sources under a directory, tests and test utilities left out.
+ * The `.js`, `.jsx`, `.ts` and `.tsx` sources under a directory, tests and
+ * test utilities left out.
  *
  * @param {string} dir The directory.
  * @return {string[]} Absolute paths.
@@ -112,7 +113,7 @@ function sources( dir ) {
 					? []
 					: sources( full );
 			}
-			return entry.name.endsWith( '.js' ) ? [ full ] : [];
+			return /\.[jt]sx?$/.test( entry.name ) ? [ full ] : [];
 		} );
 }
 

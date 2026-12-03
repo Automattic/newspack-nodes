@@ -8,7 +8,7 @@
  * an injected one. The node that MINTS a command signs its semantics: the
  * attached `wp nodes cli` Shell through `sign()`, a hub addressing a spoke
  * through `sign_for()` under the session key it holds for that spoke. A
- * browser mints and signs the same envelope in `src/runtime/command-auth.js`.
+ * browser mints and signs the same envelope in `src/runtime/command-auth.ts`.
  * Ingress does NOT sign: conferring authority on arrival would make `HTTP_In`
  * an oracle (ADR-15). Verifier processes — workers, the `/command` request
  * scope, the SSE-stream process — install `verifier()` as the interpreter's
@@ -919,7 +919,7 @@ class Command_Auth {
 	 *
 	 * The encoding is byte-for-byte what `JSON.stringify` produces, because the
 	 * browser signs the same string with its session key in
-	 * `src/runtime/command-auth.js`. `tests/fixtures/signatures.json` pins that
+	 * `src/runtime/command-auth.ts`. `tests/fixtures/signatures.json` pins that
 	 * parity from both languages: each port's own suite is internally consistent
 	 * and stays green through a drift only the shared fixture catches.
 	 *

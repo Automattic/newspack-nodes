@@ -4,7 +4,7 @@ import '@testing-library/jest-dom';
 // @longform
 // FAIL any test that emits a console.warn or console.error, with one
 // exemption. `Core.stderr()` and `printLessOften()`, in
-// ../../src/runtime/core.js, route node faults, rate-limited logs and
+// ../../src/runtime/core.ts, route node faults, rate-limited logs and
 // dropped-message notices through console.warn — the only console call that
 // file makes — stamping each line `YYYY-MM-DD HH:MM:SS <zone> <argv0>: `. A
 // warn carrying that prefix is discarded unread, so the substrate's own spam

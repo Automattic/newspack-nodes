@@ -12,7 +12,7 @@
  *
  * The field NAMES are the budgeted divergence from Tachikoma — KEY rather than
  * STREAM, VALUE rather than PAYLOAD, TIMESTAMP at index 1 so WHAT and WHEN group
- * at the front. `src/runtime/message.js` mirrors every constant and both codecs;
+ * at the front. `src/runtime/message.ts` mirrors every constant and both codecs;
  * the two part company only on a frame the codec refuses. PHP throws there. JS
  * truncates a frame carrying more than seven fields and hands back a fresh
  * message for everything else.
@@ -116,7 +116,7 @@ class Message {
 	 * it through type_labels() and supply their own separator and no-match
 	 * label; a private copy is how a renderer ends up omitting a flag. The
 	 * declared order is the order both ports render in — label order, not
-	 * numeric order — and `src/runtime/message.js` mirrors it.
+	 * numeric order — and `src/runtime/message.ts` mirrors it.
 	 *
 	 * @var array<int,string>
 	 */

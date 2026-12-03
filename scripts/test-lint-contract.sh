@@ -24,33 +24,25 @@ fixture() {
 	echo "$dir"
 }
 
-# assert_flags LABEL DIR NEEDLE [ARGS…] — exit 1 and report NEEDLE.
-assert_flags() {
-	local label="$1" dir="$2" needle="$3" out status
-	shift 3
+# assert_gate STATUS LABEL DIR NEEDLE [ARGS…] — exit STATUS, output has NEEDLE.
+assert_gate() {
+	local want="$1" label="$2" dir="$3" needle="$4" out status
+	shift 4
 	out="$( cd "$dir" && node "$gate" "$@" 2>&1 )"; status=$?
-	if [[ $status -eq 1 && "$out" == *"$needle"* ]]; then
+	if [[ $status -eq $want && "$out" == *"$needle"* ]]; then
 		echo "✓ $label"
 	else
-		echo "✗ $label: expected exit 1 mentioning '$needle'; got exit $status:"
+		echo "✗ $label: expected exit $want mentioning '$needle'; got exit $status:"
 		echo "$out"
 		fail=1
 	fi
 }
 
+# assert_flags LABEL DIR NEEDLE [ARGS…] — exit 1 and report NEEDLE.
+assert_flags() { assert_gate 1 "$@"; }
+
 # assert_clean LABEL DIR [ARGS…] — exit 0.
-assert_clean() {
-	local label="$1" dir="$2" out status
-	shift 2
-	out="$( cd "$dir" && node "$gate" "$@" 2>&1 )"; status=$?
-	if [[ $status -eq 0 ]]; then
-		echo "✓ $label"
-	else
-		echo "✗ $label: expected exit 0; got exit $status:"
-		echo "$out"
-		fail=1
-	fi
-}
+assert_clean() { assert_gate 0 "$1" "$2" '' "${@:3}"; }
 
 bare='$ok = Capabilities::require( '"'"'tune'"'"' );'
 scope='$ok = scope_covers( Capabilities::$session_scope, 3 );'
@@ -222,14 +214,9 @@ assert_flags "a .ts runtime's class table drives the name-lookup rule" "$d" "[na
 d=$( fixture_hook $runtime.ts "$table" "$known" )
 assert_clean "a node the .ts runtime ships may be resolved by name" "$d"
 
-d=$( fixture_hook $runtime.js "$table" "$known" )
-assert_clean "a .js runtime's class table still drives the rule" "$d"
-
-d=$( fixture_hook $runtime.ts "$table" "makeNode( 'Other' );" )
-printf '%s\n' $'CommandInterpreterNode.includeNodes = {\n\tOther,\n};' > "$d/$runtime.js"
-assert_flags "with both runtimes present the .js class table is ignored" "$d" "[name-lookup-in-hook]"
-printf '%s\n' "$known" > "$d/src/station/hook.ts"
-assert_clean "with both runtimes present the .ts class table wins" "$d"
+d=$( fixture_hook $runtime.js "$table" "$mint_in" )
+assert_gate 0 "a .js runtime is not read, so no class table drives the rule" \
+	"$d" "skipping name-lookup-in-hook"
 
 typed=$'export class CommandInterpreterNode {\n\tstatic includeNodes: Record< string, unknown > = {\n\t\tZorblax,\n\t\tNode: NodeBase,\n\t};\n}'
 d=$( fixture_hook $runtime.ts "$typed" "$known" )

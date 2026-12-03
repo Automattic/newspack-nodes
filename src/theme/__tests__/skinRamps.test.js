@@ -414,9 +414,10 @@ const { sassImporter } = require( '../../build-kit/alias-map.cjs' );
 const sharedImporter = sassImporter( NEWSPACK_NODES_SRC );
 
 const productionStylePaths = new Set( [ THEME_SCSS, UI_SCSS, GRAPH_SCSS ] );
-for ( const file of walkFiles( path.join( ROOT, 'src' ), ( name ) =>
-	/\.(?:js|jsx)$/.test( name )
-) ) {
+const scriptFiles = walkFiles( path.join( ROOT, 'src' ), ( name ) =>
+	/\.[jt]sx?$/.test( name )
+);
+for ( const file of scriptFiles ) {
 	const source = fs.readFileSync( file, 'utf8' );
 	for ( const match of source.matchAll(
 		/import\s+['"]([^'"]+\.scss)['"]/g
@@ -1143,6 +1144,12 @@ const VISUALIZER = {
 };
 
 describe( 'theme skin ramps', () => {
+	it( 'reads the stylesheet imports of the TypeScript sources too', () => {
+		expect( scriptFiles ).toContain(
+			path.join( ROOT, 'src', 'runtime', 'metadata-node.ts' )
+		);
+	} );
+
 	it( 'compiles the theme stylesheet directly from source', () => {
 		expect( stylesheet.nodes.length ).toBeGreaterThan( 0 );
 	} );

@@ -9,7 +9,7 @@ use Newspack_Nodes\Log_Discovery;
 
 /**
  * The stamp a FROM trail opens with, read back by
- * `Log_Discovery::dir_from_stamp()`, held to `src/runtime/log-stamp.js` by one
+ * `Log_Discovery::dir_from_stamp()`, held to `src/runtime/log-stamp.ts` by one
  * case list: every stamp is one `/` segment, its parts joined by `:`.
  */
 final class LogStampTest extends TestCase {

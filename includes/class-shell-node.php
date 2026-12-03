@@ -16,7 +16,7 @@
  * dispatch, no node construction — so `Topology_Analyzer` and the topology
  * editor can describe a file without running it.
  *
- * `src/runtime/shell-node.js` mirrors this file for the browser graph, pinned
+ * `src/runtime/shell-node.ts` mirrors this file for the browser graph, pinned
  * to it by the shared `tests/fixtures/statements/` corpus.
  *
  * @package Newspack_Nodes
@@ -1055,7 +1055,7 @@ class Shell_Node extends Node {
 	 * Yields both forms per token — `value` (quote chars stripped, escapes
 	 * resolved) and `raw` (the span verbatim, so quote TYPE survives: double
 	 * quotes interpolate `<…>`, single quotes/backticks defer — see
-	 * interpolate()). Mirrors src/runtime/shell-node.js scanTokens.
+	 * interpolate()). Mirrors src/runtime/shell-node.ts scanTokens.
 	 *
 	 * @param string      $line       One statement.
 	 * @param string|null $open_quote Out-param: the quote char still open at

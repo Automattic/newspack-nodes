@@ -84,7 +84,7 @@
 <div class="bottom">
   <div class="card">
     <h3>Where the shape comes back: the browser's sink</h3>
-    <p><span class="mono">dumper-node.js</span> writes each frame into a bounded transcript ring in O(1) and coalesces the expensive publish, the React render and the <span class="mono">localStorage</span> persist, onto one <span class="mono">requestAnimationFrame</span> flush, announcing the frames it overwrote as a single rate-limited count. A console attached to a firehose Tee degrades into a readable transcript instead of an OOM tab. It needs no <span class="mono">cancel()</span>: the drop happens inside the sink, whose cost is not paid in the drain, rather than at the entry to a queue that would otherwise fill.</p>
+    <p><span class="mono">dumper-node.ts</span> writes each frame into a bounded transcript ring in O(1) and coalesces the expensive publish, the React render and the <span class="mono">localStorage</span> persist, onto one <span class="mono">requestAnimationFrame</span> flush, announcing the frames it overwrote as a single rate-limited count. A console attached to a firehose Tee degrades into a readable transcript instead of an OOM tab. It needs no <span class="mono">cancel()</span>: the drop happens inside the sink, whose cost is not paid in the drain, rather than at the entry to a queue that would otherwise fill.</p>
   </div>
   <div class="callout">
     <h4>Do not reintroduce it</h4>

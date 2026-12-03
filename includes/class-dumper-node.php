@@ -28,7 +28,7 @@ class Dumper_Node extends Node {
 	/**
 	 * Highest debug-render level. `Shell_Node`'s `debug_level` builtin refuses
 	 * anything above it, `set_debug_level()` clamps to it, and
-	 * `src/runtime/dumper-node.js` mirrors the value for the browser REPL.
+	 * `src/runtime/dumper-node.ts` mirrors the value for the browser REPL.
 	 */
 	public const MAX_DEBUG_LEVEL = 2;
 
@@ -179,7 +179,7 @@ class Dumper_Node extends Node {
 	 * The level-2 dump: the whole envelope as a multi-line `Message { … }` block,
 	 * one field per line in canonical field order.
 	 *
-	 * `formatMessageEnvelope()` in `src/runtime/dumper-node.js` renders the same
+	 * `formatMessageEnvelope()` in `src/runtime/dumper-node.ts` renders the same
 	 * block field for field, so one message reads identically in the terminal and
 	 * in the browser console. Change the shape here and change it there too.
 	 *

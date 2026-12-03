@@ -708,7 +708,7 @@ named CI; the CI's reply walks back via `TO=FROM` through `_output` — an
 and the egress Node registered as `_output` ([`Node_Names::OUTPUT`](../includes/class-node-names.php)) — whose
 `fill()` writes the packed Message directly to the HTTP response body. `_output`
 is the egress name inside an SSE stream process too, where an [`HTTP_Filter_Node`](../includes/class-http-filter-node.php)
-holds it. In the browser graph the two names split: `_http` is the [`HttpOutNode`](../src/runtime/http-out-node.js)
+holds it. In the browser graph the two names split: `_http` is the [`HttpOutNode`](../src/runtime/http-out-node.ts)
 that POSTs the batch, and `_output` is the local sink an unaddressed reply lands
 on.
 
@@ -792,7 +792,7 @@ file; `Row_Table_Node::open_snapshot( $name )` reads the published one, `immutab
 `remove_snapshot( $name )` deletes it with any build a crash left
 ([ADR-35](architecture-decisions.md#adr-35-a-job-may-publish-a-derived-sqlite-file-whole-and-its-readers-open-it-immutable')).
 
-Send that body as `text/plain; charset=UTF-8` — the [`COMMAND_CONTENT_TYPE`](../src/runtime/command-transport.js) the
+Send that body as `text/plain; charset=UTF-8` — the [`COMMAND_CONTENT_TYPE`](../src/runtime/command-transport.ts) the
 browser transport declares — and never as `application/json`; the diagram under
 [Response](#response-3) shows why.
 
@@ -802,7 +802,7 @@ Per-slot semantics (named here for documentation only — the wire is positional
 |------|------|-------------|
 | `TYPE` (index 0) | int | Bitmask. `TM_COMMAND` (`8`) for a dispatch. |
 | `TIMESTAMP` (index 1) | float | Unix timestamp. The signature covers it truncated to whole seconds, and the freshness window is checked against it. |
-| `FROM` (index 2) | string | Reply path. `HTTP_In_Node` stamps `_output` onto it on the way in, so a bare reply path (`_output`, `_sse:{session}/…`, or empty) walks back to this endpoint. The `_sse` form is minted by the browser's [`RemoteIpcNode`](../src/runtime/remote-ipc-node.js), which rewrites a non-empty reply-node FROM to `_sse:{session}/{node}` before sending, naming the handle of the page's command session — that is how the server's `HTTP_Filter_Node` passes an async reply to the stream this session holds, across reconnects, rather than to another tab's. |
+| `FROM` (index 2) | string | Reply path. `HTTP_In_Node` stamps `_output` onto it on the way in, so a bare reply path (`_output`, `_sse:{session}/…`, or empty) walks back to this endpoint. The `_sse` form is minted by the browser's [`RemoteIpcNode`](../src/runtime/remote-ipc-node.ts), which rewrites a non-empty reply-node FROM to `_sse:{session}/{node}` before sending, naming the handle of the page's command session — that is how the server's `HTTP_Filter_Node` passes an async reply to the stream this session holds, across reconnects, rather than to another tab's. |
 | `TO` (index 3) | string | CI node name (e.g. `topologies`, `workers`). Router peels the head off; subpaths flow through. Empty TO is dispatched by the base CI in-place. |
 | `ID` (index 4) | string | Caller-chosen correlation id. The CI's reply carries the same `ID`. |
 | `KEY` (index 5) | string | Routing and correlation metadata (e.g. `'completion'` triggers REPL completion-list mode on `help` and `ls`). |
@@ -854,7 +854,7 @@ reach this path.
 
 A batch turned away at the door never reaches a command, so the browser transport
 answers its own caller rather than let a node wait out its deadline:
-[`postBatch()`](../src/runtime/command-transport.js) mints the `undelivered: true` refusals the diagram shows.
+[`postBatch()`](../src/runtime/command-transport.ts) mints the `undelivered: true` refusals the diagram shows.
 
 ### Service CIs
 
@@ -1828,7 +1828,7 @@ cursor moves on every drain.
 | `MAX_BUFFER_SIZE` | 33554432 (32 MiB) | Received bytes holding no newline. |
 | `MAX_EVENT_SIZE` | 33554432 (32 MiB) | One event's accumulated `data:`. |
 
-The browser mirror, [`src/runtime/sse-in-node.js`](../src/runtime/sse-in-node.js), opens the same endpoint
+The browser mirror, [`src/runtime/sse-in-node.ts`](../src/runtime/sse-in-node.ts), opens the same endpoint
 through `fetch()`, parsing the events itself; its numbers, states and `seekMap()` precedence are in
 the diagram. That precedence is what keeps a chart asking to replay from the
 start of the log from being collapsed to a single live point by a stream the

@@ -48,7 +48,7 @@ class SseEventParityTest extends TestCase {
 	}
 
 	public function test_the_js_reader_listens_for_every_emitted_event(): void {
-		$reader = (string) \file_get_contents( self::plugin_path( 'src/runtime/sse-in-node.js' ) );
+		$reader = (string) \file_get_contents( self::plugin_path( 'src/runtime/sse-in-node.ts' ) );
 
 		foreach ( self::emitted_events() as $event ) {
 			$this->assertStringContainsString( "addEventListener( '{$event}'", $reader, "SseInNode has no listener for '{$event}'" );

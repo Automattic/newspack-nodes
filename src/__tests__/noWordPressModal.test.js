@@ -85,7 +85,7 @@ describe( 'the one modal', () => {
 		expect( importsWordPressModal( source ) ).toBe( false );
 	} );
 
-	it( 'names each source importing it, by path, past tests and test utilities', () => {
+	it( 'names each .js, .jsx, .ts or .tsx source importing it, by path, past tests and test utilities', () => {
 		const root = fs.mkdtempSync( path.join( os.tmpdir(), 'no-wp-modal-' ) );
 		const write = ( file, text ) => {
 			fs.mkdirSync( path.dirname( path.join( root, file ) ), {
@@ -96,6 +96,9 @@ describe( 'the one modal', () => {
 		const offending = "import { Modal } from '@wordpress/components';";
 		try {
 			write( 'plover/Ledger.js', offending );
+			write( 'plover/Tally.ts', offending );
+			write( 'plover/Roost.tsx', offending );
+			write( 'plover/Perch.jsx', offending );
 			write(
 				'plover/Quiet.js',
 				"import { Button } from '@wordpress/components';"
@@ -105,6 +108,9 @@ describe( 'the one modal', () => {
 			write( 'plover/notes.md', offending );
 			expect( wordPressModalImports( root ) ).toEqual( [
 				path.join( 'plover', 'Ledger.js' ),
+				path.join( 'plover', 'Perch.jsx' ),
+				path.join( 'plover', 'Roost.tsx' ),
+				path.join( 'plover', 'Tally.ts' ),
 			] );
 		} finally {
 			fs.rmSync( root, { recursive: true, force: true } );

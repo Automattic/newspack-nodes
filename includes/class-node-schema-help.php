@@ -22,7 +22,7 @@ namespace Newspack_Nodes;
  * what keeps a help block column-aligned with the `ls` and `stats` listings.
  *
  * `CommandInterpreterNode._renderNodeSchema()` in
- * `src/runtime/command-interpreter-node.js` mirrors this renderer for the
+ * `src/runtime/command-interpreter-node.ts` mirrors this renderer for the
  * browser-local interpreter, section for section and column for column. A
  * change here wants the same change there.
  */

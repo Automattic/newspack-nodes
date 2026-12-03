@@ -191,7 +191,7 @@ describe( 'RemoteIpcNode', () => {
 		}
 	} );
 
-	// The Router brackets every tick in _http.lock()/flush() (router-node.js),
+	// The Router brackets every tick in _http.lock()/flush() (router-node.ts),
 	// so N poller sends to one worker ride ONE POST, which needs one mount,
 	// not one identical mount per send.
 	it( 'mounts the worker once per batch however many commands ride it', () => {

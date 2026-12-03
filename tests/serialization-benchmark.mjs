@@ -10,10 +10,10 @@
  * Run it directly:
  *   node tests/serialization-benchmark.mjs
  *
- * It bundles `src/runtime/message.js` through esbuild first: this package has
- * no `"type": "module"`, so Node reads a bare `.js` as CommonJS and refuses the
- * ESM source. Bundling to a data: URL keeps it a one-command run with no temp
- * file, and measures the REAL runtime functions rather than a transcription.
+ * It bundles `src/runtime/message.ts` through esbuild first: the source is
+ * TypeScript, and an ES module in a package with no `"type": "module"`.
+ * Bundling to a data: URL keeps it a one-command run with no temp file, and
+ * measures the REAL runtime functions rather than a transcription.
  *
  * Timing-driven, no assertions — not a jest test.
  */
@@ -28,7 +28,7 @@ const DELAY = 1;
 const MAX_BUF = 1048576;
 
 const bundled = await build( {
-	entryPoints: [ resolve( HERE, '../src/runtime/message.js' ) ],
+	entryPoints: [ resolve( HERE, '../src/runtime/message.ts' ) ],
 	bundle: true,
 	format: 'esm',
 	platform: 'node',

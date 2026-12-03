@@ -151,13 +151,13 @@ describe( 'createTimerHazardGuard', () => {
 	describe( 'firstFrame — the extractor both halves of the guard share', () => {
 		const stack = [
 			'Error',
-			'    at TimerNode.setTimer (/x/src/runtime/timer-node.js:9:1)',
+			'    at TimerNode.setTimer (/x/src/runtime/timer-node.ts:9:1)',
 			'    at Object.mount (/x/src/vault/__tests__/Zed.test.js:77:3)',
 		].join( '\n' );
 
 		it( 'returns the first frame matching the needle, trimmed', () => {
 			expect( firstFrame( { stack }, '/src/runtime/' ) ).toBe(
-				'at TimerNode.setTimer (/x/src/runtime/timer-node.js:9:1)'
+				'at TimerNode.setTimer (/x/src/runtime/timer-node.ts:9:1)'
 			);
 			expect( firstFrame( { stack }, '__tests__' ) ).toBe(
 				'at Object.mount (/x/src/vault/__tests__/Zed.test.js:77:3)'
@@ -184,7 +184,7 @@ describe( 'createTimerHazardGuard', () => {
 			const guard = armWithStack(
 				[
 					'Error',
-					'    at TimerNode.setTimer (/x/src/runtime/timer-node.js:9:1)',
+					'    at TimerNode.setTimer (/x/src/runtime/timer-node.ts:9:1)',
 					'    at Object.mount (/x/src/topology-console/__tests__/Zed.test.js:77:3)',
 					'    at Object.other (/x/src/topology-console/__tests__/Zed.test.js:99:3)',
 				].join( '\n' )
@@ -195,7 +195,7 @@ describe( 'createTimerHazardGuard', () => {
 
 		it( 'still reports the count when the stack holds no test frame', () => {
 			const guard = armWithStack(
-				'Error\n    at TimerNode.setTimer (/x/src/runtime/timer-node.js:9:1)'
+				'Error\n    at TimerNode.setTimer (/x/src/runtime/timer-node.ts:9:1)'
 			);
 
 			expect( () => guard.assertClean() ).toThrow(

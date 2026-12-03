@@ -24,7 +24,7 @@ namespace Newspack_Nodes;
  * applies from the record rather than from the backend's name. The Message
  * TIMESTAMP is the sweep instant, never duplicated here.
  *
- * Indices mirror `src/runtime/tablestats-record.js`, and
+ * Indices mirror `src/runtime/tablestats-record.ts`, and
  * `tests/unit/ProbeRecordLayoutsTest.php` pins both halves.
  */
 class Tablestats_Record {

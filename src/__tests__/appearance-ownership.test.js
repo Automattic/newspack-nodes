@@ -61,10 +61,16 @@ const walkSource = ( root ) =>
 		if ( entry.isDirectory() ) {
 			return '__tests__' === entry.name ? [] : walkSource( absolute );
 		}
-		return /\.js$/.test( entry.name ) ? [ absolute ] : [];
+		return /\.[jt]sx?$/.test( entry.name ) ? [ absolute ] : [];
 	} );
 
 describe( 'appearance ownership', () => {
+	it( 'walks the TypeScript sources too', () => {
+		expect( walkSource( SRC ) ).toContain(
+			path.join( SRC, 'runtime', 'dumper-node.ts' )
+		);
+	} );
+
 	it( 'contains no hardcoded inline appearance', () => {
 		const offenders = [];
 

@@ -2076,7 +2076,7 @@ Breaking changes that affect a plugin built on the substrate — topology files,
   `$session['secret']`; a client reading `POST /newspack-nodes/v1/auth` or the
   `sessions create` reply reads `secret` there too, and assembles the Bearer
   credential as `<handle>.<secret>`, unchanged in bytes. The browser session
-  object [`CommandSession`](../src/runtime/command-auth.js) carries `secret`, so
+  object [`CommandSession`](../src/runtime/command-auth.ts) carries `secret`, so
   a test double answering `/auth` issues `{ handle, secret, expires_in }`. There
   is no alias: a reader asking for `key` gets null. The internal names stay
   `key`: `Command_Auth::store_session()`, `remember_session()` and the record

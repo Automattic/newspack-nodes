@@ -7,7 +7,7 @@
  * Event_Framework's cURL-multi, so neither `fill()` nor `fire()` blocks.
  * `on_transfer_done()` forwards each reply Message in a 200 body to the sink,
  * where it self-routes by TO=FROM through `_command_interpreter` and then
- * `_router` (ADR-7). The JS mirror is `src/runtime/http-out-node.js`.
+ * `_router` (ADR-7). The JS mirror is `src/runtime/http-out-node.ts`.
  *
  * Batching one POST per tick rather than one per fill lets settings-sync emit N
  * per-setting commands on a single timer tick and ride to the spoke together.
@@ -268,7 +268,7 @@ class HTTP_Out_Node extends Timer_Node implements Curl_Owner {
 	 * `on_session_reply()`. A command handle forwards each reply Message in a
 	 * 200 body to the sink, where it self-routes by TO=FROM through
 	 * `_command_interpreter` and then `_router`; the JS mirror is `_post` in
-	 * `src/runtime/http-out-node.js`. Transport errors and non-200 codes are
+	 * `src/runtime/http-out-node.ts`. Transport errors and non-200 codes are
 	 * reported rate-limited — bar HTTP_In's 202, which acks an async dispatch
 	 * instead of reporting a failure. Every reply line is attempted, and what
 	 * any of them threw is raised after the last.

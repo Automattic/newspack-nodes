@@ -43,7 +43,7 @@ namespace Newspack_Nodes;
  * read off disk, correct as it stands across a restart. The Message's
  * TIMESTAMP is the sweep instant, never duplicated here.
  *
- * Indices mirror `src/runtime/probe-record.js`, which declares only the nine
+ * Indices mirror `src/runtime/probe-record.ts`, which declares only the nine
  * slots the browser reads; `tests/unit/ProbeRecordLayoutsTest.php` pins those
  * on both sides plus the dense 0..13 ordering and `BLANK` here, because a
  * reader one slot off misreads every field after it. The cursor and partition-end pairs stay

@@ -87,7 +87,7 @@ on every dashboard request. Catch it, or let the surrounding controller's catch 
    The twenty-three reserved node names are wire strings too, and their VALUES are
    frozen for the major even though the JS module carrying them is not.
    [`Node_Names`](../includes/class-node-names.php) is the PHP half and [`src/runtime/reserved-node-names.json`](../src/runtime/reserved-node-names.json) the
-   canonical map, which `src/runtime/index.js` exports as `reservedNames` for a
+   canonical map, which `src/runtime/index.ts` exports as `reservedNames` for a
    consumer bundle to compile in. The two halves meet at runtime and not before:
    a browser mints `FROM = _sse:<session>/_output` from a bundle built against its
    own pinned substrate, while the worker gates on `Node_Names::SSE` and stamps
@@ -107,7 +107,7 @@ on every dashboard request. Catch it, or let the surrounding controller's catch 
    form each namespace resolves through the resolver it registered at boot —
    the substrate owns `<config:KEY>`, and a consumer adds its own through
    `Core::register_config_namespace()`. The grammar is one grammar in both
-   ports: [`src/runtime/shell-node.js`](../src/runtime/shell-node.js)'s `parseStatements` is held to
+   ports: [`src/runtime/shell-node.ts`](../src/runtime/shell-node.ts)'s `parseStatements` is held to
    `parse_statements()` by the shared [`tests/fixtures/statements/`](../tests/fixtures/statements) corpus,
    which the PHP and JS suites both read.
 4. **Stock node types.** The registered names and constructor-argument shapes of

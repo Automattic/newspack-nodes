@@ -23,7 +23,7 @@ namespace Newspack_Nodes;
  * MAX_DURATION_MS rides last, so the slots before it keep their indexes. The
  * Message's TIMESTAMP is the sweep instant, never duplicated here.
  *
- * Indices mirror `src/runtime/jobstats-record.js`, and
+ * Indices mirror `src/runtime/jobstats-record.ts`, and
  * `tests/unit/ProbeRecordLayoutsTest.php` pins both halves plus the dense 0..13
  * ordering: a browser reading one slot off misreads every field after it.
  */

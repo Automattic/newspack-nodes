@@ -10,7 +10,7 @@ use Newspack_Nodes\Log_Discovery;
 
 /**
  * Which stamps a subscription carries, held to the browser's `carries()` in
- * `src/runtime/log-stamp.js` by one case list, so the hub's broker and a
+ * `src/runtime/log-stamp.ts` by one case list, so the hub's broker and a
  * dashboard route a record to the same reader.
  */
 #[CoversClass( Log_Discovery::class )]

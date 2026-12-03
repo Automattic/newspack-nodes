@@ -15,7 +15,7 @@ module.exports = createJestConfig( {
 	pinReactFrom: path.resolve( __dirname, 'node_modules' ),
 	// Both entries resolve to the substrate's node_modules: only the substrate
 	// installs d3, and @wordpress/api-fetch sits in both trees, where two
-	// copies would hand src/runtime/nodes-data.js and TopTable separate
+	// copies would hand src/runtime/nodes-data.ts and TopTable separate
 	// `apiFetch.nonceMiddleware` singletons. The build externalizes that
 	// import to window.wp.apiFetch, so only jest reads this entry.
 	extraMappers: {

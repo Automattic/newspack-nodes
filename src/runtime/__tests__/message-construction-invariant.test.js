@@ -1,10 +1,10 @@
 /**
  * Structural invariant (JS twin of MessageConstructionInvariantTest.php): every
- * message is created via newMessage() / unpack() in runtime/message.js, never
+ * message is created via newMessage() / unpack() in runtime/message.ts, never
  * hand-rolled. Messages are positional arrays, so this scans src/ for the
  * hand-construction idiom — a `[ TM_*, <timestamp> ` literal (a TM_ type
  * constant leading an array, followed by a numeric / Date.now() second field) —
- * and fails on any outside message.js itself.
+ * and fails on any outside message.ts itself.
  *
  * Scope: PRODUCTION code under src/ (excluding __tests__). Round-trip / wire-format
  * test fixtures legitimately build the exact positional frame they assert on
@@ -26,9 +26,12 @@ const TM_MESSAGE = /\[\s*TM_[A-Z_]+\s*,\s*(?:[0-9]|Date\.now)/;
 
 const SRC = path.resolve( process.cwd(), 'src' );
 const EXEMPT = new Set( [
-	'message.js',
+	'message.ts',
 	'message-construction-invariant.test.js',
 ] );
+
+// Every source extension the build compiles.
+const SOURCE = /\.[jt]sx?$/;
 
 function jsFiles( dir ) {
 	const out = [];
@@ -40,7 +43,7 @@ function jsFiles( dir ) {
 		const full = path.join( dir, entry.name );
 		if ( entry.isDirectory() ) {
 			out.push( ...jsFiles( full ) );
-		} else if ( entry.name.endsWith( '.js' ) ) {
+		} else if ( SOURCE.test( entry.name ) ) {
 			out.push( full );
 		}
 	}
@@ -56,5 +59,12 @@ describe( 'message construction invariant', () => {
 			)
 			.map( ( file ) => path.relative( SRC, file ) );
 		expect( violations ).toEqual( [] );
+	} );
+
+	it( 'scans the TypeScript sources, message.ts among them', () => {
+		const scanned = jsFiles( SRC ).map( ( file ) =>
+			path.relative( SRC, file )
+		);
+		expect( scanned ).toContain( path.join( 'runtime', 'message.ts' ) );
 	} );
 } );

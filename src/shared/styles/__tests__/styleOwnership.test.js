@@ -186,8 +186,16 @@ const walkJavaScript = ( root ) =>
 		if ( entry.isDirectory() ) {
 			return '__tests__' === entry.name ? [] : walkJavaScript( absolute );
 		}
-		return /\.(?:js|jsx)$/.test( entry.name ) ? [ absolute ] : [];
+		return /\.[jt]sx?$/.test( entry.name ) ? [ absolute ] : [];
 	} );
+
+// A `.ts` file parses without `jsx`, whose `<T>` casts it would misread.
+const scriptPlugins = ( file ) => {
+	if ( file.endsWith( '.ts' ) ) {
+		return [ 'typescript' ];
+	}
+	return file.endsWith( '.tsx' ) ? [ 'typescript', 'jsx' ] : [ 'jsx' ];
+};
 
 const sourceFiles = () => walkScss( NODES_SRC ).sort();
 
@@ -245,7 +253,7 @@ const jsxClassRecords = () => {
 		const source = fs.readFileSync( file, 'utf8' );
 		const ast = parseJavaScript( source, {
 			sourceType: 'module',
-			plugins: [ 'jsx' ],
+			plugins: scriptPlugins( file ),
 		} );
 		walkAst( ast, ( node ) => {
 			if ( 'JSXOpeningElement' !== node.type ) {
@@ -480,6 +488,14 @@ const statusPillOwnershipOffenders = (
 	} );
 	return offenders;
 };
+
+describe( 'the script walk', () => {
+	it( 'walks the TypeScript sources too', () => {
+		expect( walkJavaScript( NODES_SRC ) ).toContain(
+			path.join( NODES_SRC, 'runtime', 'shell-node.ts' )
+		);
+	} );
+} );
 
 describe( 'canonical appearance ownership', () => {
 	it( 'rejects synthetic worker-badge paint in base and focus states', () => {

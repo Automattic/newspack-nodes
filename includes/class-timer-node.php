@@ -31,7 +31,7 @@ namespace Newspack_Nodes;
  * fire and would never run.
  *
  * Both modes pace from the node's own last fire. The shared wall-clock grid of
- * ADR-17 belongs to the JS mirror, `src/runtime/timer-node.js`, where converging
+ * ADR-17 belongs to the JS mirror, `src/runtime/timer-node.ts`, where converging
  * cadences batch into one POST; a worker pays no per-tick cost that alignment
  * would save.
  */
@@ -303,7 +303,7 @@ class Timer_Node extends Node {
 	 * arm leaves `interval_ms` at 0, which a busy branch wanting 0 then reads as
 	 * "no change" and never re-arms. Live examples are `Durable_Reader::fire()`,
 	 * `Remote_Consumer_Node::fire()` and `Stdin_Node::fire()`; the JS mirror is
-	 * `src/runtime/timer-node.js`.
+	 * `src/runtime/timer-node.ts`.
 	 *
 	 * @param int|null $ms      Interval in milliseconds; null means the Router's own cadence.
 	 * @param bool     $oneshot Disarm after the first fire. One-time wakeups only — see above.

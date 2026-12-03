@@ -53,7 +53,7 @@ class Callback_Node extends Node {
 	 * The parameter is by value, so a callback declaring `array &$message`
 	 * mutates this node's copy and nothing the caller can see. Transforming a
 	 * message means forwarding the changed copy yourself. The JS mirror,
-	 * `src/runtime/callback-node.js`, hands the array over by reference, so a
+	 * `src/runtime/callback-node.ts`, hands the array over by reference, so a
 	 * closure that writes into the message edits the caller's copy there.
 	 *
 	 * @param array<int,mixed> $message The 7-field positional message array.

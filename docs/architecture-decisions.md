@@ -336,7 +336,7 @@ and lists its own name so its heartbeat replies reach it. The per-spoke `HTTP_Ou
 wires for [`topologies/settings-sync.tsl.php`](../topologies/settings-sync.tsl.php) takes both lines by hand: `connect_node <egress> null`
 and `cmd <egress>:config allow_replies_to settings-sync`.
 
-The browser's [`HttpOut`](../src/runtime/http-out-node.js) keeps Tachikoma's type-bit test, counting a directed `TM_ERROR`
+The browser's [`HttpOut`](../src/runtime/http-out-node.ts) keeps Tachikoma's type-bit test, counting a directed `TM_ERROR`
 as a reply too: a `TM_RESPONSE` or `TM_ERROR` carrying a TO self-routes, an addressed
 non-reply is refused while a target is set, an unaddressed one takes the target, and no
 allowlist applies. Its remote is the server the session is logged into, and every address
@@ -377,7 +377,7 @@ because overwriting it would deliver the reply to a view instead of its receiver
   past the substrate's `MAX_FROM_SIZE`. The address names the subject and a reply's echoed
   `arguments` name its question, so a Fetcher settles the ask carrying both, or, for a reply
   echoing none such as the Router's `NOT_AVAILABLE`, the first ask on its address
-  ([`FetcherNode`](../src/runtime/fetcher-node.js)). Each slice's `Current` gate passes only a
+  ([`FetcherNode`](../src/runtime/fetcher-node.ts)). Each slice's `Current` gate passes only a
   reply its Fetcher `answers()`, and withdrawing an ask (`withdraw()`) is how a view stops
   wanting an answer without asking anew: the request completes, and its answer stops there.
 - **Late binding.** Targets resolve at fill-time: any construction order, cyclic graphs
@@ -415,7 +415,7 @@ compelling and proven more efficient.
 that sent it, named in one head segment, `<realm>:<session>`, and every session reading a
 worker's shared output Partition gates on its own head through one
 [`HTTP_Filter_Node`](../includes/class-http-filter-node.php). A browser's head is `_sse:<handle>`,
-the handle of the page's command session: [`RemoteIpcNode`](../src/runtime/remote-ipc-node.js)
+the handle of the page's command session: [`RemoteIpcNode`](../src/runtime/remote-ipc-node.ts)
 heads the FROM it sends with it, `/command` adds the `_output` boundary, and a stream presents
 `session=<handle>`, so its gate passes the replies headed with it on whichever connection that
 session holds when they land. A session re-minted on expiry changes the handle, so a reply in
@@ -959,7 +959,7 @@ minter retrying every tick never handshakes every tick. [`Fanout_Targets::send_s
 for `Settings_Sync_Node` and ELN's [`Discovery_Collector_Node`](https://github.com/Automattic/newspack-event-logger-nodes/blob/4437e383/includes/class-discovery-collector-node.php), passing `ensure_session()`, which its send
 cadence paces; a paused `Remote_Consumer`'s step and `Remote_Source`'s slot heartbeat call it
 through `Remote_Broker_Node::mint()`, which asks on the broker's own second of the heartbeat
-cadence and also serves `HTTP_Source`'s fetches and catalog asks, so another minter calls it rather than copying the shape. On the JS side [`Node.command( name, args )`](../src/runtime/node.js)
+cadence and also serves `HTTP_Source`'s fetches and catalog asks, so another minter calls it rather than copying the shape. On the JS side [`Node.command( name, args )`](../src/runtime/node.ts)
 builds the TM_COMMAND, stamps FROM from the node's name and TO from its target, and hands back
 the message signed and LOCAL-marked — or null when `readyToMint()` finds no session, having
 asked for one on the way. Signing is synchronous and cannot await `/auth`, so a null is the
@@ -1080,7 +1080,7 @@ signs, never in anything the caller sends.
 **Status:** Accepted
 
 **Context:** The browser runtime resolves `make_node <Type>` through
-[`CommandInterpreterNode.includeNodes`](../src/runtime/command-interpreter-node.js), a per-bundle static each bundle extends at import time
+[`CommandInterpreterNode.includeNodes`](../src/runtime/command-interpreter-node.ts), a per-bundle static each bundle extends at import time
 via `registerNodeClasses()`. It works for TSL and the console palette, where the graph is
 authored as text and the interpreter reading it is the one whose bundle registered the class,
 and fails the moment a graph is built through *someone else's* interpreter. [ADR-10](#adr-10-class-naming--make_node-namespace-resolution) governs
@@ -1154,7 +1154,7 @@ warning.
 minted during one tick into a single POST. A hitchhiking timer whose interval exceeds the 1s
 tick throws that benefit away the moment it paces itself from its OWN last fire.
 
-**Decision:** [`TimerNode.fireCb()`](../src/runtime/timer-node.js) fires on a boundary of a wall-clock GRID, not on elapsed
+**Decision:** [`TimerNode.fireCb()`](../src/runtime/timer-node.ts) fires on a boundary of a wall-clock GRID, not on elapsed
 time since its own last fire, and every grid aligns to the epoch, so each cadence that divides
 a minute lands on its :00: `nextBoundary( after, intervalMs )` is
 `( floor( after / interval ) + 1 ) * interval`. A timer recurring at a second or more fires on
@@ -1545,7 +1545,7 @@ stamp prefix: `stamp_for()` refuses a log dir named `logs`, `offsets`, `deadlett
 first three name a root dir, while `sources` names a registry entry, not a dir). The stamp's
 own writer, reader and resolvers are [ADR-29](#adr-29-a-log-stamp-has-one-writer-one-reader-and-one-resolver-per-kind).
 [`workerOfFrom()`](../src/shared/utils/workerId.js) strips that stamp through
-[`splitStamp()`](../src/runtime/log-stamp.js), which `tests/fixtures/log-stamps.json` holds
+[`splitStamp()`](../src/runtime/log-stamp.ts), which `tests/fixtures/log-stamps.json` holds
 to PHP `Log_Discovery::dir_from_stamp()`, and reads what remains, `{worker}/{name}`, validating the worker through
 `parseWorkerId()`; any other shape — a malformed or foreign FROM — does not name a worker. It is the one reader of a FROM trail's
 worker, as `workerOfPath()` is of a TO path's. Rejected: a WORKER slot in each record layout,
@@ -2245,7 +2245,7 @@ comes back as a returned string in one place and a throw in another.
 **Decision:** [`Log_Discovery::stamp_for()`](../includes/class-log-discovery.php) is the one
 writer of a stamp, for the dir roots and for `sources:<name>`. A stamp has one splitter,
 `Log_Discovery::split()`, and a FROM trail's stamp one reader, `dir_from_stamp()`, whose
-twin [`splitStamp()`](../src/runtime/log-stamp.js) `tests/fixtures/log-stamps.json` holds to
+twin [`splitStamp()`](../src/runtime/log-stamp.ts) `tests/fixtures/log-stamps.json` holds to
 it. One resolver per kind turns a stamp into a reader: a dir by direct path
 under the stream's guard, `Log_Discovery::dir_of()`, a glob by `dirs_matching()` under the
 same guard and the same one join of `{base}/{group}/`, and a source through the registry,
@@ -2280,7 +2280,7 @@ hand-joined path both are.
 a partition's and a source's alike. Its reader knows what it subscribed to, as Tachikoma's
 consumer does: a stamp [`Log_Discovery::source_name()`](../includes/class-log-discovery.php) reads
 a name from is a `Tail_Node`'s text lines, and any other stamp's lines are packed records. The
-browser's `sourceName()` in [`src/runtime/log-stamp.js`](../src/runtime/log-stamp.js) is its twin,
+browser's `sourceName()` in [`src/runtime/log-stamp.ts`](../src/runtime/log-stamp.ts) is its twin,
 held to it by `tests/fixtures/source-names.json`.
 
 **Amendment: a spoke's log has a name of its own.** A hub's broker reader reports its
@@ -2289,7 +2289,7 @@ sharing one stamp would merge the spoke's read rate into the hub's series, and a
 `jobs.p0` into the hub's jobs backlog. So a remote log's name is `remote:<vault_id>:<stamp>` — the spoke's
 Vault id, then its stamp — which [`Log_Discovery::remote_for()`](../includes/class-log-discovery.php)
 writes and `remote_of()` reads back, held to the browser's `remoteOf()` in
-[`src/runtime/log-stamp.js`](../src/runtime/log-stamp.js) by `tests/fixtures/log-remotes.json`.
+[`src/runtime/log-stamp.ts`](../src/runtime/log-stamp.ts) by `tests/fixtures/log-remotes.json`.
 A Vault id carries no `:`, so the first `:` after the prefix parts the two. A remote name is not a
 stamp: it exists only in the hub's probe channel, as a broker reader's SOURCE, and `remote_of()`
 is its one reader. The FROM trail and the SSE wire keep the spoke's stamp, so `REMOTE_PREFIX`
@@ -2381,7 +2381,7 @@ table in each direction, which is how a paused remote reader asks the spoke for 
 Every `cursor_position()` and every breadcrumb writes through `format()`. `Log_Sources::read()`,
 `SSE_In_Node`'s CURSORS reader, `SSE_Out_Node::position_arg()` and `Remote_Consumer_Node`'s
 breadcrumb read through `parse()` and `crumb()`. The browser's twins, `formatPosition()`,
-`parsePosition()` and `parseCrumb()` in [`src/runtime/log-position.js`](../src/runtime/log-position.js),
+`parsePosition()` and `parseCrumb()` in [`src/runtime/log-position.ts`](../src/runtime/log-position.ts),
 are what `stepPosition()`, `SseInNode`, `SeekTracker` and `parseOffsetJump()` call.
 `tests/fixtures/log-positions.json` holds both languages to one case list. The `positions`
 map's object and number forms are its transport, not this grammar: a `{ segment, offset }`

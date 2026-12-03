@@ -12,7 +12,7 @@ use Newspack_Nodes\Remote_Source_Node;
 /**
  * A remote log's name: the hub's name for one spoke's log in its own probe
  * channel, `remote:<vault_id>:<stamp>`. `remote_for()` writes it and
- * `remote_of()` reads it, and `src/runtime/log-stamp.js` reads the same case
+ * `remote_of()` reads it, and `src/runtime/log-stamp.ts` reads the same case
  * list, so a spoke's `firehose.p0` never shares the hub's own stamp. The same
  * rows hold `Remote_Source_Node::reader_id()` to the browser's `brokerReaderId()`.
  */

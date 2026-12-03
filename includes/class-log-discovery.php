@@ -703,7 +703,7 @@ final class Log_Discovery {
 	 * by position alone, because every stamp is one segment and every segment
 	 * after it is a node name, many of which hold `:` (`requests:consumer`,
 	 * `_cli:4471`). Nothing reads a trail's shape to find a stamp.
-	 * `tests/fixtures/log-stamps.json` holds it to `src/runtime/log-stamp.js`.
+	 * `tests/fixtures/log-stamps.json` holds it to `src/runtime/log-stamp.ts`.
 	 *
 	 * @param string $from A FROM path beginning with a stamp.
 	 * @return string The stamp it opens with.

@@ -134,7 +134,7 @@ The full bitmask from `includes/class-message.php`: `TM_BYTESTREAM=1`, `TM_EOF=2
 
 `TM_NOREPLY` is the one reply-control flag kept from Tachikoma: a Shell with `want_reply( false )` (topology load, script mode) ORs it onto commands and the interpreter suppresses the routed reply; a failure has no reply to ride, so it propagates and fails the load. `Message::LOCAL` (index 7) is not a type flag but the appended provenance taint; `packed()` never emits it and `unpacked()` rejects an eight-field line, so it cannot cross a process boundary — which is exactly what makes its presence trustworthy (ADR-15).
 
-Flag NAMES come from `Message::TYPE_NAMES` through `Message::type_labels()`, mirrored in `src/runtime/message.js`. A renderer holding a private copy is how a flag goes unnamed; both ports move together.
+Flag NAMES come from `Message::TYPE_NAMES` through `Message::type_labels()`, mirrored in `src/runtime/message.ts`. A renderer holding a private copy is how a flag goes unnamed; both ports move together.
 
 ### 8b. `make_node` construction and class naming (ADR-10, ADR-11)
 
@@ -170,7 +170,7 @@ Flag NAMES come from `Message::TYPE_NAMES` through `Message::type_labels()`, mir
 
 ### 9. Dumper and terminal rendering
 
-`Dumper_Node` renders TYPE through `Message::type_labels()`; a diff changing what it prints must keep the JS mirror in step. The `debug_level 2` envelope block is the larger parity surface: `Dumper_Node::format_envelope_dump()` and `formatMessageEnvelope()` in `src/runtime/dumper-node.js` emit the same `Message { … }` lines in the same field order — type, timestamp, from, to, id, key, value — with the same 15-space continuation indent and the same trailing-newline trim on the value. Two more surfaces ride on that shape: the topology console's Triage view imports `formatMessageEnvelope` to display one captured message, and its Timeline view scans the block line by line for a `DEBUG:` trace, which stays findable only while the trace rides its own `value:` line.
+`Dumper_Node` renders TYPE through `Message::type_labels()`; a diff changing what it prints must keep the JS mirror in step. The `debug_level 2` envelope block is the larger parity surface: `Dumper_Node::format_envelope_dump()` and `formatMessageEnvelope()` in `src/runtime/dumper-node.ts` emit the same `Message { … }` lines in the same field order — type, timestamp, from, to, id, key, value — with the same 15-space continuation indent and the same trailing-newline trim on the value. Two more surfaces ride on that shape: the topology console's Triage view imports `formatMessageEnvelope` to display one captured message, and its Timeline view scans the block line by line for a `DEBUG:` trace, which stays findable only while the trace rides its own `value:` line.
 
 The `help <NodeType>` block is a third mirror and the one that is never pinned. `Node_Schema_Help::render()` and `CommandInterpreterNode._renderNodeSchema()` must move together section for section and column for column, down to `_renderDefault` / `_schemaList` / `_schemaText` against the PHP privates. `Shell_Node::parse_statements()` has `tests/fixtures/statements/` and the signing string has `tests/fixtures/signatures.json`, but here `NodeSchemaHelpTest` asserts substrings while the JS test asserts the exact block, so a PHP-only formatting change passes both suites and breaks parity in silence. Read that one by hand.
 

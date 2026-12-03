@@ -110,7 +110,7 @@ answering, ownership is unverifiable and every stream is refused. [`wp nodes
 doctor`](cli.md#doctor-health-report)'s `cache-backend` check is where that reads as a cause rather than as a
 slot shortage. Release fails open, because a lease expires on its own.
 
-A refusal fails the browser's stream outright, and [`SseInNode`](../src/runtime/sse-in-node.js) reopens
+A refusal fails the browser's stream outright, and [`SseInNode`](../src/runtime/sse-in-node.ts) reopens
 under a backoff that doubles from 2 seconds (`INITIAL_BACKOFF_MS`) to a
 30-second ceiling (`MAX_BACKOFF_MS`) and clears on the next `connected`
 handshake, so a tab the pool keeps refusing settles at one claim attempt every
@@ -193,7 +193,7 @@ and that reads the hub's own session map, which `HTTP_Out` empties when a poke
 comes back 401; `maybe_request_session()` then gates the ask as the diagram
 shows. Only the client
 refreshes: a browser pokes from its
-[`_heartbeat` node](../src/runtime/heartbeat-node.js), a machine pull from
+[`_heartbeat` node](../src/runtime/heartbeat-node.ts), a machine pull from
 `Remote_Source_Node`, and the server checks the lease on every drain iteration
 and extends nothing.
 

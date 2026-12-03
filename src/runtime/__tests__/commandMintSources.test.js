@@ -24,16 +24,16 @@ const STAMP = /\[\s*(ID|KEY)\s*\]\s*=[^=]/;
 
 // Every sanctioned stamp, with the reason it is not a correlation table.
 const ALLOWED = {
-	'runtime/command-interpreter-node.js':
+	'runtime/command-interpreter-node.ts':
 		'echo: a reply carries the inbound ID/KEY back',
-	'runtime/router-node.js':
+	'runtime/router-node.ts':
 		'echo: an undeliverable message returns its own ID',
-	'runtime/node.js':
+	'runtime/node.ts':
 		'not a command: notify() stamps the event name into KEY (STREAM)',
-	'runtime/timer-node.js': 'not a command: the heartbeat tag (STREAM)',
-	'runtime/sse-in-node.js':
+	'runtime/timer-node.ts': 'not a command: the heartbeat tag (STREAM)',
+	'runtime/sse-in-node.ts':
 		"not a command: a record split from a raw block takes its log's breadcrumb",
-	'runtime/shell-node.js':
+	'runtime/shell-node.ts':
 		'REPL and Compose affordance: a forged ID / KEY, empty unless set',
 	'topology-console/hooks/useCompletion.js':
 		"not a correlation id: KEY='completion' marks the request kind",
@@ -49,7 +49,7 @@ const walk = ( dir, out = [] ) => {
 			walk( path, out );
 			continue;
 		}
-		if ( ! path.endsWith( '.js' ) ) {
+		if ( ! /\.[jt]sx?$/.test( path ) ) {
 			continue;
 		}
 		readFileSync( path, 'utf8' )

@@ -82,12 +82,10 @@ const CONDEMNED = {};
  * for a plugin with none of the three.
  */
 const RUNTIME = [
-	join( ROOT, 'src/runtime/command-interpreter-node' ),
-	join( ROOT, '../newspack-nodes/src/runtime/command-interpreter-node' ),
-	join( ROOT, '.newspack-nodes/src/runtime/command-interpreter-node' ),
-]
-	.flatMap( ( stem ) => [ `${ stem }.ts`, `${ stem }.js` ] )
-	.find( existsSync );
+	join( ROOT, 'src/runtime/command-interpreter-node.ts' ),
+	join( ROOT, '../newspack-nodes/src/runtime/command-interpreter-node.ts' ),
+	join( ROOT, '.newspack-nodes/src/runtime/command-interpreter-node.ts' ),
+].find( existsSync );
 
 /**
  * The class names a runtime file declares in its `includeNodes` table: the

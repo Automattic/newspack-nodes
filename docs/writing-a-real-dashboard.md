@@ -386,7 +386,7 @@ The toy runs `npm run build` and `wp nodes status` and calls it done. Shipping f
 
 | Alias | Resolves to |
 |---|---|
-| `@newspack-nodes/runtime` | `src/runtime/index.js` |
+| `@newspack-nodes/runtime` | `src/runtime/index.ts` |
 | `@newspack-nodes/debug-overlay` | `src/debug-overlay/DebugOverlay.js` |
 | `@newspack-nodes/shared` | `src/shared` (a directory; subpaths append) |
 
@@ -422,7 +422,7 @@ for ( const dep of Object.keys(
 
 **Mounting the debug overlay needs more jest config than the toy shows.** writing-a-dashboard.md §6 hands you a 2-key `createJestConfig` (`aliasBase` + `pinReactFrom`) — enough for the toy's thin view. But the moment you follow its [§9](writing-a-dashboard.md#9-make-it-inspectable-mount-the-debug-overlay) and mount `<DebugOverlay>` in your dashboard, jest has to resolve what the overlay drags in, and `d3` is the one that bites: the overlay's `OverviewTab` pulls it in transitively through the shared `TimeChart`, and it ships ESM-only. Give `extraMappers` an entry for every module jest must resolve outside your own `node_modules` — `newspack-intelligence` installs `d3` and maps `^d3$` at its own tree, while the in-repo `examples/example-ai-newsletter/jest.config.js` installs no `d3` at all and maps it, along with `@wordpress/api-fetch`, at the substrate's copies. Add a `transformIgnorePatterns` alongside that opts d3's ESM packages out of the transform skip.
 
-That api-fetch mapper is there for a second reason, and it is the one the resolution rule misses: api-fetch resolves fine from either tree, so nothing about resolution forces the entry. Shared STATE forces it. `refreshNodesNonce()` ([`src/runtime/nodes-data.js`](../src/runtime/nodes-data.js)) writes the renewed REST nonce onto `apiFetch.nonceMiddleware`, which lives on the package instance, so a component importing `apiFetch` from its own tree reads a second middleware that refresh never touched. The question to ask of each mapper, then, is whether substrate source and your source must share a module's state — not only whether each can find it. `newspack-event-logger-nodes` and `newspack-intelligence` both depend on api-fetch and map neither, so a dev checkout, where the substrate sibling has its own `node_modules`, runs their tests against two copies.
+That api-fetch mapper is there for a second reason, and it is the one the resolution rule misses: api-fetch resolves fine from either tree, so nothing about resolution forces the entry. Shared STATE forces it. `refreshNodesNonce()` ([`src/runtime/nodes-data.ts`](../src/runtime/nodes-data.ts)) writes the renewed REST nonce onto `apiFetch.nonceMiddleware`, which lives on the package instance, so a component importing `apiFetch` from its own tree reads a second middleware that refresh never touched. The question to ask of each mapper, then, is whether substrate source and your source must share a module's state — not only whether each can find it. `newspack-event-logger-nodes` and `newspack-intelligence` both depend on api-fetch and map neither, so a dev checkout, where the substrate sibling has its own `node_modules`, runs their tests against two copies.
 
 **Restart workers after deploy.** Otherwise the running worker process holds the old class until it recycles, which is [`Cooperative_Stop::DEFAULT_MAX_RUNTIME`](../includes/trait-cooperative-stop.php) — 595 seconds — away. `wp nodes restart all` makes the new node code live now.
 

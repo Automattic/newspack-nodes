@@ -119,7 +119,7 @@ h2 { font-size:15px; margin:0 0 8px; }
       <p style="margin:0"><span class="mono">connected</span> is the LEASE, true only past the handshake and never merely because the socket opened; <span class="mono">connecting</span> is that open-but-unhandshaked window, neither up nor a failure; <span class="mono">scheduled_reconnect_at</span> is the explicit "closed on purpose, back at T" reading, because a null <span class="mono">last_error</span> also means "never attempted". <span class="mono">Remote_Source_Node</span> republishes these into the <span class="mono">remote:&lt;node&gt;:p&lt;partition&gt;</span> memcache snapshot, so a dashboard counting <span class="mono">connected / total</span> under-reports a healthy fleet and files a mid-handshake stream as down.</p>
     </div>
     <div class="panel" style="padding-bottom:0">
-      <header>The browser mirror, <span class="mono">src/runtime/sse-in-node.js</span></header>
+      <header>The browser mirror, <span class="mono">src/runtime/sse-in-node.ts</span></header>
       <div class="body">
         <div class="nums" style="margin-top:0">
           <div><b>2 s</b>watchdog tick</div>

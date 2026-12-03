@@ -84,7 +84,7 @@ h2 { font-size:15px; margin:0 0 8px; }
       <div>
         <p class="kv"><b><span class="mono">Command_Auth::sign()</span></b> omits the handle and signs under the per-site secret: the same-process path the attached <span class="mono">wp nodes cli</span> takes over a filesystem-gated IPC partition, never a browser.</p>
         <p class="kv"><b><span class="mono">sign_for( $destination, … )</span></b> signs under the session held with that remote, and choosing the key IS the destination binding: a signature under one spoke's key verifies only there. No session: it refuses to sign. A VALUE that cannot be JSON-encoded is left unsigned on purpose, so the verifier refuses it rather than fall back to HMAC('').</p>
-        <p class="kv" style="margin:0">The bytes are exactly what <span class="mono">JSON.stringify</span> produces, because <span class="mono">src/runtime/command-auth.js</span> signs the same string; <span class="mono">tests/fixtures/signatures.json</span> pins the parity from both languages.</p>
+        <p class="kv" style="margin:0">The bytes are exactly what <span class="mono">JSON.stringify</span> produces, because <span class="mono">src/runtime/command-auth.ts</span> signs the same string; <span class="mono">tests/fixtures/signatures.json</span> pins the parity from both languages.</p>
       </div>
     </div>
   </div>
