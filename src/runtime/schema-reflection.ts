@@ -10,6 +10,11 @@
  * Mix it in once, at the highest class that declares arguments.
  */
 
+import type { ArgumentSpec, Node } from './node';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- TS2545: a mixin's base takes any[]
+type NodeBase = new ( ...args: any[] ) => Node;
+
 /**
  * THE bool parse for browser schema args: the true half of PHP
  * `Command_Args::BOOL_WORDS`. Exported because a second spelling of this list
@@ -18,10 +23,10 @@
  * `bool` is stricter: `Command_Args::typed()` refuses a word outside
  * `BOOL_WORDS`, where this reads false.
  *
- * @param {string} token A raw argument token.
- * @return {boolean} Whether the token reads as true.
+ * @param token A raw argument token.
+ * @return Whether the token reads as true.
  */
-export function truthy( token ) {
+export function truthy( token: string ): boolean {
 	return [ '1', 'true', 'yes', 'on' ].includes(
 		String( token ).toLowerCase()
 	);
@@ -37,13 +42,13 @@ export function truthy( token ) {
  * decimal, which is what every declared int argument (a size, a count, a
  * duration) wants; `float` takes any finite number.
  *
- * @param {string} token A raw argument token.
- * @param {string} type  Declared schema type.
- * @param {string} name  Argument name, for the refusal.
- * @return {*} The coerced value.
+ * @param  token A raw argument token.
+ * @param  type  Declared schema type.
+ * @param  name  Argument name, for the refusal.
+ * @return The coerced value.
  * @throws {Error} When an `int` or `float` token is not the number it declares.
  */
-function coerceArgument( token, type, name ) {
+function coerceArgument( token: string, type: string, name: string ) {
 	switch ( type ) {
 		case 'int':
 			if ( ! /^(?:0|[1-9][0-9]*)$/.test( token ) ) {
@@ -70,11 +75,11 @@ function coerceArgument( token, type, name ) {
  * The specs a schema binds: all but a trailing `variadic`, which collects the
  * tokens past them for the node's own reader (PHP `declared_arguments`).
  *
- * @param {Object[]} declared A `nodeSchema().arguments` list.
- * @return {Object[]} The bound specs.
+ * @param  declared A `nodeSchema().arguments` list.
+ * @return The bound specs.
  * @throws {Error} When a `variadic` spec is not the last.
  */
-export function boundArguments( declared ) {
+export function boundArguments( declared: ArgumentSpec[] ) {
 	const bound = declared.slice();
 	declared.forEach( ( spec, i ) => {
 		if ( true !== spec?.variadic ) {
@@ -103,13 +108,13 @@ export function boundArguments( declared ) {
  * arguments at all on the defaults its constructor set. A required position
  * throws even when the input is empty.
  *
- * @param {import('./node').Node} node A node whose ctor exposes a static nodeSchema().
- * @param {string[]}              args Positional argument tokens (pre-split, quote-resolved).
+ * @param  node A node whose ctor exposes a static nodeSchema().
+ * @param  args Positional argument tokens (pre-split, quote-resolved).
  * @throws {Error} When a spec carries no name, names a property the node does
  *                 not own, or leaves a required position unfilled.
  */
-function walkSchemaArgs( node, args ) {
-	const ctor = /** @type {import('./node').NodeClass} */ ( node.constructor );
+function walkSchemaArgs( node: Node, args: string[] ): void {
+	const ctor = node.constructor;
 	const declared = boundArguments( ctor.nodeSchema?.().arguments || [] );
 	if ( declared.length === 0 ) {
 		return;
@@ -155,26 +160,25 @@ function walkSchemaArgs( node, args ) {
 /**
  * Mix the positional walk into a node class.
  *
- * @template {new ( ...args: any[] ) => import('./node').Node} T
- * @param {T} Base The node class to extend; the result's `arguments` setter
- *                 walks the declared schema.
+ * @param Base The node class to extend; the result's `arguments` setter
+ *             walks the declared schema.
  */
-export const SchemaReflection = ( Base ) =>
+export const SchemaReflection = < T extends NodeBase >( Base: T ) =>
 	class extends Base {
 		/**
-		 * @return {string[]} The argument tokens last assigned.
+		 * @return The argument tokens last assigned.
 		 */
-		get arguments() {
+		get arguments(): string[] {
 			return super.arguments;
 		}
 
 		/**
 		 * Store the tokens, then walk them onto the declared properties.
 		 *
-		 * @param {string[]} value Positional argument tokens.
+		 * @param  value Positional argument tokens.
 		 * @throws {Error} When a token or the schema is refused.
 		 */
-		set arguments( value ) {
+		set arguments( value: string[] ) {
 			super.arguments = value;
 			walkSchemaArgs( this, value );
 		}

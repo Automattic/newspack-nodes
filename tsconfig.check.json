@@ -1,9 +1,7 @@
 {
-  "$comment": "Type-check ONLY (noEmit). Not a build config \u2014 esbuild and jest never read it. It extends the shared base in scripts/tsconfig.base.json and relaxes it while the JavaScript sources remain: allowJs and checkJs check their JSDoc types against the code, and strict and noImplicitAny stay off. Run: npm run lint:types The `paths` block mirrors TARGETS in src/build-kit/alias-map.cjs: without it the build aliases are invisible and every aliased import reads as a missing module.",
+  "$comment": "Type-check ONLY (noEmit). Not a build config \u2014 esbuild and jest never read it. It extends the shared base in scripts/tsconfig.base.json and checks the TypeScript sources only, with strict and noImplicitAny off until the strict pass. Run: npm run lint:types The `paths` block mirrors TARGETS in src/build-kit/alias-map.cjs: without it the build aliases are invisible and every aliased import reads as a missing module.",
   "extends": "./scripts/tsconfig.base.json",
   "compilerOptions": {
-    "allowJs": true,
-    "checkJs": true,
     "strict": false,
     "noImplicitAny": false,
     "types": [
@@ -25,8 +23,6 @@
     }
   },
   "include": [
-    "src/**/*.js",
-    "src/**/*.jsx",
     "src/**/*.ts",
     "src/**/*.tsx",
     "types/**/*.d.ts"
