@@ -8,7 +8,7 @@ import type { ZoomTransform } from 'd3';
 import type { Leaf, Size } from './model';
 
 /** The least and the greatest scale of the view. */
-export const ZOOM_RANGE = [ 0.01, 10 ];
+export const ZOOM_RANGE: [ number, number ] = [ 0.01, 10 ];
 
 /** Room around the graph in a fitted view, in the graph's own units. */
 const FIT_PADDING = 50;

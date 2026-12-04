@@ -35,6 +35,12 @@ const PARALLEL_STRENGTH = 0.5;
 /** Space between docked leaves, and between their rows and the rest. */
 const GAP = 24;
 
+/**
+ * What `placeNodes` packs: the bodies, under a root holding the top level.
+ * The root's `type?: never` lets `'leaf' === data.type` narrow to a leaf.
+ */
+type Packed = Body | { type?: never; children: Body[] };
+
 /** The charge each leaf carries, as the class grapher's do, a host's aside. */
 export const CHARGE = -1000;
 
@@ -112,10 +118,13 @@ export const boxLeaves = ( model: Model ): void => {
  * @param size  Canvas size.
  */
 export const placeNodes = ( model: Model, { width, height }: Size ): void => {
-	const root = hierarchy( { children: model.siblings[ 0 ] }, ( body ) =>
-		body.children?.length ? body.children : null
+	const root = hierarchy< Packed >(
+		{ children: model.siblings[ 0 ] },
+		// The shape every body shares; a leaf has no `children`.
+		( body: { type?: Body[ 'type' ]; children?: Body[] } ) =>
+			body.children?.length ? body.children : null
 	).sum( ( body ) => ( 'leaf' === body.type ? 1 : 0 ) );
-	pack()
+	pack< Packed >()
 		.radius( ( { data } ) =>
 			'leaf' === data.type ? Math.sqrt( data.halfW * data.halfH ) : 0
 		)

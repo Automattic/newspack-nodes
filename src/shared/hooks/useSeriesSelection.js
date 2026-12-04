@@ -69,9 +69,10 @@ export function useSeriesSelection( labels ) {
 }
 
 /**
+ * @template {{label: string}} S
  * @typedef  {Object} Legend
  * @property {Array<{label: string, color: string}>}        legendItems One row per series in the full list, coloured by rank.
- * @property {Array<Object>}                                drawn       The series to draw: the picked ones, each carrying its `color`.
+ * @property {Array<S & {color: string}>}                   drawn       The series to draw: the picked ones, each carrying its `color`.
  * @property {Set<string>}                                  selected    The labels picked; empty means every series.
  * @property {( label: string, additive: boolean ) => void} onSelect    The pick handler `ChartLegend` calls.
  */
@@ -83,9 +84,10 @@ export function useSeriesSelection( labels ) {
  * so picking a neighbour recolours nothing; and it is stamped onto each drawn
  * series, so the areas and the swatches read one value.
  *
- * @param {Array<{label: string}>}                     series  Every series the chart carries, in draw order.
+ * @template {{label: string}} S
+ * @param {Array<S>}                                   series  Every series the chart carries, in draw order.
  * @param {( label: string, index: number ) => string} colorAt The colour for a series at its place in that list.
- * @return {Legend} The legend rows, the drawn series and the selection.
+ * @return {Legend<S>} The legend rows, the drawn series and the selection.
  */
 export function useLegend( series, colorAt ) {
 	const legendItems = useMemo(

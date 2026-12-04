@@ -28,7 +28,7 @@ import {
 } from './forces';
 import { carry, compare, crowds, refresh } from './follow';
 import { buildModel, docks } from './model';
-import type { HostGraph, Model, Point, Size } from './model';
+import type { HostGraph, Leaf, Link, Model, Point, Size } from './model';
 
 /** Alpha of a full layout and of a drop, and the energy of a first poll. */
 const ALPHA = 0.5;
@@ -188,15 +188,15 @@ export const createEngine = ( {
 	// What `onUnpainted` was last told.
 	let unpainted = false;
 
-	const simulation = forceSimulation()
+	const simulation = forceSimulation< Leaf >()
 		.stop()
 		.alphaDecay( ALPHA_DECAY )
 		.velocityDecay( VELOCITY_DECAY );
-	const charge = forceManyBody();
+	const charge = forceManyBody< Leaf >();
 	const centre = { x: width / 2, y: height / 2 };
-	let pull = forceLink();
-	let tether = forceLink();
-	let reach = forceLink();
+	let pull = forceLink< Leaf, Link >();
+	let tether = forceLink< Leaf, Link >();
+	let reach = forceLink< Leaf, Link >();
 
 	/** Move the centre the groups are pulled toward. */
 	const fitForces = () => {
@@ -358,12 +358,14 @@ export const createEngine = ( {
 		const [ tethers, rest ] = [ true, false ].map( ( tight ) =>
 			model.pulls.filter( ( { link } ) => tight === !! link.tight )
 		);
-		pull = forceLink( rest ).distance( length ).strength( strength );
-		tether = forceLink( tethers )
+		pull = forceLink< Leaf, Link >( rest )
+			.distance( length )
+			.strength( strength );
+		tether = forceLink< Leaf, Link >( tethers )
 			.distance( length )
 			.strength( strength )
 			.iterations( TETHER_ITERATIONS );
-		reach = forceLink(
+		reach = forceLink< Leaf, Link >(
 			model.links.filter(
 				( { source, target, link } ) =>
 					! link.loose &&

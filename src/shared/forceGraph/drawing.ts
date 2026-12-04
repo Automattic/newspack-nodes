@@ -8,7 +8,7 @@ import { classes } from '../components/Modal';
 import { hullPoints } from './hulls';
 import { circleRadius } from './model';
 import { onward, splinePath } from './spline';
-import type { Selection } from 'd3';
+import type { BaseType, Selection } from 'd3';
 import type { Box } from '../utils/keyboardNav';
 import type { ForceGraphProps } from './ForceGraph';
 import type { Branch, GraphLink, GraphNode, Leaf, Link, Model } from './model';
@@ -120,12 +120,12 @@ const curvedNeighbours = ( lines: Link[] ): Map< Leaf, Leaf[] > => {
  * @return Selection of the children, each with its parent's datum.
  */
 const keep = < Datum >(
-	parents: Selection,
+	parents: Selection< BaseType, Datum, BaseType, unknown >,
 	tag: string,
 	part: string,
 	wants: ( datum: Datum ) => unknown,
 	before?: string
-): Selection =>
+) =>
 	parents
 		.selectChildren( `${ tag }.${ BLOCK }__${ part }` )
 		.data( ( datum ) => ( wants( datum ) ? [ datum ] : [] ) )
@@ -147,9 +147,9 @@ const labelY = ( node: GraphNode ): number =>
 
 /** Wants for `keep`. */
 const all = () => true;
-const sized = ( { node } ) => node.size;
-const unsized = ( { node } ) => ! node.size;
-const titled = ( { link } ) => link.title;
+const sized = ( { node }: Leaf ) => node.size;
+const unsized = ( { node }: Leaf ) => ! node.size;
+const titled = ( { link }: Link ) => link.title;
 
 /**
  * Draw on an svg.
@@ -377,7 +377,9 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 		 */
 		boxes: (): ( Box & { id: string } )[] =>
 			nodes.nodes().map( ( el ) => {
-				const { id, halfW, halfH } = select( el ).datum();
+				const { id, halfW, halfH } = select< Element, Leaf >(
+					el
+				).datum();
 				const [ x, y ] = el
 					.getAttribute( 'transform' )
 					.slice( 'translate('.length, -1 )

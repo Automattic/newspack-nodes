@@ -24,7 +24,7 @@ import { NEAR_ZOOM, TEXT_ZOOM, ZOOM_RANGE, fitOf } from './fit';
 import { bindKeys, hasSelection } from './keys';
 import type { MutableRefObject } from 'react';
 import type { ForceGraphProps, Stage } from './ForceGraph';
-import type { Body } from './model';
+import type { Body, Link } from './model';
 
 /** Pixels of travel a press may make before it is a drag. */
 const PRESS_SLACK = 2;
@@ -150,7 +150,9 @@ const bindGestures = (
 	 */
 	const bodyAt = ( target: EventTarget ): Body | null => {
 		const el = partAt( target, 'node', 'hull' );
-		return ( el && bodyOf( select( el ).datum() ) ) ?? null;
+		return (
+			( el && bodyOf( select< Element, Body >( el ).datum() ) ) ?? null
+		);
 	};
 
 	const follow = () => {
@@ -200,7 +202,7 @@ const bindGestures = (
 		gap = setTimeout( endSteps, STEP_GAP_MS );
 	};
 
-	const zooming = zoom()
+	const zooming = zoom< SVGSVGElement, unknown >()
 		.scaleExtent( ZOOM_RANGE )
 		.extent( () => {
 			const { width, height } = stageRef.current.size;
@@ -428,7 +430,7 @@ const bindGestures = (
 			}
 			return;
 		}
-		const { id } = select( el ).datum().link;
+		const { id } = select< Element, Link >( el ).datum().link;
 		const links = modelOf().links.map( ( { link } ) => link );
 		const link = links.find( ( one ) => id === one.id );
 		if ( link ) {

@@ -407,14 +407,16 @@ function AreaTimeChart( {
 
 			// Stacked bands ride on the running baseline; overlaid ones on 0.
 			const baseline = dates.map( () => 0 );
-			const area = d3
-				.area()
-				.x( ( d ) => x( d.date ) )
-				.y0( ( d ) => y( d.y0 ) )
-				.y1( ( d ) => y( d.y1 ) )
-				// A null value is a gap: the band splits, never dips to 0.
-				.defined( ( d ) => d.defined )
-				.curve( d3.curveMonotoneX );
+			const area =
+				/** @satisfies {d3.Area<{date: Date, y0: number, y1: number, defined: boolean}>} */ (
+					d3.area()
+				)
+					.x( ( d ) => x( d.date ) )
+					.y0( ( d ) => y( d.y0 ) )
+					.y1( ( d ) => y( d.y1 ) )
+					// A null value is a gap: the band splits, never dips to 0.
+					.defined( ( d ) => d.defined )
+					.curve( d3.curveMonotoneX );
 
 			// The overlaid mark trades fill for outline, so bands stay apart.
 			drawn.forEach( ( s ) => {
