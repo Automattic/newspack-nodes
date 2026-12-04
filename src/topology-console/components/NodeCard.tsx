@@ -8,7 +8,12 @@
 
 import { memo, useId } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import type { KeyboardEvent, SyntheticEvent } from 'react';
+import type {
+	KeyboardEvent,
+	MouseEvent,
+	PointerEvent,
+	SyntheticEvent,
+} from 'react';
 import type { Box } from '@newspack-nodes/shared/utils/keyboardNav';
 import { formatGroupedCount } from '@newspack-nodes/shared/utils/formatters';
 import {
@@ -197,7 +202,9 @@ const SPARK_H = 16;
  * @return An SVG path `d`, or null under two samples — one point makes no
  *         line.
  */
-export function sparklinePath( history: number[] | null ): string | null {
+export function sparklinePath(
+	history: number[] | null | undefined
+): string | null {
 	if ( ! history ) {
 		return null;
 	}
@@ -291,6 +298,34 @@ export function FocusRing( {
 			/>
 		</g>
 	);
+}
+
+/**
+ * A press or click on a card: a pointer event, or the mouse event Safari
+ * falls back to after a drag, which carries no `pointerId`.
+ */
+export type CardEvent< E extends Element = SVGGElement > = MouseEvent< E > & {
+	pointerId?: number;
+};
+
+/** The canvas's card handlers, one object for its lifetime. */
+export interface CardEvents {
+	/** A click on the card. */
+	select: ( ev: CardEvent, id: string ) => void;
+	/** A press on the card, which may start a drag. */
+	down: ( ev: CardEvent, id: string ) => void;
+	/** A pointer move during a drag. */
+	move: ( ev: PointerEvent< SVGGElement > ) => void;
+	/** A pointer release or cancel, which ends a drag. */
+	up: ( ev: PointerEvent< SVGGElement > ) => void;
+	/** The hovered card, or null on leave. */
+	hover: ( id: string | null ) => void;
+	/** A press on the OUT port, which may start a wire. */
+	port: ( ev: CardEvent< SVGCircleElement >, id: string ) => void;
+	/** A press on the "…", kept from the card under it. */
+	hold: ( ev: SyntheticEvent< SVGGElement > ) => void;
+	/** The "…" pressed, which opens the owner's sidecars. */
+	sidecars: ( ev: SyntheticEvent< SVGGElement >, id: string ) => void;
 }
 
 /**
@@ -433,12 +468,21 @@ export const NodeCard = memo(
 		 */
 		hasSidecars?: boolean;
 		/** The canvas's stable card handlers. */
-		events?;
+		events?: CardEvents;
 	} ) {
+		const pressPort = ( ev: CardEvent< SVGCircleElement > ) => {
+			if ( ! isWireSource ) {
+				return;
+			}
+			if ( ! events ) {
+				throw new Error( 'NodeCard: card events missing' );
+			}
+			events.port( ev, id );
+		};
 		const gestures = events && {
-			onClick: ( ev ) => events.select( ev, id ),
-			onPointerDown: ( ev ) => events.down( ev, id ),
-			onMouseDown: ( ev ) => events.down( ev, id ),
+			onClick: ( ev: CardEvent ) => events.select( ev, id ),
+			onPointerDown: ( ev: CardEvent ) => events.down( ev, id ),
+			onMouseDown: ( ev: CardEvent ) => events.down( ev, id ),
 			onPointerMove: events.move,
 			onPointerUp: events.up,
 			onPointerCancel: events.up,
@@ -571,12 +615,8 @@ export const NodeCard = memo(
 								cx={ NODE_W }
 								cy={ NODE_H / 2 }
 								r={ PORT_R }
-								onPointerDown={ ( ev ) =>
-									isWireSource && events.port( ev, id )
-								}
-								onMouseDown={ ( ev ) =>
-									isWireSource && events.port( ev, id )
-								}
+								onPointerDown={ pressPort }
+								onMouseDown={ pressPort }
 							/>
 						) }
 					</>
@@ -656,7 +696,7 @@ export const NodeReadout = memo(
 						y={ 76 }
 						textAnchor="end"
 					>
-						{ formatGroupedCount( count ) }
+						{ formatGroupedCount( count ?? null ) }
 					</text>
 				</g>
 			</g>

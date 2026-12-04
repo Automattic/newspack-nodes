@@ -7,7 +7,6 @@
  * publish.
  */
 
-import { Core } from '../../runtime/core';
 import { isMetadataNode } from '../../runtime/node-kinds';
 import { usePoller } from './usePoller';
 import { ForceRowsNode } from '../nodes/force-rows-node';
@@ -35,7 +34,7 @@ export function useForceRows(
 	enabled: boolean,
 	resetKey: string
 ): { rows: MetadataGraph | null; snapshot: MetadataGraph | null } {
-	const rows = usePoller( {
+	const { value: rows, node } = usePoller( {
 		name: FORCE_POLLER,
 		nodeClass: ForceRowsNode,
 		guard: isMetadataNode,
@@ -44,9 +43,6 @@ export function useForceRows(
 		field: 'metadata',
 		subject: resetKey,
 		enabled,
-	} ).value;
-	return {
-		rows,
-		snapshot: rows && Core.nodeOf( FORCE_POLLER, isMetadataNode ).snapshot,
-	};
+	} );
+	return { rows, snapshot: node ? node.snapshot : null };
 }

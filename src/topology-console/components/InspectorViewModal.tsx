@@ -26,13 +26,18 @@ import { useNodeField } from '../../runtime/react';
 import { isDumperNode, isMetadataNode } from '../../runtime/node-kinds';
 import names from '../../runtime/reserved-node-names.json';
 import type { InspectorAction } from '../hooks/useGraphHandlers';
+import type { MetadataGraphNode } from '../../runtime/metadata-node';
+import type { StampedEntry } from '../../runtime/dumper-node';
+
+/** What Triage reads of the selected node: its id. */
+type TriageNode = { id: string };
 
 /**
  * Stand-in for a console that has published no transcript yet. It lives at
  * module scope so every transcript-less render hands `TimelineView` the same
  * array rather than a fresh literal.
  */
-const EMPTY_TRANSCRIPT = [];
+const EMPTY_TRANSCRIPT: StampedEntry[] = [];
 
 /**
  * Each view key mapped to its modal title. A key absent here has no title, and
@@ -40,7 +45,7 @@ const EMPTY_TRANSCRIPT = [];
  * of views that exist; the same key picks the body in `ViewBody`. The
  * Profiler's key is `stats`.
  */
-const VIEW_TITLES = {
+const VIEW_TITLES: Record< string, string > = {
 	runtime: __( 'Runtime', 'newspack-nodes' ),
 	stats: __( 'Profiler', 'newspack-nodes' ),
 	timeline: __( 'Event Timeline', 'newspack-nodes' ),
@@ -73,9 +78,9 @@ function TimelineHost() {
 		EMPTY_TRANSCRIPT;
 	const metadata = useNodeField( names.METADATA, isMetadataNode, 'metadata' );
 	const serverTraceOn = ( metadata?.nodes ?? [] ).some(
-		( n ) => n.debugState > 0
+		( n: Pick< MetadataGraphNode, 'debugState' > ) => n.debugState > 0
 	);
-	const [ optimistic, setOptimistic ] = useState( null );
+	const [ optimistic, setOptimistic ] = useState< boolean | null >( null );
 	const disagreeRef = useRef( 0 );
 	useEffect( () => {
 		if ( null === optimistic ) {
@@ -95,7 +100,10 @@ function TimelineHost() {
 		disagreeRef.current = 0;
 		setOptimistic( ! traceOn );
 		const poller = Core.nodeOf( names.METADATA, isMetadataNode );
-		if ( sendFromUi( poller, 'trace', [ '*', String( level ) ] ) ) {
+		if (
+			poller &&
+			sendFromUi( poller, 'trace', [ '*', String( level ) ] )
+		) {
 			// Reflect the level now; `*` fans out in ONE publish.
 			poller.optimisticPatchAll( { debug_state: level } );
 		}
@@ -147,7 +155,7 @@ function ViewBody( {
 	/** Which body to render. */
 	view: string;
 	/** The selected node; Triage reads its dead-letter queue. */
-	node?;
+	node?: TriageNode;
 	/** Console action dispatcher, handed to Triage. */
 	onAction?: InspectorAction;
 } ) {
@@ -158,6 +166,9 @@ function ViewBody( {
 		return <ProfilerView />;
 	}
 	if ( 'triage' === view ) {
+		if ( ! node ) {
+			throw new Error( 'InspectorViewModal: triage node missing' );
+		}
 		return <TriageView node={ node } onAction={ onAction } />;
 	}
 	return <TimelineHost />;
@@ -183,7 +194,7 @@ export default function InspectorViewModal( {
 	 */
 	view: string | null;
 	/** The selected node, whose dead-letter queue Triage reads. */
-	node?;
+	node?: TriageNode;
 	/**
 	 * Runs on ESC, backdrop click and the close button, once the exit has
 	 * played.
@@ -192,6 +203,9 @@ export default function InspectorViewModal( {
 	/** Console action dispatcher for Triage's dead-letter commands. */
 	onAction?: InspectorAction;
 } ) {
+	if ( null === view ) {
+		return null;
+	}
 	const title = VIEW_TITLES[ view ];
 	if ( ! title ) {
 		return null;

@@ -29,12 +29,12 @@ import type { CanvasGraph } from './consoleGraph';
  *
  * @param graph      The canvas graph, `{ nodes, edges }`.
  * @param membership Member node ids keyed by include name, from the expand
- *                   baseline.
+ *                   baseline; JSON `[]` when there are none.
  * @return The graph, its member nodes carrying `origin`.
  */
 export function stampOrigins< G extends CanvasGraph >(
 	graph: G,
-	membership: Record< string, string[] >
+	membership: Record< string, string[] > | never[]
 ): G {
 	const origins = new Map< string, string[] >();
 	for ( const [ include, ids ] of Object.entries( membership || {} ) ) {

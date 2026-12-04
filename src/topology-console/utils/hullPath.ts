@@ -229,7 +229,7 @@ export function hullAt(
  * @return Path data, closed with `Z`.
  */
 function roundedPath( poly: Vertex[] ) {
-	const parts = [];
+	const parts: string[] = [];
 	for ( let i = 0; i < poly.length; i++ ) {
 		const prev = poly[ ( i - 1 + poly.length ) % poly.length ];
 		const cur = poly[ i ];

@@ -23,7 +23,8 @@ import {
 } from './NodeCard';
 import { useCatalog } from '../CatalogContext';
 import { useChrome } from '../ChromeContext';
-import type { NodeSchemaRecord } from '../../runtime/node';
+import type { PointerEvent } from 'react';
+import type { ClassEntry } from '../hooks/useCatalogs';
 import type { TopologyListEntry } from '../nodes/topology-catalog-node';
 
 /** A class dropped on the canvas, x/y already projected into SVG space. */
@@ -33,21 +34,33 @@ export interface NodeDrop {
 	y: number;
 }
 
-/** What the palette reads of a class-catalog entry. */
-interface PaletteClass extends NodeSchemaRecord {
-	category: string;
-	shell_name: string;
-	accepts_fill?: boolean;
-	has_target?: boolean;
-	fans_out?: boolean;
-}
-
 /** A topology dropped on the canvas, to be included. */
 export interface TopologyDrop {
 	name: string;
 	x: number;
 	y: number;
 }
+
+/** The drag in flight: what was picked up, by name. */
+interface Drag {
+	kind: 'node' | 'topology';
+	name: string;
+}
+
+/** What follows the cursor: a node card, or a topology's hull blob. */
+type Ghost =
+	| {
+			kind: 'node';
+			shellName: string;
+			acceptsFill: boolean;
+			hasTarget: boolean;
+			x: number;
+			y: number;
+	  }
+	| { kind: 'topology'; name: string; x: number; y: number };
+
+/** A pointer event on a palette tile. */
+type TilePointerEvent = PointerEvent< HTMLDivElement >;
 
 /**
  * Categories the catalog carries that the palette must never offer.
@@ -73,8 +86,8 @@ const NON_DRAGGABLE_CATEGORIES = new Set( [ 'Service', 'Remote', 'Hidden' ] );
  *                `shell_name`.
  * @return Class entries keyed by category, sorted within each group.
  */
-function groupByCategory( classes: readonly PaletteClass[] ) {
-	const out: Record< string, PaletteClass[] > = {};
+function groupByCategory( classes: readonly ClassEntry[] ) {
+	const out: Record< string, ClassEntry[] > = {};
 	for ( const c of classes ) {
 		( out[ c.category ] ||= [] ).push( c );
 	}
@@ -154,24 +167,28 @@ export default function Palette( {
 	const { paletteCollapsed: collapsed, onPaletteToggle: onToggle } =
 		useChrome();
 	// Ghost is render state; the ref carries the in-flight drag identity.
-	const [ ghost, setGhost ] = useState( null );
+	const [ ghost, setGhost ] = useState< Ghost | null >( null );
 	const surface = useCardSurface();
-	const dragRef = useRef( null );
+	const dragRef = useRef< Drag | null >( null );
 	// Case-insensitive filter over shell name + description; empty = full list.
 	const [ query, setQuery ] = useState( '' );
 
 	// accepts_fill/has_target default true; glyph marks only an ABSENT port.
-	const acceptsFillOf = ( c ) => c.accepts_fill !== false;
-	const hasTargetOf = ( c ) => c.has_target !== false;
-	const fansOut = ( c ) => true === c.fans_out;
-	const glyphClass = ( acceptsFill, hasTarget, fanOut ) =>
+	const acceptsFillOf = ( c: ClassEntry ) => c.accepts_fill !== false;
+	const hasTargetOf = ( c: ClassEntry ) => c.has_target !== false;
+	const fansOut = ( c: ClassEntry ) => true === c.fans_out;
+	const glyphClass = (
+		acceptsFill: boolean,
+		hasTarget: boolean,
+		fanOut: boolean
+	) =>
 		`topology-palette__glyph${
 			acceptsFill ? '' : ' topology-palette__glyph--no-in'
 		}${ hasTarget ? '' : ' topology-palette__glyph--no-out' }${
 			fanOut ? ' topology-palette__glyph--fanout' : ''
 		}`;
 
-	const onItemPointerDown = ( e, c ) => {
+	const onItemPointerDown = ( e: TilePointerEvent, c: ClassEntry ) => {
 		e.preventDefault();
 		try {
 			e.currentTarget.setPointerCapture( e.pointerId );
@@ -189,7 +206,10 @@ export default function Palette( {
 		} );
 	};
 
-	const onTopologyPointerDown = ( e, t ) => {
+	const onTopologyPointerDown = (
+		e: TilePointerEvent,
+		t: TopologyListEntry
+	) => {
 		e.preventDefault();
 		try {
 			e.currentTarget.setPointerCapture( e.pointerId );
@@ -205,13 +225,13 @@ export default function Palette( {
 		} );
 	};
 
-	const onItemPointerMove = ( e ) => {
+	const onItemPointerMove = ( e: TilePointerEvent ) => {
 		setGhost( ( prev ) =>
 			prev ? { ...prev, x: e.clientX, y: e.clientY } : prev
 		);
 	};
 
-	const onItemPointerUp = ( e ) => {
+	const onItemPointerUp = ( e: TilePointerEvent ) => {
 		const drag = dragRef.current;
 		dragRef.current = null;
 		setGhost( null );
@@ -226,14 +246,24 @@ export default function Palette( {
 	};
 
 	// Project cursor onto the canvas SVG (ghost is pointer-events:none).
-	const dropAt = ( { kind, name }, clientX, clientY ) => {
+	const dropAt = (
+		{ kind, name }: Drag,
+		clientX: number,
+		clientY: number
+	) => {
 		const target = document.elementFromPoint( clientX, clientY );
 		const svg =
 			target &&
 			target.closest &&
 			target.closest< SVGSVGElement >( 'svg.topology-canvas-svg' );
-		const onDrop: ( drop: NodeDrop | TopologyDrop ) => void =
-			kind === 'topology' ? onDropTopology : onDropNode;
+		const onDrop =
+			kind === 'topology'
+				? onDropTopology &&
+				  ( ( x: number, y: number ) =>
+						onDropTopology( { name, x, y } ) )
+				: onDropNode &&
+				  ( ( x: number, y: number ) =>
+						onDropNode( { shellName: name, x, y } ) );
 		if ( ! svg || ! svg.createSVGPoint || ! onDrop ) {
 			return;
 		}
@@ -245,11 +275,7 @@ export default function Palette( {
 			return;
 		}
 		const local = pt.matrixTransform( ctm.inverse() );
-		if ( kind === 'topology' ) {
-			onDrop( { name, x: local.x, y: local.y } );
-		} else {
-			onDrop( { shellName: name, x: local.x, y: local.y } );
-		}
+		onDrop( local.x, local.y );
 	};
 	// One toggle box for both states; glyph + labels flip on `collapsed`.
 	const toggleLabel = collapsed

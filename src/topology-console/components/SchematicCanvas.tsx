@@ -77,16 +77,118 @@ import {
 	sparklinePath,
 	useCardSurface,
 } from './NodeCard';
-import type { ReactElement, ReactNode, MutableRefObject } from 'react';
+import type {
+	ReactElement,
+	ReactNode,
+	MutableRefObject,
+	MouseEvent as ReactMouseEvent,
+	PointerEvent as ReactPointerEvent,
+} from 'react';
 import type { Box } from '../../shared/utils/keyboardNav';
 import type { Hull } from '../utils/forceGraphModel';
 import type { MetadataGraphEdge } from '../../runtime/metadata-node';
 import type { RateEntry } from '../hooks/useGraphRates';
 import type { Position, ViewportDelta } from '../LayoutContext';
+import type { CanvasGraph, CanvasNode } from '../utils/consoleGraph';
+import type { ClassEntry } from '../hooks/useCatalogs';
+import type { CardEvent, CardEvents } from './NodeCard';
+
+declare global {
+	/** Safari's pinch, which lib.dom does not declare. */
+	interface GestureEvent extends UIEvent {
+		/** The pinch's running scale, 1 at its start. */
+		readonly scale: number;
+		/** Pointer X in client coordinates. */
+		readonly clientX: number;
+		/** Pointer Y in client coordinates. */
+		readonly clientY: number;
+	}
+
+	/** The pinch's events, on every element Safari fires them at. */
+	interface GlobalEventHandlersEventMap {
+		gesturestart: GestureEvent;
+		gesturechange: GestureEvent;
+	}
+}
 
 /** A graph node the layout has placed. */
 interface Positioned {
 	position: Position;
+}
+
+/** A canvas node with its position. */
+type PlacedNode = CanvasNode & Positioned;
+
+/** A pointer over a hull's path. */
+type HullEvent = ReactMouseEvent< SVGPathElement >;
+
+/** The class catalog, keyed by shell name. */
+type ClassCatalog = Readonly< Record< string, ClassEntry > >;
+
+/** A card drag in flight; snap and commit happen on release. */
+interface NodeDrag {
+	nodeId: string;
+	startSvg: Position;
+	originalPos: Position;
+	currentPos: Position;
+}
+
+/** A wire drag in flight, from an OUT port toward the cursor. */
+interface WireDrag {
+	fromId: string;
+	x1: number;
+	y1: number;
+	x2: number;
+	y2: number;
+	/** The IN port it would land on, or null. */
+	hoveredId: string | null;
+}
+
+/** A background pan in flight. */
+interface Pan {
+	startClient: Position;
+	startVb: Box;
+	rect: DOMRect;
+	dragged: boolean;
+}
+
+/** A hull drag in flight; every member moves by one delta. */
+interface HullDrag {
+	include: string | null;
+	pick: string;
+	start: Position;
+	origin: Record< string, Position >;
+	dx?: number;
+	dy?: number;
+}
+
+/** What the keys and `reveal` read when they fire. */
+interface KeyState {
+	vb: Box;
+	canvasPx: CanvasPx;
+	bottomObstructionPx: number;
+	selectedId: string | null;
+	onSelect: ( id: string ) => void;
+	onDeselect: () => void;
+	onEnterSidecars?: ( id: string ) => void;
+	fitAll: () => void;
+	setViewport: ( vp: Box | null ) => void;
+	nodeRenderW: number;
+	nodeRenderH: number;
+	overlaid: ReactNode;
+}
+
+/**
+ * The state the keys and `reveal` read, which every render records.
+ *
+ * @param ref The canvas's key-state ref.
+ * @return What it holds.
+ */
+function keyStateOf( ref: MutableRefObject< KeyState | null > ): KeyState {
+	if ( null === ref.current ) {
+		throw new Error( 'SchematicCanvas: key state missing' );
+	}
+	return ref.current;
 }
 
 /** A canvas's measured size in px. */
@@ -163,7 +265,7 @@ const inPort = ( n: Positioned ): Position => ( {
  * @param catalog Class catalog keyed by shell name.
  * @return True when the node accepts fill.
  */
-function acceptsFill( n, catalog ): boolean {
+function acceptsFill( n: CanvasNode, catalog: ClassCatalog ): boolean {
 	return n.accepts_fill ?? catalog?.[ n.class ]?.accepts_fill ?? true;
 }
 
@@ -176,7 +278,7 @@ function acceptsFill( n, catalog ): boolean {
  * @param catalog Class catalog keyed by shell name.
  * @return True when the node can carry a target.
  */
-function hasTarget( n, catalog ): boolean {
+function hasTarget( n: CanvasNode, catalog: ClassCatalog ): boolean {
 	return n.has_target ?? catalog?.[ n.class ]?.has_target ?? true;
 }
 
@@ -188,7 +290,7 @@ function hasTarget( n, catalog ): boolean {
  * @param b Destination node, positioned.
  * @return An SVG path `d`.
  */
-function edgePath( a, b ) {
+function edgePath( a: Positioned, b: Positioned ) {
 	const { x: x1, y: y1 } = outPort( a );
 	const { x: x2, y: y2 } = inPort( b );
 	const [ start, ...rest ] = wireCurve( x1, y1, x2, y2 );
@@ -300,7 +402,7 @@ function boxesEqual( a: Box, b: Box ) {
  * @return A `"x y w h"` viewBox.
  */
 function tightViewBoxFor(
-	nodes,
+	nodes: Positioned[],
 	canvasSize: CanvasPx | null = null,
 	bottomInsetPx = 0
 ) {
@@ -375,6 +477,12 @@ const GRID_MARGIN = 4000;
  */
 const DOWN_DEDUPE_MS = 50;
 
+/** The filter that makes a pointerdown and its mousedown one press. */
+interface DownGuard {
+	/** Admits the first of the pair, and stops the second. */
+	shouldHandle: ( e: Pick< Event, 'stopPropagation' > ) => boolean;
+}
+
 /**
  * A card and a port both listen to pointerdown AND mousedown, because Safari
  * drops the pointer stream after a drag. This makes the pair ONE press:
@@ -382,7 +490,7 @@ const DOWN_DEDUPE_MS = 50;
  *
  * @return The press filter.
  */
-function makeDownGuard() {
+function makeDownGuard(): DownGuard {
 	let armed = false;
 	return {
 		shouldHandle( e: Pick< Event, 'stopPropagation' > ) {
@@ -411,7 +519,11 @@ function makeDownGuard() {
  * @param obstructionPx Raw bottom obstruction in px.
  * @return A `"x y w h"` viewBox.
  */
-function autofitFor( nodes, canvasPx: CanvasPx | null, obstructionPx: number ) {
+function autofitFor(
+	nodes: Positioned[],
+	canvasPx: CanvasPx | null,
+	obstructionPx: number
+) {
 	const size = canvasPx?.w ? canvasPx : null;
 	const canvasH = size?.h || AUTOFIT_FALLBACK_H;
 	// Floor the band above LOD: it can't shrink past card-readable.
@@ -441,7 +553,7 @@ const PAN_STEP_FAST = 0.25;
  * The keys the canvas answers beside the arrows and the zoom keys, by what
  * each does. A key absent from all three tables is left to the page.
  */
-const KEY_ACTIONS = {
+const KEY_ACTIONS: Record< string, 'enter' | 'escape' | 'fit' > = {
 	Enter: 'enter',
 	Escape: 'escape',
 	0: 'fit',
@@ -617,7 +729,7 @@ export default function SchematicCanvas( {
 	 * Graph to draw: `{ nodes, edges }`. Only nodes carrying a position
 	 * override are rendered.
 	 */
-	parsed;
+	parsed: CanvasGraph;
 	/** Id of the selected node, or null. */
 	selectedId: string | null;
 	/** A card was clicked without dragging. */
@@ -738,10 +850,12 @@ export default function SchematicCanvas( {
 		() =>
 			( parsed?.nodes ?? [] )
 				.filter( ( n ) => positionOverrides[ n.id ] )
-				.map( ( n ) => ( {
-					...n,
-					position: positionOverrides[ n.id ],
-				} ) ),
+				.map(
+					( n ): PlacedNode => ( {
+						...n,
+						position: positionOverrides[ n.id ],
+					} )
+				),
 		[ parsed, positionOverrides ]
 	);
 
@@ -750,10 +864,15 @@ export default function SchematicCanvas( {
 	nodesRef.current = nodes;
 
 	// Active-drag state; snap + commit happen on pointerup.
-	const [ drag, setDrag ] = useState( null );
+	const [ drag, setDrag ] = useState< NodeDrag | null >( null );
 	// Where the pointer rests on a hull: { point, fallback, under, paths }.
-	const [ hullHover, setHullHover ] = useState( null );
-	const [ hullDrag, setHullDrag ] = useState( null );
+	const [ hullHover, setHullHover ] = useState< {
+		point: Position;
+		fallback: string;
+		under: string;
+		paths: typeof hullPaths;
+	} | null >( null );
+	const [ hullDrag, setHullDrag ] = useState< HullDrag | null >( null );
 	// Set when the pointer-down crossed the threshold; suppresses selection.
 	const draggedRef = useRef( false );
 	// The same, for a hull drag: a plain click must not commit a reposition.
@@ -769,15 +888,15 @@ export default function SchematicCanvas( {
 	}, [ nodes, drag ] );
 
 	const nodeById = useMemo( () => {
-		const map = new Map();
+		const map = new Map< string, PlacedNode >();
 		displayNodes.forEach( ( n ) => map.set( n.id, n ) );
 		return map;
 	}, [ displayNodes ] );
 	// The autofit box a persisted viewport delta is measured against.
-	const autofitBoxRef = useRef( null );
+	const autofitBoxRef = useRef< Box | null >( null );
 	// Commit a viewport, and with it its delta from the current autofit.
 	const setViewport = useCallback(
-		( vp ) => {
+		( vp: Box | null ) => {
 			if ( ! onViewportChange ) {
 				return;
 			}
@@ -790,7 +909,7 @@ export default function SchematicCanvas( {
 		[ onViewportChange ]
 	);
 	// A drop keeps the camera: the live view, measured against the moved fit.
-	const keepView = ( moved ) => {
+	const keepView = ( moved: Record< string, Position > ) => {
 		if ( ! onViewportChange ) {
 			return;
 		}
@@ -807,21 +926,21 @@ export default function SchematicCanvas( {
 	const liveViewportRef = useRef( viewport );
 	liveViewportRef.current = viewport;
 	// Active pan drag on the empty canvas (stable start origin per move).
-	const panRef = useRef( null );
+	const panRef = useRef< Pan | null >( null );
 	// Hover gate: with focus, what lets the keys act without stealing them.
 	const canvasHoverRef = useRef( false );
 
 	// One press per pointerdown/mousedown pair, for cards and for ports.
-	const dragDownGuard = useRef( null );
-	dragDownGuard.current ||= makeDownGuard();
-	const portDownGuard = useRef( null );
-	portDownGuard.current ||= makeDownGuard();
+	const dragDownGuard = useRef< DownGuard | null >( null );
+	const dragGuard = ( dragDownGuard.current ||= makeDownGuard() );
+	const portDownGuard = useRef< DownGuard | null >( null );
+	const portGuard = ( portDownGuard.current ||= makeDownGuard() );
 
 	// The <svg>: canvas measurement, the wheel listener, and projection.
-	const svgRef = useRef( null );
+	const svgRef = useRef< SVGSVGElement | null >( null );
 	// The canvas's own ref, mirrored into the host's when it passes one.
 	const attachSvg = useCallback(
-		( el ) => {
+		( el: SVGSVGElement | null ) => {
 			svgRef.current = el;
 			if ( hostSvgRef ) {
 				hostSvgRef.current = el;
@@ -831,10 +950,10 @@ export default function SchematicCanvas( {
 	);
 
 	// Wire-drag state; port hits stopPropagation so this and pan don't fight.
-	const [ wireDrag, setWireDrag ] = useState( null );
+	const [ wireDrag, setWireDrag ] = useState< WireDrag | null >( null );
 	// Mirror for window-level listeners that would otherwise read stale state.
-	const wireDragRef = useRef( null );
-	const updateWireDrag = useCallback( ( next ) => {
+	const wireDragRef = useRef< WireDrag | null >( null );
+	const updateWireDrag = useCallback( ( next: WireDrag | null ) => {
 		wireDragRef.current = next;
 		setWireDrag( next );
 	}, [] );
@@ -844,7 +963,7 @@ export default function SchematicCanvas( {
 
 	// Window-level wire-drag listeners; useCallback keeps closures fresh.
 	const handleWindowWireMove = useCallback(
-		( e ) => {
+		( e: MouseEvent ) => {
 			const current = wireDragRef.current;
 			if ( ! current ) {
 				return;
@@ -855,7 +974,7 @@ export default function SchematicCanvas( {
 			}
 			const local = screenToSvg( svg, e.clientX, e.clientY );
 			// Nearest DRAWN IN port within PORT_HIT_R, never the source.
-			let snapTargetId = null;
+			let snapTargetId: string | null = null;
 			let bestDist = PORT_HIT_R;
 			for ( const n of nodes ) {
 				if (
@@ -896,11 +1015,11 @@ export default function SchematicCanvas( {
 	}, [ onConnect, updateWireDrag ] );
 
 	const handlePortPointerDown = useCallback(
-		( nodeId, e ) => {
+		( nodeId: string, e: CardEvent< SVGCircleElement > ) => {
 			if ( ! interactive || ! onConnect || e.button !== 0 ) {
 				return;
 			}
-			if ( ! portDownGuard.current.shouldHandle( e ) ) {
+			if ( ! portGuard.shouldHandle( e ) ) {
 				return;
 			}
 			e.stopPropagation();
@@ -909,7 +1028,7 @@ export default function SchematicCanvas( {
 				return;
 			}
 			// Window listeners (not SVG capture): survive Safari post-drop.
-			const onMove = ( me ) => handleWindowWireMove( me );
+			const onMove = ( me: MouseEvent ) => handleWindowWireMove( me );
 			// The drop target rides wireDragRef; mouseup carries nothing new.
 			const onUp = () => {
 				handleWindowWireUp();
@@ -935,6 +1054,7 @@ export default function SchematicCanvas( {
 		[
 			interactive,
 			onConnect,
+			portGuard,
 			nodes,
 			updateWireDrag,
 			handleWindowWireMove,
@@ -943,7 +1063,7 @@ export default function SchematicCanvas( {
 	);
 
 	// Track canvas px reactively so autofit + cull recompute on panel resize.
-	const [ canvasPx, setCanvasPx ] = useState( { w: 0, h: 0 } );
+	const [ canvasPx, setCanvasPx ] = useState< CanvasPx >( { w: 0, h: 0 } );
 	const measureCanvas = useCallback( () => {
 		const el = svgRef.current;
 		if ( el ) {
@@ -964,15 +1084,15 @@ export default function SchematicCanvas( {
 	// The fit-all a background click and the `0` key both return to.
 	const fitAll = () => setViewport( parseViewBox( defaultViewBox ) );
 	// What the keys and `reveal` read when they fire.
-	const keyStateRef = useRef( null );
+	const keyStateRef = useRef< KeyState | null >( null );
 	// One identity for the canvas's life, so a pan redraws no overlay.
-	const reveal = useCallback( ( box ) => {
+	const reveal = useCallback( ( box: Box ) => {
 		const {
 			vb: view,
 			canvasPx: px,
 			bottomObstructionPx: under,
 			setViewport: commit,
-		} = keyStateRef.current;
+		} = keyStateOf( keyStateRef );
 		const next = viewToShow( view, box, hiddenOf( view, px, under ) );
 		if ( next !== view ) {
 			commit( next );
@@ -1087,7 +1207,9 @@ export default function SchematicCanvas( {
 	// On resize, rewrite the viewport to track autofit without a full re-fit.
 	const viewportRef = useRef( viewport );
 	viewportRef.current = viewport;
-	const prevSurfaceRef = useRef( null );
+	const prevSurfaceRef = useRef< { px: CanvasPx; inset: number } | null >(
+		null
+	);
 	useEffect( () => {
 		const prev = prevSurfaceRef.current;
 		if ( ! canvasPx.w || ! canvasPx.h ) {
@@ -1130,14 +1252,19 @@ export default function SchematicCanvas( {
 	}, [ canvasPx, bottomObstructionPx ] );
 
 	// Guarded, so a mount that wants no hover reporting can omit onHover.
-	const setHovered = ( id ) => {
+	const setHovered = ( id: string | null ) => {
 		if ( onHover ) {
 			onHover( id );
 		}
 	};
 
 	// Zoom by `factor` (>1 zooms out) around the screen point given.
-	const zoomAt = ( svg, factor, clientX, clientY ) => {
+	const zoomAt = (
+		svg: SVGSVGElement,
+		factor: number,
+		clientX: number,
+		clientY: number
+	) => {
 		const world = screenToSvg( svg, clientX, clientY );
 		const current =
 			liveViewportRef.current || parseViewBox( defaultViewBox );
@@ -1175,7 +1302,7 @@ export default function SchematicCanvas( {
 	zoomAtRef.current = zoomAt;
 
 	// A swipe moves the view by its travel, screen pixels to canvas units.
-	const panBy = ( dx, dy ) => {
+	const panBy = ( dx: number, dy: number ) => {
 		const current =
 			liveViewportRef.current || parseViewBox( defaultViewBox );
 		const cs =
@@ -1201,7 +1328,7 @@ export default function SchematicCanvas( {
 			return undefined;
 		}
 		const verdict = createWheelStream();
-		const onWheel = ( e ) => {
+		const onWheel = ( e: WheelEvent ) => {
 			e.preventDefault();
 			if ( 'pan' === verdict( e ) ) {
 				panByRef.current( e.deltaX, e.deltaY );
@@ -1220,11 +1347,11 @@ export default function SchematicCanvas( {
 		};
 		// Safari sends a pinch as gesture events carrying the running scale.
 		let pinched = 1;
-		const onGestureStart = ( e ) => {
+		const onGestureStart = ( e: GestureEvent ) => {
 			e.preventDefault();
 			pinched = 1;
 		};
-		const onGestureChange = ( e ) => {
+		const onGestureChange = ( e: GestureEvent ) => {
 			e.preventDefault();
 			zoomAtRef.current( el, pinched / e.scale, e.clientX, e.clientY );
 			pinched = e.scale;
@@ -1246,7 +1373,7 @@ export default function SchematicCanvas( {
 	// @longform Arrows and zoom keys act on a hovered or focused canvas, the
 	// arrows moving a selection only with focus; Enter, Esc and `0` want focus.
 	useEffect( () => {
-		const onKey = ( e ) => {
+		const onKey = ( e: KeyboardEvent ) => {
 			const dir = ARROWS[ e.key ];
 			const zoom = KEY_ZOOM[ e.key ];
 			const act = KEY_ACTIONS[ e.key ];
@@ -1267,7 +1394,7 @@ export default function SchematicCanvas( {
 			if ( isTypingTarget( e.target ) ) {
 				return;
 			}
-			const keys = keyStateRef.current;
+			const keys = keyStateOf( keyStateRef );
 			// An overlay drawn over the cards takes the keys that pick.
 			const picking = focused && ! keys.overlaid;
 			const selected = picking
@@ -1299,7 +1426,7 @@ export default function SchematicCanvas( {
 				}
 				if ( selected ) {
 					if (
-						selected.sidecars?.length > 0 &&
+						( selected.sidecars?.length ?? 0 ) > 0 &&
 						keys.onEnterSidecars
 					) {
 						e.preventDefault();
@@ -1330,6 +1457,9 @@ export default function SchematicCanvas( {
 			}
 			e.preventDefault();
 			if ( zoom ) {
+				if ( ! svg ) {
+					throw new Error( 'SchematicCanvas: canvas missing' );
+				}
 				const rect = svg.getBoundingClientRect();
 				zoomAtRef.current(
 					svg,
@@ -1342,7 +1472,7 @@ export default function SchematicCanvas( {
 			if ( selected ) {
 				const boxes = cardBoxes();
 				const from = boxes.find( ( b ) => b.id === selected.id );
-				const next = nearestInDirection( boxes, from, dir );
+				const next = from && nearestInDirection( boxes, from, dir );
 				if ( next ) {
 					keys.onSelect( next.id );
 					reveal( next );
@@ -1362,7 +1492,7 @@ export default function SchematicCanvas( {
 	}, [ setViewport, reveal ] );
 
 	// Pan on background drag; a non-drag click becomes deselect/autofit.
-	const handleBgPointerDown = ( e ) => {
+	const handleBgPointerDown = ( e: ReactPointerEvent< SVGSVGElement > ) => {
 		if ( e.button !== 0 ) {
 			return;
 		}
@@ -1377,7 +1507,7 @@ export default function SchematicCanvas( {
 			dragged: false,
 		};
 	};
-	const handleBgPointerMove = ( e ) => {
+	const handleBgPointerMove = ( e: ReactPointerEvent< SVGSVGElement > ) => {
 		if ( ! panRef.current ) {
 			return;
 		}
@@ -1406,7 +1536,7 @@ export default function SchematicCanvas( {
 			h: p.startVb.h,
 		} );
 	};
-	const handleBgPointerUp = ( e ) => {
+	const handleBgPointerUp = ( e: ReactPointerEvent< SVGSVGElement > ) => {
 		if ( ! panRef.current ) {
 			return;
 		}
@@ -1429,12 +1559,12 @@ export default function SchematicCanvas( {
 		}
 	};
 
-	const beginDrag = ( e, node ) => {
+	const beginDrag = ( e: CardEvent, node: PlacedNode ) => {
 		// Left-button only.
 		if ( e.button !== 0 ) {
 			return;
 		}
-		if ( ! dragDownGuard.current.shouldHandle( e ) ) {
+		if ( ! dragGuard.shouldHandle( e ) ) {
 			return;
 		}
 		e.stopPropagation();
@@ -1447,10 +1577,13 @@ export default function SchematicCanvas( {
 			originalPos: node.position,
 			currentPos: node.position,
 		} );
-		e.currentTarget.setPointerCapture( e.pointerId );
+		// Safari's post-drag mousedown names no pointer to capture.
+		if ( undefined !== e.pointerId ) {
+			e.currentTarget.setPointerCapture( e.pointerId );
+		}
 	};
 
-	const updateDrag = ( e ) => {
+	const updateDrag = ( e: ReactPointerEvent< SVGGElement > ) => {
 		if ( ! drag ) {
 			return;
 		}
@@ -1473,7 +1606,7 @@ export default function SchematicCanvas( {
 		} );
 	};
 
-	const endDrag = ( e ) => {
+	const endDrag = ( e: ReactPointerEvent< SVGGElement > ) => {
 		if ( ! drag ) {
 			return;
 		}
@@ -1510,8 +1643,8 @@ export default function SchematicCanvas( {
 	const judgeHull = useCallback(
 		(
 			point: Position,
-			fallback: string | null
-		): { pick: string | null; grab: string | null } => {
+			fallback: string
+		): { pick: string; grab: string | null } => {
 			const pick = hullAt( hullPaths, point, selectedHull ) ?? fallback;
 			const held = hullPaths.find( ( h ) => h.include === selectedHull );
 			const grab =
@@ -1546,13 +1679,14 @@ export default function SchematicCanvas( {
 		return hull ? new Set( hull.nodeIds ) : null;
 	}, [ hulls, focusedHull ] );
 
-	const pointOf = ( ev ) =>
+	const pointOf = ( ev: HullEvent ) =>
 		screenToSvg( ev.currentTarget.ownerSVGElement, ev.clientX, ev.clientY );
-	const hullPress = ( ev, fallback ) => judgeHull( pointOf( ev ), fallback );
+	const hullPress = ( ev: HullEvent, fallback: string ) =>
+		judgeHull( pointOf( ev ), fallback );
 	// @longform A judgement reads the point only through the hulls holding
 	// it, so a move that keeps that set, on unchanged geometry, keeps the
 	// state: moves fire at frame rate and would otherwise redraw each one.
-	const restHull = ( point, fallback ) => {
+	const restHull = ( point: Position, fallback: string ) => {
 		const under = hullsUnder( hullPaths, point )
 			.map( ( h ) => h.include )
 			.join( '\n' );
@@ -1564,15 +1698,20 @@ export default function SchematicCanvas( {
 				: { point, fallback, under, paths: hullPaths }
 		);
 	};
-	const hoverHull = ( ev, fallback ) => restHull( pointOf( ev ), fallback );
+	const hoverHull = ( ev: HullEvent, fallback: string ) =>
+		restHull( pointOf( ev ), fallback );
 	const canDragHull = !! onPositionChange && interactive;
 
 	// Snapped so the outline lands exactly where the drag drew it.
-	const hullDragDelta = ( d ) =>
+	const hullDragDelta = ( d: HullDrag ) =>
 		snapClusterDelta( d.origin, d.dx || 0, d.dy || 0 );
 
 	// A hull drag moves EVERY member by one delta; the cluster keeps shape.
-	const beginHullDrag = ( ev, include, pick ) => {
+	const beginHullDrag = (
+		ev: ReactPointerEvent< SVGPathElement >,
+		include: string | null,
+		pick: string
+	) => {
 		const hull = hulls.find( ( h ) => h.include === include );
 		if ( ! hull || ! canDragHull || ev.button !== 0 ) {
 			return;
@@ -1597,7 +1736,7 @@ export default function SchematicCanvas( {
 			),
 		} );
 	};
-	const updateHullDrag = ( ev ) => {
+	const updateHullDrag = ( ev: ReactPointerEvent< SVGPathElement > ) => {
 		if ( ! hullDrag ) {
 			return;
 		}
@@ -1627,7 +1766,7 @@ export default function SchematicCanvas( {
 			return;
 		}
 		const { dx, dy } = hullDragDelta( hullDrag );
-		const moved = {};
+		const moved: Record< string, Position > = {};
 		for ( const [ id, pos ] of Object.entries< Position >( origin ) ) {
 			moved[ id ] = { x: pos.x + dx, y: pos.y + dy };
 			onPositionChange( id, moved[ id ] );
@@ -1642,8 +1781,7 @@ export default function SchematicCanvas( {
 	};
 
 	// The latest gesture handlers, read through `cardEvents` at event time.
-	const gestures = useRef( null );
-	gestures.current = {
+	const latest = {
 		beginDrag,
 		updateDrag,
 		endDrag,
@@ -1653,9 +1791,11 @@ export default function SchematicCanvas( {
 		onSelect,
 		onOpenSidecars,
 	};
+	const gestures = useRef( latest );
+	gestures.current = latest;
 	// One identity for the canvas's life, so a handler never re-renders a card.
 	const cardEvents = useMemo(
-		() => ( {
+		(): CardEvents => ( {
 			select: ( ev, id ) => {
 				ev.stopPropagation();
 				// Suppress selection after a real drag.
@@ -1665,11 +1805,13 @@ export default function SchematicCanvas( {
 				}
 				gestures.current.onSelect?.( id );
 			},
-			down: ( ev, id ) =>
-				gestures.current.beginDrag(
-					ev,
-					gestures.current.nodeById.get( id )
-				),
+			down: ( ev, id ) => {
+				const node = gestures.current.nodeById.get( id );
+				if ( ! node ) {
+					throw new Error( 'SchematicCanvas: card node missing' );
+				}
+				gestures.current.beginDrag( ev, node );
+			},
 			move: ( ev ) => gestures.current.updateDrag( ev ),
 			up: ( ev ) => gestures.current.endDrag( ev ),
 			hover: ( id ) => gestures.current.setHovered( id ),
@@ -1694,7 +1836,7 @@ export default function SchematicCanvas( {
 	 * @return The pair, or null when culled.
 	 */
 	const renderNode = (
-		n
+		n: PlacedNode
 	): { card: ReactElement; readout: ReactElement } | null => {
 		const isDragging = !! drag && drag.nodeId === n.id;
 		if ( ! visibleIds.has( n.id ) && ! isDragging ) {
@@ -1713,7 +1855,7 @@ export default function SchematicCanvas( {
 			! isSelected &&
 			! isHovered &&
 			! focusedHullMembers?.has( n.id ) &&
-			! ( rate?.rate > 0 );
+			! ( ( rate?.rate ?? 0 ) > 0 );
 		const { x, y } = n.position;
 		return {
 			card: (
@@ -1743,7 +1885,9 @@ export default function SchematicCanvas( {
 					hasOut={ hasTarget( n, classCatalog ) }
 					isEdit={ editMode }
 					isWireSource={ interactive && !! onConnect }
-					hasSidecars={ !! onOpenSidecars && n.sidecars?.length > 0 }
+					hasSidecars={
+						!! onOpenSidecars && ( n.sidecars?.length ?? 0 ) > 0
+					}
 					events={ cardEvents }
 				/>
 			),
@@ -1766,12 +1910,17 @@ export default function SchematicCanvas( {
 			),
 		};
 	};
-	const drawn = displayNodes.map( renderNode ).filter( Boolean );
-	const selectedAt = overlaid ? null : nodeById.get( selectedId )?.position;
+	const drawn = displayNodes
+		.map( renderNode )
+		.filter( ( pair ) => null !== pair );
+	const selectedAt =
+		overlaid || null === selectedId
+			? null
+			: nodeById.get( selectedId )?.position;
 	let activeId;
 	if ( overlaid ) {
 		activeId = overlayActive && cardDomId( surface, overlayActive );
-	} else if ( visibleIds.has( selectedId ) ) {
+	} else if ( null !== selectedId && visibleIds.has( selectedId ) ) {
 		activeId = cardDomId( surface, selectedId );
 	}
 	return (
@@ -1926,7 +2075,11 @@ export default function SchematicCanvas( {
 					const bloomEdges = [];
 					const flowEdges = [];
 					const plainEdges = [];
-					const wires = [];
+					const wires: Array< {
+						stub: boolean;
+						flowing: boolean;
+						el: ReactElement;
+					} > = [];
 					edges.forEach( ( e, i ) => {
 						const a = nodeById.get( e.from );
 						const b = nodeById.get( e.to );

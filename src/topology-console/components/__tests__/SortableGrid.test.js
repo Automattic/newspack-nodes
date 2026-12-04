@@ -113,3 +113,30 @@ test( 'a missing value reads as the en dash, never reaching the column format', 
 	expect( cells ).toEqual( [ '–', '7 ms', '–' ] );
 	expect( format ).toHaveBeenCalledTimes( 1 );
 } );
+
+test( 'a column format formats numbers alone; other values read as they are', () => {
+	const { getByTestId } = render(
+		<Grid
+			testid="grid"
+			cols={ [
+				{ key: 'name', label: 'NAME' },
+				{
+					key: 'avg',
+					label: 'AVG',
+					numeric: true,
+					format: ( v ) => v.toFixed( 3 ),
+				},
+			] }
+			rows={ [
+				{ name: 'kea', avg: 'pending' },
+				{ name: 'tui', avg: 2.5 },
+			] }
+			sort={ { key: 'name', dir: 'asc' } }
+			onSort={ () => {} }
+		/>
+	);
+	const cells = [
+		...getByTestId( 'grid' ).querySelectorAll( 'tbody td:last-child' ),
+	].map( ( td ) => td.textContent );
+	expect( cells ).toEqual( [ 'pending', '2.500' ] );
+} );

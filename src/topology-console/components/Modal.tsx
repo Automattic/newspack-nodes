@@ -71,6 +71,19 @@ const MIN_ANCHOR_W = MODAL_MIN_W + 2 * PANEL_GUTTER;
 const MIN_ANCHOR_H = MODAL_CHROME_H + 2 * PANEL_GUTTER;
 
 /**
+ * The dialog's animated close, which `useDialog` publishes once mounted.
+ *
+ * @param handleRef The ref `ModalShell` fills.
+ * @return The handle.
+ */
+export function handleOf( handleRef: RefObject< DialogHandle > ): DialogHandle {
+	if ( ! handleRef.current ) {
+		throw new Error( 'Modal: dialog handle missing' );
+	}
+	return handleRef.current;
+}
+
+/**
  * ModalShell — the backdrop, panel, header and dismiss wiring every dialog in
  * the console and the debug overlay reuses.
  *
@@ -146,11 +159,12 @@ export function ModalShell( {
 	/** Body and action rows. */
 	children: ReactNode;
 } ) {
-	const ref = useRef( null );
-	const backdropRef = useRef( null );
+	// The panel: a `<form>` given `onSubmit`, else a `<div>`.
+	const ref = useRef< HTMLElement >( null );
+	const backdropRef = useRef< HTMLDivElement >( null );
 	// Sentinel at the render site: a dialog's panel is the one it is nested in.
-	const anchorRef = useRef( null );
-	const [ panelRect, setPanelRect ] = useState( null );
+	const anchorRef = useRef< HTMLSpanElement >( null );
+	const [ panelRect, setPanelRect ] = useState< DOMRect | null >( null );
 	const [ inPanel, setInPanel ] = useState( false );
 	const { closing, close } = useDialog( ref, onDismiss, {
 		handleRef,
@@ -337,8 +351,8 @@ export function ConfirmModal( {
 	 */
 	onCancel: () => void;
 } ) {
-	const primaryRef = useRef( null );
-	const handleRef = useRef( null );
+	const primaryRef = useRef< HTMLButtonElement >( null );
+	const handleRef = useRef< DialogHandle >( null );
 
 	return (
 		<ModalShell
@@ -352,7 +366,7 @@ export function ConfirmModal( {
 				<button
 					type="button"
 					className="button"
-					onClick={ () => handleRef.current.close() }
+					onClick={ () => handleOf( handleRef ).close() }
 				>
 					{ cancelLabel }
 				</button>
@@ -364,7 +378,9 @@ export function ConfirmModal( {
 						'button-primary',
 						danger && 'is-danger'
 					) }
-					onClick={ () => handleRef.current.closeWith( onConfirm ) }
+					onClick={ () =>
+						handleOf( handleRef ).closeWith( onConfirm )
+					}
 				>
 					{ confirmLabel }
 				</button>
@@ -416,8 +432,8 @@ export function PromptModal( {
 	onCancel: () => void;
 } ) {
 	const [ value, setValue ] = useState( initialValue );
-	const inputRef = useRef( null );
-	const handleRef = useRef( null );
+	const inputRef = useRef< HTMLInputElement >( null );
+	const handleRef = useRef< DialogHandle >( null );
 	const ready = '' !== value && ( ! pattern || pattern.test( value ) );
 	useEffect( () => inputRef.current?.select(), [] );
 
@@ -428,7 +444,7 @@ export function PromptModal( {
 			handleRef={ handleRef }
 			initialFocus={ inputRef }
 			onSubmit={ () =>
-				handleRef.current.closeWith( () => onConfirm( value ) )
+				handleOf( handleRef ).closeWith( () => onConfirm( value ) )
 			}
 		>
 			<div className="topology-modal__body">
@@ -455,7 +471,7 @@ export function PromptModal( {
 				<button
 					type="button"
 					className="button"
-					onClick={ () => handleRef.current.close() }
+					onClick={ () => handleOf( handleRef ).close() }
 				>
 					{ cancelLabel }
 				</button>
@@ -521,10 +537,12 @@ export function NewNodeModal( {
 	onCancel: () => void;
 } ) {
 	const [ name, setName ] = useState( defaultName || '' );
-	const [ values, setValues ] = useState( () => argSchema.map( () => '' ) );
+	const [ values, setValues ] = useState< ( string | number )[] >( () =>
+		argSchema.map( () => '' )
+	);
 	const [ refused, reportRefusal ] = useFieldRefusals();
-	const nameRef = useRef( null );
-	const handleRef = useRef( null );
+	const nameRef = useRef< HTMLInputElement >( null );
+	const handleRef = useRef< DialogHandle >( null );
 	useEffect( () => nameRef.current?.select(), [] );
 
 	const valid = '' !== name.trim() && ! refused;
@@ -533,7 +551,7 @@ export function NewNodeModal( {
 			name: name.trim(),
 			args: serializeCtorArgs( values, argSchema ),
 		};
-		handleRef.current.closeWith( () => onConfirm( node ) );
+		handleOf( handleRef ).closeWith( () => onConfirm( node ) );
 	};
 
 	const title = sprintf(
@@ -588,7 +606,7 @@ export function NewNodeModal( {
 				<button
 					type="button"
 					className="button"
-					onClick={ () => handleRef.current.close() }
+					onClick={ () => handleOf( handleRef ).close() }
 				>
 					{ __( 'Cancel', 'newspack-nodes' ) }
 				</button>

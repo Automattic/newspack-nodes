@@ -24,9 +24,12 @@ import { __ } from '@wordpress/i18n';
  * reader walks with `Object.keys` or `Object.entries`, so it reads as a
  * topology that includes nothing.
  */
-export interface IncludeMap {
-	[ name: string ]: IncludeMap;
+interface IncludeMap {
+	[ name: string ]: IncludeNode;
 }
+
+/** A tree or a subtree, `[]` when it includes nothing. */
+export type IncludeNode = IncludeMap | never[];
 
 /**
  * One include row, and beneath it the includes that row brings in.
@@ -49,7 +52,7 @@ function Branch( {
 	/** Topology this row stands for. */
 	name: string;
 	/** What `name` includes; empty renders a leaf. */
-	subtree?: IncludeMap;
+	subtree?: IncludeNode;
 	/** 0 for a declared include, deeper for one inherited through it. */
 	depth: number;
 	/**
@@ -60,7 +63,7 @@ function Branch( {
 	/** Selects the include this row names; absent renders the name as text. */
 	onSelect?: ( name: string ) => void;
 } ) {
-	const kids = Object.keys( subtree || {} );
+	const kids = Object.entries( subtree || {} );
 	return (
 		<li className="topology-include-tree__item">
 			<div className="topology-include-tree__row">
@@ -91,11 +94,11 @@ function Branch( {
 			</div>
 			{ kids.length > 0 && (
 				<ul className="topology-include-tree__children">
-					{ kids.map( ( k ) => (
+					{ kids.map( ( [ k, child ] ) => (
 						<Branch
 							key={ k }
 							name={ k }
-							subtree={ subtree[ k ] }
+							subtree={ child }
 							depth={ depth + 1 }
 							onRemove={ null }
 							onSelect={ onSelect }
@@ -125,7 +128,7 @@ export default function IncludeTree( {
 	onSelect,
 }: {
 	/** Nested include tree from `topologies expand`. Default {}. */
-	tree?: IncludeMap;
+	tree?: IncludeNode;
 	/**
 	 * The file's directly-declared includes, in declaration order; selects
 	 * and orders the root rows. Default [].
@@ -136,9 +139,8 @@ export default function IncludeTree( {
 	/** Selects an include by its name, at any depth. */
 	onSelect?: ( name: string ) => void;
 } ) {
-	const roots = includes.filter( ( n ) =>
-		Object.prototype.hasOwnProperty.call( tree, n )
-	);
+	const branches = new Map( Object.entries( tree ) );
+	const roots = includes.filter( ( n ) => branches.has( n ) );
 
 	return (
 		<div className="topology-include-tree">
@@ -150,7 +152,7 @@ export default function IncludeTree( {
 					<Branch
 						key={ name }
 						name={ name }
-						subtree={ tree[ name ] }
+						subtree={ branches.get( name ) }
 						depth={ 0 }
 						onRemove={ onRemove }
 						onSelect={ onSelect }

@@ -13,7 +13,10 @@ import {
 	TM_RESPONSE,
 	TM_NOREPLY,
 	TM_STRUCT,
+	isRecord,
 } from '../../runtime/message';
+import type { Message } from '../../runtime/message';
+import { messageOf } from '../../runtime/failures';
 import { formatMessageEnvelope } from '../../runtime/dumper-node';
 import { sseRefusal } from '../core/outgoingGate';
 import { generateNodeName } from '../utils/consoleGraph';
@@ -27,9 +30,11 @@ import { SIDECAR_POLLER } from './useSidecarRows';
 import type { TranscriptEntry } from '../../runtime/dumper-node';
 import type { ShellNode } from '../../runtime/shell-node';
 import type { CanvasGraph } from '../utils/consoleGraph';
+import type { ArgumentSpec } from '../../runtime/node';
+import type { ClassEntry } from './useCatalogs';
 
 /** The catalog a caller passing none gets: one array, so the memo holds. */
-const NO_CLASSES = [];
+const NO_CLASSES: readonly ClassEntry[] = [];
 
 /** The default SSE predicate, admitting every TO, as the overlay needs. */
 const ADMIT_ALL = () => true;
@@ -51,8 +56,32 @@ const noSession = () =>
  * @param payload Its payload; an invoke's carries `replyTo`.
  * @return True for a UI-bound invoke.
  */
-function isUiBound( action: string, payload ) {
-	return 'invoke' === action && !! payload?.replyTo;
+function isUiBound( action: string, payload: unknown ) {
+	return 'invoke' === action && isRecord( payload ) && !! payload.replyTo;
+}
+
+/** An `invoke` action's payload: the command, its form, and its reply node. */
+interface InvokePayload {
+	/** The verb. */
+	verb: string;
+	/** `request` sends a TM_REQUEST; anything else a TM_COMMAND. */
+	kind?: string;
+	/** The verb's argument tokens. */
+	args?: string[];
+	/** A structured request's map. */
+	struct?: unknown;
+	/** The caller's own reply node; absent is REPL-bound. */
+	replyTo?: string;
+}
+
+/**
+ * Whether an action's payload is an invoke payload: a record naming its verb.
+ *
+ * @param payload The action's payload.
+ * @return True for an invoke payload.
+ */
+function isInvokePayload( payload: unknown ): payload is InvokePayload {
+	return isRecord( payload ) && 'string' === typeof payload.verb;
 }
 
 /** A JSON value, as `JSON.parse` answers one. */
@@ -76,11 +105,11 @@ type ComposedValue =
  * Runs one Inspector command. `payload` is the command's argument — a phrase for
  * `send`, a level for `trace`, and the `{ verb, kind, args, struct, replyTo }`
  * record for `invoke`, `args` its tokens and `struct` a structured request's
- * map.
+ * map. `nodeId` is null for `command` alone, a raw line naming no node.
  */
 export type InspectorAction = (
 	action: string,
-	nodeId: string,
+	nodeId: string | null,
 	payload?: string | number | object
 ) => void;
 
@@ -125,7 +154,7 @@ export interface DropStage {
 	/** Name the modal offers, free of collisions. */
 	defaultName: string;
 	/** The class's argument schema; empty when it takes none. */
-	argSchema;
+	argSchema: ArgumentSpec[];
 	/** Drop site, already projected into SVG space. */
 	x: number;
 	/** Drop site, already projected into SVG space. */
@@ -169,12 +198,13 @@ function uiReplyPath( replyTo?: string ) {
  * @param message A signed positional message.
  * @return The copy, without `VALUE.auth`.
  */
-function unsigned( message ) {
-	const shown = [ ...message ];
+function unsigned( message: Message ): Message {
+	const shown: Message = [ ...message ];
 	const value = message[ VALUE ];
-	if ( value && 'object' === typeof value && 'auth' in value ) {
-		shown[ VALUE ] = { ...value };
-		delete shown[ VALUE ].auth;
+	if ( isRecord( value ) && 'auth' in value ) {
+		const copy = { ...value };
+		delete copy.auth;
+		shown[ VALUE ] = copy;
 	}
 	return shown;
 }
@@ -201,7 +231,7 @@ function unsigned( message ) {
 function composeMessage(
 	form: ComposeForm,
 	shell: ShellNode
-): { message?; forged?: boolean; error?: string } {
+): { message: Message; forged: boolean } | { error: string } {
 	let value: ComposedValue = '';
 	if ( TM_COMMAND === form.type ) {
 		const scanned = scanTokens( form.arguments );
@@ -225,7 +255,7 @@ function composeMessage(
 				error: sprintf(
 					// translators: %s: the JSON parser's message.
 					__( 'Value is not JSON: %s', 'newspack-nodes' ),
-					e.message
+					messageOf( e )
 				),
 			};
 		}
@@ -322,11 +352,11 @@ export function useGraphHandlers( {
 	sseGuard = ADMIT_ALL,
 }: {
 	/** Session Shell. `invoke` and a compose fill its sink, scope through its `prefix()` and `replyFrom()`, and read `shell.path` for the echo prompt; without one both do nothing. */
-	shell;
+	shell: ShellNode | null;
 	/** The live graph. `invoke` reads the target node's class from it, and a palette drop derives a name that does not collide. */
 	graph: CanvasGraph;
 	/** Class catalog entries, matched on `shell_name`: `is_interpreter` picks the invoke target, and `arguments` becomes the drop modal's schema. */
-	catalogClasses?;
+	catalogClasses?: readonly ClassEntry[];
 	/** Routes one command line; both consumers point it at their own `sendLine`. */
 	dispatch: ( line: string ) => void;
 	/** Appends one transcript entry — the invoke and compose echoes, and the refusal `sseGuard` produces. */
@@ -363,13 +393,13 @@ export function useGraphHandlers( {
 			};
 		};
 		// Patch the row so the Inspector and canvas repaint before the poll.
-		const patch = ( name, p ) =>
+		const patch = ( name: string, p: Record< string, unknown > | null ) =>
 			name && rowOf( name ).map?.optimisticPatch( name, p );
 		// The echo of one send, at the prompt it was sent from.
-		const echoed = ( text ) => ( {
+		const echoed = ( text: string, at: ShellNode ): TranscriptEntry => ( {
 			kind: 'sent',
 			text,
-			prompt: `/${ shell.path }`,
+			prompt: `/${ at.path }`,
 		} );
 		/**
 		 * The one send tail for a message already minted and signed: append
@@ -384,22 +414,23 @@ export function useGraphHandlers( {
 		 *   line; null once sent.
 		 */
 		const sendMinted = (
-			message,
+			message: Message,
 			entry: TranscriptEntry,
 			write: ( entry: TranscriptEntry ) => void = append
 		): { text: string; logged: boolean } | null => {
-			if ( ! shell?.sink?.connected ) {
+			const gate = shell?.sink;
+			if ( ! gate || ! ( 'connected' in gate ) || ! gate.connected ) {
 				return { text: noSession(), logged: false };
 			}
 			write( entry );
 			try {
-				shell.sink.fill( message );
+				gate.fill( message );
 			} catch ( e ) {
-				write( { kind: 'error', text: e.message } );
+				write( { kind: 'error', text: messageOf( e ) } );
 				const text = sprintf(
 					// translators: %s: what the send raised.
 					__( 'Sent; the send raised: %s', 'newspack-nodes' ),
-					e.message
+					messageOf( e )
 				);
 				return { text, logged: true };
 			}
@@ -415,7 +446,11 @@ export function useGraphHandlers( {
 		 * @param text    The refusal.
 		 * @param logged  Whether the transcript already carries it.
 		 */
-		const refuseInvoke = ( payload, text: string, logged = false ) => {
+		const refuseInvoke = (
+			payload: InvokePayload,
+			text: string,
+			logged = false
+		) => {
 			if ( ! isUiBound( 'invoke', payload ) ) {
 				if ( ! logged ) {
 					append( { kind: 'error', text } );
@@ -429,7 +464,7 @@ export function useGraphHandlers( {
 			Core.node( names.COMMAND_INTERPRETER )?.fill( err );
 		};
 		// Invoke a command on a node, minting its own message.
-		const invoke = ( nodeId, payload ) => {
+		const invoke = ( nodeId: string, payload: InvokePayload ) => {
 			if ( ! shell ) {
 				refuseInvoke( payload, noSession() );
 				return;
@@ -451,8 +486,8 @@ export function useGraphHandlers( {
 				refuseInvoke( payload, sseRefusal() );
 				return;
 			}
-			let m;
-			let echo;
+			let m: Message;
+			let echo: string;
 			if ( 'request' === kind && undefined !== struct ) {
 				// Mirror `request_struct`, keying the map by verb.
 				m = newMessage();
@@ -471,12 +506,13 @@ export function useGraphHandlers( {
 				echo = `request_node ${ nodeId } ${ m[ VALUE ] }`;
 			} else {
 				// `_output` mints it; the args are already tokens.
-				m = Core.node( names.OUTPUT )?.command( verb, args );
-				if ( ! m ) {
+				const minted = Core.node( names.OUTPUT )?.command( verb, args );
+				if ( ! minted ) {
 					// Unsigned: the re-auth this asked for is under way.
 					refuseInvoke( payload, noSession() );
 					return;
 				}
+				m = minted;
 				echo = [
 					'command_node',
 					commandTarget,
@@ -490,7 +526,7 @@ export function useGraphHandlers( {
 			} );
 			const refused = sendMinted(
 				m,
-				echoed( echo ),
+				echoed( echo, shell ),
 				isUiBound( 'invoke', payload )
 					? ( entry ) =>
 							Core.nodeOf( names.OUTPUT, isDumperNode )?.appendUi(
@@ -503,14 +539,19 @@ export function useGraphHandlers( {
 			}
 		};
 		// One Inspector command: a command line, or invoke's own mint.
-		const act = ( action, nodeId, payload ) => {
+		const act: InspectorAction = ( action, nodeId, payload ) => {
+			if ( 'command' === action ) {
+				// A raw command line, sent as typed.
+				dispatch( String( payload ).trim() );
+				return;
+			}
+			if ( null === nodeId ) {
+				throw new Error( 'useGraphHandlers: node id missing' );
+			}
 			if ( 'dump' === action ) {
 				dispatch( `dump_node ${ nodeId }` );
 			} else if ( 'dump_config' === action ) {
 				dispatch( `dump_config ${ nodeId }` );
-			} else if ( 'command' === action ) {
-				// A raw command line, sent as typed.
-				dispatch( String( payload ).trim() );
 			} else if ( 'tail' === action ) {
 				// A bare connect_node appends the reply path as a target.
 				dispatch( `connect_node ${ nodeId }` );
@@ -551,7 +592,7 @@ export function useGraphHandlers( {
 				dispatch( `tell_node ${ nodeId } ${ payload }` );
 			} else if ( 'send_struct' === action ) {
 				// Quote the JSON so the tokenizer keeps it one token.
-				const json = quoteToken( payload );
+				const json = quoteToken( String( payload ) );
 				dispatch( `send_struct ${ nodeId } ${ json }` );
 			} else if ( 'send_eof' === action ) {
 				dispatch( `send_eof ${ nodeId }` );
@@ -572,7 +613,10 @@ export function useGraphHandlers( {
 				} else {
 					patch( nodeId, { debug_state: level } );
 				}
-			} else if ( 'invoke' === action && payload ) {
+			} else if ( 'invoke' === action ) {
+				if ( ! isInvokePayload( payload ) ) {
+					throw new Error( 'useGraphHandlers: invoke verb missing' );
+				}
 				invoke( nodeId, payload );
 			}
 		};
@@ -625,27 +669,28 @@ export function useGraphHandlers( {
 				if ( ! shell ) {
 					return noSession();
 				}
-				const { message, forged, error } = composeMessage(
-					form,
-					shell
-				);
-				if ( error ) {
-					return error;
+				const composed = composeMessage( form, shell );
+				if ( 'error' in composed ) {
+					return composed.error;
 				}
+				const { message, forged } = composed;
 				if ( ! sseGuard( message[ TO ] ) ) {
 					return sseRefusal();
 				}
-				const typedAuth = message[ VALUE ]?.auth;
+				const authOf = ( value: unknown ) =>
+					isRecord( value ) ? value.auth : undefined;
+				const typedAuth = authOf( message[ VALUE ] );
 				markLocal( message, forged );
 				// Strip only an auth the signer added; a typed one is the test.
-				const signed = message[ VALUE ]?.auth !== typedAuth;
+				const signed = authOf( message[ VALUE ] ) !== typedAuth;
 				// Echo before the send, as a statement is: the Router peels TO.
 				const refused = sendMinted(
 					message,
 					echoed(
 						formatMessageEnvelope(
 							signed ? unsigned( message ) : message
-						)
+						),
+						shell
 					)
 				);
 				if ( refused ) {

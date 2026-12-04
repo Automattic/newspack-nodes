@@ -29,11 +29,51 @@ import {
 } from '../../runtime/broker-sources';
 import { bindCommandArgs } from '../../runtime/command-args';
 import { DraftInterpreterNode } from '../../runtime/draft-interpreter-node';
-import { targetsOf } from '../../runtime/node';
+import { declaresArgs, targetsOf } from '../../runtime/node';
 import { tokenize } from '../../runtime/shell-node';
 import { StubNode } from '../../runtime/stub-node';
 import { CONFIG_TARGET_VERB_RE, withConfigEdges } from './consoleGraph';
-import type { Invocation } from '../../runtime/draft-interpreter-node';
+import type {
+	CatalogEntry,
+	Invocation,
+	TopologyExpansion,
+} from '../../runtime/draft-interpreter-node';
+import type { DeclaredSource } from '../../runtime/broker-sources';
+import type { MetadataGraphEdge } from '../../runtime/metadata-node';
+import type {
+	CanvasGraph,
+	CanvasNode,
+	ConfigOverride,
+	NodeInvocation,
+} from './consoleGraph';
+
+/** An edge the draft draws, its roles always listed. */
+type RoledEdge = ReturnType< DraftInterpreterNode[ 'seededEdges' ] >[ number ];
+
+/** One draft node record: every field a document declares for it. */
+interface DraftNode extends CanvasNode {
+	name: string;
+	/** Always 0: positions are layout, not document. */
+	x: number;
+	/** Always 0. */
+	y: number;
+	/** The first target, '' for none. */
+	target: string;
+	also: string[];
+	ctorArgs: string[];
+	commandInvocations: NodeInvocation[];
+}
+
+/** The console's draft graph: the document, read. */
+export interface DraftGraph extends CanvasGraph {
+	nodes: DraftNode[];
+	/** The document's top-level includes. */
+	includes: string[];
+	frontmatter: Record< string, string >;
+	secureLevel: string;
+	configOverrides: ConfigOverride[];
+	resolvedConfigEdges: MetadataGraphEdge[] | null;
+}
 
 /**
  * One command invocation in the shape the Inspector renders and edits.
@@ -86,7 +126,7 @@ function sourcesOf(
 	className: string,
 	spans: string[],
 	invocations: Invocation[],
-	catalog
+	catalog: CatalogEntry[]
 ) {
 	const commandClass =
 		'Vault_Group' === className ? valueOf( spans[ 0 ] ?? '' ) : className;
@@ -97,12 +137,12 @@ function sourcesOf(
 	)
 		? 0
 		: null;
-	let sources = [];
+	let sources: DeclaredSource[] = [];
 	for ( const inv of invocations ) {
 		const command = [ ADD_SOURCE, REMOVE_SOURCE ].includes( inv.verb )
 			? commands.find( ( c ) => c.name === inv.verb )
 			: null;
-		if ( ! inv.viaConfig || ! command ) {
+		if ( ! inv.viaConfig || ! command || ! declaresArgs( command ) ) {
 			continue;
 		}
 		try {
@@ -110,6 +150,10 @@ function sourcesOf(
 				command.args,
 				inv.args.map( valueOf )
 			);
+			// A line that binds no source or no target draws nothing.
+			if ( null === bound.remote_log || null === bound.local_node ) {
+				continue;
+			}
 			sources = foldSource(
 				sources,
 				inv.verb,
@@ -133,7 +177,7 @@ function sourcesOf(
  * @param targets The targets to take back.
  * @return The seeded edges that stand.
  */
-function withoutPairs( seeded, from: string, targets: string[] ) {
+function withoutPairs( seeded: RoledEdge[], from: string, targets: string[] ) {
 	return seeded
 		.map( ( e ) =>
 			e.from === from && targets.includes( e.to )
@@ -168,12 +212,12 @@ function withoutPairs( seeded, from: string, targets: string[] ) {
  *         configOverrides, resolvedConfigEdges }` — the console's draft
  *         graph, config edges already folded in.
  */
-export function draftToGraph( interpreter: DraftInterpreterNode ) {
-	const nodes = [];
-	const edges = [];
-	const configOverrides = [];
+export function draftToGraph( interpreter: DraftInterpreterNode ): DraftGraph {
+	const nodes: DraftNode[] = [];
+	const edges: RoledEdge[] = [];
+	const configOverrides: ConfigOverride[] = [];
 	let seeded = interpreter.seededEdges();
-	const drawn = ( from, to ) =>
+	const drawn = ( from: string, to: string ) =>
 		[ ...edges, ...seeded ].some(
 			( e ) =>
 				e.from === from && e.to === to && e.roles.includes( 'pair' )
@@ -212,7 +256,7 @@ export function draftToGraph( interpreter: DraftInterpreterNode ) {
 		for ( const to of targets ) {
 			edges.push( { from: name, to, roles: [ 'connect' ] } );
 		}
-		const targetsLeft = ( invocations ) =>
+		const targetsLeft = ( invocations: Invocation[] ) =>
 			sourcesOf(
 				node.shellClassName(),
 				node.arguments || [],
@@ -273,9 +317,9 @@ export function draftToGraph( interpreter: DraftInterpreterNode ) {
  */
 export function graphFromTsl(
 	tsl: string,
-	expansion,
-	catalog,
-	resolvedConfigEdges = null
+	expansion: TopologyExpansion | null,
+	catalog: CatalogEntry[],
+	resolvedConfigEdges: MetadataGraphEdge[] | null = null
 ) {
 	if ( ! Array.isArray( catalog ) ) {
 		throw new Error( 'graphFromTsl needs the class catalog.' );

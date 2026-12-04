@@ -19,7 +19,8 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { ModalField, ModalShell, PromptModal } from './Modal';
+import { handleOf, ModalField, ModalShell, PromptModal } from './Modal';
+import type { DialogHandle } from '@newspack-nodes/shared/hooks/useDialog';
 import InspectorViewModal from './InspectorViewModal';
 import { CtorField, useFieldRefusals } from './CtorField';
 import { NodePathInput } from './NodePathInput';
@@ -67,13 +68,37 @@ import CommitInput from '@newspack-nodes/shared/components/CommitInput';
 import { useCatalog } from '../CatalogContext';
 import type { ReactNode } from 'react';
 import type { ComposeForm, InspectorAction } from '../hooks/useGraphHandlers';
-import type { Invocation } from '../../runtime/draft-interpreter-node';
 import { isDmesgNode } from '../../runtime/node-kinds';
-import type { MetadataGraphEdge } from '../../runtime/metadata-node';
+import type {
+	MetadataGraph,
+	MetadataGraphEdge,
+} from '../../runtime/metadata-node';
+import type { CommandSpec } from '../../runtime/node';
 import type { CtorArgSpec } from './CtorField';
 import type { ArgCatalogs } from '../CatalogContext';
-import type { IncludeMap } from './IncludeTree';
+import type { IncludeNode } from './IncludeTree';
 import type { RateSeries } from './ProcessStats';
+import type {
+	CanvasGraph,
+	CanvasNode,
+	EditedInvocation,
+} from '../utils/consoleGraph';
+import type { ClassEntry } from '../hooks/useCatalogs';
+import type { Hull } from '../utils/forceGraphModel';
+import type { RateEntry } from '../hooks/useGraphRates';
+
+/** A command entry from the class schema, as the editors read it. */
+type CommandEntry = CommandSpec & {
+	/** Its tooltip. */
+	description?: string;
+	/** Whether a draft may call it more than once. */
+	multiple?: boolean;
+	/** `struct` where a request declares a structured VALUE. */
+	value?: string;
+};
+
+/** The class catalog, as the editors read it. */
+type Catalog = readonly ClassEntry[];
 
 /**
  * Whether the node reads a durable log, so the Time Travel panel applies.
@@ -85,7 +110,7 @@ import type { RateSeries } from './ProcessStats';
  * @param node Node metadata from the graph.
  * @return True when the node reports both `frames` and a `cursor`.
  */
-function isConsumerNode( node ) {
+function isConsumerNode( node: CanvasNode ) {
 	return Array.isArray( node?.frames ) && !! node?.cursor;
 }
 
@@ -100,7 +125,7 @@ function isConsumerNode( node ) {
  * @param node Node metadata from the graph.
  * @return True when config-edit affordances are withheld.
  */
-function isReserved( node ) {
+function isReserved( node: Pick< CanvasNode, 'id' | 'reserved' > ) {
 	return !! ( node && ( node.reserved || '_repl' === node.id ) );
 }
 
@@ -113,7 +138,7 @@ function isReserved( node ) {
  * @param node Node metadata from the graph.
  * @return True when at least one other topology declares the node.
  */
-function isBorrowed( node ) {
+function isBorrowed( node: Pick< CanvasNode, 'origin' > ) {
 	return Array.isArray( node?.origin ) && node.origin.length > 0;
 }
 
@@ -182,9 +207,12 @@ function NavButton( {
  * @return The unwrapped display string; nullish passes through so
  *         CtorField still falls back to its schema default.
  */
-function argDisplayValue( token ) {
-	if ( token === undefined || token === null ) {
-		return token;
+function argDisplayValue( token: unknown ): string | null | undefined {
+	if ( undefined === token ) {
+		return undefined;
+	}
+	if ( null === token ) {
+		return null;
 	}
 	return tokenize( String( token ) ).join( ' ' );
 }
@@ -197,7 +225,7 @@ function argDisplayValue( token ) {
  * @param token Stored arg, or the absorbed variadic tail.
  * @return The field's value.
  */
-function ctorDisplayValue( spec, token ) {
+function ctorDisplayValue( spec: CtorArgSpec, token: string | undefined ) {
 	return spec.variadic ? token : argDisplayValue( token );
 }
 
@@ -217,7 +245,7 @@ function GraphProcessStats( {
 	rateSeries,
 }: {
 	/** Node metadata for the whole graph. */
-	nodes;
+	nodes: CanvasNode[];
 	/** `{ in, out, read, write }` sample rings. */
 	rateSeries: RateSeries;
 } ) {
@@ -289,7 +317,7 @@ function BrowserProcessStats() {
 	);
 	const t = IoTelemetry.snapshot();
 	const ring = IoTelemetry.getSeries();
-	const col = ( i ) => ring.map( ( r ) => r[ i ] );
+	const col = ( i: number ) => ring.map( ( r: number[] ) => r[ i ] );
 	const span =
 		ring.length > 1
 			? Math.round( ring[ ring.length - 1 ][ 0 ] - ring[ 0 ][ 0 ] )
@@ -330,7 +358,7 @@ function ProcessStatsHeader( {
 	local,
 }: {
 	/** Node metadata, for a worker or remote graph. */
-	nodes;
+	nodes: CanvasNode[];
 	/** `{ in, out, read, write }` sample rings. */
 	rateSeries: RateSeries;
 	/** The graph belongs to the browser, so read IoTelemetry. */
@@ -409,7 +437,7 @@ function NameField( {
 	/** Renames the node; returns false when it refuses. */
 	onRenameNode?: ( oldId: string, newId: string ) => boolean;
 } ) {
-	const validate = ( name ) => {
+	const validate = ( name: string ) => {
 		if ( ! name ) {
 			return __( 'Name cannot be empty.', 'newspack-nodes' );
 		}
@@ -478,15 +506,15 @@ function CommandRow( {
 	vaults = [],
 }: Partial< ArgCatalogs > & {
 	/** Command entry from the class schema — name, description, args. */
-	spec;
+	spec: CommandEntry;
 	/**
 	 * This command's call in the draft, or null when it isn't invoked.
 	 */
-	invocation: Invocation | null;
+	invocation: EditedInvocation | null;
 	/** Ticks a plain command on or off; unused when `multiple`. */
 	onToggle?: ( on: boolean ) => void;
 	/** Writes one positional arg into the draft. */
-	onArgChange: ( argIdx: number, value ) => void;
+	onArgChange: ( argIdx: number, value: string ) => void;
 	/** Drops this invocation; `multiple` rows only. */
 	onRemove?: () => void;
 	/**
@@ -533,7 +561,14 @@ function CommandRow( {
 						id={ id }
 						type="checkbox"
 						checked={ checked }
-						onChange={ ( e ) => onToggle( e.target.checked ) }
+						onChange={ ( e ) => {
+							if ( ! onToggle ) {
+								throw new Error(
+									'Inspector: command toggle missing'
+								);
+							}
+							onToggle( e.target.checked );
+						} }
 					/>
 					<span
 						className="topology-edit-row__label"
@@ -553,7 +588,7 @@ function CommandRow( {
 							nodeNames={ nodeNames }
 							formatters={ formatters }
 							vaults={ vaults }
-							onChange={ ( v ) => onArgChange( i, v ) }
+							onChange={ ( v ) => onArgChange( i, String( v ) ) }
 						/>
 					) ) }
 				</div>
@@ -573,7 +608,7 @@ function CommandRow( {
  * @param catalog Class catalog entries.
  * @return True when the node has an outbound target.
  */
-function nodeHasTarget( node, catalog ): boolean {
+function nodeHasTarget( node: CanvasNode, catalog: Catalog ): boolean {
 	const schema = catalog.find( ( c ) => c.shell_name === node.class );
 	return node.has_target ?? schema?.has_target ?? true;
 }
@@ -589,7 +624,7 @@ function nodeHasTarget( node, catalog ): boolean {
  * @param catalog Class catalog entries.
  * @return True when the node takes more than one target.
  */
-function nodeFansOut( node, catalog ): boolean {
+function nodeFansOut( node: CanvasNode, catalog: Catalog ): boolean {
 	const schema = catalog.find( ( c ) => c.shell_name === node.class );
 	return schema?.fans_out ?? Array.isArray( node.target );
 }
@@ -597,7 +632,7 @@ function nodeFansOut( node, catalog ): boolean {
 /** What every Routing editor takes. */
 interface RoutingProps {
 	/** The selected node. */
-	node;
+	node: CanvasNode;
 	/** Every other node, suggested as a target. */
 	nodeNames: string[];
 	/** This node's outbound edges. */
@@ -623,7 +658,7 @@ function TargetsField( {
 	onRemoveEdge,
 }: RoutingProps & {
 	/** Class catalog entries. */
-	catalog;
+	catalog: Catalog;
 } ) {
 	// A fan-out node (catalog fans_out) gets the multi-target editor.
 	const fansOut = nodeFansOut( node, catalog );
@@ -735,7 +770,7 @@ function SingleTargetField( {
 	const physical = targets.find( ( e ) => ! e.virtual ) || null;
 	const currentTarget = physical ? physical.to : '';
 
-	const handleCommit = ( next ) => {
+	const handleCommit = ( next: string ) => {
 		if ( next === '' ) {
 			if ( physical && onRemoveEdge ) {
 				onRemoveEdge( physical.from, physical.to );
@@ -837,9 +872,9 @@ function LockedCommandArgs( {
 	invocation,
 }: {
 	/** Command entry from the class schema. */
-	spec;
+	spec: CommandEntry;
 	/** The call whose args are shown; nullish renders nothing. */
-	invocation: Invocation | null;
+	invocation: EditedInvocation | null;
 } ) {
 	const argSpecs = spec.args || [];
 	if ( ! invocation || argSpecs.length === 0 ) {
@@ -875,9 +910,9 @@ function LockedCommand( {
 	invocation,
 }: {
 	/** Command entry from the class schema. */
-	spec;
+	spec: CommandEntry;
 	/** The seeded call, or null when the command is not invoked. */
-	invocation: Invocation | null;
+	invocation: EditedInvocation | null;
 } ) {
 	return (
 		<div className="topology-edit-command">
@@ -912,9 +947,9 @@ function LockedMultipleCommand( {
 	invocations,
 }: {
 	/** Command entry from the class schema. */
-	spec;
+	spec: CommandEntry;
 	/** The seeded calls; an empty list renders nothing. */
-	invocations: Invocation[];
+	invocations: EditedInvocation[];
 } ) {
 	return (
 		<div className="topology-edit-command-group">
@@ -941,15 +976,18 @@ function LockedMultipleCommand( {
 /** What the edit-mode forms take. */
 interface DraftFormProps extends ArgCatalogs {
 	/** The selected draft node. */
-	node;
+	node: CanvasNode;
 	/** Class catalog entries. */
-	catalog;
+	catalog: Catalog;
 	/** The draft graph, `{ nodes, edges }`. */
-	parsed;
-	/** Writes the constructor args back. */
-	onUpdateArgs?: ( nodeId: string, args ) => void;
+	parsed: CanvasGraph;
+	/** Writes the constructor args back, a coerced field as a number. */
+	onUpdateArgs?: ( nodeId: string, args: ( string | number )[] ) => void;
 	/** Writes the command calls back. */
-	onUpdateCommands?: ( nodeId: string, invocations: Invocation[] ) => void;
+	onUpdateCommands?: (
+		nodeId: string,
+		invocations: EditedInvocation[]
+	) => void;
 	/** Deletes the node. */
 	onRemoveNode?: ( nodeId: string ) => void;
 	/** Renames the node; returns false when it refuses. */
@@ -1015,7 +1053,7 @@ function LockedForm( {
 			<div className="newspack-nodes-status is-accent topology-insp__type">
 				{ node.class || '?' } · { __( 'BORROWED', 'newspack-nodes' ) }
 			</div>
-			{ node.via?.length > 0 && (
+			{ node.via && node.via.length > 0 && (
 				<div className="topology-insp__breadcrumb">
 					via { node.via.join( ' → ' ) }
 				</div>
@@ -1102,9 +1140,9 @@ function CommandsSection( {
 	onUpdateCommands,
 }: Pick< DraftFormProps, 'node' | 'formatters' | 'vaults' > & {
 	/** Configurable commands from the class schema. */
-	commandSpecs;
+	commandSpecs: CommandEntry[];
 	/** This node's calls; a seeded row came from the include. */
-	commandInvocations;
+	commandInvocations: EditedInvocation[];
 	/** Other node ids, offered for `node_name` args. */
 	nodeNames: string[];
 	/** Writes the calls back. */
@@ -1213,7 +1251,7 @@ function CommandsSection( {
 						/>
 					);
 				}
-				const handleToggle = ( on ) => {
+				const handleToggle = ( on: boolean ) => {
 					if ( ! onUpdateCommands ) {
 						return;
 					}
@@ -1231,7 +1269,7 @@ function CommandsSection( {
 						onUpdateCommands( node.id, next );
 					}
 				};
-				const handleArgChange = ( argIdx, value ) => {
+				const handleArgChange = ( argIdx: number, value: string ) => {
 					if ( ! onUpdateCommands || idx < 0 ) {
 						return;
 					}
@@ -1381,7 +1419,8 @@ function EditForm( {
 							formatters={ formatters }
 							vaults={ vaults }
 							onChange={ ( v ) => {
-								const next = ctorArgs.slice();
+								const next: ( string | number )[] =
+									ctorArgs.slice();
 								next[ i ] = v;
 								if ( onUpdateArgs ) {
 									onUpdateArgs( node.id, next );
@@ -1423,7 +1462,7 @@ interface CommandProps extends ArgCatalogs {
  * @param text The field's current text.
  * @return The parsed value, or null for anything else.
  */
-function parseStruct( text ): object | null {
+function parseStruct( text: unknown ): object | null {
 	try {
 		const value = JSON.parse( String( text ?? '' ) );
 		return value && 'object' === typeof value ? value : null;
@@ -1474,11 +1513,11 @@ function CommandArgModal( {
 	/** Closes the dialog, once its exit has played. */
 	onDismiss: () => void;
 } ) {
-	const [ values, setValues ] = useState( () =>
+	const [ values, setValues ] = useState< unknown[] >( () =>
 		args.map( ( arg ) => arg.default ?? '' )
 	);
 	const [ refused, reportRefusal ] = useFieldRefusals();
-	const handleRef = useRef( null );
+	const handleRef = useRef< DialogHandle >( null );
 
 	const struct = 'struct' === value ? parseStruct( values[ 0 ] ) : undefined;
 	const unready =
@@ -1492,10 +1531,10 @@ function CommandArgModal( {
 	const run = () => {
 		if ( undefined !== struct ) {
 			onAction( 'invoke', nodeId, { verb, kind, struct } );
-			handleRef.current.close();
+			handleOf( handleRef ).close();
 			return;
 		}
-		const tokens = [];
+		const tokens: string[] = [];
 		args.forEach( ( arg, i ) => {
 			const v = String( values[ i ] ?? '' );
 			// A variadic arg repeats by name, one token per word.
@@ -1507,7 +1546,7 @@ function CommandArgModal( {
 			}
 		} );
 		onAction( 'invoke', nodeId, { verb, kind, args: tokens } );
-		handleRef.current.close();
+		handleOf( handleRef ).close();
 	};
 
 	return (
@@ -1542,7 +1581,7 @@ function CommandArgModal( {
 				<button
 					type="button"
 					className="button"
-					onClick={ () => handleRef.current.close() }
+					onClick={ () => handleOf( handleRef ).close() }
 				>
 					{ __( 'Cancel', 'newspack-nodes' ) }
 				</button>
@@ -1578,7 +1617,7 @@ function CommandButton( {
 	onAction,
 }: CommandProps & {
 	/** Command entry from the class schema. */
-	spec;
+	spec: CommandEntry;
 	/** Dispatches the invoke. */
 	onAction?: InspectorAction;
 } ) {
@@ -1616,7 +1655,7 @@ function CommandButton( {
 			>
 				{ spec.name }
 			</button>
-			{ open && (
+			{ open && onAction && spec.args && (
 				<CommandArgModal
 					nodeId={ nodeId }
 					verb={ spec.name }
@@ -1648,6 +1687,9 @@ const PROMPT_VERBS = {
 	tell: { label: 'Tell', noun: 'info' },
 	send_struct: { label: 'Struct', noun: 'JSON' },
 };
+
+/** A value-taking node command the shared prompt serves. */
+type PromptVerb = keyof typeof PROMPT_VERBS;
 
 /**
  * The no-selection Commands group, as `[ label, verb ]` pairs.
@@ -1696,7 +1738,7 @@ function RegisterModal( {
 } ) {
 	const [ event, setEvent ] = useState( events[ 0 ] || '' );
 	const [ target, setTarget ] = useState( nodeNames[ 0 ] || '' );
-	const handleRef = useRef( null );
+	const handleRef = useRef< DialogHandle >( null );
 	return (
 		<ModalShell
 			title={ sprintf(
@@ -1745,7 +1787,7 @@ function RegisterModal( {
 				<button
 					type="button"
 					className="button"
-					onClick={ () => handleRef.current.close() }
+					onClick={ () => handleOf( handleRef ).close() }
 				>
 					{ __( 'Cancel', 'newspack-nodes' ) }
 				</button>
@@ -1754,7 +1796,7 @@ function RegisterModal( {
 					className={ primaryButtonClass( ! event || ! target ) }
 					disabled={ ! event || ! target }
 					onClick={ () =>
-						handleRef.current.closeWith( () =>
+						handleOf( handleRef ).closeWith( () =>
 							onConfirm( target, event )
 						)
 					}
@@ -1779,11 +1821,17 @@ const COMPOSE_TYPES = [
 	TM_EOF,
 ];
 
+/** The composer's text fields. */
+type ComposeText = Exclude<
+	keyof ComposeForm,
+	'type' | 'response' | 'error' | 'noreply'
+>;
+
 /**
  * The bits a composer ORs onto the chosen type, as `[ form field, bit ]`,
  * labelled like COMPOSE_TYPES.
  */
-const COMPOSE_FLAGS: Array< [ string, number ] > = [
+const COMPOSE_FLAGS: Array< [ 'response' | 'error' | 'noreply', number ] > = [
 	[ 'response', TM_RESPONSE ],
 	[ 'error', TM_ERROR ],
 	[ 'noreply', TM_NOREPLY ],
@@ -1820,7 +1868,7 @@ function ComposeModal( {
 	/** Closes, once the exit has played. */
 	onDismiss: () => void;
 } ) {
-	const [ form, setForm ] = useState( () => ( {
+	const [ form, setForm ] = useState< ComposeForm >( () => ( {
 		type: TM_COMMAND,
 		response: false,
 		error: false,
@@ -1835,17 +1883,19 @@ function ComposeModal( {
 		arguments: '',
 		payload: '',
 	} ) );
-	const [ refusal, setRefusal ] = useState( null );
-	const handleRef = useRef( null );
+	const [ refusal, setRefusal ] = useState< string | null >( null );
+	const handleRef = useRef< DialogHandle >( null );
 	const send = () => {
 		const refused = onSend( form );
 		setRefusal( refused );
 		if ( null === refused ) {
-			handleRef.current.close();
+			handleOf( handleRef ).close();
 		}
 	};
-	const set = ( field, value ) =>
-		setForm( ( prev ) => ( { ...prev, [ field ]: value } ) );
+	const set = < K extends keyof ComposeForm >(
+		field: K,
+		value: ComposeForm[ K ]
+	) => setForm( ( prev ) => ( { ...prev, [ field ]: value } ) );
 	const isCommand = TM_COMMAND === form.type;
 	/**
 	 * The `ModalField` holding the text control for one form field.
@@ -1857,7 +1907,7 @@ function ComposeModal( {
 	 * @return The labelled control.
 	 */
 	const text = (
-		field: string,
+		field: ComposeText,
 		label: string,
 		{
 			placeholder,
@@ -1982,7 +2032,7 @@ function ComposeModal( {
 				<button
 					type="button"
 					className="button"
-					onClick={ () => handleRef.current.close() }
+					onClick={ () => handleOf( handleRef ).close() }
 				>
 					{ __( 'Cancel', 'newspack-nodes' ) }
 				</button>
@@ -2066,24 +2116,24 @@ export default function Inspector( {
 	/**
 	 * The polled rows the shown sidecar's is among; null until they answer.
 	 */
-	sidecarGraph?;
+	sidecarGraph?: MetadataGraph | null;
 	/** Shows a node an owner link or a back link names. */
-	onOpenNode?: ( name: string ) => void;
+	onOpenNode: ( name: string ) => void;
 	/** Selected include, shown only without a selected node. */
 	selectedHull?: string | null;
 	/** Every hull, `{ include, nodeIds }[]`. */
-	hulls?;
+	hulls?: Hull[];
 	/** Drill into a hull's own topology. */
 	onOpenTopology?: ( name: string ) => void;
 	/** The graph — `{ nodes, edges, pwd, profiling }`. */
-	parsed;
+	parsed: CanvasGraph;
 	/** SSE state; absent or 'open' reads as live. */
-	streamStatus: string | null;
+	streamStatus?: string | null;
 	/**
 	 * The shown node's rate history and last-changed timestamp, a sidecar's
 	 * included.
 	 */
-	rateInfo;
+	rateInfo: RateEntry | null;
 	/** `{ in, out, read, write }` sample rings for the whole graph. */
 	rateSeries: RateSeries;
 	/** The same rings, scoped to the selected hull. */
@@ -2112,7 +2162,7 @@ export default function Inspector( {
 	/** Draft graph: the node view becomes the config form. */
 	editMode?: boolean;
 	/** Nested include tree, for the no-selection Includes list. */
-	tree?: IncludeMap;
+	tree?: IncludeNode;
 	/** Directly-declared includes — only those have a line to remove. */
 	includes?: string[];
 	/** Removes a declared include line. */
@@ -2138,17 +2188,19 @@ export default function Inspector( {
 		composeTargets,
 	} = useCatalog();
 	// Which value-taking command's prompt is open, or null (shared modal).
-	const [ promptVerb, setPromptVerb ] = useState( null );
+	const [ promptVerb, setPromptVerb ] = useState< PromptVerb | null >( null );
 	// Whether the "Register a listener" modal is open.
 	const [ registerOpen, setRegisterOpen ] = useState( false );
 	// Whether the no-node message composer is open.
 	const [ composeOpen, setComposeOpen ] = useState( false );
 	// Which no-node modal view is open, or null when closed.
-	const [ stripModal, setStripModal ] = useState( null );
+	const [ stripModal, setStripModal ] = useState< string | null >( null );
 	// Whether the selected node's dead-letter Triage modal is open.
 	const [ triageOpen, setTriageOpen ] = useState( false );
 	// Toggle override: agreement clears; one stale reply tolerated; two fail.
-	const [ profilingOptimistic, setProfilingOptimistic ] = useState( null );
+	const [ profilingOptimistic, setProfilingOptimistic ] = useState<
+		boolean | null
+	>( null );
 	const profilingDisagreeRef = useRef( 0 );
 	useEffect( () => {
 		if ( null === profilingOptimistic ) {
@@ -2207,7 +2259,7 @@ export default function Inspector( {
 			);
 		}
 		// The button toggles EVERY node; any traced node reads as tracing.
-		const traceOn = parsed.nodes.some( ( n ) => n.debugState > 0 );
+		const traceOn = parsed.nodes.some( ( n ) => ( n.debugState ?? 0 ) > 0 );
 		// Profiling: optimistic override until the metadata poll reconciles.
 		const profilingOn =
 			null !== profilingOptimistic
@@ -2500,10 +2552,10 @@ export default function Inspector( {
 	}
 
 	// A shown sidecar takes the selection's place, from its own row.
-	const node = sidecar
+	const sidecarNode = sidecar
 		? sidecarGraph?.nodes.find( ( n ) => n.id === sidecar )
-		: selected;
-	if ( ! node ) {
+		: undefined;
+	if ( sidecar && ! sidecarNode ) {
 		return (
 			<aside className="topology-inspector">
 				<h2 className="topology-insp__title">{ sidecar }</h2>
@@ -2532,8 +2584,9 @@ export default function Inspector( {
 			</aside>
 		);
 	}
+	const node: CanvasNode = sidecarNode ?? selected;
 	// A sidecar's edges come from its own row.
-	const graph = sidecar ? sidecarGraph : parsed;
+	const graph = sidecar && sidecarGraph ? sidecarGraph : parsed;
 	// Display union less registration edges — listeners, not destinations.
 	const displayEdges = graph.edges.filter(
 		( e ) => e.from === node.id && ! e.registration
@@ -2562,7 +2615,7 @@ export default function Inspector( {
 	const live = ! streamStatus || streamStatus === 'open';
 
 	// Button state derived from server metadata, not client bookkeeping.
-	const traceOn = node.debugState > 0;
+	const traceOn = ( node.debugState ?? 0 ) > 0;
 	// Tail connect/disconnect move the ROUTING value, so the toggle reads it.
 	const tailOn = !! parsed.pwd && targetsOf( node ).includes( parsed.pwd );
 	// Read-only Constructor: declared args + given values (no live re-arg).
@@ -2718,7 +2771,7 @@ export default function Inspector( {
 			>
 				<FieldRow
 					k="counter"
-					v={ formatGroupedCount( node.count ) }
+					v={ formatGroupedCount( node.count ?? null ) }
 					vClass="newspack-nodes-stat-value is-accent topology-field-row__val--num"
 				/>
 				<FieldRow

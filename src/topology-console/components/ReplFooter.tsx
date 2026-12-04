@@ -7,7 +7,11 @@
 
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import type { RefObject } from 'react';
+import type {
+	KeyboardEvent as ReactKeyboardEvent,
+	MouseEvent as ReactMouseEvent,
+	RefObject,
+} from 'react';
 import { longestCommonPrefix } from '../../runtime/completion-node';
 import type { CompletionNode } from '../../runtime/completion-node';
 import type { StampedEntry } from '../../runtime/dumper-node';
@@ -117,6 +121,9 @@ function maxHeight() {
 function loadStoredHeight(): number | null {
 	try {
 		const raw = window.localStorage.getItem( HEIGHT_STORAGE_KEY );
+		if ( null === raw ) {
+			return null;
+		}
 		const n = parseInt( raw, 10 );
 		return Number.isFinite( n ) && n >= HEIGHT_MIN_PX ? n : null;
 	} catch ( _e ) {
@@ -204,12 +211,12 @@ export default function ReplFooter( {
 	const historyCursor = useRef( history.current.length );
 	const historyDraft = useRef( '' );
 	// The token the last Tab asked about, and the seq already applied.
-	const pendingToken = useRef( null );
-	const lastAppliedSeq = useRef( null );
+	const pendingToken = useRef< string | null >( null );
+	const lastAppliedSeq = useRef< CompletionReply[ 'seq' ] | null >( null );
 	// Consecutive Tab-press count; readline lists ambiguous on 2nd+ press.
 	const tabStreak = useRef( 0 );
 	const setExpanded = useCallback(
-		( next ) => {
+		( next: boolean | ( ( was: boolean ) => boolean ) ) => {
 			if ( onExpandedChange ) {
 				onExpandedChange(
 					typeof next === 'function' ? next( expanded ) : next
@@ -218,13 +225,15 @@ export default function ReplFooter( {
 		},
 		[ onExpandedChange, expanded ]
 	);
-	const logRef = useRef( null );
-	const internalInputRef = useRef( null );
+	const logRef = useRef< HTMLDivElement >( null );
+	const internalInputRef = useRef< HTMLInputElement >( null );
 	const inputRef = externalInputRef ?? internalInputRef;
 	const [ height, setHeight ] = useState(
 		() => loadStoredHeight() ?? defaultHeight()
 	);
-	const dragState = useRef( null );
+	const dragState = useRef< { startY: number; startHeight: number } | null >(
+		null
+	);
 
 	// Report canvas overlap so the consumer can feed autofit a bottom inset.
 	useEffect( () => {
@@ -232,13 +241,14 @@ export default function ReplFooter( {
 	}, [ expanded, height, onOverlayHeightChange ] );
 
 	// Click refocuses the prompt unless on a selection or interactive control.
-	const handleTranscriptClick = ( ev ) => {
+	const handleTranscriptClick = ( ev: ReactMouseEvent< HTMLDivElement > ) => {
 		const win = ev.currentTarget.ownerDocument?.defaultView;
 		const selection = win?.getSelection();
 		if ( selection && selection.toString().length > 0 ) {
 			return;
 		}
-		if ( ev.target.closest( 'button, input' ) ) {
+		const { target } = ev;
+		if ( target instanceof Element && target.closest( 'button, input' ) ) {
 			return;
 		}
 		inputRef.current?.focus();
@@ -260,7 +270,7 @@ export default function ReplFooter( {
 		if ( ! expanded ) {
 			return undefined;
 		}
-		const handler = ( ev ) => {
+		const handler = ( ev: KeyboardEvent ) => {
 			if ( ev.key === 'Escape' && ! ev.defaultPrevented ) {
 				ev.preventDefault();
 				setExpanded( false );
@@ -274,11 +284,15 @@ export default function ReplFooter( {
 
 	// `/` focuses the REPL input, claimed on window before any page listener.
 	useEffect( () => {
-		const handler = ( ev ) => {
+		const handler = ( ev: KeyboardEvent ) => {
 			if ( ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey ) {
 				return;
 			}
-			if ( ev.target.closest?.( TYPING_TARGETS ) ) {
+			const { target } = ev;
+			if (
+				target instanceof Element &&
+				target.closest( TYPING_TARGETS )
+			) {
 				return;
 			}
 			ev.preventDefault();
@@ -306,13 +320,13 @@ export default function ReplFooter( {
 
 	// Drag the top edge to resize, clamped to the floor and the ceiling.
 	const handleResizeStart = useCallback(
-		( ev ) => {
+		( ev: ReactMouseEvent< HTMLDivElement > ) => {
 			ev.preventDefault();
 			dragState.current = {
 				startY: ev.clientY,
 				startHeight: height,
 			};
-			const onMove = ( e ) => {
+			const onMove = ( e: MouseEvent ) => {
 				if ( ! dragState.current ) {
 					return;
 				}
@@ -345,7 +359,7 @@ export default function ReplFooter( {
 
 	// Keyboard resize: Arrow keys nudge by RESIZE_STEP_PX, clamped like drag.
 	const handleResizeKeyDown = useCallback(
-		( ev ) => {
+		( ev: ReactKeyboardEvent< HTMLDivElement > ) => {
 			if ( ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown' ) {
 				return;
 			}
@@ -428,7 +442,7 @@ export default function ReplFooter( {
 		}
 	}, [ completion, value, onShowCandidates ] );
 
-	function handleKeyDown( ev ) {
+	function handleKeyDown( ev: ReactKeyboardEvent< HTMLInputElement > ) {
 		// Any non-Tab key (modifiers aside) breaks a Tab run.
 		if (
 			ev.key !== 'Tab' &&

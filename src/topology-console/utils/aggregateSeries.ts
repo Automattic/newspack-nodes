@@ -75,7 +75,7 @@ function longest(
  * @return One sample ring per series, oldest first.
  */
 export function aggregateSeries(
-	rates: Map< string, RateEntry > | null,
+	rates: Map< string, RateEntry >,
 	nodes: readonly ScopeNode[] | null
 ) {
 	const scope = ( nodes || [] ).filter( ( n ) => rates?.get( n.id ) );
@@ -90,6 +90,9 @@ export function aggregateSeries(
 	};
 	for ( const n of scope ) {
 		const entry = rates.get( n.id );
+		if ( ! entry ) {
+			throw new Error( 'aggregateSeries: rate entry missing' );
+		}
 		if ( isSource( n ) ) {
 			addFromEnd( series.in, entry.history || [] );
 		}

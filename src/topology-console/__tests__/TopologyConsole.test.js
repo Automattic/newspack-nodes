@@ -146,7 +146,7 @@ jest.mock( '../hooks/useConsoleGraph', () => {
 				uptime.name = reserved.UPTIME;
 				new CompletionNode().name = reserved.COMPLETION;
 				// One RemoteIpc/worker: SseIn+HttpOut(captures)+Heartbeat.
-				const remote = interpreter.makeNode( 'RemoteIpc', reader, [
+				const remote = interpreter.makeNode( RemoteIpcNode, reader, [
 					reader,
 				] );
 				remote.target = reserved.OUTPUT;

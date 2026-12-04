@@ -26,14 +26,69 @@ import {
 } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { CallbackNode } from '../../runtime/callback-node';
-import { TYPE, VALUE, TM_ERROR, payloadOf } from '../../runtime/message';
+import {
+	TYPE,
+	VALUE,
+	TM_ERROR,
+	isRecord,
+	payloadOf,
+} from '../../runtime/message';
 import { formatMessageEnvelope } from '../../runtime/dumper-node';
 import { formatLocalDateTime } from '@newspack-nodes/shared/utils/formatUtils';
 import type { InspectorAction } from '../hooks/useGraphHandlers';
 import './triage-view.scss';
 
 /** Runs on a dead-letter command's reply. */
-type ReplyHandler = ( payload, isError: boolean ) => void;
+type ReplyHandler = ( payload: unknown, isError: boolean ) => void;
+
+/**
+ * One `dl_list` row, as `deadletter_index_row()` writes it, with the status
+ * a requeue or removal later set.
+ */
+interface DeadLetterRow {
+	/** The record's `segment:offset:length` in the sidecar. */
+	locator: string;
+	/** Why it was quarantined. */
+	reason: string;
+	/** `requeued` once a requeue returned. */
+	status?: string;
+	/** Attempts made on it. */
+	attempts: number;
+	/** Unix seconds it was quarantined. */
+	ts: number;
+	/** The quarantined message's ID. */
+	source: string;
+}
+
+/** A `dl_list` page, as the table reads it. */
+interface DeadLetterPage {
+	/** The page's rows. */
+	rows: DeadLetterRow[];
+	/** Every record still quarantined. */
+	total: number;
+	/** Segments the index does not cover. */
+	unindexed: number;
+	/** The reply was not a page. */
+	malformed: boolean;
+}
+
+/** A command reply's status line. */
+interface StatusLine {
+	/** The reply text. */
+	text: string;
+	/** The reply was a refusal. */
+	isError: boolean;
+}
+
+/** The open record panel. */
+interface ShownRecord {
+	/** The record's locator. */
+	locator: string;
+	/** The decoded `dl_show` reply. */
+	record: Record< string, unknown >;
+	/** The text the panel shows. */
+	body: string;
+}
 
 /**
  * What the panel shows for a record.
@@ -45,33 +100,24 @@ type ReplyHandler = ( payload, isError: boolean ) => void;
  * REPL prints it — dl_show's keyed reply is regrouped into the positional
  * message it came from, so there is one message rendering, not two.
  *
- * @param record Decoded `dl_show` reply.
+ * @param record Decoded `dl_show` reply: `type`, `timestamp`, `from`, `to`,
+ *               `id`, `key` and `value`.
  * @param reason Quarantine reason from the dl_list row.
  * @return Body text.
  */
-function recordBody(
-	record: {
-		type: number;
-		timestamp: number;
-		from: string;
-		to: string;
-		id: string;
-		key: string;
-		value;
-	},
-	reason: string
-) {
+function recordBody( record: Record< string, unknown >, reason: string ) {
 	if ( 'unparseable' === reason ) {
 		return String( record.value );
 	}
 	// Rebuilt as the positional array it was on disk (ADR-2), in field order.
+	const ts = record.timestamp;
 	return formatMessageEnvelope( [
-		record.type,
-		record.timestamp,
-		record.from,
-		record.to,
-		record.id,
-		record.key,
+		Number( record.type ),
+		'number' === typeof ts ? ts : String( ts ?? '' ),
+		String( record.from ?? '' ),
+		String( record.to ?? '' ),
+		String( record.id ?? '' ),
+		String( record.key ?? '' ),
 		record.value,
 	] );
 }
@@ -89,8 +135,8 @@ function recordBody(
  *                succeeded.
  * @return The page, empty when the reply could not be read.
  */
-function readList( payload ) {
-	if ( ! Array.isArray( payload?.rows ) ) {
+function readList( payload: unknown ): DeadLetterPage {
+	if ( ! isRecord( payload ) || ! Array.isArray( payload.rows ) ) {
 		return { rows: [], total: 0, unindexed: 0, malformed: true };
 	}
 	return {
@@ -122,17 +168,17 @@ export default function TriageView( {
 	 * The selected node; only `id` is read, as the command destination.
 	 */
 	node: { id: string };
-	/** Console action dispatcher. */
-	onAction: InspectorAction;
+	/** Console action dispatcher; without one no command leaves the page. */
+	onAction?: InspectorAction;
 } ) {
 	// null = loading; else the parsed dl_list page.
-	const [ data, setData ] = useState( null );
+	const [ data, setData ] = useState< DeadLetterPage | null >( null );
 	// The last ok/error line from a command reply, { text, isError } or null.
-	const [ status, setStatus ] = useState( null );
+	const [ status, setStatus ] = useState< StatusLine | null >( null );
 	// Whether Purge is armed, waiting on its confirming second click.
 	const [ confirmPurge, setConfirmPurge ] = useState( false );
 	// The open record panel, { locator, record, body }, or null when closed.
-	const [ shown, setShown ] = useState( null );
+	const [ shown, setShown ] = useState< ShownRecord | null >( null );
 	// dl_show in flight; every View button is disabled until it replies.
 	const [ viewPending, setViewPending ] = useState( false );
 	// A requeue or remove in flight; row actions wait for the next dl_list.
@@ -151,13 +197,9 @@ export default function TriageView( {
 	}, [] );
 
 	// One receiver node per verb; see the file header.
-	const receiversRef = useRef< Record<
-		string,
-		{ node: CallbackNode; onReply: ReplyHandler | null }
-	> | null >( null );
-	if ( null === receiversRef.current ) {
-		receiversRef.current = {};
-	}
+	const receiversRef = useRef<
+		Record< string, { node: CallbackNode; onReply: ReplyHandler | null } >
+	>( {} );
 	/**
 	 * The reply address for one verb, mounting its receiver on first use.
 	 *
@@ -277,7 +319,7 @@ export default function TriageView( {
 					} );
 					return;
 				}
-				if ( ! payload || 'object' !== typeof payload ) {
+				if ( ! isRecord( payload ) ) {
 					setStatus( {
 						text: __(
 							'The record came back in an unexpected shape.',

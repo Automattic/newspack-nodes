@@ -9,6 +9,7 @@ import type {
 	GraphHandlers,
 } from '../topology-console/hooks/useGraphHandlers';
 import type { CanvasLayout } from '../topology-console/hooks/useCanvasLayout';
+import type { ClassEntry } from '../topology-console/hooks/useCatalogs';
 import type { ShellNode } from '../runtime/shell-node';
 import type { TranscriptEntry } from '../runtime/dumper-node';
 import names from '../runtime/reserved-node-names.json';
@@ -59,7 +60,7 @@ import names from '../runtime/reserved-node-names.json';
 export function useDebugGraph(
 	_active: boolean,
 	shell: ShellNode,
-	catalogClasses: unknown[],
+	catalogClasses: readonly ClassEntry[],
 	onPositionChange: CanvasLayout[ 'onPositionChange' ] | null,
 	sendLine: ( line: string ) => void,
 	onReplSend: () => void

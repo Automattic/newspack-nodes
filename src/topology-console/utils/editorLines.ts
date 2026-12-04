@@ -23,7 +23,8 @@ import {
 	trimTrailingEmpties,
 	variadicStart,
 } from './tslArgs';
-import type { CommandSpec } from '../../runtime/node';
+import type { ArgumentSpec, CommandSpec } from '../../runtime/node';
+import type { ClassEntry } from '../hooks/useCatalogs';
 import type { Invocation } from '../../runtime/draft-interpreter-node';
 
 /**
@@ -46,13 +47,13 @@ import type { Invocation } from '../../runtime/draft-interpreter-node';
  */
 export function setArgumentsLine(
 	id: string,
-	args,
-	current = [],
-	spec = null
+	args: readonly unknown[],
+	current: string[] = [],
+	spec: ArgumentSpec[] | null = null
 ) {
 	const filled = positionalTokens( args, spec );
 	const tail = variadicStart( spec );
-	const tokens = [];
+	const tokens: string[] = [];
 	for ( let i = 0; i < filled.length; i++ ) {
 		const value = filled[ i ];
 		// Untouched bound slot: it renders tokenized, so compare the VALUE.
@@ -103,7 +104,7 @@ export function isConfigurableCommand( spec: CommandSpec ) {
  */
 export function commandUsesConfig(
 	invocation: Partial< Pick< Invocation, 'viaConfig' > >,
-	schema
+	schema: Pick< ClassEntry, 'is_interpreter' > | null | undefined
 ) {
 	if ( undefined !== invocation.viaConfig ) {
 		return invocation.viaConfig;
@@ -123,7 +124,10 @@ export function commandUsesConfig(
  * @param spec The command's schema arg list.
  * @return Argument tokens for the `command_node` line.
  */
-export function commandInvocationArgs( args, spec ) {
+export function commandInvocationArgs(
+	args: readonly unknown[] | undefined,
+	spec: ArgumentSpec[] | null | undefined
+) {
 	// A schema default may be a number; invocation args are spans.
 	return trimTrailingEmpties( applyDefaults( args ?? [], spec ) ).map(
 		( a ) => String( a )

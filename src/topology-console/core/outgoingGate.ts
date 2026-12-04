@@ -21,7 +21,7 @@
 import { __ } from '@wordpress/i18n';
 import { Core } from '../../runtime/core';
 import { Node } from '../../runtime/node';
-import { TO, VALUE } from '../../runtime/message';
+import { TO, VALUE, isRecord } from '../../runtime/message';
 import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
@@ -87,9 +87,10 @@ export class OutgoingGateNode extends Node {
 	 *
 	 * @param message Positional Message on its way out of the Shell.
 	 */
-	fill( message ) {
+	fill( message: Message ) {
 		if ( ! this.sink ) {
-			const verb = message[ VALUE ]?.name || '?';
+			const value = message[ VALUE ];
+			const verb = ( isRecord( value ) && value.name ) || '?';
 			Core.stderr(
 				`no command interpreter — command dropped (${ verb })\n`
 			);

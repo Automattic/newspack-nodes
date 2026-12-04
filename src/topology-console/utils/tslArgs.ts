@@ -9,6 +9,7 @@
  */
 
 import { boundArguments } from '../../runtime/schema-reflection';
+import type { ArgumentSpec } from '../../runtime/node';
 import {
 	scanTokens,
 	serializeDraftArg as emitDraftArg,
@@ -22,7 +23,7 @@ import {
  * @param args Positional arg values from the draft graph.
  * @return New array truncated at its last non-empty slot.
  */
-export function trimTrailingEmpties( args ) {
+export function trimTrailingEmpties< T >( args: readonly T[] ): T[] {
 	const out = args.slice();
 	while (
 		out.length &&
@@ -50,10 +51,14 @@ export function trimTrailingEmpties( args ) {
  * @param spec Schema arg list (each entry may carry `default`).
  * @return New array with defaults expanded into empty slots.
  */
-export function applyDefaults( args, spec ) {
+export function applyDefaults(
+	args: readonly unknown[],
+	spec: ArgumentSpec[] | null | undefined
+) {
 	const safeSpec = Array.isArray( spec ) ? spec : [];
 	const length = Math.max( args.length, safeSpec.length );
-	const out = [];
+	// A schema default may be a number; author values are spans.
+	const out: unknown[] = [];
 	for ( let i = 0; i < length; i++ ) {
 		const raw = args[ i ];
 		const isEmpty = raw === undefined || raw === '';
@@ -82,7 +87,7 @@ export function applyDefaults( args, spec ) {
  * @return The variadic's slot, or Infinity when there is none.
  * @throws {Error} When a `variadic` spec is not the last.
  */
-export function variadicStart( spec ) {
+export function variadicStart( spec: ArgumentSpec[] | null | undefined ) {
 	const declared = Array.isArray( spec ) ? spec : [];
 	const bound = boundArguments( declared ).length;
 	return bound < declared.length ? bound : Infinity;
@@ -98,7 +103,10 @@ export function variadicStart( spec ) {
  * @param spec Schema arg list (each entry may carry `default`).
  * @return The tokens to write, one per argument.
  */
-export function positionalTokens( args, spec ) {
+export function positionalTokens(
+	args: readonly unknown[] | null | undefined,
+	spec: ArgumentSpec[] | null | undefined
+) {
 	const filled = trimTrailingEmpties( applyDefaults( args || [], spec ) );
 	const last = variadicStart( spec );
 	if ( filled.length <= last ) {
@@ -120,11 +128,15 @@ export function positionalTokens( args, spec ) {
  *
  * Idempotent: a list already at or under `count` is returned unchanged.
  *
- * @param args  Token array: draft args, or a live node's `arguments`.
+ * @param args  Token array: draft args, or a live node's `arguments`; none
+ *              reads as empty.
  * @param count Positional arguments the schema declares.
  * @return Args of length <= count, the last slot absorbing the tail.
  */
-export function absorbTrailingArgs( args: string[], count: number ) {
+export function absorbTrailingArgs(
+	args: string[] | undefined,
+	count: number
+) {
 	const list = Array.isArray( args ) ? args : [];
 	if ( count <= 0 || list.length <= count ) {
 		return list;
@@ -152,6 +164,9 @@ export function absorbTrailingArgs( args: string[], count: number ) {
  * @param spec     Schema arg list (each entry may carry `default`).
  * @return Space-joined args, empty when every slot drops out.
  */
-export function serializeCtorArgs( ctorArgs, spec ) {
+export function serializeCtorArgs(
+	ctorArgs: readonly unknown[] | null | undefined,
+	spec: ArgumentSpec[] | null | undefined
+) {
 	return positionalTokens( ctorArgs, spec ).map( emitDraftArg ).join( ' ' );
 }

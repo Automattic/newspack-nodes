@@ -19,6 +19,7 @@
 
 import { useEffect, useMemo } from '@wordpress/element';
 import { useTopology } from './useCatalogs';
+import type { ClassCatalog } from './useCatalogs';
 import { graphFromTsl } from '../utils/draftToGraph';
 import type { MetadataGraphNode } from '../../runtime/metadata-node';
 
@@ -44,12 +45,16 @@ export function driftNodeIds(
 	if ( ! canonical || canonical.size === 0 ) {
 		return null;
 	}
-	const ownerOf = new Map< string, string >(
+	const ownerOf = new Map< string, string | undefined >(
 		( nodes || [] ).map( ( n ) => [ n.id, n.owner ] )
 	);
 	const declared = ( id: string ) => {
 		const seen = new Set< string >();
-		for ( let at = id; at && ! seen.has( at ); at = ownerOf.get( at ) ) {
+		for (
+			let at: string | undefined = id;
+			at && ! seen.has( at );
+			at = ownerOf.get( at )
+		) {
 			if ( canonical.has( at ) ) {
 				return true;
 			}
@@ -83,7 +88,10 @@ const NO_NAMES = new Set< string >();
  * @param catalog  The PHP class catalog slice, `{ classes, loading, error }`: a topology is always read against it.
  * @return Canonical node names from the topology's `.tsl`.
  */
-export function useCanonicalNodes( topology: string, catalog ): Set< string > {
+export function useCanonicalNodes(
+	topology: string,
+	catalog: ClassCatalog
+): Set< string > {
 	const { open, topology: loaded } = useTopology( {
 		scope: 'canonical',
 		enabled: !! topology,

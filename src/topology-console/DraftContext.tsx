@@ -40,15 +40,18 @@ import {
 	useContext,
 	useCallback,
 	useMemo,
-	useRef,
 	useState,
 } from '@wordpress/element';
 import type { ReactNode } from 'react';
 import { DraftInterpreterNode } from '../runtime/draft-interpreter-node';
-import type { Invocation } from '../runtime/draft-interpreter-node';
+import type {
+	Invocation,
+	TopologyExpansion,
+} from '../runtime/draft-interpreter-node';
+import type { MetadataGraphEdge } from '../runtime/metadata-node';
 import { draftToGraph } from './utils/draftToGraph';
 import { withResolvedConfigEdges } from './utils/consoleGraph';
-import type { IncludeMap } from './components/IncludeTree';
+import type { IncludeNode } from './components/IncludeTree';
 
 /** One draft's editor surface, as `useDraftInterpreter` builds it. */
 type DraftSurface = ReturnType< typeof useDraftInterpreter >;
@@ -67,16 +70,13 @@ const DraftContext = createContext< DraftSurface | null >( null );
  *         assertResolved, revertIncludes }`.
  */
 export function useDraftInterpreter() {
-	const ref = useRef( null );
-	if ( null === ref.current ) {
-		// It names itself `_command_interpreter` in a registry of its own.
-		ref.current = new DraftInterpreterNode();
-	}
-	const [ graph, setGraph ] = useState( () => draftToGraph( ref.current ) );
-	const [ refusals, setRefusals ] = useState( ref.current.refusals );
+	// It names itself `_command_interpreter` in a registry of its own.
+	const [ doc ] = useState( () => new DraftInterpreterNode() );
+	const [ graph, setGraph ] = useState( () => draftToGraph( doc ) );
+	const [ refusals, setRefusals ] = useState( doc.refusals );
 	// What the document last equalled on disk.
-	const [ baseline, setBaseline ] = useState( () =>
-		JSON.stringify( draftToGraph( ref.current ) )
+	const [ baseline, setBaseline ] = useState< string | null >( () =>
+		JSON.stringify( draftToGraph( doc ) )
 	);
 
 	/**
@@ -87,11 +87,11 @@ export function useDraftInterpreter() {
 	 * @return The new graph.
 	 */
 	const commit = useCallback( () => {
-		const next = draftToGraph( ref.current );
+		const next = draftToGraph( doc );
 		setGraph( next );
-		setRefusals( ref.current.refusals );
+		setRefusals( doc.refusals );
 		return next;
-	}, [] );
+	}, [ doc ] );
 
 	/**
 	 * Run one TSL line against the draft interpreter, exactly as live mode runs
@@ -102,10 +102,10 @@ export function useDraftInterpreter() {
 	 */
 	const run = useCallback(
 		( line: string ) => {
-			ref.current.run( line );
+			doc.run( line );
 			return commit();
 		},
-		[ commit ]
+		[ doc, commit ]
 	);
 
 	/**
@@ -123,17 +123,17 @@ export function useDraftInterpreter() {
 	const load = useCallback(
 		(
 			tsl: string,
-			expansion = null,
-			configEdges = null,
+			expansion: TopologyExpansion | null = null,
+			configEdges: MetadataGraphEdge[] | null = null,
 			{ stored = true }: { stored?: boolean } = {}
 		) => {
-			ref.current.load( tsl, expansion, configEdges );
+			doc.load( tsl, expansion, configEdges );
 			const next = commit();
 			// A serialization is never null: an unstored document is dirty.
 			setBaseline( stored ? JSON.stringify( next ) : null );
 			return next;
 		},
-		[ commit ]
+		[ doc, commit ]
 	);
 
 	/**
@@ -168,15 +168,11 @@ export function useDraftInterpreter() {
 	 * @return The new graph.
 	 */
 	const reseed = useCallback(
-		( from, to ) => {
-			ref.current.load(
-				ref.current.dumpDocument( from ),
-				to,
-				ref.current.resolvedConfigEdges
-			);
+		( from: TopologyExpansion | null, to: TopologyExpansion | null ) => {
+			doc.load( doc.dumpDocument( from ), to, doc.resolvedConfigEdges );
 			return commit();
 		},
-		[ commit ]
+		[ doc, commit ]
 	);
 
 	/**
@@ -187,8 +183,9 @@ export function useDraftInterpreter() {
 	 * @return TSL, or '' for an empty document.
 	 */
 	const dump = useCallback(
-		( expansion = null ): string => ref.current.dumpDocument( expansion ),
-		[]
+		( expansion: TopologyExpansion | null = null ): string =>
+			doc.dumpDocument( expansion ),
+		[ doc ]
 	);
 
 	/**
@@ -201,10 +198,10 @@ export function useDraftInterpreter() {
 	 */
 	const replaceCommands = useCallback(
 		( name: string, invocations: Invocation[] ) => {
-			ref.current.replaceInvocations( name, invocations );
+			doc.replaceInvocations( name, invocations );
 			return commit();
 		},
-		[ commit ]
+		[ doc, commit ]
 	);
 
 	/**
@@ -214,11 +211,11 @@ export function useDraftInterpreter() {
 	 * @return The new graph.
 	 */
 	const replaceFrontmatter = useCallback(
-		( map ) => {
-			ref.current.replaceFrontmatter( map );
+		( map: Record< string, string > ) => {
+			doc.replaceFrontmatter( map );
 			return commit();
 		},
-		[ commit ]
+		[ doc, commit ]
 	);
 
 	/**
@@ -228,9 +225,9 @@ export function useDraftInterpreter() {
 	 * @return The new graph.
 	 */
 	const clearSecure = useCallback( () => {
-		ref.current.clearSecureLevel();
+		doc.clearSecureLevel();
 		return commit();
-	}, [ commit ] );
+	}, [ doc, commit ] );
 
 	/**
 	 * Hand the interpreter its class catalog: which classes fan out, and which
@@ -240,9 +237,9 @@ export function useDraftInterpreter() {
 	 */
 	const setCatalog = useCallback(
 		( classes: DraftInterpreterNode[ 'catalog' ] | null ) => {
-			ref.current.catalog = classes || [];
+			doc.catalog = classes || [];
 		},
-		[]
+		[ doc ]
 	);
 
 	/**
@@ -255,9 +252,12 @@ export function useDraftInterpreter() {
 	 *
 	 * @param configEdges Server-resolved `<ns:key>` targets.
 	 */
-	const assertResolved = useCallback( ( configEdges ) => {
-		withResolvedConfigEdges( draftToGraph( ref.current ), configEdges );
-	}, [] );
+	const assertResolved = useCallback(
+		( configEdges: unknown ) => {
+			withResolvedConfigEdges( draftToGraph( doc ), configEdges );
+		},
+		[ doc ]
+	);
 
 	/**
 	 * Expand-error backstop: drop the includes the last good tree lacks.
@@ -270,20 +270,18 @@ export function useDraftInterpreter() {
 	 * @return The new graph, or null when nothing was removed.
 	 */
 	const revertIncludes = useCallback(
-		( lastGood: IncludeMap | null ) => {
+		( lastGood: IncludeNode | null ) => {
 			const good = lastGood || {};
-			const stale = ref.current.includes.filter(
-				( name ) => ! ( name in good )
-			);
+			const stale = doc.includes.filter( ( name ) => ! ( name in good ) );
 			if ( ! stale.length ) {
 				return null;
 			}
 			for ( const name of stale ) {
-				ref.current.run( `remove_include ${ name }` );
+				doc.run( `remove_include ${ name }` );
 			}
 			return commit();
 		},
-		[ commit ]
+		[ doc, commit ]
 	);
 
 	return useMemo(

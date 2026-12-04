@@ -255,16 +255,18 @@ describe( 'useConsoleGraph — graph topology', () => {
 		try {
 			renderGraph();
 			const built = spy.mock.calls.map( ( c ) => c[ 0 ] );
+			// Every builder hands makeNode the class, never a name (ADR-16).
 			for ( const type of [
-				'Metadata',
-				'Uptime',
-				'Completion',
-				'RemoteIpc',
+				MetadataNode,
+				UptimeNode,
+				CompletionNode,
+				RemoteIpcNode,
 			] ) {
 				expect( built ).toContain( type );
 			}
+			expect( built ).not.toContain( 'Completion' );
 			// Dumper needs the debugLevelRef, so it stays bare new + setName.
-			expect( built ).not.toContain( 'Dumper' );
+			expect( built ).not.toContain( DumperNode );
 			expect( Core.node( names.OUTPUT ).debugLevelRef ).toEqual( {
 				current: 0,
 			} );

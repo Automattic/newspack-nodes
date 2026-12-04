@@ -22,9 +22,8 @@
  * wall-clock grid the `_router` TIMER drives (ADR-17), so harmonic cadences
  * meet on one tick and everything minted there leaves in one batched POST.
  *
- * Every class this file resolves by NAME through `makeNode` is a substrate
- * builtin, present in every bundle's class table. A view class from another
- * bundle is not, and has to be handed over as the class itself (ADR-16).
+ * Every node this file builds through `makeNode` is handed over as its class,
+ * never resolved by name, because the class table is per bundle (ADR-16).
  *
  * Node names come from `reserved-node-names.json`, canonical for PHP and JS.
  */
@@ -36,7 +35,10 @@
  * is a dependency of the seed effect below, and a new array each render would
  * re-run that effect on every pass.
  */
-const NO_CATALOG = { classes: [], loading: false, error: null };
+const NO_CATALOG: CatalogSlice = { classes: [], loading: false, error: null };
+
+/** What the seed reads off the class catalog. */
+type CatalogSlice = Pick< ClassCatalog, 'classes' | 'loading' | 'error' >;
 
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { Core } from '../../runtime/core';
@@ -58,15 +60,23 @@ import { useTopology } from './useCatalogs';
 import { graphFromTsl } from '../utils/draftToGraph';
 import { DraftInterpreterNode } from '../../runtime/draft-interpreter-node';
 import { primeExpandedIncludes } from './useExpandedIncludes';
-import type { MetadataNode } from '../../runtime/metadata-node';
-import type { UptimeNode } from '../../runtime/uptime-node';
-import type { DmesgNode } from '../../runtime/dmesg-node';
+import { MetadataNode } from '../../runtime/metadata-node';
+import { UptimeNode } from '../../runtime/uptime-node';
+import { DmesgNode } from '../../runtime/dmesg-node';
+import { CompletionNode } from '../../runtime/completion-node';
+import type { ClassCatalog } from './useCatalogs';
+import type { Expansion } from './useExpandedIncludes';
 
 /**
  * What a document arriving with no include expansion is composed against: no
  * nodes, no edges, no include tree, no hulls.
  */
-const EMPTY_EXPANSION = { nodes: [], edges: [], tree: {}, hulls: {} };
+const EMPTY_EXPANSION: Expansion = {
+	nodes: [],
+	edges: [],
+	tree: {},
+	hulls: {},
+};
 import { withReplAnchor, withResolvedConfigEdges } from '../utils/consoleGraph';
 import { augmentWithVirtualEdges } from '../utils/virtualEdges';
 import { scopeFromCwd } from '../utils/scope';
@@ -125,7 +135,7 @@ export function useConsoleGraph( {
 	/** Ref holding the Dumper's verbosity dial. */
 	debugLevelRef: { current: number };
 	/** The PHP class catalog slice — `{ classes, loading, error }`. The seed waits on it: without a class's schema a custom fan-out seeds the wrong edges. */
-	catalog?;
+	catalog?: CatalogSlice;
 } ) {
 	const [ sseSession, setSseSession ] = useState< string | null >( null );
 	const [ shell, setShell ] = useState< ShellNode | null >( null );
@@ -133,7 +143,7 @@ export function useConsoleGraph( {
 	const [ outgoing, setOutgoing ] = useState< OutgoingGateNode | null >(
 		null
 	);
-	const [ seedError, setSeedError ] = useState( null );
+	const [ seedError, setSeedError ] = useState< unknown >( null );
 
 	// A hidden tab throttles the heartbeat until the slot TTLs out.
 	const isPageVisible = usePageVisibility();
@@ -206,30 +216,22 @@ export function useConsoleGraph( {
 		// Rule #2: terminal, but sunk like PHP's TTY_Out_Node.
 		stdout.sink = interpreter;
 		// Substrate soft-nodes via make_node: name + sink + args in one.
-		const metadata = interpreter.makeNode(
-			'Metadata',
-			names.METADATA
-		) as MetadataNode;
-		const uptime = interpreter.makeNode(
-			'Uptime',
-			names.UPTIME
-		) as UptimeNode;
+		const metadata = interpreter.makeNode( MetadataNode, names.METADATA );
+		const uptime = interpreter.makeNode( UptimeNode, names.UPTIME );
 		// `_dmesg` publishes error/warn/debug counts for the stats header.
-		const dmesg = interpreter.makeNode( 'Dmesg', names.DMESG ) as DmesgNode;
+		const dmesg = interpreter.makeNode( DmesgNode, names.DMESG );
 		// Built for its name alone: React reads `_completion`'s candidates.
 		const completion = interpreter.makeNode(
-			'Completion',
+			CompletionNode,
 			names.COMPLETION
 		);
 
 		// One RemoteIpc per worker, each owning an SseIn; one live stream.
 		const readers = new Set( [ reader, ...workers ] );
-		const remotes = [];
+		const remotes: RemoteIpcNode[] = [];
 		for ( const wr of readers ) {
 			// baseUrl/nonce resolve from the localized global, not tokens.
-			const remote = interpreter.makeNode( 'RemoteIpc', wr, [
-				wr,
-			] ) as RemoteIpcNode;
+			const remote = interpreter.makeNode( RemoteIpcNode, wr, [ wr ] );
 			remote.target = names.OUTPUT;
 			// The active worker's connect handshake drives the session display.
 			remote.onConnected = () => setSseSession( remote.session() );

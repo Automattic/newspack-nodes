@@ -14,7 +14,7 @@ import type { MutableRefObject } from 'react';
 import type { GraphLink } from '@newspack-nodes/shared/forceGraph/model';
 import type { ForceGraphInput, Hull } from '../utils/forceGraphModel';
 import type { RateEntry } from '../hooks/useGraphRates';
-import type { IncludeMap } from './IncludeTree';
+import type { IncludeNode } from './IncludeTree';
 import type { EdgeEnds } from './SchematicCanvas';
 
 /**
@@ -24,11 +24,13 @@ import type { EdgeEnds } from './SchematicCanvas';
  * @param two The record kept from the last one.
  * @return True when they read the same.
  */
-const isSame = ( one, two ) => {
+const isSame = ( one: object, two: object ) => {
 	const fields = Object.keys( one );
 	return (
 		fields.length === Object.keys( two ).length &&
-		fields.every( ( field ) => one[ field ] === two[ field ] )
+		fields.every(
+			( field ) => Reflect.get( one, field ) === Reflect.get( two, field )
+		)
 	);
 };
 
@@ -127,7 +129,7 @@ export default function ForceCanvas( {
 	/** One hull per include. */
 	hulls: Hull[];
 	/** The include tree. */
-	tree: IncludeMap;
+	tree: IncludeNode;
 	/** Identity of the scope shown. */
 	resetKey: string;
 	/**
@@ -154,7 +156,7 @@ export default function ForceCanvas( {
 	 */
 	svgRef?: MutableRefObject< SVGSVGElement | null >;
 } ) {
-	const [ hoveredHull, setHoveredHull ] = useState( null );
+	const [ hoveredHull, setHoveredHull ] = useState< string | null >( null );
 	const { bottomObstructionPx } = useChrome();
 	const isSnapshot = ! editMode && ! seeded;
 	const { rows, snapshot } = useForceRows( isSnapshot, resetKey );

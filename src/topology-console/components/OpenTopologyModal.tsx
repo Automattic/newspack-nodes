@@ -10,7 +10,8 @@ import { useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import Skeleton from '@newspack-nodes/shared/components/Skeleton';
 import type { TopologyListEntry } from '../nodes/topology-catalog-node';
-import { ModalShell } from './Modal';
+import { ModalShell, handleOf } from './Modal';
+import type { DialogHandle } from '@newspack-nodes/shared/hooks/useDialog';
 
 /**
  * Saved-topology picker.
@@ -49,10 +50,13 @@ export default function OpenTopologyModal( {
 	/** Dismiss without choosing, once the exit has played. */
 	onCancel: () => void;
 } ) {
-	const cancelRef = useRef( null );
-	const handleRef = useRef( null );
+	const cancelRef = useRef< HTMLButtonElement >( null );
+	const handleRef = useRef< DialogHandle >( null );
 
-	const grouped = { user: [], stock: [] };
+	const grouped: Record< string, TopologyListEntry[] > = {
+		user: [],
+		stock: [],
+	};
 	for ( const t of topologies ) {
 		( grouped[ t.source ] || grouped.stock ).push( t );
 	}
@@ -95,7 +99,7 @@ export default function OpenTopologyModal( {
 											type="button"
 											className="button topology-open-item"
 											onMouseDown={ () =>
-												handleRef.current.closeWith(
+												handleOf( handleRef ).closeWith(
 													() => onPick( t.name )
 												)
 											}
@@ -124,7 +128,7 @@ export default function OpenTopologyModal( {
 					ref={ cancelRef }
 					type="button"
 					className="button"
-					onClick={ () => handleRef.current.close() }
+					onClick={ () => handleOf( handleRef ).close() }
 				>
 					{ __( 'Cancel', 'newspack-nodes' ) }
 				</button>

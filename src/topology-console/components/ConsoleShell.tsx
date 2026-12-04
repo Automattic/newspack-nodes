@@ -19,9 +19,12 @@
  * wrapper element here would strand them outside their cells.
  */
 
-import type { ElementType } from 'react';
+import type { ComponentProps, ElementType } from 'react';
 import GraphView from './GraphView';
 import ReplFooter from './ReplFooter';
+
+/** What GraphView takes. */
+type GraphViewProps = ComponentProps< typeof GraphView >;
 
 /**
  * @param props The ready gate, the graph and frame, and the props forwarded to
@@ -33,8 +36,8 @@ export default function ConsoleShell( {
 	graph,
 	frame,
 	frameProps = {},
-	canvasProps = {},
-	replProps = {},
+	canvasProps,
+	replProps,
 	showRepl = true,
 	buildingClassName = 'topology-canvas-building',
 }: {
@@ -45,7 +48,7 @@ export default function ConsoleShell( {
 	 */
 	ready: boolean;
 	/** `{ nodes, edges }` for GraphView. */
-	graph;
+	graph: GraphViewProps[ 'graph' ];
 	/**
 	 * Component GraphView wraps the canvas in — `CanvasFrame` in both hosts.
 	 */
@@ -55,15 +58,15 @@ export default function ConsoleShell( {
 	 * graph reset chips, each hidden by passing a null handler rather than a
 	 * flag.
 	 */
-	frameProps?;
+	frameProps?: GraphViewProps[ 'frameProps' ];
 	/**
 	 * The rest of GraphView's contract — `resetKey`, layout, handlers,
 	 * catalog, display flags. Spread last, so a key here beats `graph`,
 	 * `frame` and `frameProps`.
 	 */
-	canvasProps?;
+	canvasProps: Omit< GraphViewProps, 'graph' | 'frame' | 'frameProps' >;
 	/** Props forwarded to ReplFooter. */
-	replProps?;
+	replProps: ComponentProps< typeof ReplFooter >;
 	/**
 	 * Render the ReplFooter (default true). The console omits it in edit
 	 * mode, where the draft is not a running graph and the grid drops the

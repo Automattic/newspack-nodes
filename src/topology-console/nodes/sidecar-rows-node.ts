@@ -35,7 +35,7 @@ export class SidecarRowsNode extends MetadataNode {
 	 *
 	 * @param meta The unwrapped payload.
 	 */
-	publish( meta ) {
+	publish( meta: unknown ) {
 		const held = this.rawMap;
 		super.publish( meta );
 		if ( this.rawMap !== held ) {
@@ -76,7 +76,9 @@ export class SidecarRowsNode extends MetadataNode {
 	 */
 	covered( owners: string[] ): string[] {
 		const listed = owners.flatMap( ( owner ) =>
-			( this.rawMap?.[ owner ]?.sidecars ?? [] ).map( ( c ) => c.name )
+			( this.rawMap?.[ owner ]?.sidecars ?? [] ).map(
+				( c: { name: string } ) => c.name
+			)
 		);
 		return [ ...owners, ...listed ];
 	}

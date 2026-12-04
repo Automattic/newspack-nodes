@@ -56,6 +56,22 @@ describe( 'CanvasFrame', () => {
 		expect( container.textContent ).not.toMatch( /Partition/ );
 	} );
 
+	// Edit mode passes isWorker with a null partition: the draft has none.
+	it( 'a worker frame without a partition sets the Sheet pad to the name', () => {
+		const { container } = render(
+			<CanvasFrame
+				topology="draft-under-edit"
+				partition={ null }
+				isWorker
+				editMode
+			/>
+		);
+		const values = [
+			...container.querySelectorAll( '.topology-title-block__v' ),
+		];
+		expect( values[ 2 ].textContent ).toBe( 'draft-under-edit' );
+	} );
+
 	it( 'a non-worker scope sets the Sheet pad to the label, not `{topology}.p{partition}`', () => {
 		const { container } = render(
 			<CanvasFrame

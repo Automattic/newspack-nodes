@@ -1,6 +1,7 @@
-import type { NodeSchemaRecord } from '../../runtime/node';
+import type { ClassEntry } from '../hooks/useCatalogs';
 import { CONFIG_TOKEN_RE, configSlotsOf } from './consoleGraph';
 import type { CanvasGraph } from './consoleGraph';
+import type { MetadataGraphEdge } from '../../runtime/metadata-node';
 
 /**
  * One class-catalog entry, as far as this pass reads it: the class name a
@@ -8,9 +9,7 @@ import type { CanvasGraph } from './consoleGraph';
  * `node_name` is the type that makes an argument a destination, and a class
  * declaring no command contributes no edge.
  */
-type CatalogClass = Pick< NodeSchemaRecord, 'commands' > & {
-	shell_name: string;
-};
+type CatalogClass = Pick< ClassEntry, 'commands' | 'shell_name' >;
 
 /**
  * Synthesize "virtual" edges from a node's command arguments, so the layout and
@@ -54,7 +53,7 @@ export function augmentWithVirtualEdges< G extends CanvasGraph >(
 	for ( const c of classes || [] ) {
 		classByName.set( c.shell_name, c );
 	}
-	const virtualEdges = [];
+	const virtualEdges: MetadataGraphEdge[] = [];
 	for ( const node of graph.nodes ) {
 		const schema = classByName.get( node.class );
 		if ( ! schema || ! schema.commands ) {

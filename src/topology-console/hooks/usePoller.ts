@@ -32,14 +32,16 @@ import {
 import type { Node } from '../../runtime/node';
 
 /** The arguments a poll passes when it names none. */
-const NO_ARGS = [];
+const NO_ARGS: string[] = [];
 
 /**
  * Mount a poller while `enabled`, and read what it publishes.
  *
  * @param options What to poll, and how.
  * @return The field, null until the node standing answers about this
- *   subject, and a call that polls again inside the next Router tick.
+ *   subject; that node, of the guard's kind, while it asks about this
+ *   subject and null otherwise; and a call that polls again inside the
+ *   next Router tick.
  */
 export function usePoller< N extends PollerNode, K extends keyof N & string >( {
 	name,
@@ -78,7 +80,7 @@ export function usePoller< N extends PollerNode, K extends keyof N & string >( {
 	const [ builds, bumpBuild ] = useState( 0 );
 	const argsKey = JSON.stringify( args );
 	// What is asked now, which a retargeting node is built asking.
-	const asked = useRef( null );
+	const asked = useRef( { args, subject } );
 	asked.current = { args: JSON.parse( argsKey ), subject };
 	const mountedArgs = retarget ? null : argsKey;
 	const mountedSubject = retarget ? null : subject;
@@ -136,5 +138,7 @@ export function usePoller< N extends PollerNode, K extends keyof N & string >( {
 		enabled &&
 		null !== standing &&
 		( retarget || standing.subject === subject );
-	return { value: current ? standing[ field ] ?? null : null, pollNow };
+	return current
+		? { value: standing[ field ] ?? null, node: standing, pollNow }
+		: { value: null, node: null, pollNow };
 }

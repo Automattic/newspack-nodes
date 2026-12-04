@@ -28,6 +28,7 @@ import { __ } from '@wordpress/i18n';
 import { usePoller } from '../hooks/usePoller';
 import { isPollerNode } from '../../runtime/node-kinds';
 import { Grid, useSortState } from './SortableGrid';
+import type { Row } from './SortableGrid';
 import './inspector-views.scss';
 
 /** Registered name of the `list_timers` poller the timers grid reads. */
@@ -98,7 +99,7 @@ export default function RuntimeView() {
 	 * this effect on the same reply, and a second fold would measure the poll
 	 * against a baseline it had just written, clearing every flag.
 	 */
-	const lastDataRef = useRef( null );
+	const lastDataRef = useRef< unknown >( null );
 	/** FIRES per timer name at the previous poll — the baseline a climb beats. */
 	const prevFiresRef = useRef( new Map() );
 	/** Timer names whose FIRES grew between the last two polls. */
@@ -135,7 +136,7 @@ export default function RuntimeView() {
 	 * @param r One `list_timers -s` row.
 	 * @return The class to append, or '' for an ordinary row.
 	 */
-	const timerRowClass = ( r: { name: string; next_ms: number | null } ) =>
+	const timerRowClass = ( r: Row ) =>
 		'number' === typeof r.next_ms &&
 		r.next_ms <= 0 &&
 		climbing.has( r.name )

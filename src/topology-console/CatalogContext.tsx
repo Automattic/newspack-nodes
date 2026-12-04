@@ -17,15 +17,16 @@ import { createContext, useContext, useMemo } from '@wordpress/element';
 import type { ReactNode } from 'react';
 import type { VaultEntry } from './components/CtorField';
 import type { TopologyListEntry } from './nodes/topology-catalog-node';
+import type { ClassEntry } from './hooks/useCatalogs';
 
 /** The six catalogs a provider publishes. */
 interface Catalogs {
 	/** One class entry per shell name; the canvas reads its port flags. */
-	classCatalog;
+	classCatalog: Readonly< Record< string, ClassEntry > >;
 	/**
 	 * Class list — the palette's tiles and the inspector's command schemas.
 	 */
-	classes;
+	classes: readonly ClassEntry[];
 	/** Registered formatter names, offered in the argument editors. */
 	formatters: readonly string[];
 	/** Vault catalog, behind the `vault_id` and `vault_group` pickers. */

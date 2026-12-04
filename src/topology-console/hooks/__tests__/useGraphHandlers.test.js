@@ -444,6 +444,22 @@ describe( 'useGraphHandlers', () => {
 		);
 	} );
 
+	it( 'invoke without a string verb throws and sends nothing', () => {
+		const shell = makeShell();
+		const { result } = renderHandlers( {
+			shell,
+			graph: { nodes: [ { id: 'kea-5528', class: 'Node' } ], edges: [] },
+			catalogClasses: [ { shell_name: 'Node', is_interpreter: false } ],
+		} );
+		expect( () =>
+			result.current.onInspectorAction( 'invoke', 'kea-5528', {
+				verb: 5528,
+				args: [ 'kea' ],
+			} )
+		).toThrow( 'useGraphHandlers: invoke verb missing' );
+		expect( shell.sink.fills ).toHaveLength( 0 );
+	} );
+
 	it( 'invoke (no kind) on a non-interpreter class targets the :config sibling', () => {
 		const shell = makeShell();
 		const { result, append } = renderHandlers( {

@@ -14,15 +14,15 @@ import './inspector-views.scss';
  * One grid column: the row key it reads, the header text it prints, whether
  * its values are numbers, and how a cell reads. A `numeric` column compares as
  * numbers and right-aligns, header and cells, on tabular digits.
- * `format` renders a present raw value while the sort still reads it raw, so
- * "1.5 MB" ranks above "900 KB"; a missing value, and every value of a column
- * without `format`, renders through `formatCell`.
+ * `format` renders a numeric value while the sort still reads it raw, so
+ * "1.5 MB" ranks above "900 KB"; every other value, and every value of a
+ * column without `format`, renders through `formatCell`.
  */
 interface Column {
 	key: string;
 	label: string;
 	numeric?: boolean;
-	format?: ( value ) => string;
+	format?: ( value: number ) => string;
 }
 
 /** One raw cell value, as a REPL command's `-s` form hands it back. */
@@ -34,7 +34,7 @@ type Cell = string | number | boolean | null | undefined;
  * has no value to report. A `name` doubles as the React key and the row's
  * `data-name` attribute.
  */
-interface Row {
+export interface Row {
 	name?: string;
 	[ key: string ]: Cell;
 }
@@ -86,7 +86,7 @@ export function sortRows( rows: Row[], cols: Column[], sort: SortState ) {
 		return rows;
 	}
 	const factor = 'desc' === sort.dir ? -1 : 1;
-	const num = ( v ) => {
+	const num = ( v: Cell ) => {
 		const n = Number( v );
 		return Number.isNaN( n ) ? -Infinity : n;
 	};
@@ -126,8 +126,8 @@ export function useSortState(
 }
 
 /**
- * One cell's display text: the column's own `format` for a present value,
- * else `formatCell`, so a missing value reads as the en dash in every column.
+ * One cell's display text: the column's own `format` for a number, else
+ * `formatCell`, so a missing value reads as the en dash in every column.
  *
  * @param col The cell's column.
  * @param row The row it belongs to.
@@ -135,7 +135,7 @@ export function useSortState(
  */
 function cellText( col: Column, row: Row ) {
 	const value = row[ col.key ];
-	return col.format && null !== value && undefined !== value
+	return col.format && 'number' === typeof value
 		? col.format( value )
 		: formatCell( value );
 }

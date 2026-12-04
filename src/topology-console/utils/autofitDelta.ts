@@ -73,7 +73,7 @@ export function viewportFromDelta(
  * @param b Candidate viewBox.
  * @return True when both conversions can use the box.
  */
-function isBox( b: Box | null ) {
+function isBox( b: Box | null ): b is Box {
 	return (
 		!! b &&
 		b.w > 0 &&

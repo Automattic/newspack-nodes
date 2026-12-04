@@ -15,6 +15,8 @@ import { CommandInterpreterNode } from '../../runtime/command-interpreter-node';
 import { TeeNode } from '../../runtime/tee-node';
 import { isHidden } from '../../runtime/node';
 import type { NodeClass } from '../../runtime/command-interpreter-node';
+import type { NodeSchemaRecord } from '../../runtime/node';
+import type { ClassCatalog, ClassEntry } from './useCatalogs';
 
 /**
  * The formatter names a `formatter`-typed argument may offer — none, because
@@ -74,7 +76,7 @@ const derivedFrom = ( base: NodeClass, cls: unknown ) =>
  *
  * @return The JS catalog in the shape useClassCatalog's consumers read.
  */
-export function useJsCatalog() {
+export function useJsCatalog(): ClassCatalog {
 	const [ catalog ] = useState( () => {
 		const table = CommandInterpreterNode.includeNodes || {};
 		const classes = Object.keys( table )
@@ -85,33 +87,40 @@ export function useJsCatalog() {
 			} ) )
 			// Skip no category at all, or the hidden flag.
 			.filter(
-				( { schema } ) =>
-					'' !== ( schema.category ?? '' ) && ! isHidden( schema )
+				(
+					entry
+				): entry is typeof entry & {
+					schema: NodeSchemaRecord & { category: string };
+				} =>
+					'' !== ( entry.schema.category ?? '' ) &&
+					! isHidden( entry.schema )
 			)
-			.map( ( { name, cls, schema } ) => ( {
-				shell_name: name,
-				category: schema.category,
-				description: schema.description ?? '',
-				accepts_fill: schema.accepts_fill ?? true,
-				has_target: schema.has_target ?? true,
-				// A fan-out target is a LIST; the editor renders chips.
-				fans_out: derivedFrom( TeeNode, cls ),
-				// An interpreter is addressed directly; others go via :config.
-				is_interpreter: derivedFrom( CommandInterpreterNode, cls ),
-				// The ADD modal renders a field per declared ctor argument.
-				arguments: schema.arguments ?? [],
-				// Commands as PHP's strip_entries() ships them: no handler.
-				commands: ( schema.commands ?? [] ).map( ( command ) => ( {
-					name: command.name,
-					description: command.description ?? '',
-					args: command.args ?? [],
-					...Object.fromEntries(
-						COMMAND_FLAGS.filter( ( f ) => command[ f ] ).map(
-							( f ) => [ f, true ]
-						)
-					),
-				} ) ),
-			} ) )
+			.map(
+				( { name, cls, schema } ): ClassEntry => ( {
+					shell_name: name,
+					category: schema.category,
+					description: schema.description ?? '',
+					accepts_fill: schema.accepts_fill ?? true,
+					has_target: schema.has_target ?? true,
+					// A fan-out target is a LIST; the editor renders chips.
+					fans_out: derivedFrom( TeeNode, cls ),
+					// An interpreter is addressed directly; others via :config.
+					is_interpreter: derivedFrom( CommandInterpreterNode, cls ),
+					// The ADD modal renders a field per declared ctor argument.
+					arguments: schema.arguments ?? [],
+					// Commands as PHP's strip_entries() ships them: no handler.
+					commands: ( schema.commands ?? [] ).map( ( command ) => ( {
+						name: command.name,
+						description: command.description ?? '',
+						args: command.args ?? [],
+						...Object.fromEntries(
+							COMMAND_FLAGS.filter( ( f ) => command[ f ] ).map(
+								( f ) => [ f, true ]
+							)
+						),
+					} ) ),
+				} )
+			)
 			// The [category, shell_name] order PHP's usort produces.
 			.sort(
 				( a, b ) =>

@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { autoLayout, placeBelow } from '../utils/autoLayout';
+import { isRecord } from '../../runtime/message';
 import type { Position, ViewportDelta } from '../LayoutContext';
 import type { Box } from '@newspack-nodes/shared/utils/keyboardNav';
 import type { Wire } from '../utils/autoLayout';
@@ -248,10 +249,9 @@ function sanitizePositions( positions: Record< string, unknown > ) {
  * @param value An entry of a parsed map, unvalidated.
  * @return True for an object carrying finite `x` and `y`.
  */
-function isPosition( value ): value is Position {
+function isPosition( value: unknown ): value is Position {
 	return (
-		value !== null &&
-		typeof value === 'object' &&
+		isRecord( value ) &&
 		Number.isFinite( value.x ) &&
 		Number.isFinite( value.y )
 	);
@@ -380,10 +380,13 @@ function autoPositions(
 	graph: Graph
 ) {
 	const structure = structureOf( graph );
-	if ( cache.current.structure !== structure ) {
-		cache.current = { structure, positions: laidOut( graph ) };
+	const kept = cache.current;
+	if ( kept.structure === structure && kept.positions ) {
+		return kept.positions;
 	}
-	return cache.current.positions;
+	const positions = laidOut( graph );
+	cache.current = { structure, positions };
+	return positions;
 }
 
 /**
@@ -432,15 +435,20 @@ export function useCanvasLayout( {
 	/** Graph fully built, and the server fetch resolved for a worker scope. */
 	ready: boolean;
 	/** The worker topology's saved layout: an id-to-`{x, y}` map, LAYOUT_AUTO, or null when the topology has no saved layout. */
-	serverLayout?;
+	serverLayout?: Record< string, Position > | typeof LAYOUT_AUTO | null;
 } ): CanvasLayout {
 	const [ state, setState ] = useState( () => load( storageKey ) );
 	const stateRef = useRef( state );
 	stateRef.current = state;
-	const vpTimer = useRef( null );
-	const settleTimer = useRef( null );
+	const vpTimer = useRef< ReturnType< typeof setTimeout > | null >( null );
+	const settleTimer = useRef< ReturnType< typeof setTimeout > | null >(
+		null
+	);
 	const isAuto = LAYOUT_AUTO === serverLayout;
-	const autoLaid = useRef( { structure: null, positions: null } );
+	const autoLaid = useRef< {
+		structure: string | null;
+		positions: Record< string, Position > | null;
+	} >( { structure: null, positions: null } );
 	const hasServerLayout =
 		isAuto || ( !! serverLayout && Object.keys( serverLayout ).length > 0 );
 
@@ -471,7 +479,7 @@ export function useCanvasLayout( {
 		};
 
 		// Dirty browser positions win until the complete server map matches.
-		const adopt = ( serverPositions ) =>
+		const adopt = ( serverPositions: Record< string, Position > ) =>
 			setState( ( prev ) => {
 				if ( prev.key !== storageKey ) {
 					return prev;
@@ -609,7 +617,7 @@ export function useCanvasLayout( {
 	}, [ graph, storageKey, state.key, relayoutDue ] );
 
 	const onPositionChange = useCallback(
-		( id, pos ) => {
+		( id: string, pos: Position ) => {
 			setState( ( prev ) => {
 				const next = {
 					...prev,
@@ -628,7 +636,7 @@ export function useCanvasLayout( {
 
 	// Debounced 200ms: state keeps the viewBox, storage keeps the delta.
 	const onViewportChange = useCallback(
-		( vp, delta ) => {
+		( vp: Box | null, delta: ViewportDelta | null ) => {
 			setState( ( prev ) => ( {
 				...prev,
 				viewport: vp,
@@ -646,7 +654,7 @@ export function useCanvasLayout( {
 
 	// A rename moves no card, so `modified` stays and the laid edges follow.
 	const renamePosition = useCallback(
-		( oldId, newId ) => {
+		( oldId: string, newId: string ) => {
 			setState( ( prev ) => {
 				if ( ! prev.positions || ! prev.positions[ oldId ] ) {
 					return prev;
@@ -654,7 +662,7 @@ export function useCanvasLayout( {
 				const positions = { ...prev.positions };
 				positions[ newId ] = positions[ oldId ];
 				delete positions[ oldId ];
-				const renamed = ( id ) => ( id === oldId ? newId : id );
+				const renamed = ( id: string ) => ( id === oldId ? newId : id );
 				const laidEdges =
 					prev.laidEdges &&
 					prev.laidEdges.map( ( key ) => {

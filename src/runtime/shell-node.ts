@@ -593,10 +593,11 @@ export function parseStatements( text: string ): Statement[] {
  * quotes and backticks defer. Re-quoting a span would change what it MEANS, so
  * a value that already tokenizes to itself as one span is emitted verbatim.
  *
- * @param value Raw span or plain value.
+ * @param value Raw span or plain value; a non-string, such as a schema's
+ *              numeric default, is stringified.
  * @return The argument as it should appear in a TSL line.
  */
-export function serializeDraftArg( value: string ): string {
+export function serializeDraftArg( value: unknown ): string {
 	const s = String( value );
 	const scanned = scanTokens( s );
 	const spans = scanned.tokens.map( ( t ) => t.raw );

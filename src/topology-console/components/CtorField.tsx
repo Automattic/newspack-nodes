@@ -23,7 +23,7 @@ import { NodePathInput } from './NodePathInput';
  *
  * @param type Schema argument type (`bool`, `int`, `float`, …).
  */
-function inputForType( type: string ): {
+function inputForType( type: string | undefined ): {
 	type: string;
 	placeholder?: string;
 	inputMode?: 'numeric' | 'decimal';
@@ -55,7 +55,26 @@ function inputForType( type: string ): {
  *         string form of anything else.
  * @testonly Exported for its own unit tests; CtorField is the caller.
  */
-export function coerceValue( type: string, raw ) {
+export function coerceValue(
+	type: string | undefined,
+	raw: string
+): string | number;
+
+/**
+ * Coerce a stored argument, which may arrive as any JSON value.
+ *
+ * @param type Schema argument type.
+ * @param raw  The stored value.
+ * @return The same coercions; an `int` or `float` value that does not parse
+ *         comes back as it was.
+ */
+export function coerceValue( type: string | undefined, raw: unknown ): unknown;
+/**
+ *
+ * @param type
+ * @param raw
+ */
+export function coerceValue( type: string | undefined, raw: unknown ) {
 	if ( 'bool' === type ) {
 		if ( 'boolean' === typeof raw ) {
 			return raw ? 'true' : 'false';
@@ -67,7 +86,7 @@ export function coerceValue( type: string, raw ) {
 			return '';
 		}
 		return /^-?\d+$/.test( String( raw ).trim() )
-			? parseInt( raw, 10 )
+			? parseInt( String( raw ), 10 )
 			: raw;
 	}
 	if ( 'float' === type ) {
@@ -75,7 +94,7 @@ export function coerceValue( type: string, raw ) {
 			return '';
 		}
 		return /^-?\d*\.?\d+(?:[eE][+-]?\d+)?$/.test( String( raw ).trim() )
-			? parseFloat( raw )
+			? parseFloat( String( raw ) )
 			: raw;
 	}
 	return String( raw );
@@ -142,9 +161,9 @@ function CatalogPicker( {
 	/** Schema entry this field edits. */
 	spec: CtorArgSpec;
 	/** Current value. */
-	value?;
+	value?: unknown;
 	/** Receives the picked value. */
-	onChange: ( value ) => void;
+	onChange: ( value: string ) => void;
 	/** Value and label pairs. */
 	options: Array< [ string, string ] >;
 	/** Placeholder with no options. */
@@ -153,6 +172,7 @@ function CatalogPicker( {
 	pickText: string;
 } ) {
 	const current = value ?? '';
+	const shown = String( current );
 	const label = (
 		<label
 			htmlFor={ id }
@@ -171,7 +191,7 @@ function CatalogPicker( {
 					id={ id }
 					type="text"
 					className="topology-edit-row__input"
-					value={ current }
+					value={ shown }
 					placeholder={ emptyText }
 					onChange={ ( e ) => onChange( e.target.value ) }
 				/>
@@ -185,12 +205,12 @@ function CatalogPicker( {
 			<select
 				id={ id }
 				className="topology-edit-row__input"
-				value={ current }
+				value={ shown }
 				onChange={ ( e ) => onChange( e.target.value ) }
 			>
 				<option value="">{ pickText }</option>
 				{ '' !== current && ! known && (
-					<option value={ current }>{ current }</option>
+					<option value={ shown }>{ shown }</option>
 				) }
 				{ options.map( ( [ option, text ] ) => (
 					<option key={ option } value={ option }>
@@ -230,9 +250,9 @@ export function CtorField( {
 	 * Current value. A nullish value puts `spec.default` in the field; an
 	 * empty string shows it as the placeholder.
 	 */
-	value?;
+	value?: unknown;
 	/** Receives the new value, coerced to the declared type. */
-	onChange: ( value ) => void;
+	onChange: ( value: string | number ) => void;
 	/** Node names the `node_name` input suggests. */
 	nodeNames?: string[];
 	/** The refusal a `node_name` input shows, or null, as it changes. */
@@ -274,7 +294,11 @@ export function CtorField( {
 	}
 	if ( 'vault_group' === spec.type ) {
 		const groups = [
-			...new Set( vaults.map( ( v ) => v.group ).filter( Boolean ) ),
+			...new Set(
+				vaults
+					.map( ( v ) => v.group )
+					.filter( ( g ): g is string => Boolean( g ) )
+			),
 		].sort();
 		return (
 			<CatalogPicker
@@ -313,7 +337,7 @@ export function CtorField( {
 	}
 	// A stored arg can be a JSON boolean; the field shows "true"/"false".
 	const rawValue = value ?? spec.default ?? '';
-	let currentValue = rawValue;
+	let currentValue = String( rawValue );
 	if ( 'boolean' === typeof rawValue ) {
 		currentValue = rawValue ? 'true' : 'false';
 	}

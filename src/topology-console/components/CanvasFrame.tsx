@@ -175,7 +175,11 @@ export default function CanvasFrame( {
 					],
 					[
 						__( 'Sheet', 'newspack-nodes' ),
-						isWorker ? workerId( topology, partition ) : topology,
+						isWorker &&
+						partition !== null &&
+						partition !== undefined
+							? workerId( topology, partition )
+							: topology,
 					],
 					[
 						__( 'Scale', 'newspack-nodes' ),

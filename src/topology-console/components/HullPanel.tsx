@@ -20,8 +20,14 @@ import {
 import { processStats } from '../utils/processStats';
 import { hullNodes } from '../utils/hullNodes';
 import type { ReactNode } from 'react';
-import type { IncludeMap } from './IncludeTree';
+import type { IncludeNode } from './IncludeTree';
 import type { RateSeries } from './ProcessStats';
+import type { CanvasGraph, CanvasNode } from '../utils/consoleGraph';
+import type { Hull } from '../utils/forceGraphModel';
+import type { MetadataGraphEdge } from '../../runtime/metadata-node';
+
+/** A boundary edge beside the arrow naming its direction. */
+type Crossing = [ string, MetadataGraphEdge ];
 
 /**
  * Every topology reachable from `include` in the tree, in either direction.
@@ -34,9 +40,9 @@ import type { RateSeries } from './ProcessStats';
  * @param include Topology to relate to.
  * @return Ancestors + descendants of `include`.
  */
-function relatives( tree: IncludeMap, include: string ) {
+function relatives( tree: IncludeNode, include: string ) {
 	const out = new Set< string >();
-	const walk = ( node: IncludeMap, ancestors: string[] ) => {
+	const walk = ( node: IncludeNode, ancestors: string[] ) => {
 		for ( const [ name, sub ] of Object.entries( node || {} ) ) {
 			if ( name === include ) {
 				ancestors.forEach( ( a ) => out.add( a ) );
@@ -57,7 +63,7 @@ function relatives( tree: IncludeMap, include: string ) {
  * @param name The include to find.
  * @return Its subtree, or null when the tree does not hold it.
  */
-function subtreeOf( tree: IncludeMap, name: string ): IncludeMap | null {
+function subtreeOf( tree: IncludeNode, name: string ): IncludeNode | null {
 	for ( const [ key, sub ] of Object.entries( tree || {} ) ) {
 		const found = key === name ? sub || {} : subtreeOf( sub, name );
 		if ( found ) {
@@ -76,7 +82,7 @@ function subtreeOf( tree: IncludeMap, name: string ): IncludeMap | null {
  * @param node Include subtree.
  * @return Every topology under `node`, at any depth.
  */
-function descendants( node: IncludeMap ): string[] {
+function descendants( node: IncludeNode | null ): string[] {
 	return Object.entries( node || {} ).flatMap( ( [ name, sub ] ) => [
 		name,
 		...descendants( sub ),
@@ -95,9 +101,12 @@ function descendants( node: IncludeMap ): string[] {
  * @param members Node ids inside the hull.
  * @return Boundary edges by direction.
  */
-function boundaryEdges( edges, members: Set< string > ) {
-	const inbound = [];
-	const outbound = [];
+function boundaryEdges(
+	edges: readonly MetadataGraphEdge[],
+	members: Set< string >
+) {
+	const inbound: MetadataGraphEdge[] = [];
+	const outbound: MetadataGraphEdge[] = [];
 	for ( const e of edges || [] ) {
 		const from = members.has( e.from );
 		const to = members.has( e.to );
@@ -129,11 +138,11 @@ function HullStats( {
 	rateSeries,
 }: {
 	/** The hull's member nodes. */
-	nodes;
+	nodes: readonly CanvasNode[];
 	/** Node count of the whole graph. */
 	graphSize: number;
 	/** `{ in, out, read, write }` sample rings. */
-	rateSeries: RateSeries;
+	rateSeries?: RateSeries;
 } ) {
 	const { messagesIn, messagesOut, bytesRead, bytesWritten } =
 		processStats( nodes );
@@ -184,12 +193,12 @@ export default function HullPanel( {
 	 * Every hull, `{ include, nodeIds }[]` — scopes this one's members and
 	 * finds the diamonds.
 	 */
-	hulls?;
+	hulls?: Pick< Hull, 'include' | 'nodeIds' >[];
 	/**
 	 * The WHOLE graph, `{ nodes, edges }`; the hull's members are a subset of
 	 * it.
 	 */
-	parsed?;
+	parsed?: Pick< CanvasGraph, 'nodes' | 'edges' >;
 	/**
 	 * `{ in, out, read, write }` sample rings, already scoped to the hull;
 	 * edit mode shows no stats and reads none.
@@ -204,7 +213,7 @@ export default function HullPanel( {
 	 * Nested include tree from `topologies expand`; tells containment apart
 	 * from sharing.
 	 */
-	includeTree?: IncludeMap;
+	includeTree?: IncludeNode;
 	/**
 	 * Directly-declared includes — only one of those has a line to remove.
 	 */
@@ -254,7 +263,7 @@ export default function HullPanel( {
 			)
 		)
 	);
-	const counts = ( h ) =>
+	const counts = ( h: Pick< Hull, 'include' > ) =>
 		whole
 			? includes.includes( h.include ) && ! nested.has( h.include )
 			: h.include !== include && ! kin.has( h.include );
@@ -296,7 +305,7 @@ export default function HullPanel( {
 		  )
 		: Object.keys( subtree );
 	const title = include || __( 'Untitled topology', 'newspack-nodes' );
-	const link = ( id ) => (
+	const link = ( id: string ) => (
 		<NodeLinks
 			names={ [ id ] }
 			nodeIds={ known }
@@ -410,8 +419,8 @@ export default function HullPanel( {
 						data-testid="hull-interface"
 					>
 						{ [
-							...inbound.map( ( e ) => [ '→', e ] ),
-							...outbound.map( ( e ) => [ '←', e ] ),
+							...inbound.map( ( e ): Crossing => [ '→', e ] ),
+							...outbound.map( ( e ): Crossing => [ '←', e ] ),
 						].map( ( [ dir, e ] ) => (
 							<li key={ `${ dir }-${ e.from }-${ e.to }` }>
 								<span className="topology-hull-panel__dir">

@@ -91,7 +91,13 @@ import {
 	isDumperNode,
 	isMetadataNode,
 } from '../runtime/node-kinds';
-import { newMessage, TYPE, VALUE, TM_BYTESTREAM } from '../runtime/message';
+import {
+	isRecord,
+	newMessage,
+	TYPE,
+	VALUE,
+	TM_BYTESTREAM,
+} from '../runtime/message';
 import names from '../runtime/reserved-node-names.json';
 import {
 	initSkin,
@@ -99,10 +105,52 @@ import {
 	PALETTE_COLLAPSED_STORAGE_KEY_EDIT,
 } from './themes';
 import type { AttachedWorker } from '@newspack-nodes/shared/utils/workerId';
+import type { CommandAnswer } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import type { TopologyCatalog } from './nodes/topology-catalog-node';
+import type { Expansion } from './hooks/useExpandedIncludes';
+import type { DropStage } from './hooks/useGraphHandlers';
+import type { EditedInvocation } from './utils/consoleGraph';
+import type { IncludeNode } from './components/IncludeTree';
+import type { Position } from './LayoutContext';
+import type { MetadataGraphEdge } from '../runtime/metadata-node';
+import type { StampedEntry, TranscriptEntry } from '../runtime/dumper-node';
 
 /** Partition count per topology name. */
 type Partitions = TopologyCatalog[ 'partitions' ];
+
+/** The console's two modes: the live graph, or a draft `.tsl`. */
+type Mode = 'view' | 'edit';
+
+/** A ConfirmModal's two outcomes. */
+interface Confirmation {
+	onConfirm: () => void;
+	onCancel: () => void;
+}
+
+/** A toast: its kind picks the colour. */
+interface Toast {
+	kind: 'success' | 'error';
+	text: string;
+}
+
+/** Saved positions by node id, or `LAYOUT_AUTO` for an untouched layout. */
+type SavedPositions = Record< string, number[] > | typeof LAYOUT_AUTO;
+
+/** The server layout for one topology, as `layouts get` answered it. */
+interface SavedLayout {
+	name: string;
+	positions: SavedPositions;
+	/** The fetch was refused, so the layout is unknown. */
+	refused?: boolean;
+}
+
+/** An uploaded `.tsl`, parked until its expansion lands. */
+interface PendingUpload {
+	tsl: string;
+	name: string;
+	includes: string[];
+	fileName: string;
+}
 
 /**
  * Order a topology catalog for a menu: active topologies first, then
@@ -357,7 +405,7 @@ function partitionFromParam( raw: string | null ) {
  * The empty transcript, shared so an unpopulated Dumper hands back the same
  * reference on every render and the REPL footer sees an unchanged prop.
  */
-const EMPTY_TRANSCRIPT = [];
+const EMPTY_TRANSCRIPT: StampedEntry[] = [];
 
 /**
  * localStorage key the palette's collapsed state persists under. Edit and view
@@ -408,9 +456,9 @@ export default function TopologyConsole( {
 		( p ) => ( p > 0 ? String( p ) : null )
 	);
 	// Display-only mirror of GraphView's authoritative selection.
-	const [ selectedId, setSelectedId ] = useState( null );
+	const [ selectedId, setSelectedId ] = useState< string | null >( null );
 	// edit freezes a draft; the snapshot is the edit-entry copy.
-	const [ mode, setMode ] = useState( 'view' );
+	const [ mode, setMode ] = useState< Mode >( 'view' );
 	// The document IS an interpreter; `draft` is the graph read off it.
 	const draftDoc = useDraftInterpreter();
 	const {
@@ -432,21 +480,33 @@ export default function TopologyConsole( {
 	const [ editingSource, setEditingSource ] = useState( '' );
 
 	// { name, drop } for a just-dropped topology awaiting its cluster layout.
-	const pendingClusterRef = useRef( null );
+	const pendingClusterRef = useRef< { name: string; drop: Position } | null >(
+		null
+	);
 
-	const [ discardModal, setDiscardModal ] = useState( null );
+	const [ discardModal, setDiscardModal ] = useState<
+		( Confirmation & { body: string } ) | null
+	>( null );
 	// Live-mode palette drop with declared args stages here (NewNodeModal).
-	const [ pendingDrop, setPendingDrop ] = useState( null );
-	const [ saveModal, setSaveModal ] = useState( null );
+	const [ pendingDrop, setPendingDrop ] = useState< DropStage | null >(
+		null
+	);
+	const [ saveModal, setSaveModal ] = useState< {
+		initialName?: string;
+	} | null >( null );
 	// What the in-flight write carries; null when it carries a live graph.
-	const sentGraphRef = useRef( null );
+	const sentGraphRef = useRef< string | null >( null );
 	// { name } while the post-save "Activate now?" prompt is up, else null.
-	const [ activateModal, setActivateModal ] = useState( null );
+	const [ activateModal, setActivateModal ] = useState< {
+		name: string;
+	} | null >( null );
 	// Pending delete confirm: { name } while ConfirmModal is up, else null.
-	const [ deleteModal, setDeleteModal ] = useState( null );
+	const [ deleteModal, setDeleteModal ] = useState< { name: string } | null >(
+		null
+	);
 	const [ openModalShown, setOpenModalShown ] = useState( false );
 	const [ settingsOpen, setSettingsOpen ] = useState( false );
-	const [ toast, setToast ] = useState( null );
+	const [ toast, setToast ] = useState< Toast | null >( null );
 	// Palette chrome shared with the debug overlay; key varies by mode.
 	const {
 		paletteCollapsed,
@@ -480,7 +540,7 @@ export default function TopologyConsole( {
 	const jsCatalog = useJsCatalog();
 	const vaultCatalog = useVaults( { enabled: true } );
 	// Measure .topology-app so the REPL ceiling tracks real height.
-	const appRef = useRef( null );
+	const appRef = useRef< HTMLDivElement >( null );
 	const [ appHeight, setAppHeight ] = useState( 0 );
 	const measureApp = useCallback( () => {
 		if ( appRef.current ) {
@@ -495,10 +555,10 @@ export default function TopologyConsole( {
 	const debugLevelRef = useRef( 0 );
 
 	// The topology a save is creating, so its reply can offer to activate it.
-	const newTopologyRef = useRef( null );
+	const newTopologyRef = useRef< string | null >( null );
 
 	// "reset graph" stashes the cwd so the shell sync can restore it.
-	const cwdRestoreRef = useRef( null );
+	const cwdRestoreRef = useRef< string | null >( null );
 
 	// Shell cwd mirrored into React; shell.path is the source of truth.
 	const [ cwd, setCwd ] = useState( '' );
@@ -516,7 +576,8 @@ export default function TopologyConsole( {
 	// SSE off in edit mode, and off a cwd `cwdWorker` finds no worker under.
 	const { status, sseSession, shell, seedError, outgoing } = useConsoleGraph(
 		{
-			topology,
+			// An empty catalog names no topology; '' is the hook's "none".
+			topology: topology ?? '',
 			partition,
 			enabled: mode !== 'edit',
 			// One RemoteIpc per active worker, keyed by {topology}.p{N}.
@@ -553,7 +614,9 @@ export default function TopologyConsole( {
 		useNodeField( names.OUTPUT, isDumperNode, 'transcript' ) ??
 		EMPTY_TRANSCRIPT;
 	// Same slot for the verbosity dial the `debug_level` builtin moves.
-	const debugLevel = useNodeState( names.OUTPUT, 'debug_level' ) ?? 0;
+	const debugLevel = Number(
+		useNodeState( names.OUTPUT, 'debug_level' ) ?? 0
+	);
 
 	// The silent canvas polls fill the CommandInterpreter directly.
 	const fillCommandInterpreter = useNodeFill( names.COMMAND_INTERPRETER );
@@ -590,7 +653,8 @@ export default function TopologyConsole( {
 	// upload parks here, the expansion below is asked for ITS includes, and
 	// the effect beside `handleUpload` loads the document once that answer
 	// names them.
-	const [ pendingUpload, setPendingUpload ] = useState( null );
+	const [ pendingUpload, setPendingUpload ] =
+		useState< PendingUpload | null >( null );
 
 	const activeIncludes = useMemo(
 		() =>
@@ -608,9 +672,9 @@ export default function TopologyConsole( {
 		}
 	);
 	// Last expand error we toasted; `mode` in the deps re-fires otherwise.
-	const toastedExpandErrorRef = useRef( null );
+	const toastedExpandErrorRef = useRef< string | null >( null );
 	// Previous expansion, so reconcile can diff old vs new on each change.
-	const seededExpansionRef = useRef( null );
+	const seededExpansionRef = useRef< Expansion | null >( null );
 	useEffect( () => {
 		// The draft is inert outside edit mode; skip the wasted reconcile.
 		if ( mode !== 'edit' ) {
@@ -693,9 +757,9 @@ export default function TopologyConsole( {
 			 * without it: every included node would read as declared by this
 			 * document, and the next save would write them into the file.
 			 */
-			expansion;
+			expansion: Expansion;
 			/** Server-resolved config edges. */
-			resolvedConfigEdges?;
+			resolvedConfigEdges?: MetadataGraphEdge[] | null;
 			/** Editor identity. */
 			name: string;
 			/** 'stock' | 'user' | '' for local. */
@@ -763,10 +827,13 @@ export default function TopologyConsole( {
 	 * beside their own `classes dump`. The ask rides the batched tick, and the
 	 * effect below is the one place that turns a topology into a draft.
 	 */
-	const [ opening, setOpening ] = useState( null );
+	const [ opening, setOpening ] = useState< {
+		name: string;
+		announce: boolean;
+	} | null >( null );
 
 	const openForEdit = useCallback(
-		( name, announce ) => {
+		( name: string, announce: boolean ) => {
 			setOpening( { name, announce } );
 			openTopology( name );
 		},
@@ -777,7 +844,8 @@ export default function TopologyConsole( {
 		// Settled, not non-empty: no `fans_out`, no fan-out semantics.
 		if (
 			! opening ||
-			openedTopology?.name !== opening.name ||
+			! openedTopology ||
+			openedTopology.name !== opening.name ||
 			phpCatalog.loading ||
 			phpCatalog.error
 		) {
@@ -805,9 +873,13 @@ export default function TopologyConsole( {
 			}
 		} catch ( e ) {
 			// Draft stays blank; surface WHY, don't go silent.
+			const said =
+				isRecord( e ) && isRecord( e.data ) ? e.data.message : null;
 			const msg =
-				e?.data?.message ||
-				e?.message ||
+				( 'string' === typeof said && said ) ||
+				( isRecord( e ) &&
+					'string' === typeof e.message &&
+					e.message ) ||
 				__( 'Failed to load topology.', 'newspack-nodes' );
 			setToast( { kind: 'error', text: msg } );
 		}
@@ -820,21 +892,26 @@ export default function TopologyConsole( {
 	] );
 
 	// Server-saved layout (fetchLayout): seed source, autoLayout is fallback.
-	const [ savedLayout, setSavedLayout ] = useState( null );
+	const [ savedLayout, setSavedLayout ] = useState< SavedLayout | null >(
+		null
+	);
 	const effectiveTopologyName =
 		mode === 'edit' && editingName ? editingName : topology;
 
 	// A refused fetch lays the canvas out afresh but marks the layout unknown.
-	const onLayoutFetched = useCallback( ( { result, error, args } ) => {
-		if ( error ) {
-			setToast( { kind: 'error', text: error } );
-		}
-		setSavedLayout( {
-			name: args[ 0 ],
-			positions: result?.positions ?? LAYOUT_AUTO,
-			refused: Boolean( error ),
-		} );
-	}, [] );
+	const onLayoutFetched = useCallback(
+		( { result, error, args }: CommandAnswer ) => {
+			if ( error ) {
+				setToast( { kind: 'error', text: error } );
+			}
+			setSavedLayout( {
+				name: args[ 0 ],
+				positions: result?.positions ?? LAYOUT_AUTO,
+				refused: Boolean( error ),
+			} );
+		},
+		[]
+	);
 	const { fetchLayout, saveLayout } = useLayout( {
 		onFetched: onLayoutFetched,
 		onSaved: ( { result, error, args } ) => {
@@ -873,21 +950,26 @@ export default function TopologyConsole( {
 	const savedPositions = currentSavedLayout?.positions ?? null;
 	const savedIsAuto = LAYOUT_AUTO === savedPositions;
 
-	const [ resetConfirm, setResetConfirm ] = useState( null );
+	const [ resetConfirm, setResetConfirm ] = useState< Confirmation | null >(
+		null
+	);
 
 	// Null unless the saved map places a node.
-	const savedPositionsToOverrides = useCallback( ( saved ) => {
-		if ( ! saved ) {
-			return null;
-		}
-		const next = {};
-		for ( const [ id, xy ] of Object.entries( saved ) ) {
-			if ( Array.isArray( xy ) && xy.length >= 2 ) {
-				next[ id ] = { x: xy[ 0 ], y: xy[ 1 ] };
+	const savedPositionsToOverrides = useCallback(
+		( saved: Record< string, number[] > | null ) => {
+			if ( ! saved ) {
+				return null;
 			}
-		}
-		return Object.keys( next ).length > 0 ? next : null;
-	}, [] );
+			const next: Record< string, Position > = {};
+			for ( const [ id, xy ] of Object.entries( saved ) ) {
+				if ( Array.isArray( xy ) && xy.length >= 2 ) {
+					next[ id ] = { x: xy[ 0 ], y: xy[ 1 ] };
+				}
+			}
+			return Object.keys( next ).length > 0 ? next : null;
+		},
+		[]
+	);
 
 	// Server layout fits only a matching-worker or edit scope, not cwd "/".
 	const isServerScope =
@@ -901,10 +983,10 @@ export default function TopologyConsole( {
 
 	const serverLayout = useMemo(
 		() =>
-			savedIsAuto
+			LAYOUT_AUTO === savedPositions
 				? LAYOUT_AUTO
 				: savedPositionsToOverrides( savedPositions ),
-		[ savedIsAuto, savedPositions, savedPositionsToOverrides ]
+		[ savedPositions, savedPositionsToOverrides ]
 	);
 	const canvasServerLayout =
 		isServerScope && ! serverSeedBlocked ? serverLayout : null;
@@ -987,7 +1069,7 @@ export default function TopologyConsole( {
 		if ( layoutIsAuto ) {
 			return ! savedIsAuto && overrideIds.length > 0;
 		}
-		if ( savedIsAuto ) {
+		if ( LAYOUT_AUTO === saved ) {
 			return true;
 		}
 		if ( overrideIds.length !== Object.keys( saved ).length ) {
@@ -1053,7 +1135,7 @@ export default function TopologyConsole( {
 		}
 		// Only serialize canvas ids; skip a deleted node's stale override.
 		const liveIds = new Set( layoutGraph.nodes.map( ( n ) => n.id ) );
-		const positions = {};
+		const positions: Record< string, [ number, number ] > = {};
 		for ( const [ id, p ] of Object.entries( positionOverrides ) ) {
 			if (
 				liveIds.has( id ) &&
@@ -1073,7 +1155,7 @@ export default function TopologyConsole( {
 		layoutGraph,
 	] );
 	const partitions = useMemo(
-		() => partitionIndices( topologyWorkers, topology ),
+		() => partitionIndices( topologyWorkers, topology ?? '' ),
 		[ topologyWorkers, topology ]
 	);
 
@@ -1087,7 +1169,7 @@ export default function TopologyConsole( {
 
 	// Path selection (Path menu + REPL cd): set cwd, mount the deepest worker.
 	const handlePathChange = useCallback(
-		( nextPath ) => {
+		( nextPath: string ) => {
 			if ( shell ) {
 				shell.path = nextPath;
 			}
@@ -1113,7 +1195,7 @@ export default function TopologyConsole( {
 	}, [ partitions, partition, setPartition ] );
 
 	// Resolve the Dumper at call time so a graph swap targets the live node.
-	const appendTranscript = useCallback( ( entry ) => {
+	const appendTranscript = useCallback( ( entry: TranscriptEntry ) => {
 		Core.nodeOf( names.OUTPUT, isDumperNode )?.append( entry );
 	}, [] );
 
@@ -1135,7 +1217,7 @@ export default function TopologyConsole( {
 
 	// The one SSE predicate: the gate, the gestures and completion all ask it.
 	const sseGuard = useCallback(
-		( to ) => ! ( toNeedsSseSession( to ) && ! sseSession ),
+		( to: string ) => ! ( toNeedsSseSession( to ) && ! sseSession ),
 		[ sseSession ]
 	);
 
@@ -1150,7 +1232,7 @@ export default function TopologyConsole( {
 	}, [ outgoing, sseGuard, appendTranscript ] );
 
 	const dispatchStatement = useCallback(
-		( statement ) => {
+		( statement: string ) => {
 			if ( ! shell ) {
 				return;
 			}
@@ -1203,7 +1285,7 @@ export default function TopologyConsole( {
 
 	// Unquoted ';' splits; a held continuation owns the whole next line.
 	const sendLine = useCallback(
-		( line ) => {
+		( line: string ) => {
 			const stmts = shell?.hasPending()
 				? [ line ]
 				: splitStatements( line );
@@ -1241,7 +1323,7 @@ export default function TopologyConsole( {
 
 	// Edit-mode toggle. Draft is authoritative; SSE pushes don't clobber it.
 	const handleModeChange = useCallback(
-		( next ) => {
+		( next: Mode ) => {
 			if ( next === mode ) {
 				return;
 			}
@@ -1301,8 +1383,8 @@ export default function TopologyConsole( {
 		// @longform Depth per hull (parents paint below); a shared include
 		// takes its DEEPEST occurrence — it must ride above every parent
 		// chain pulling it, and the shallowest would pin it under one.
-		const depthOf = {};
-		const walkDepths = ( tree, depth ) => {
+		const depthOf: Record< string, number > = {};
+		const walkDepths = ( tree: IncludeNode, depth: number ) => {
 			Object.entries( tree || {} ).forEach( ( [ name, subtree ] ) => {
 				depthOf[ name ] = Math.max( depthOf[ name ] ?? 0, depth );
 				walkDepths( subtree, depth + 1 );
@@ -1344,7 +1426,7 @@ export default function TopologyConsole( {
 
 	// Palette topology drop; edit-only, like handleDropNode.
 	const handleDropTopology = useCallback(
-		( { name, x, y } ) => {
+		( { name, x, y }: { name: string; x: number; y: number } ) => {
 			if ( mode !== 'edit' ) {
 				return;
 			}
@@ -1398,13 +1480,13 @@ export default function TopologyConsole( {
 
 	// Inspector's IncludeTree remove button.
 	const handleRemoveInclude = useCallback(
-		( name ) => runDraft( `remove_include ${ name }` ),
+		( name: string ) => runDraft( `remove_include ${ name }` ),
 		[ runDraft ]
 	);
 
 	// NewNodeModal commit/cancel (live mode).
 	const commitPendingDrop = useCallback(
-		( { name, args } ) => {
+		( { name, args }: { name: string; args: string } ) => {
 			if ( ! pendingDrop ) {
 				return;
 			}
@@ -1434,13 +1516,21 @@ export default function TopologyConsole( {
 		() =>
 			mode === 'edit'
 				? {
-						onConnect: ( from, to ) =>
+						onConnect: ( from: string, to: string ) =>
 							runDraft( `connect_node ${ from } ${ to }` ),
-						onRemoveNode: ( id ) =>
+						onRemoveNode: ( id: string ) =>
 							runDraft( `remove_node ${ id }` ),
-						onRemoveEdge: ( from, to ) =>
+						onRemoveEdge: ( from: string, to: string ) =>
 							runDraft( `disconnect_node ${ from } ${ to }` ),
-						onDropNode: ( { shellName, x, y } ) => {
+						onDropNode: ( {
+							shellName,
+							x,
+							y,
+						}: {
+							shellName: string;
+							x: number;
+							y: number;
+						} ) => {
 							// Snap so dropped nodes line up and don't drift.
 							const name = generateNodeName( draft, shellName );
 							handlePositionChange( name, snapToGrid( x, y ) );
@@ -1470,7 +1560,7 @@ export default function TopologyConsole( {
 	}, [ editingName ] );
 
 	const onDeleted = useCallback(
-		( { error, args } ) => {
+		( { error, args }: CommandAnswer ) => {
 			const name = args?.[ 0 ];
 			if ( error ) {
 				setToast( { kind: 'error', text: error } );
@@ -1501,7 +1591,7 @@ export default function TopologyConsole( {
 	}, [ deleteModal, remove ] );
 
 	const handleRenameNode = useCallback(
-		( oldId, rawNew ) => {
+		( oldId: string, rawNew: string ) => {
 			const newName = String( rawNew || '' ).trim();
 			if ( ! newName || newName === oldId ) {
 				return false;
@@ -1531,9 +1621,10 @@ export default function TopologyConsole( {
 	);
 
 	const handleUpdateArgs = useCallback(
-		( id, args ) => {
+		( id: string, args: ( string | number )[] ) => {
 			const node = draft.nodes.find( ( n ) => n.id === id );
-			const spec = schemasByShellName[ node?.class ]?.arguments ?? null;
+			const spec =
+				( node && schemasByShellName[ node.class ]?.arguments ) ?? null;
 			runDraft( setArgumentsLine( id, args, node?.ctorArgs, spec ) );
 		},
 		[ runDraft, draft.nodes, schemasByShellName ]
@@ -1541,14 +1632,13 @@ export default function TopologyConsole( {
 
 	// `command_node` only APPENDS, so replacement is a method, not a command.
 	const handleUpdateCommands = useCallback(
-		( id, invocations ) => {
-			const schema =
-				schemasByShellName[
-					draft.nodes.find( ( n ) => n.id === id )?.class
-				];
+		( id: string, invocations: EditedInvocation[] ) => {
+			const node = draft.nodes.find( ( n ) => n.id === id );
+			const schema = node && schemasByShellName[ node.class ];
 			// The ROW says which half is ours; an index shifts on a removal.
-			const specOf = ( verb ) =>
-				schema?.commands?.find( ( c ) => c.name === verb )?.args ??
+			const specOf = ( verb: string ) =>
+				( schema &&
+					schema.commands?.find( ( c ) => c.name === verb )?.args ) ??
 				null;
 			replaceCommands(
 				id,
@@ -1571,7 +1661,7 @@ export default function TopologyConsole( {
 	 * both, because both do the identical destructive thing.
 	 */
 	const handleOpenTopology = useCallback(
-		( name ) => {
+		( name: string ) => {
 			setOpenModalShown( false );
 			// Opening lands you in the editor, from live too — like New.
 			const open = () => {
@@ -1692,7 +1782,7 @@ export default function TopologyConsole( {
 		setPendingUpload( null );
 	}, [ pendingUpload, expansion, loadIntoEditor ] );
 
-	const handleUpload = useCallback( async ( file ) => {
+	const handleUpload = useCallback( async ( file: File ) => {
 		try {
 			const text = await file.text();
 			setPendingUpload( {
@@ -1703,7 +1793,10 @@ export default function TopologyConsole( {
 			} );
 		} catch ( e ) {
 			const msg =
-				( e && e.message ) || __( 'Upload failed', 'newspack-nodes' );
+				( isRecord( e ) &&
+					'string' === typeof e.message &&
+					e.message ) ||
+				__( 'Upload failed', 'newspack-nodes' );
 			setToast( { kind: 'error', text: msg } );
 		}
 	}, [] );
@@ -1717,7 +1810,7 @@ export default function TopologyConsole( {
 	 * reload can answer differently.
 	 */
 	const onSaved = useCallback(
-		( { result, error, errorData, args } ) => {
+		( { result, error, errorData, args }: CommandAnswer ) => {
 			if ( error ) {
 				const lineHint = errorData?.line_number
 					? ' ' +
@@ -1772,7 +1865,7 @@ export default function TopologyConsole( {
 	const { save } = useSaveTopology( onSaved );
 
 	const handleSaveConfirm = useCallback(
-		( name ) => {
+		( name: string ) => {
 			setSaveModal( null );
 			// Snapshot new-vs-existing before the save reloads the catalog.
 			newTopologyRef.current = Object.prototype.hasOwnProperty.call(
@@ -2126,7 +2219,7 @@ export default function TopologyConsole( {
 									defaultName={ pendingDrop.defaultName }
 									argSchema={ pendingDrop.argSchema }
 									nodeNames={ parsed.nodes.map(
-										( n ) => n.name || n.id
+										( n ) => n.id
 									) }
 									formatters={ catalog.formatters }
 									vaults={ vaultCatalog.vaults }

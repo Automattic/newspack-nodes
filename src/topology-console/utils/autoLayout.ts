@@ -123,8 +123,27 @@ interface HubBlock {
 /** A wire, by the names of its two ends. */
 export type Wire = Pick< MetadataGraphEdge, 'from' | 'to' >;
 
-/** A pinned trial: its members, their pinned columns, and its drawing. */
-type Trial = [ string[], Record< string, number >, object | null ];
+/** A band's grid units, long wires, and whether `pullBeside` moved a chain. */
+interface BandGrid {
+	col: Record< string, number >;
+	row: Record< string, number >;
+	wires: [ string, string ][];
+	pulled?: boolean;
+}
+
+/** One column order's grid, with its unpulled twin where one was asked for. */
+interface BandOrder extends BandGrid {
+	still?: BandGrid;
+}
+
+/** A band laid out: the order kept, the sweeps' own, and its late sources. */
+interface LaidBand extends BandOrder {
+	deferred: string[];
+	plain?: BandOrder;
+}
+
+/** A pinned trial: its members, their pinned columns, and its layout. */
+type Trial = [ string[], Record< string, number >, LaidBand | null ];
 
 /** Horizontal distance between layout columns, in canvas pixels. */
 export const X_STEP = 240;
@@ -207,7 +226,7 @@ export function snapClusterDelta(
 	dy: number
 ) {
 	// Top-left-most member, so the anchor is stable across drags of one hull.
-	const anchor = Object.values( origin ).reduce(
+	const anchor = Object.values( origin ).reduce< Position | null >(
 		( a, p ) =>
 			! a || p.x < a.x || ( p.x === a.x && p.y < a.y ) ? p : a,
 		null
@@ -399,6 +418,9 @@ const longestPath = ( ids: string[], next: Adjacency, prev: Adjacency ) => {
 	const queue = ids.filter( ( id ) => indeg[ id ] === 0 );
 	while ( queue.length ) {
 		const u = queue.shift();
+		if ( undefined === u ) {
+			throw new Error( 'autoLayout: queued node missing' );
+		}
 		for ( const v of next[ u ] ) {
 			if ( dist[ v ] < dist[ u ] + 1 ) {
 				dist[ v ] = dist[ u ] + 1;
@@ -438,7 +460,7 @@ const breakLoops = ( ids: string[], succ: Adjacency, pred: Adjacency ) => {
 		prev[ id ] = [];
 		wires[ id ] = [ ...succ[ id ] ].sort( byId );
 	}
-	const tierOf = ( id ) => {
+	const tierOf = ( id: string ) => {
 		const outside = pred[ id ].filter( ( p ) => ! inside.has( p ) ).length;
 		if ( outside === pred[ id ].length ) {
 			return 0;
@@ -548,10 +570,10 @@ const spreadColumn = (
 	const sorted = members
 		.filter( ( id ) => size( id ) > 0 )
 		.sort( ( a, b ) => row[ a ] - row[ b ] || order[ a ] - order[ b ] );
-	const blocks = [];
+	const blocks: { ids: string[]; first: number }[] = [];
 	// Where a member sits inside its block, and how tall the block is.
-	const offsets = ( ids ) => {
-		const at = [];
+	const offsets = ( ids: string[] ) => {
+		const at: number[] = [];
 		let sum = 0;
 		for ( const m of ids ) {
 			at.push( sum );
@@ -608,29 +630,24 @@ function* rowsOutward( from: number, limit = Infinity ) {
 /**
  * The nearest half row to `from` that `ok` accepts.
  *
- * @param from  The row to search out from.
- * @param ok    Whether a row will do.
- * @param limit Half-row steps to try each way.
- * @return The row, or undefined when every row within the limit fails `ok`.
+ * @param from The row to search out from.
+ * @param ok   Whether a row will do; the search runs until one does.
+ * @return The row.
  */
-const nearestRow = (
-	from: number,
-	ok: ( r: number ) => boolean,
-	limit = Infinity
-): number | undefined => {
-	for ( const r of rowsOutward( from, limit ) ) {
+const nearestRow = ( from: number, ok: ( r: number ) => boolean ): number => {
+	for ( const r of rowsOutward( from ) ) {
 		if ( ok( r ) ) {
 			return r;
 		}
 	}
-	return undefined;
+	throw new Error( 'autoLayout: unbounded row search ended' );
 };
 
 // Whether row `r` lies past an interval's low edge `lo`, by the one margin.
-const pastLow = ( r, lo ) => r > lo + 1e-9;
+const pastLow = ( r: number, lo: number ) => r > lo + 1e-9;
 
 // Whether row `r` reaches an interval's high edge `hi`, by the same margin.
-const reachesHigh = ( r, hi ) => r >= hi - 1e-9;
+const reachesHigh = ( r: number, hi: number ) => r >= hi - 1e-9;
 
 /**
  * How many of `ids` sit within a row of the interval `lo`..`hi`, `skip` aside.
@@ -666,10 +683,10 @@ const cardsWithin = (
 };
 
 // Whether value `v` lies past bound `b`, exactly.
-const exceeds = ( v, b ) => v > b;
+const exceeds = ( v: number, b: number ) => v > b;
 
 // Whether value `v` reaches bound `b`, exactly.
-const atLeast = ( v, b ) => v >= b;
+const atLeast = ( v: number, b: number ) => v >= b;
 
 /**
  * The first index of a sorted list whose value passes `test` against
@@ -764,13 +781,16 @@ const insertByRow = (
  *
  * @param map   Where each value is kept once built.
  * @param key   What the value is kept under.
- * @param build Builds the value, called only on the first ask.
+ * @param build Builds the value, called only on the first ask; never undefined.
  */
-const memo = < K, V >( map: Map< K, V >, key: K, build: () => V ) => {
-	if ( ! map.has( key ) ) {
-		map.set( key, build() );
+const memo = < K, V >( map: Map< K, V >, key: K, build: () => V ): V => {
+	const kept = map.get( key );
+	if ( undefined !== kept ) {
+		return kept;
 	}
-	return map.get( key );
+	const built = build();
+	map.set( key, built );
+	return built;
 };
 
 /** Rows a card keeps between its centre and a wire: half its own height. */
@@ -829,12 +849,12 @@ const riseOver = ( run: number, left: number ): [ number, number ] => {
 		return known;
 	}
 	const pts = wireCurve( NODE_W, 0, run, 1 );
-	const at = ( t, k ) =>
+	const at = ( t: number, k: 0 | 1 ) =>
 		pts[ 0 ][ k ] * ( 1 - t ) ** 3 +
 		3 * pts[ 1 ][ k ] * t * ( 1 - t ) ** 2 +
 		3 * pts[ 2 ][ k ] * t * t * ( 1 - t ) +
 		pts[ 3 ][ k ] * t ** 3;
-	const rise = ( x ) => {
+	const rise = ( x: number ) => {
 		let [ lo, hi ] = [ 0, 1 ];
 		for ( let i = 0; i < 40; i++ ) {
 			const mid = ( lo + hi ) / 2;
@@ -1008,7 +1028,7 @@ const clearWires = (
 	const byCol =
 		shared ?? cardsByColumn( new Set( [ ...ids, ...others ] ), col );
 	// One sorted list of disjoint spans, so `inside` is a binary search.
-	const merged = ( list ) => {
+	const merged = ( list: [ number, number ][] ) => {
 		const out: [ number, number ][] = [];
 		for ( const [ lo, hi ] of [ ...list ].sort(
 			( a, b ) => a[ 0 ] - b[ 0 ]
@@ -1022,7 +1042,7 @@ const clearWires = (
 		}
 		return out;
 	};
-	const inside = ( r, list ) => {
+	const inside = ( r: number, list: [ number, number ][] ) => {
 		let [ at, end ] = [ -1, list.length - 1 ];
 		while ( at < end ) {
 			const mid = ( at + end + 1 ) >> 1;
@@ -1036,19 +1056,23 @@ const clearWires = (
 	};
 	const sorted = new Map< number, string[] >();
 	// Column `c`'s cards by row, kept in order as the pass nudges them.
-	const ordered = ( c ) =>
+	const ordered = ( c: number ) =>
 		memo( sorted, c, () =>
 			byCol[ c ]
 				.filter( ( o ) => row[ o ] !== undefined )
 				.sort( ( a, b ) => row[ a ] - row[ b ] )
 		);
-	const rowAt = ( o ) => row[ o ];
+	const rowAt = ( o: string ) => row[ o ];
 	// What `cardsWithin` counts in column `c` around `id`, by binary search.
-	const holding = ( c, lo, hi, id ) =>
+	const holding = ( c: number, lo: number, hi: number, id: string ) =>
 		countHeld( ordered( c ), rowAt, lo, hi ) -
 		( pastLow( row[ id ], lo ) && ! reachesHigh( row[ id ], hi ) ? 1 : 0 );
 	// Move `id` to row `r`, and the card it alone feeds with it where clear.
-	const carry = ( id, r, spans ) => {
+	const carry = (
+		id: string,
+		r: number,
+		spans: Record< number, [ number, number ][] >
+	) => {
 		const next = followerOf( id );
 		const order = ordered( col[ id ] );
 		order.splice( order.indexOf( id ), 1 );
@@ -1066,9 +1090,9 @@ const clearWires = (
 	// Only the columns of the movers and the chains they carry are read.
 	const read = new Set< number >();
 	const walked = new Set< string >();
-	for ( let id of ids ) {
+	for ( const mover of ids ) {
 		for (
-			;
+			let id: string | undefined = mover;
 			id !== undefined && ! walked.has( id );
 			id = followerOf( id )
 		) {
@@ -1113,7 +1137,7 @@ const clearWires = (
 						1 ),
 				2 * Math.max( row[ id ] - above, below - row[ id ] )
 			);
-			const clear = ( r ) =>
+			const clear = ( r: number ) =>
 				r > above &&
 				r < below &&
 				! inside( r, list ) &&
@@ -1219,11 +1243,14 @@ const seatSources = (
 	const rows = cards.map( ( id ) => row[ id ] );
 	// Half-row steps that walk a search past every card in the block.
 	const reach = 2 * ( Math.max( ...rows ) - Math.min( ...rows ) ) + 8;
-	const below = ( o, at ) => reachesHigh( row[ o ], at );
+	const below = ( o: string, at: number ) => reachesHigh( row[ o ], at );
 	// The cut on trial: every card at or below `cutAt` reads `cutBy` lower.
 	let [ cutAt, cutBy ] = [ Infinity, 0 ];
-	const rowOf = ( o ) => ( below( o, cutAt ) ? row[ o ] + cutBy : row[ o ] );
-	const withCut = ( at, by, fn ) => {
+	const rowOf = ( o: string ) =>
+		below( o, cutAt ) ? row[ o ] + cutBy : row[ o ];
+	// The seat a source would take: its column, then its row.
+	type Seat = [ number, number ];
+	const withCut = < T >( at: number, by: number, fn: () => T ) => {
 		[ cutAt, cutBy ] = [ at, by ];
 		try {
 			return fn();
@@ -1239,10 +1266,11 @@ const seatSources = (
 		list.sort( ( a, b ) => row[ a ] - row[ b ] );
 	}
 	// How many cards of column `c` hold the rows between `lo` and `hi`.
-	const near = ( c, lo, hi ) => countHeld( byCol[ c ] ?? [], rowOf, lo, hi );
+	const near = ( c: number, lo: number, hi: number ) =>
+		countHeld( byCol[ c ] ?? [], rowOf, lo, hi );
 	// Each column's long wires, so a seat reads only those that cross it.
 	const across: Record< number, [ string, string ][] > = {};
-	const lay = ( [ a, b ] ) => {
+	const lay = ( [ a, b ]: [ string, string ] ) => {
 		const far = Math.max( col[ a ], col[ b ] );
 		for ( let c = Math.min( col[ a ], col[ b ] ) + 1; c < far; c++ ) {
 			( across[ c ] ??= [] ).push( [ a, b ] );
@@ -1250,14 +1278,18 @@ const seatSources = (
 	};
 	wires.forEach( lay );
 	// A wire holds no row past its ends' rows and their clearance.
-	const bounds = ( [ a, b ] ) => {
+	const bounds = ( [ a, b ]: [ string, string ] ): [ number, number ] => {
 		const [ from, to ] = [ rowOf( a ), rowOf( b ) ];
 		return from < to
 			? [ from - WIRE_CLEARANCE, to + WIRE_CLEARANCE ]
 			: [ to - WIRE_CLEARANCE, from + WIRE_CLEARANCE ];
 	};
 	// Cards a wire from row `r1` to `r2` passes over the columns given.
-	const passed = ( spans, r1, r2 ) =>
+	const passed = (
+		spans: [ number, [ number, number ] ][],
+		r1: number,
+		r2: number
+	) =>
 		spans.reduce(
 			( sum, [ x, rise ] ) =>
 				sum + near( x, ...rowsAlong( rise, r1, r2 ) ),
@@ -1280,7 +1312,7 @@ const seatSources = (
 		byCol[ was ] = ( byCol[ was ] ?? [] ).filter( ( o ) => o !== id );
 		const maps = new Map< number, ( c: number ) => number >();
 		// Canvas x of every column with the source seated in column `at`.
-		const xIn = ( at ) =>
+		const xIn = ( at: number ) =>
 			memo( maps, at, () => {
 				if ( ! steps ) {
 					return evenColumns;
@@ -1297,7 +1329,7 @@ const seatSources = (
 		];
 		const nearAt = new Map< number, [ string, string ][] >();
 		// The long wires across column `c` whose bounds reach the window.
-		const wiresNear = ( c ) =>
+		const wiresNear = ( c: number ) =>
 			memo( nearAt, c, () =>
 				( across[ c ] ?? [] ).filter( ( w ) => {
 					const [ lo, hi ] = bounds( w );
@@ -1305,7 +1337,7 @@ const seatSources = (
 				} )
 			);
 		// Whether a long wire across column `c` holds row `r`.
-		const onWire = ( c, r ) =>
+		const onWire = ( c: number, r: number ) =>
 			( cutAt === Infinity && r >= low && r <= high
 				? wiresNear( c )
 				: across[ c ] ?? []
@@ -1326,20 +1358,20 @@ const seatSources = (
 				);
 				return pastLow( r, held[ 0 ] ) && ! reachesHigh( r, held[ 1 ] );
 			} );
-		const free = ( c, r ) =>
+		const free = ( c: number, r: number ) =>
 			reachesHigh( r, top ) &&
 			! near( c, r - 1, r + 1 ) &&
 			! onWire( c, r );
 		// The columns each wire from column `c` to what it feeds passes.
-		const toFed = ( c ) =>
+		const toFed = ( c: number ) =>
 			fed.map( ( k ) => risesBetween( c, col[ k ], xIn( c ) ) );
 		// Cards between a seat at `c`, `r` and what it feeds, on those wires.
-		const crossings = ( c, r, spans = toFed( c ) ) =>
+		const crossings = ( c: number, r: number, spans = toFed( c ) ) =>
 			fed.reduce(
 				( sum, k, i ) => sum + passed( spans[ i ], r, rowOf( k ) ),
 				0
 			);
-		const cost = ( c, r ) =>
+		const cost = ( c: number, r: number ) =>
 			Math.abs( r - want ) +
 			fed.reduce( ( sum, k ) => sum + Math.abs( col[ k ] - c ) - 1, 0 ) /
 				4;
@@ -1355,7 +1387,7 @@ const seatSources = (
 		const first = behind.length ? Math.max( ...behind ) + 1 : 0;
 		const stay = first > last;
 		const own = stay ? was : bandStart( id );
-		const parked = ( c, r ) => {
+		const parked = ( c: number, r: number ) => {
 			if ( c === own ) {
 				return false;
 			}
@@ -1373,11 +1405,11 @@ const seatSources = (
 			}
 			return false;
 		};
-		const columns = [];
+		const columns: number[] = [];
 		for ( let c = stay ? was : first; c <= ( stay ? was : last ); c++ ) {
 			columns.push( c );
 		}
-		const candidates = columns.includes( was )
+		const candidates: Seat[] = columns.includes( was )
 			? [ [ was, row[ id ] ] ]
 			: [];
 		for ( const c of columns ) {
@@ -1385,12 +1417,12 @@ const seatSources = (
 				candidates.push( [ c, want + d ] );
 			}
 		}
-		const kept = cutSeats.has( id ) ? [ [ was, row[ id ] ] ] : [];
+		const kept: Seat[] = cutSeats.has( id ) ? [ [ was, row[ id ] ] ] : [];
 		// @longform The wires a cut at `at` stretches, each with its rises,
 		// less any whose rows, their bottom widened by the deepest cut `most`,
 		// hold no card in a column it crosses: a cut moves cards only down,
 		// so under any cut it passes none.
-		const stretchedBy = ( at, most ) =>
+		const stretchedBy = ( at: number, most: number ) =>
 			wires
 				.filter( ( [ a, b ] ) => {
 					if ( below( a, at ) === below( b, at ) ) {
@@ -1420,14 +1452,14 @@ const seatSources = (
 						risesBetween( col[ a ], col[ b ], xIn( own ) ),
 					]
 				);
-		const covered = ( list ) =>
+		const covered = ( list: ReturnType< typeof stretchedBy > ) =>
 			list.reduce(
 				( sum, [ a, b, spans ] ) =>
 					sum + passed( spans, rowOf( a ), rowOf( b ) ),
 				0
 			);
 		// The least move, in `step`s, that frees row `at` in its own column.
-		const gap = ( at ) => {
+		const gap = ( at: number ) => {
 			const list = byCol[ own ] ?? [];
 			const k = lowerBound( list, ( o ) => row[ o ], reachesHigh, at );
 			const short = k < list.length ? at + 1 - row[ list[ k ] ] : 0;
@@ -1435,7 +1467,7 @@ const seatSources = (
 		};
 		const openRow = () => {
 			let ownSpans: [ number, [ number, number ] ][][] | undefined;
-			let best;
+			let best: Seat | undefined;
 			let fewest = Infinity;
 			for ( const at of rowsOutward( want, reach ) ) {
 				if ( best && Math.abs( at - want ) > SEAT_ROWS ) {
@@ -1493,7 +1525,11 @@ const seatSources = (
 				free( c, r ) && ! parked( c, r ) && ! crossings( c, r )
 		);
 		if ( ! seat ) {
-			const [ at, by ] = openRow();
+			const open = openRow();
+			if ( ! open ) {
+				throw new Error( 'autoLayout: open row missing' );
+			}
+			const [ at, by ] = open;
 			for ( const o of cards ) {
 				if ( o !== id && below( o, at ) ) {
 					row[ o ] += by;
@@ -1560,17 +1596,20 @@ const componentsOf = (
 	pred: Adjacency
 ): string[][] => {
 	const inside = new Set( ids );
-	const seen = new Set();
-	const out = [];
+	const seen = new Set< string >();
+	const out: string[][] = [];
 	for ( const start of ids ) {
 		if ( seen.has( start ) ) {
 			continue;
 		}
-		const members = [];
+		const members: string[] = [];
 		const stack = [ start ];
 		seen.add( start );
 		while ( stack.length ) {
 			const id = stack.pop();
+			if ( undefined === id ) {
+				throw new Error( 'autoLayout: stacked node missing' );
+			}
 			members.push( id );
 			for ( const n of [ ...succ[ id ], ...pred[ id ] ] ) {
 				if ( inside.has( n ) && ! seen.has( n ) ) {
@@ -1629,12 +1668,12 @@ const transpose = (
 	pos: Record< string, number >
 ) => {
 	// Crossings among `u`'s and `v`'s wires to either side, `u` above `v`.
-	const crossings = ( u, v ) => {
+	const crossings = ( u: string, v: string ) => {
 		let k = 0;
 		for ( const [ adj, side ] of [
 			[ pred, col[ u ] - 1 ],
 			[ succ, col[ u ] + 1 ],
-		] ) {
+		] satisfies [ Adjacency, number ][] ) {
 			for ( const a of adj[ u ] ) {
 				if ( col[ a ] !== side ) {
 					continue;
@@ -1726,7 +1765,7 @@ const pullBeside = (
 	row: Record< string, number >
 ) => {
 	// `id` and every card it alone feeds, each a column right of its feeder.
-	const chainOf = ( id ) => {
+	const chainOf = ( id: string ) => {
 		const chain = [ id ];
 		for ( const k of chain ) {
 			for ( const s of inBand.succ[ k ] ) {
@@ -1752,7 +1791,7 @@ const pullBeside = (
 			col[ id ] - Math.max( ...feeds.map( ( p ) => col[ p ] ) ) - 1;
 		const chain = by > 0 ? chainOf( id ) : [];
 		const moving = new Set( chain );
-		const lands = ( k ) =>
+		const lands = ( k: string ) =>
 			pin[ k ] === undefined &&
 			! cardsWithin(
 				byCol[ col[ k ] - by ] ?? [],
@@ -1807,8 +1846,8 @@ const layoutComponent = (
 	const declIdx: Record< string, number > = {};
 	ids.forEach( ( id, i ) => ( declIdx[ id ] = i ) );
 
-	const isSource = ( id ) => pred[ id ].length === 0;
-	const isSink = ( id ) => succ[ id ].length === 0;
+	const isSource = ( id: string ) => pred[ id ].length === 0;
+	const isSink = ( id: string ) => succ[ id ].length === 0;
 
 	// Longest path from the sources, and to the sinks — the feasibility band.
 	const { next: forward, prev: backward } = breakLoops(
@@ -1997,9 +2036,9 @@ const layoutComponent = (
 	// spread would push its neighbours off rows it is about to leave.
 	const real = new Set( ids );
 	const unseated = new Set( later );
-	const footprint = ( id ) =>
+	const footprint = ( id: string ) =>
 		real.has( id ) && ! unseated.has( id ) ? 1 : 0;
-	const cards = ( c ) =>
+	const cards = ( c: number ) =>
 		columns[ c ].filter( ( id ) => real.has( id ) ).length;
 
 	// Anchor = the column of most cards; rows propagate outward from it.
@@ -2016,7 +2055,7 @@ const layoutComponent = (
 	const reindex = () =>
 		columns.forEach( ( a ) => a.forEach( ( id, i ) => ( pos[ id ] = i ) ) );
 	reindex();
-	const baryIndex = ( id, nb ) => {
+	const baryIndex = ( id: string, nb: string[] ) => {
 		const a = nb.filter( ( x ) => pos[ x ] !== undefined );
 		return a.length
 			? a.reduce( ( s, x ) => s + pos[ x ], 0 ) / a.length
@@ -2024,7 +2063,7 @@ const layoutComponent = (
 	};
 
 	// Columns are fixed by now, so a node's spread over them is counted once.
-	const spreadOver = ( adj ) => {
+	const spreadOver = ( adj: Adjacency ) => {
 		const over: Record< string, Record< number, number > > = {};
 		for ( const id of laid ) {
 			const k: Record< number, number > = {};
@@ -2046,8 +2085,12 @@ const layoutComponent = (
 	// long feed of a node's own over a short one it shares — the sweeps read
 	// index space, and the row-median passes below need none of it, keying on
 	// rows these sweeps have already pulled apart.
-	const leastShared = ( nb, over, c ) => {
-		const served = ( n ) => over[ n ][ c ] ?? 0;
+	const leastShared = (
+		nb: string[],
+		over: ReturnType< typeof spreadOver >,
+		c: number
+	) => {
+		const served = ( n: string ) => over[ n ][ c ] ?? 0;
 		const min = Math.min( ...nb.map( served ) );
 		return nb.filter( ( n ) => served( n ) === min );
 	};
@@ -2056,7 +2099,11 @@ const layoutComponent = (
 	// varies. An index compares only within one column, so a sweep keys on the
 	// column it just ordered, reaching further only for a node with no
 	// neighbour there.
-	const keyedBy = ( adj, over, step ) => {
+	const keyedBy = (
+		adj: Adjacency,
+		over: ReturnType< typeof spreadOver >,
+		step: number
+	) => {
 		const keyed: Adjacency = {};
 		for ( const id of laid ) {
 			const near = adj[ id ].filter(
@@ -2116,19 +2163,16 @@ const layoutComponent = (
 			fans.set( id, to );
 		}
 	}
-	const fansAlone = new Set(
-		[ ...fans ]
-			.filter( ( [ id, to ] ) =>
-				to.every( ( n ) =>
-					pred[ n ].every(
-						( p ) =>
-							p === id ||
-							( ! later.has( p ) &&
-								! fans.get( p )?.includes( n ) )
-					)
+	const fansAlone = new Map(
+		[ ...fans ].filter( ( [ id, to ] ) =>
+			to.every( ( n ) =>
+				pred[ n ].every(
+					( p ) =>
+						p === id ||
+						( ! later.has( p ) && ! fans.get( p )?.includes( n ) )
 				)
 			)
-			.map( ( [ id ] ) => id )
+		)
 	);
 	// @longform The anchor in `ranked`, each fan's targets one unbroken run
 	// where the first of them sits, the cards between them moved past it, so
@@ -2136,7 +2180,7 @@ const layoutComponent = (
 	const runs = [ ...fans.values() ]
 		.filter( ( to ) => waiting[ to[ 0 ] ] === anchor )
 		.map( ( to ) => new Set( to ) );
-	const gathered = ( ranked ) =>
+	const gathered = ( ranked: string[] ) =>
 		runs.reduce( ( list, fan ) => {
 			const first = list.findIndex( ( id ) => fan.has( id ) );
 			if ( first < 0 ) {
@@ -2155,7 +2199,7 @@ const layoutComponent = (
 		longOf[ id ] = succ[ id ].filter( ( n ) => ! real.has( n ) );
 	}
 	// Rows for one column order, from the late sources to the wire clearing.
-	const settle = ( order, pull = true ) => {
+	const settle = ( order: string[][], pull = true ) => {
 		order.forEach( ( c, k ) => ( columns[ k ] = [ ...c ] ) );
 		for ( const id of Object.keys( col ) ) {
 			delete col[ id ];
@@ -2175,7 +2219,7 @@ const layoutComponent = (
 		reindex();
 
 		// Spread what a sweep seated; a card with no row has none to spread.
-		const spreadSet = ( members, r ) =>
+		const spreadSet = ( members: string[], r: Record< string, number > ) =>
 			spreadColumn(
 				members.filter( ( id ) => r[ id ] !== undefined ),
 				r,
@@ -2208,10 +2252,9 @@ const layoutComponent = (
 			for ( let c = anchor - 1; c >= 0; c-- ) {
 				for ( const id of columns[ c ] ) {
 					const long = rowsOf( r, longOf[ id ] );
+					const alone = fansAlone.get( id );
 					const fan =
-						! long.length && fansAlone.has( id )
-							? rowsOf( r, fans.get( id ) )
-							: [];
+						! long.length && alone ? rowsOf( r, alone ) : [];
 					if ( fan.length > 1 ) {
 						const [ first, second ] = fan.sort( ( a, z ) => a - z );
 						r[ id ] = ( first + second ) / 2;
@@ -2237,7 +2280,7 @@ const layoutComponent = (
 						continue;
 					}
 					const want = snapHalf( midMinMax( nb ) );
-					const skip = ( o ) => o === id || ! footprint( o );
+					const skip = ( o: string ) => o === id || ! footprint( o );
 					r[ id ] = nearestRow(
 						want,
 						( at ) =>
@@ -2267,7 +2310,7 @@ const layoutComponent = (
 				const taken = rowsOf( r, columns[ c ] );
 				const mid = midMinMax( taken );
 				// Where a card's feeders sit; past every row when it has none.
-				const fedAt = ( id ) => {
+				const fedAt = ( id: string ) => {
 					const fed = rowsOf( r, pred[ id ] );
 					return fed.length ? midMinMax( fed ) : Infinity;
 				};
@@ -2289,16 +2332,16 @@ const layoutComponent = (
 		let row = assignRows();
 
 		// Orient the anchor: the lowest-index node sits on the flow-from side.
-		const anchorKey = ( id ) =>
+		const anchorKey = ( id: string ) =>
 			median( rowsOf( row, ( sinkSide ? pred : succ )[ id ] ) );
-		const buildOrder = ( sign ) =>
+		const buildOrder = ( sign: number ) =>
 			gathered(
 				stableSort(
 					columns[ anchor ],
 					( id ) => sign * anchorKey( id )
 				)
 			);
-		const firstAtTop = ( ord ) => {
+		const firstAtTop = ( ord: string[] ) => {
 			const first = ord
 				.slice()
 				.sort( ( a, b ) => declIdx[ a ] - declIdx[ b ] )[ 0 ];
@@ -2368,7 +2411,7 @@ const layoutComponent = (
 		return { col: { ...col }, row, wires: long, pulled };
 	};
 	// Rows for one order, with its unpulled twin where `twins` asks for it.
-	const paired = ( order ) => {
+	const paired = ( order: string[][] ) => {
 		const laidOut = settle( order );
 		return {
 			...laidOut,
@@ -2435,8 +2478,8 @@ const placeBackbone = (
 ) => {
 	const inside = new Set( backbone );
 	// A card fed by nothing feeds only hubs, and pushes none of them right.
-	const heads = [];
-	const chain = [];
+	const heads: string[] = [];
+	const chain: string[] = [];
 	for ( const id of backbone ) {
 		( pred[ id ].length ? chain : heads ).push( id );
 	}
@@ -2452,8 +2495,8 @@ const placeBackbone = (
 	backbone.forEach( ( id, i ) => ( order[ id ] = i ) );
 
 	// One partition pass: band-serving nodes first, then the bridges.
-	const serving = [];
-	const bridges = [];
+	const serving: string[] = [];
+	const bridges: string[] = [];
 	for ( const id of chain ) {
 		const neighbours = [ ...pred[ id ], ...succ[ id ] ];
 		( neighbours.some( ( n ) => ! inside.has( n ) )
@@ -2462,7 +2505,7 @@ const placeBackbone = (
 		).push( id );
 	}
 	// A node whose served rows lie in another block waits for the rest.
-	const later = [];
+	const later: string[] = [];
 	for ( const id of [ ...serving, ...bridges ] ) {
 		col[ id ] = start + depth[ id ];
 		const served = rowsOf(
@@ -2563,7 +2606,8 @@ const blocksOf = (
 	}
 
 	const blocks: Record< string, HubBlock > = {};
-	const block = ( key ) => ( blocks[ key ] ??= { key, bands: [], hubs: [] } );
+	const block = ( key: string ) =>
+		( blocks[ key ] ??= { key, bands: [], hubs: [] } );
 	const groupOfHub: Record< string, string > = {};
 	bands.forEach( ( band, i ) => {
 		const set = wired[ i ];
@@ -2820,7 +2864,7 @@ const halfSteps = (
 	const counted = new Set( ids );
 	const opening = new Map< number, number >();
 	// Add `by` at each boundary card `id` opens, as `columnX` tests it.
-	const tally = ( id, by ) => {
+	const tally = ( id: string, by: number ) => {
 		const c = col[ id ];
 		if ( fanInto( pred[ id ], col, c - 1 ).length ) {
 			opening.set( c, ( opening.get( c ) ?? 0 ) + by );
@@ -2975,7 +3019,7 @@ const stepChains = (
 	];
 	// Each wire over a card among `list`, by label, with its three cards.
 	const overs = (
-		list,
+		list: Wire[],
 		at = drawnAt( { halfOf, row } ),
 		index = columnIndex( at )
 	) => {
@@ -3071,13 +3115,13 @@ const layoutBands = (
 		const hubSet = new Set( b.hubs );
 		// @longform A band a hub feeds continues the chain past it, so it
 		// goes right of the hubs; every other band feeds them from the left.
-		const fed = ( members ) =>
+		const fed = ( members: string[] ) =>
 			members.some( ( id ) =>
 				pred[ id ].some( ( n ) => hubSet.has( n ) )
 			);
 		// Each band laid out once; `plain` keeps the sweeps' order apart.
 		const laid = new Map(
-			b.bands.map( ( members ) => [
+			b.bands.map( ( members ): [ string[], LaidBand ] => [
 				members,
 				members.length === 1
 					? {
@@ -3093,6 +3137,13 @@ const layoutBands = (
 					: layoutComponent( members, graph, {}, true ),
 			] )
 		);
+		const laidOf = ( members: string[] ) => {
+			const band = laid.get( members );
+			if ( ! band ) {
+				throw new Error( 'autoLayout: band layout missing' );
+			}
+			return band;
+		};
 		// @longform A band's last card feeding a hub may sit short of the
 		// column the deeper bands' feeders share, and its wire to the hub then
 		// crosses theirs. Each such band pins that card to the feeders' column,
@@ -3101,7 +3152,7 @@ const layoutBands = (
 		let feedCol = -1;
 		for ( const members of feeding ) {
 			for ( const id of members ) {
-				feedCol = Math.max( feedCol, laid.get( members ).col[ id ] );
+				feedCol = Math.max( feedCol, laidOf( members ).col[ id ] );
 			}
 		}
 		// @longform Bands stack by the hubs they wire to, each wire pulling
@@ -3109,9 +3160,13 @@ const layoutBands = (
 		// wired to both hubs stacks between those wired to one, nearer the hub
 		// its longer wire reaches.
 		const rank = Object.fromEntries( b.hubs.map( ( h, i ) => [ h, i ] ) );
-		const byHubs = ( bands: string[][], adj, run ) =>
+		const byHubs = (
+			bands: string[][],
+			adj: Adjacency,
+			run: ( c: number ) => number
+		) =>
 			stableSort( bands, ( members ) => {
-				const at = laid.get( members ).col;
+				const at = laidOf( members ).col;
 				let pull = 0;
 				let weight = 0;
 				for ( const id of members ) {
@@ -3129,7 +3184,7 @@ const layoutBands = (
 		const consumers = byHubs( b.bands.filter( fed ), pred, ( c ) => c + 1 );
 		const pins = new Map< string[], Record< string, number > >();
 		for ( const members of feeders ) {
-			const band = laid.get( members );
+			const band = laidOf( members );
 			const pin: Record< string, number > = {};
 			for ( const id of members ) {
 				const out = succ[ id ];
@@ -3145,7 +3200,10 @@ const layoutBands = (
 				pins.set( members, pin );
 			}
 		}
-		const bandSeats = new Map();
+		const bandSeats = new Map<
+			LaidBand,
+			LaidBand & { cuts: Set< string > }
+		>();
 		// @longform A late source seats inside its band before the band below
 		// stacks against it: laid out with no footprint, the row its band
 		// leaves it is the one row between two packed bands, and where a flat
@@ -3155,14 +3213,14 @@ const layoutBands = (
 		// stay out of the band's wires, which the block-level pass reads before
 		// it reseats the source against every wire the block holds, or the
 		// source's own wire would refuse it. One seating serves every draw.
-		const seatBand = ( members, grid ) =>
+		const seatBand = ( members: string[], grid: LaidBand ) =>
 			memo( bandSeats, grid, () => {
 				const band = {
 					...grid,
 					col: { ...grid.col },
 					row: { ...grid.row },
 				};
-				band.cuts = band.deferred.length
+				const cuts = band.deferred.length
 					? seatSources(
 							band.deferred,
 							restrictAdjacency( members, succ ),
@@ -3173,12 +3231,14 @@ const layoutBands = (
 							band.row,
 							{ floor: () => 0, bandStart: () => 0, step: 0.5 }
 					  )
-					: new Set();
-				return band;
+					: new Set< string >();
+				return { ...band, cuts };
 			} );
+		// The bands' grids one drawing reads, chosen per band.
+		type Pick = ( band: LaidBand ) => LaidBand;
 		// @longform The block drawn from the bands' grids `pick` chooses; with
 		// `seated` false its late sources stay where their bands seated them.
-		const draw = ( pick, seated = true ) => {
+		const draw = ( pick: Pick, seated = true ) => {
 			const bc: Record< string, number > = {};
 			const br: Record< string, number > = {};
 
@@ -3190,16 +3250,13 @@ const layoutBands = (
 			> = {};
 			const cutSeats = new Set< string >();
 			// Stack bands from `atCol`: the stack's size and each band's rows.
-			const stack = ( bands, atCol ) => {
+			const stack = ( bands: string[][], atCol: number ) => {
 				const lowest: Record< number, number > = {};
 				let height = 0;
 				let width = 0;
 				const spans: [ number, number ][] = [];
 				for ( const members of bands ) {
-					const band = seatBand(
-						members,
-						pick( laid.get( members ) )
-					);
+					const band = seatBand( members, pick( laidOf( members ) ) );
 					// @longform A band rises until a card of it would sit less
 					// than a row below a card above it in the same column, its
 					// top half a row clear of every card above.
@@ -3265,9 +3322,13 @@ const layoutBands = (
 			}
 			// A card's slot: the rows between the bands stacked either side.
 			const slotRows: Record< string, [ number, number ] > = {};
-			const slotOf = ( id ) => slotRows[ id ] ?? ANY_ROW;
+			const slotOf = ( id: string ) => slotRows[ id ] ?? ANY_ROW;
 			// Each band's slot, its stack's rows moved down by `by`.
-			const slotsOf = ( bands, spans, by ) =>
+			const slotsOf = (
+				bands: string[][],
+				spans: [ number, number ][],
+				by: number
+			) =>
 				bands.forEach( ( members, k ) => {
 					const rows: [ number, number ] = [
 						( spans[ k - 1 ]?.[ 1 ] ?? -Infinity ) + by,
@@ -3316,7 +3377,7 @@ const layoutBands = (
 					)
 			);
 			const followerOf = soleFollower( succ, pred, bc );
-			const wired = ( id ) => [ ...pred[ id ], ...succ[ id ] ];
+			const wired = ( id: string ) => [ ...pred[ id ], ...succ[ id ] ];
 			// Every pass below moves rows only, so one column index serves all.
 			const allByCol = cardsByColumn( all, bc );
 			for ( const members of farFirst ) {
@@ -3350,7 +3411,7 @@ const layoutBands = (
 			// top a source takes the one row between two stacked bands. A row
 			// opened for a source belongs to its band, and may be the band's
 			// top. A stack's first band has no band above it, nor that row.
-			const top = ( id ) => {
+			const top = ( id: string ) => {
 				if ( ! bandOf[ id ].under ) {
 					return -Infinity;
 				}
@@ -3450,15 +3511,19 @@ const layoutBands = (
 		};
 		// @longform The block with its chains stepped. Its hull holds each
 		// column whole, so a step into a half step leaves no room there.
-		const stepped = ( { drawn, at, index } ) => ( {
+		const stepped = ( {
+			drawn,
+			at,
+			index,
+		}: ReturnType< typeof judge > ) => ( {
 			...drawn,
 			halfOf: stepChains( drawn, { at, index }, succ, pred ),
 		} );
 		// Whether cost `a` beats `z`: fewer wires crossing, then cards covered.
-		const fewer = ( a, z ) =>
+		const fewer = ( a: [ number, number ], z: [ number, number ] ) =>
 			a[ 0 ] < z[ 0 ] || ( a[ 0 ] === z[ 0 ] && a[ 1 ] < z[ 1 ] );
 		// The block `pick` draws, where its cards stand, and what it costs.
-		const judge = ( pick, seated ) => {
+		const judge = ( pick: Pick, seated: boolean ) => {
 			const drawn = draw( pick, seated );
 			const at = drawnAt( drawn );
 			const index = columnIndex( at );
@@ -3474,8 +3539,8 @@ const layoutBands = (
 		// the rows the band and block passes settle can cross more, so it is
 		// judged on the block as drawn. The sweeps' order wins a tie.
 		let best = judge( ( band ) => band, true );
-		if ( b.bands.some( ( members ) => laid.get( members ).plain ) ) {
-			const plains = new Map();
+		if ( b.bands.some( ( members ) => laidOf( members ).plain ) ) {
+			const plains = new Map< LaidBand, LaidBand >();
 			const plain = judge(
 				( band ) =>
 					band.plain
@@ -3495,9 +3560,9 @@ const layoutBands = (
 		// them, crosses fewer wires.
 		const picked = best.pick;
 		if (
-			b.bands.some( ( members ) => picked( laid.get( members ) ).still )
+			b.bands.some( ( members ) => picked( laidOf( members ) ).still )
 		) {
-			const stills = new Map();
+			const stills = new Map< LaidBand, LaidBand >();
 			const still = judge( ( band ) => {
 				const chosen = picked( band );
 				return chosen.still
@@ -3524,7 +3589,11 @@ const layoutBands = (
 		// after each pass that moves one, so each pin whose wire covers a card
 		// in the drawing at its turn, or once a later move stands, gets a full
 		// trial.
-		const trials = ( list, seated, from ) => {
+		const trials = (
+			list: Trial[],
+			seated: boolean,
+			from: ReturnType< typeof judge >
+		) => {
 			let now = from;
 			const left: Trial[] = [];
 			const untried: Trial[] = [];
@@ -3547,7 +3616,7 @@ const layoutBands = (
 					graph,
 					pin
 				) );
-				const band = laid.get( members );
+				const band = laidOf( members );
 				const prior = now.pick;
 				const next = judge(
 					( e ) => prior( e === band ? reach : e ),
@@ -3584,8 +3653,22 @@ const layoutBands = (
 		return { ...b, ...stepped( best ) };
 	} );
 
+	type Block = ( typeof blocks )[ number ];
+	// A block as it packs: its drawing, its lead rows and its padded height.
+	type Unit = Pick<
+		Block,
+		| 'key'
+		| 'col'
+		| 'halfCol'
+		| 'halfOf'
+		| 'row'
+		| 'hull'
+		| 'crossed'
+		| 'width'
+		| 'height'
+	> & { lead: number; footprint: number };
 	// A lone card forms no group of its own: it takes one row and no gap.
-	const lone = ( b ) => 2 === b.width && 1 === b.height;
+	const lone = ( b: Block ) => 2 === b.width && 1 === b.height;
 	const limit = stackRows(
 		blocks.map( ( b ) =>
 			lone( b ) ? { ...b, footprint: 1 } : padded( b )
@@ -3596,8 +3679,8 @@ const layoutBands = (
 	// A run is never split: it stacks where all but its last block fit. A run
 	// of chains taller than the square packs block by block instead, and a
 	// run of lone cards in pieces as tall as the square.
-	const runs = new Map< number, ( typeof blocks )[ number ][] >();
-	const units = [];
+	const runs = new Map< number, Block[] >();
+	const units: Unit[] = [];
 	for ( const b of [ ...blocks ].sort( ( a, z ) => byId( a.key, z.key ) ) ) {
 		if ( 1 === b.height ) {
 			runs.set( b.width, [ ...( runs.get( b.width ) ?? [] ), b ] );
@@ -3606,7 +3689,7 @@ const layoutBands = (
 		}
 	}
 	// One unit of a run's blocks, `step` rows apart.
-	const runUnit = ( run, step ) => {
+	const runUnit = ( run: Block[], step: number ) => {
 		const height = ( run.length - 1 ) * step + 1;
 		const rc: Record< string, number > = {};
 		const rr: Record< string, number > = {};
@@ -3662,22 +3745,22 @@ const layoutBands = (
 		right: Record< number, [ number, number ] >;
 	} = { left: {}, right: {} };
 	// The columns the waiting blocks' cards hold.
-	const filled = new Set();
+	const filled = new Set< number >();
 	// The columns the hubs placed so far hold.
-	const hubCols = new Set();
+	const hubCols = new Set< number >();
 	let rows = 0;
 	// Spans in a block's half columns, laid onto the canvas where it lands.
 	const lay = (
-		into,
+		into: Record< number, [ number, number ] >,
 		spans: Record< number, [ number, number ] >,
-		atCol,
-		atRow
+		atCol: number,
+		atRow: number
 	) => {
 		for ( const [ c, [ lo, hi ] ] of Object.entries( spans ) ) {
 			widen( into, atCol + Number( c ), lo + atRow, hi + atRow );
 		}
 	};
-	const place = ( b, atCol, atRow ) => {
+	const place = ( b: Unit, atCol: number, atRow: number ) => {
 		for ( const id of Object.keys( b.col ) ) {
 			col[ id ] = atCol + b.halfOf[ id ];
 			row[ id ] = atRow + b.row[ id ];
@@ -3721,9 +3804,9 @@ const layoutBands = (
 		rows = Math.max( rows, atRow + b.height );
 	};
 	// Whether a block at `top` starts its lead's last row past the square.
-	const pastSquare = ( top, b ) => top + b.lead - 1 >= limit;
+	const pastSquare = ( top: number, b: Unit ) => top + b.lead - 1 >= limit;
 	// The first row clear below what a block's columns hold at `atCol`.
-	const clearBelow = ( b, atCol ) =>
+	const clearBelow = ( b: Unit, atCol: number ) =>
 		Math.max(
 			-Infinity,
 			...Object.entries( b.hull )
@@ -3742,22 +3825,30 @@ const layoutBands = (
 	// read as one more wire into the hub. The column either side must show it
 	// no unwired port and no wire across its rows, so a card beside it never
 	// reads as wired to it.
-	const roomFor = ( b, width, within, grow ) => {
+	const roomFor = (
+		b: Unit,
+		width: number,
+		within: ( c: number ) => boolean,
+		grow: boolean
+	) => {
 		const mid = ( rows - 1 ) / 2;
-		const span = [ 0, b.height - 1 ];
+		const span: [ number, number ] = [ 0, b.height - 1 ];
 		for ( let at = 0; at + b.width <= width; at += 2 ) {
-			const pairs = Object.entries( b.hull ).map( ( [ c, h ] ) => [
-				within( at + Number( c ) ) && taken[ at + Number( c ) ],
-				h,
-			] );
+			const covers = Object.entries( b.hull );
 			if (
-				pairs.some( ( [ t ] ) => ! t ) ||
+				covers.some(
+					( [ c ] ) =>
+						! within( at + Number( c ) ) ||
+						! taken[ at + Number( c ) ]
+				) ||
 				Object.keys( b.hull ).some( ( c ) =>
 					hubCols.has( at + Number( c ) )
 				)
 			) {
 				continue;
 			}
+			const pairs: [ [ number, number ], [ number, number ] ][] =
+				covers.map( ( [ c, h ] ) => [ taken[ at + Number( c ) ], h ] );
 			// A wire through a half step bars its rows to any block.
 			for ( const [ c, h ] of Object.entries( b.hull ) ) {
 				if ( through[ at + Number( c ) ] ) {
@@ -3789,7 +3880,8 @@ const layoutBands = (
 					( grow ? ! pastSquare( r, b ) : r + b.height <= rows )
 			);
 			if ( fits.length ) {
-				const off = ( r ) => Math.abs( r + ( b.height - 1 ) / 2 - mid );
+				const off = ( r: number ) =>
+					Math.abs( r + ( b.height - 1 ) / 2 - mid );
 				return { col: at, row: stableSort( fits, off )[ 0 ] };
 			}
 		}
@@ -3798,7 +3890,7 @@ const layoutBands = (
 	let stackCol = 0;
 	let stackWidth = 0;
 	let stackRow = 0;
-	const stackOn = ( b ) => {
+	const stackOn = ( b: Unit ) => {
 		let at = Math.max( stackRow, clearBelow( b, stackCol ) );
 		if ( stackRow > 0 && pastSquare( at, b ) ) {
 			stackCol += stackWidth + 2;
@@ -3812,7 +3904,7 @@ const layoutBands = (
 	// @longform A block's every wire lands inside it, so size alone decides
 	// who waits, and every block after one that waits waits too: it is no
 	// wider, so it fills room before it stacks under a block in a corner.
-	const later = [];
+	const later: Unit[] = [];
 	for ( const b of order ) {
 		if ( later.length || ( stackRow > 0 && pastSquare( stackRow, b ) ) ) {
 			later.push( b );
@@ -3826,9 +3918,12 @@ const layoutBands = (
 	// lets it — and opens a stack only past all three.
 	for ( const b of later ) {
 		const width = stackCol + stackWidth;
-		let room = null;
+		let room: ReturnType< typeof roomFor > = null;
 		for ( const grow of [ false, true ] ) {
-			for ( const within of [ ( c ) => filled.has( c ), () => true ] ) {
+			for ( const within of [
+				( c: number ) => filled.has( c ),
+				() => true,
+			] ) {
 				room ??= roomFor( b, width, within, grow );
 			}
 		}
@@ -3920,11 +4015,13 @@ const walkDrawing = (
 	const pairs: [ number, number ][] = [];
 	const crossings = countCrossings(
 		segs,
-		onCross && ( ( i, j ) => pairs.push( i < j ? [ i, j ] : [ j, i ] ) )
+		onCross ? ( i, j ) => pairs.push( i < j ? [ i, j ] : [ j, i ] ) : null
 	);
-	pairs
-		.sort( ( a, b ) => a[ 0 ] - b[ 0 ] || a[ 1 ] - b[ 1 ] )
-		.forEach( ( [ i, j ] ) => onCross( segs[ i ].w, segs[ j ].w ) );
+	if ( onCross ) {
+		pairs
+			.sort( ( a, b ) => a[ 0 ] - b[ 0 ] || a[ 1 ] - b[ 1 ] )
+			.forEach( ( [ i, j ] ) => onCross( segs[ i ].w, segs[ j ].w ) );
+	}
 	let over = 0;
 	for ( const { w } of segs ) {
 		over += cardsUnder( at, index, w, onOver );
@@ -4021,7 +4118,7 @@ const countCrossings = (
 	visit: ( ( i: number, j: number ) => void ) | null
 ) => {
 	// Exact at both ends, so two segments meeting at a card tie there.
-	const yAt = ( { p, q }, x ) =>
+	const yAt = ( { p, q }: { p: Position; q: Position }, x: number ) =>
 		x === q.x ? q.y : p.y + ( ( q.y - p.y ) * ( x - p.x ) ) / ( q.x - p.x );
 	const byEnds: Record< string, number[] > = {};
 	segs.forEach( ( { p, q }, i ) =>
@@ -4040,7 +4137,7 @@ const countCrossings = (
 				break;
 			}
 			const hi = Math.min( a.q.x, b.q.x );
-			const read = ( group ) =>
+			const read = ( group: number[] ) =>
 				group.map( ( i ) => ( {
 					i,
 					enter: yAt( segs[ i ], lo ),
@@ -4131,11 +4228,14 @@ export function autoLayout< N extends { id: string }, E extends Wire >(
 	// buys a slice reading as a slice on every console page. Walk out from each
 	// feeder rather than parting the whole graph: a part over SLICE_MAX is
 	// disqualified anyway, so the walk abandons there.
-	const partFrom = ( from, sink ) => {
+	const partFrom = ( from: string, sink: string ) => {
 		const part = new Set( [ from ] );
 		const queue = [ from ];
 		while ( queue.length ) {
 			const at = queue.pop();
+			if ( undefined === at ) {
+				throw new Error( 'autoLayout: queued part missing' );
+			}
 			if ( hubs.has( at ) ) {
 				return null; // Another hub packs this part into its own block.
 			}

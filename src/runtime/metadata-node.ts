@@ -354,8 +354,8 @@ export interface MetadataGraphNode {
 	target: string | string[];
 	/** Consumer read surface: offsetlog frames. */
 	frames?: Keyframe[];
-	/** Consumer read cursor. */
-	cursor?: ReadPosition;
+	/** Consumer read cursor; `time_travel_metadata()` sends both halves. */
+	cursor?: Required< ReadPosition >;
 	/** Dead-letter segment count (Triage badge). */
 	deadletter_segments?: number;
 	/** A Table's per-verb `VerbStats`, keyed by verb. */
@@ -431,7 +431,7 @@ interface MetadataEntry {
 	target?: string | string[];
 	targets?: unknown;
 	frames?: Keyframe[];
-	cursor?: ReadPosition;
+	cursor?: Required< ReadPosition >;
 	deadletter_segments?: unknown;
 	owner?: unknown;
 	sidecars?: SidecarEntry[];

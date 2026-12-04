@@ -9,7 +9,7 @@ import { __ } from '@wordpress/i18n';
  * @param status The stream's status.
  */
 export function streamStatusLabel( status: string ): string {
-	const labels = {
+	const labels: Record< string, string > = {
 		connecting: __( 'Connecting', 'newspack-nodes' ),
 		open: __( 'Connected', 'newspack-nodes' ),
 		error: __( 'Disconnected', 'newspack-nodes' ),

@@ -145,6 +145,44 @@ describe( 'usePoller', () => {
 		] );
 	} );
 
+	it( 'hands back the node the guard admitted, only while it asks about the subject', async () => {
+		const { result, rerender } = renderHook(
+			( { subject } ) =>
+				usePoller( {
+					name: 'kea:fetch',
+					guard: isMetadataNode,
+					nodeClass: MetadataNode,
+					verb: 'dump_metadata',
+					args: [ subject ],
+					field: 'metadata',
+					subject,
+				} ),
+			{ initialProps: { subject: 'kea-5528:lid' } }
+		);
+		await flush();
+		const first = result.current.node;
+		expect( first ).toBe( Core.node( 'kea:fetch' ) );
+		expect( first ).toBeInstanceOf( MetadataNode );
+
+		// A new subject mounts a fresh node, and only that one is handed back.
+		rerender( { subject: 'kea-5528:spout' } );
+		expect( result.current.node ).not.toBe( first );
+		expect( result.current.node.subject ).toBe( 'kea-5528:spout' );
+	} );
+
+	it( 'hands back no node while disabled', () => {
+		const { result } = renderHook( () =>
+			usePoller( {
+				name: 'kea:fetch',
+				guard: isPollerNode,
+				verb: 'list_timers',
+				field: 'reply',
+				enabled: false,
+			} )
+		);
+		expect( result.current.node ).toBeNull();
+	} );
+
 	it( 'mounts nothing while disabled', () => {
 		renderHook( () =>
 			usePoller( {

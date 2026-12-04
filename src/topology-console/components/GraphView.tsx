@@ -25,22 +25,24 @@ import {
 	FORCE_WARM_STORAGE_KEY,
 } from '../themes';
 import type { ElementType } from 'react';
-import type { Invocation } from '../../runtime/draft-interpreter-node';
 import type { ComposeForm, InspectorAction } from '../hooks/useGraphHandlers';
 import type { Hull } from '../utils/forceGraphModel';
 import type { ViewportDelta } from '../LayoutContext';
-import type { IncludeMap } from './IncludeTree';
+import type { IncludeNode } from './IncludeTree';
 import type { NodeDrop, TopologyDrop } from './Palette';
-import type { CanvasOverlayArgs } from './SchematicCanvas';
+import type { CanvasOverlayArgs, EdgeEnds } from './SchematicCanvas';
+import type { CanvasGraph, EditedInvocation } from '../utils/consoleGraph';
+import type { RateEntry } from '../hooks/useGraphRates';
+import type { MetadataGraphNode } from '../../runtime/metadata-node';
 
 /** An empty list with one identity, so an absent one redraws nothing. */
-const NONE = [];
+const NONE: never[] = [];
 
 /** A rows map with nothing in it, one identity. */
-const NO_ROWS = new Map();
+const NO_ROWS = new Map< string, MetadataGraphNode >();
 
 /** An include tree with nothing in it, one identity. */
-const NO_TREE = {};
+const NO_TREE: IncludeNode = {};
 
 /** What hides the frame's chips that act on the schematic's positions. */
 const NO_LAYOUT_CHIPS = { onResetLayout: null, onSaveLayout: null };
@@ -54,6 +56,19 @@ const NO_LAYOUT_CHIPS = { onResetLayout: null, onSaveLayout: null };
  */
 function upTo( open: string[], depth: number ): string[] {
 	return depth > 0 ? open.slice( 0, depth ) : NONE;
+}
+
+/**
+ * The owner of the outermost open grid, which a grid's own callbacks read.
+ *
+ * @param owner The first of the open grids, if any is open.
+ * @return The owner.
+ */
+function openGridOwner( owner: string | undefined ): string {
+	if ( undefined === owner ) {
+		throw new Error( 'GraphView: grid owner missing' );
+	}
+	return owner;
 }
 
 /**
@@ -125,7 +140,7 @@ export default function GraphView( {
 	onOpenTopology,
 }: {
 	/** `{ nodes, edges }` to render. */
-	graph;
+	graph: CanvasGraph;
 	/**
 	 * Component wrapping the canvas (CanvasFrame in the console, a plain
 	 * frame in the overlay). Receives `frameProps` and the canvas as
@@ -137,7 +152,7 @@ export default function GraphView( {
 	 * Props forwarded to `frame`, its layout chips hidden while the force
 	 * canvas shows.
 	 */
-	frameProps?;
+	frameProps?: Record< string, unknown >;
 	/**
 	 * Identity key; a change clears the rate history and both the edge and
 	 * hull selections.
@@ -180,13 +195,13 @@ export default function GraphView( {
 	 * Sends the Compose modal's message; returns the refusal, or null once
 	 * sent.
 	 */
-	onCompose?: ( form: ComposeForm ) => string | null;
+	onCompose: ( form: ComposeForm ) => string | null;
 	/** Renames a node; returns false when the name is already taken. */
 	onRenameNode?: ( id: string, next: string ) => boolean;
 	/** Writes constructor args back to the draft. */
-	onUpdateArgs?: ( id: string, args ) => void;
+	onUpdateArgs?: ( id: string, args: ( string | number )[] ) => void;
 	/** Writes command calls back to the draft. */
-	onUpdateCommands?: ( id: string, invocations: Invocation[] ) => void;
+	onUpdateCommands?: ( id: string, invocations: EditedInvocation[] ) => void;
 	/**
 	 * Mirrors the NODE selection outward; null without a selected node.
 	 */
@@ -242,7 +257,7 @@ export default function GraphView( {
 	 * `topologies expand`'s `tree`; the Inspector lists it, and the force
 	 * canvas nests its hulls by it.
 	 */
-	includeTree?: IncludeMap;
+	includeTree?: IncludeNode;
 	/**
 	 * The draft's DIRECTLY-declared includes. The Palette greys out entries
 	 * already included, Inspector gates its IncludeTree rows and the hull
@@ -258,18 +273,20 @@ export default function GraphView( {
 	/** Drill into a hull's topology (open its .tsl). */
 	onOpenTopology?: ( name: string ) => void;
 } ) {
-	const [ selectedId, setSelectedId ] = useState( null );
-	const [ selectedEdge, setSelectedEdge ] = useState( null );
+	const [ selectedId, setSelectedId ] = useState< string | null >( null );
+	const [ selectedEdge, setSelectedEdge ] = useState< EdgeEnds | null >(
+		null
+	);
 	// A hull selection is cleared by selecting a node — the node wins.
-	const [ selectedHull, setSelectedHull ] = useState( null );
+	const [ selectedHull, setSelectedHull ] = useState< string | null >( null );
 	// Hover is lifted here so an Inspector node link highlights its card.
-	const [ hoveredId, setHoveredId ] = useState( null );
+	const [ hoveredId, setHoveredId ] = useState< string | null >( null );
 	// The sidecar shown in the selected node's place, or null.
-	const [ sidecar, setSidecar ] = useState( null );
+	const [ sidecar, setSidecar ] = useState< string | null >( null );
 	// The owners of the open "…" grids, outermost first.
-	const [ stack, setStack ] = useState( NONE );
+	const [ stack, setStack ] = useState< string[] >( NONE );
 	// The owner whose grid the keys opened last, so it opens on screen.
-	const [ entered, setEntered ] = useState( null );
+	const [ entered, setEntered ] = useState< string | null >( null );
 	// Which canvas shows, and how the force canvas draws.
 	const [ force, , toggleForce ] = usePersistedFlag(
 		FORCE_CANVAS_STORAGE_KEY,
@@ -284,10 +301,10 @@ export default function GraphView( {
 		false
 	);
 	// The selection as of the last render, for the controlled re-sync.
-	const selectedRef = useRef( null );
+	const selectedRef = useRef( selectedId );
 	selectedRef.current = selectedId;
-	const dockRef = useRef( null );
-	const canvasRef = useRef( null );
+	const dockRef = useRef< HTMLDivElement >( null );
+	const canvasRef = useRef< SVGSVGElement | null >( null );
 
 	// Re-sync the NODE selection to an external value (rename re-point).
 	useEffect( () => {
@@ -325,7 +342,7 @@ export default function GraphView( {
 		() => new Set< string >( graph.nodes.map( ( n ) => n.id ) ),
 		[ graph.nodes ]
 	);
-	const ownerShown = nodeIds.has( selectedId );
+	const ownerShown = null !== selectedId && nodeIds.has( selectedId );
 	// An owner gone from the graph takes its sidecar, and its poll, with it.
 	useEffect( () => {
 		if ( ! ownerShown ) {
@@ -341,7 +358,9 @@ export default function GraphView( {
 	// One poller asks for the shown sidecar's row and every open grid owner's.
 	const sidecarOwners = useMemo(
 		() => [
-			...new Set( [ shownSidecar, ...rooted ].filter( ( n ) => !! n ) ),
+			...new Set(
+				[ shownSidecar, ...rooted ].filter( ( n ): n is string => !! n )
+			),
 		],
 		[ shownSidecar, rooted ]
 	);
@@ -380,7 +399,7 @@ export default function GraphView( {
 			// A polled row answers alone; one listing none omits the key.
 			const row = rowById.has( owner )
 				? rowById.get( owner )
-				: owner === rootRow?.id && rootRow;
+				: ( owner === rootRow?.id && rootRow ) || undefined;
 			return row?.sidecars ?? NONE;
 		},
 		[ rowById, rootRow ]
@@ -393,7 +412,7 @@ export default function GraphView( {
 	 * @return It does.
 	 */
 	const lists = useCallback(
-		( owner: string, name: string ) =>
+		( owner: string, name: string | null ) =>
 			sidecarsOf( owner ).some( ( c ) => c.name === name ),
 		[ sidecarsOf ]
 	);
@@ -416,7 +435,7 @@ export default function GraphView( {
 	const gridOwner = grids[ 0 ];
 	const rootSidecars = gridOwner ? sidecarsOf( gridOwner ) : NONE;
 	const innermost = grids.at( -1 );
-	let gridActive = null;
+	let gridActive: string | null = null;
 	if ( innermost ) {
 		gridActive = lists( innermost, shownSidecar )
 			? shownSidecar
@@ -455,7 +474,7 @@ export default function GraphView( {
 
 	// Node + edge selection are mutually exclusive (unambiguous Delete).
 	const selectNode = useCallback(
-		( id ) => {
+		( id: string | null ) => {
 			setSelectedId( id );
 			setSelectedEdge( null );
 			setSelectedHull( null );
@@ -466,14 +485,14 @@ export default function GraphView( {
 	);
 	// Every selection but a pick from a grid closes the grids.
 	const handleSelectNode = useCallback(
-		( id ) => {
+		( id: string | null ) => {
 			selectNode( id );
 			setStack( NONE );
 		},
 		[ selectNode ]
 	);
 	const handleSelectEdge = useCallback(
-		( edge ) => {
+		( edge: EdgeEnds ) => {
 			setSelectedEdge( edge );
 			setSelectedId( null );
 			setSidecar( null );
@@ -496,7 +515,7 @@ export default function GraphView( {
 
 	// Select an include's hull, from the canvas or a list; clears the rest.
 	const selectHull = useCallback(
-		( include ) => {
+		( include: string ) => {
 			setSelectedId( null );
 			setSelectedEdge( null );
 			setSelectedHull( include );
@@ -508,7 +527,7 @@ export default function GraphView( {
 	);
 
 	const handleRemoveNode = useCallback(
-		( id ) => {
+		( id: string ) => {
 			onRemoveNode?.( id );
 			if ( selectedId === id ) {
 				setSelectedId( null );
@@ -518,7 +537,7 @@ export default function GraphView( {
 		[ onRemoveNode, selectedId, onSelectionChange ]
 	);
 	const handleRemoveEdge = useCallback(
-		( from, to ) => {
+		( from: string, to: string ) => {
 			onRemoveEdge?.( from, to );
 			if (
 				selectedEdge &&
@@ -531,7 +550,7 @@ export default function GraphView( {
 		[ onRemoveEdge, selectedEdge ]
 	);
 	const handleRemoveHull = useCallback(
-		( name ) => {
+		( name: string ) => {
 			// Only a DIRECTLY-declared include has a line here to remove.
 			if ( ! includes.includes( name ) ) {
 				return;
@@ -546,7 +565,7 @@ export default function GraphView( {
 	// and Esc closes a grid. It hears a key last, on the window, so a dialog or
 	// field that takes the key first marks it handled and the key stops here.
 	useEffect( () => {
-		const onKey = ( e ) => {
+		const onKey = ( e: KeyboardEvent ) => {
 			if (
 				e.defaultPrevented ||
 				( e.key !== 'Delete' &&
@@ -571,7 +590,8 @@ export default function GraphView( {
 			if (
 				shownSidecar ||
 				( grids.length > 0 && e.target === canvasRef.current ) ||
-				e.target?.closest?.( '[role="dialog"], .topology-modal' )
+				( e.target instanceof Element &&
+					e.target.closest( '[role="dialog"], .topology-modal' ) )
 			) {
 				return;
 			}
@@ -618,14 +638,15 @@ export default function GraphView( {
 		if ( ! gridsOpen ) {
 			return undefined;
 		}
-		const onPress = ( e ) => {
+		const onPress = ( e: MouseEvent ) => {
+			const target = e.target instanceof Element ? e.target : null;
 			const inInspector =
-				dockRef.current?.contains( e.target ) ||
-				!! e.target.closest?.(
+				dockRef.current?.contains( target ) ||
+				!! target?.closest(
 					'.topology-modal, .topology-modal-backdrop'
 				);
 			const keep =
-				canvasRef.current?.contains( e.target ) ||
+				canvasRef.current?.contains( target ) ||
 				( showsGridSidecar && inInspector );
 			if ( ! keep ) {
 				setStack( NONE );
@@ -697,7 +718,7 @@ export default function GraphView( {
 	 * @param name The sidecar chosen.
 	 */
 	const pickSidecar = useCallback(
-		( name: string ) => pickSidecarOf( gridOwner, name ),
+		( name: string ) => pickSidecarOf( openGridOwner( gridOwner ), name ),
 		[ pickSidecarOf, gridOwner ]
 	);
 	/**
@@ -712,11 +733,12 @@ export default function GraphView( {
 	 */
 	const drawGrids = useCallback(
 		( { positionOf, surface, showDetail, reveal }: CanvasOverlayArgs ) => {
-			const anchor = positionOf( gridOwner );
+			const owner = openGridOwner( gridOwner );
+			const anchor = positionOf( owner );
 			return (
 				anchor && (
 					<SidecarsPopover
-						key={ gridOwner }
+						key={ owner }
 						owners={ grids }
 						depth={ 0 }
 						anchor={ anchor }
@@ -776,6 +798,14 @@ export default function GraphView( {
 		svgRef: canvasRef,
 		hulls,
 	};
+
+	// The shown node's rates: a sidecar's from its own poll.
+	let rateInfo: RateEntry | null = null;
+	if ( shownSidecar ) {
+		rateInfo = sidecarRateRef.current.get( shownSidecar ) ?? null;
+	} else if ( null !== selectedId ) {
+		rateInfo = rateRef.current.get( selectedId ) ?? null;
+	}
 
 	const inspectorToggleLabel = inspectorCollapsed
 		? __( 'Expand inspector', 'newspack-nodes' )
@@ -847,6 +877,7 @@ export default function GraphView( {
 							selectedId={ selectedId }
 							sidecar={ shownSidecar }
 							sidecarGraph={
+								null !== shownSidecar &&
 								sidecarRows.answered.includes( shownSidecar )
 									? sidecarRows.graph
 									: null
@@ -854,12 +885,7 @@ export default function GraphView( {
 							onOpenNode={ openNode }
 							parsed={ graph }
 							streamStatus={ streamStatus }
-							rateInfo={
-								( shownSidecar
-									? sidecarRateRef.current.get( shownSidecar )
-									: rateRef.current.get( selectedId ) ) ??
-								null
-							}
+							rateInfo={ rateInfo }
 							rateSeries={ rateSeries }
 							hullRateSeries={ hullRateSeries }
 							local={ local }

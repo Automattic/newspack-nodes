@@ -1246,6 +1246,71 @@ describe( 'SchematicCanvas', () => {
 		expect( onPositionChange ).not.toHaveBeenCalled();
 	} );
 
+	describe( 'pointer capture on a card press', () => {
+		/**
+		 * The canvas's first card, its capture answering as a browser does:
+		 * an id that names no live pointer throws NotFoundError.
+		 *
+		 * @return {{card: Element, captured: number[]}} The card and the ids.
+		 */
+		const pressable = () => {
+			const { container } = renderWithCatalog(
+				<SchematicCanvas { ...baseProps } />,
+				{
+					classCatalog: baseProps.classCatalog,
+					positionOverrides: baseProps.positionOverrides,
+					onPositionChange: () => {},
+					viewport: baseProps.viewport,
+					onViewportChange: baseProps.onViewportChange,
+				}
+			);
+			const card = container.querySelector( '.topology-node' );
+			const captured = [];
+			card.setPointerCapture = ( id ) => {
+				if ( 'number' !== typeof id ) {
+					throw new window.DOMException(
+						'No active pointer with the given id',
+						'NotFoundError'
+					);
+				}
+				captured.push( id );
+			};
+			return { card, captured };
+		};
+
+		it( 'a mouse press, which carries no pointer, captures none', () => {
+			const { card, captured } = pressable();
+			const errors = [];
+			const onError = ( ev ) => {
+				ev.preventDefault();
+				errors.push( ev.error );
+			};
+			window.addEventListener( 'error', onError );
+			try {
+				fireEvent.mouseDown( card, {
+					button: 0,
+					clientX: 10,
+					clientY: 10,
+				} );
+			} finally {
+				window.removeEventListener( 'error', onError );
+			}
+			expect( errors ).toEqual( [] );
+			expect( captured ).toEqual( [] );
+		} );
+
+		it( 'a pointer press captures that pointer', () => {
+			const { card, captured } = pressable();
+			fireEvent.pointerDown( card, {
+				button: 0,
+				pointerId: 7,
+				clientX: 10,
+				clientY: 10,
+			} );
+			expect( captured ).toEqual( [ 7 ] );
+		} );
+	} );
+
 	it( 'drag past threshold commits a snapped position', () => {
 		const onPositionChange = jest.fn();
 		const { container } = renderWithCatalog(

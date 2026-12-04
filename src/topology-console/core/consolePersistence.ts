@@ -131,11 +131,11 @@ function redactSecrets( text: string ) {
  * @param key     Storage key.
  * @param entries Stamped transcript entries, oldest first.
  */
-function saveTranscriptTo( key: string, entries ) {
+function saveTranscriptTo( key: string, entries: object[] ) {
 	const safe = ( entries || [] )
 		.slice( -TRANSCRIPT_MAX )
 		.map( ( e ) =>
-			e && 'string' === typeof e.text
+			e && 'text' in e && 'string' === typeof e.text
 				? { ...e, text: redactSecrets( e.text ) }
 				: e
 		);

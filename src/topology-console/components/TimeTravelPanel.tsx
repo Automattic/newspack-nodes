@@ -48,8 +48,11 @@ import type { Segment } from '../../shared/nodes/seekTracker';
  */
 type Keyframe = Required< Segment >;
 
-/** A consumer's read position in its SOURCE partition. */
-type ConsumerCursor = ReadPosition;
+/**
+ * A consumer's read position in its SOURCE partition; the server always
+ * sends both halves.
+ */
+type ConsumerCursor = Required< ReadPosition >;
 
 /**
  * The consumer's live read position in the SOURCE partition, rendered as
@@ -63,14 +66,13 @@ type ConsumerCursor = ReadPosition;
 function Cursor( {
 	cursor,
 }: {
-	/** Read position; a missing half renders an em dash. */
+	/** Read position. */
 	cursor: ConsumerCursor | null;
 } ) {
 	if ( ! cursor ) {
 		return null;
 	}
-	const segment = cursor.segment ?? '—';
-	const offset = cursor.offset ?? '—';
+	const { segment, offset } = cursor;
 	return (
 		<div className="topology-field-row">
 			<span className="topology-field-row__key">
@@ -197,7 +199,7 @@ function positionLabel( {
 	/** The consumer is held rather than following the head. */
 	paused: boolean;
 	/** Id of the keyframe the cursor is at-or-just-past. */
-	selectedFrameId: number | null;
+	selectedFrameId: number;
 	/** Id of the next retained keyframe; null at the newest. */
 	nextId: number | null;
 } ) {
@@ -271,7 +273,7 @@ export default function TimeTravelPanel( {
 	onTransport?: ( verb: string, args: string[] ) => void;
 } ) {
 	// Optimistic override: null defers to metadata; bool = instant feedback.
-	const [ optimistic, setOptimistic ] = useState( null );
+	const [ optimistic, setOptimistic ] = useState< boolean | null >( null );
 	useEffect( () => setOptimistic( null ), [ pausedSignal ] );
 	const paused = null !== optimistic ? optimistic : !! pausedSignal;
 	// Seed from consumer signals; clicks drive optimistically, polls reconcile.
@@ -303,7 +305,10 @@ export default function TimeTravelPanel( {
 	// Fast-forward walks retained keyframes ahead of atFrame — never newest.
 	const canForward = paused && ! onNewest;
 
-	const seekTo = ( id ) => {
+	const seekTo = ( id: number | null ) => {
+		if ( null === id ) {
+			throw new Error( 'TimeTravelPanel: seek frame missing' );
+		}
 		setAtFrame( id );
 		setOnFrame( true );
 		if ( onTransport ) {
@@ -367,7 +372,7 @@ export default function TimeTravelPanel( {
 				selectedFrameId={ selectedFrameId }
 				offFrame={ ! onFrame }
 			/>
-			{ frames.length > 0 && (
+			{ null !== selectedFrameId && (
 				<div className="topology-tt__position">
 					{ positionLabel( {
 						onFrame,

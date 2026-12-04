@@ -37,8 +37,11 @@ import { views } from '../nodes/register';
 // The vault dropdown reads the Vault screen's own slice, so it shares its view.
 import { views as vaultViews } from '../../vault/nodes/register';
 import type { VaultListModel } from '../../vault/nodes/register';
+import type { ArgumentSpec, CommandSpec } from '../../runtime/node';
 import type { CatalogEntry } from '../../runtime/draft-interpreter-node';
 import type { TopologyListEntry } from '../nodes/topology-catalog-node';
+import type { MetadataGraphEdge } from '../../runtime/metadata-node';
+import type { Expansion } from './useExpandedIncludes';
 
 /** Topology reads and writes, the Path menu's catalog and the OPEN dialog. */
 export const TOPOLOGIES_CI = 'topologies';
@@ -51,6 +54,61 @@ const CLASSES_CI = 'classes';
 
 /** The vault_id and vault_group pickers' servers. */
 const VAULT_CI = 'vault';
+
+/**
+ * One `classes dump` entry: a Node class the console can build, the
+ * serializable half of its `node_schema()` inlined.
+ */
+export interface ClassEntry extends CatalogEntry {
+	/** The palette group it is filed under. */
+	category: string;
+	/** One line saying what it does. */
+	description: string;
+	/** Positional constructor arguments. */
+	arguments: ArgumentSpec[];
+	/** Commands its `:config` answers, handlers stripped. */
+	commands: CommandSpec[];
+	/** Whether a card draws an input port. */
+	accepts_fill: boolean;
+	/** Whether a card draws an output port. */
+	has_target: boolean;
+	/** Addressed directly rather than through `:config`. */
+	is_interpreter: boolean;
+	/** Its target is a list. */
+	fans_out: boolean;
+	/** Events `register` accepts; the in-page catalog lists none. */
+	registrations?: string[];
+	/** The TM_REQUEST verbs it answers, shaped as commands. */
+	requests?: CommandSpec[];
+}
+
+/** A class catalog as its readers see it, whichever runtime it lists. */
+export interface ClassCatalog {
+	/** The classes, sorted by category, then shell name. */
+	classes: ClassEntry[];
+	/** Registered formatter names. */
+	formatters: string[];
+	/** True until the first answer lands, false once a failure is in hand. */
+	loading: boolean;
+	/** The slice's refusal, a string, or null. */
+	error: string | null;
+}
+
+/** `topologies get`'s answer: one file, and the graph its includes compose. */
+interface TopologyReply {
+	/** The topology's name. */
+	name: string;
+	/** `user` or `stock`. */
+	source: string;
+	/** The file's TSL source. */
+	tsl: string;
+	/** The includes the file declares itself. */
+	includes: string[];
+	/** What those includes compose. */
+	expanded: Expansion;
+	/** The whole topology's resolved `<ns:key>` config edges. */
+	resolved_config_edges: MetadataGraphEdge[];
+}
 
 /** A polled catalog's options. */
 interface CatalogOptions {
@@ -69,9 +127,11 @@ interface CatalogOptions {
  *   names. Both stay empty until the first reply lands, which is what
  *   `loading` reads.
  */
-export function useClassCatalog( { enabled = false }: CatalogOptions = {} ) {
+export function useClassCatalog( {
+	enabled = false,
+}: CatalogOptions = {} ): ClassCatalog {
 	const model = useCatalogSlice< {
-		classes: CatalogEntry[];
+		classes: ClassEntry[];
 		formatters: string[];
 	} >( {
 		group: CLASSES_CI,
@@ -190,6 +250,7 @@ export function useTopology( {
 		retry: true,
 	} );
 
+	const reply: TopologyReply | null = pending ? null : result;
 	const open = useCallback(
 		( name: string ) => {
 			if ( enabled && name ) {
@@ -207,7 +268,7 @@ export function useTopology( {
 	return {
 		open,
 		// While a newer ask is outstanding the previous answer is not "mine".
-		topology: pending ? null : result,
+		topology: reply,
 		loading: pending,
 		error,
 	};

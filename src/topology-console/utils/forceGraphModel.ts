@@ -54,7 +54,7 @@ import type {
 	MetadataGraphNode,
 } from '../../runtime/metadata-node';
 import type { CanvasGraph } from './consoleGraph';
-import type { IncludeTree } from '../hooks/useExpandedIncludes';
+import type { IncludeNode } from '../components/IncludeTree';
 
 /** Radius the layout keeps for every circle, so a rate never moves a node. */
 const CIRCLE_ROOM = detailRadius( '9,999/s' );
@@ -125,12 +125,12 @@ const rootOf = ( patronOf: Patrons, id: string ) =>
  * @param tree  The include tree.
  * @return The hull around each, and the order the tree first names them in.
  */
-const placesOf = ( hulls: Hull[], tree: IncludeTree ) => {
+const placesOf = ( hulls: Hull[], tree: IncludeNode ) => {
 	const depthOf = new Map( hulls.map( ( h ) => [ h.include, h.depth ] ) );
 	const parentOf = new Map< string, string | null >();
 	const rankOf = new Map< string, number >();
 	const walk = (
-		level: IncludeTree,
+		level: IncludeNode,
 		depth: number,
 		parent: string | null
 	) => {
@@ -177,10 +177,14 @@ const groupsUnder = (
  */
 const seatsOf = ( hulls: Hull[], rankOf: Map< string, number > ) => {
 	const seats = new Map< string, string >();
+	// A hull the tree does not name ranks level with every other.
+	const byRank = ( a: Hull, b: Hull ) => {
+		const ra = rankOf.get( a.include );
+		const rb = rankOf.get( b.include );
+		return undefined === ra || undefined === rb ? 0 : rb - ra;
+	};
 	const innermostLast = [ ...hulls ].sort(
-		( a, b ) =>
-			a.depth - b.depth ||
-			rankOf.get( b.include ) - rankOf.get( a.include )
+		( a, b ) => a.depth - b.depth || byRank( a, b )
 	);
 	for ( const { include, nodeIds } of innermostLast ) {
 		nodeIds.forEach( ( id ) => seats.set( id, include ) );
@@ -194,11 +198,15 @@ const seatsOf = ( hulls: Hull[], rankOf: Map< string, number > ) => {
  * holds at the centre of the canvas.
  *
  * @param nodes     The graph's nodes.
- * @param rows      The polled rows; null draws the graph's nodes alone.
+ * @param rows      The polled rows; absent draws the graph's nodes alone.
  * @param showSinks Whether sinks are drawn.
  * @return Nodes by name, and for each sidecar the node owning it and the canvas node at the root of its chain.
  */
-const bodiesOf = ( nodes: Body[], rows: Body[] | null, showSinks: boolean ) => {
+const bodiesOf = (
+	nodes: Body[],
+	rows: Body[] | undefined,
+	showSinks: boolean
+) => {
 	const bodies = new Map< string, Body >(
 		nodes.map( ( node ) => [ node.id, node ] )
 	);
@@ -296,9 +304,9 @@ const classesUnder = (
 	const focused = state.hoveredHull ?? state.selectedHull;
 	const hull = hulls.find( ( { include } ) => include === focused );
 	const members = hull && new Set( hull.nodeIds );
-	const isLit = ( id ) => !! members?.has( rootOf( patronOf, id ) );
+	const isLit = ( id: string ) => !! members?.has( rootOf( patronOf, id ) );
 	const touchedBy = hoveredId ?? selectedId;
-	const isDimmed = ( hovered, lit ) =>
+	const isDimmed = ( hovered: boolean, lit: boolean ) =>
 		( !! hoveredId && ! hovered ) || ( !! hull && ! lit );
 
 	return {
@@ -335,7 +343,7 @@ const classesUnder = (
  * @param tree  The include tree.
  * @return One group for each hull, in order, and include by node.
  */
-export const placeHulls = ( hulls: Hull[], tree: IncludeTree ) => {
+export const placeHulls = ( hulls: Hull[], tree: IncludeNode ) => {
 	const { parentOf, rankOf } = placesOf( hulls, tree );
 	return {
 		groups: groupsUnder( hulls, parentOf ),
@@ -397,9 +405,10 @@ export const toForceGraph = ( {
 		)
 	);
 	const { connected, named } = pairsOf( edges );
-	const selectedId = bodies.has( state.sidecar )
-		? state.sidecar
-		: state.selectedId;
+	const selectedId =
+		null !== state.sidecar && bodies.has( state.sidecar )
+			? state.sidecar
+			: state.selectedId;
 	const classOf = classesUnder(
 		{ ...state, selectedId },
 		hulls,
@@ -410,7 +419,13 @@ export const toForceGraph = ( {
 	const links = new Map< string, GraphLink >();
 	// A node a target line leaves owns it, as the visualizer colors one.
 	const owners = new Set< string >();
-	const draw = ( id, kind, source, target, rest ) => {
+	const draw = (
+		id: string,
+		kind: string,
+		source: string,
+		target: string,
+		rest: Partial< GraphLink >
+	) => {
 		if (
 			bodies.has( source ) &&
 			bodies.has( target ) &&
@@ -427,7 +442,12 @@ export const toForceGraph = ( {
 			} );
 		}
 	};
-	const drawPatron = ( sidecar, source, target, directed ) =>
+	const drawPatron = (
+		sidecar: string,
+		source: string,
+		target: string,
+		directed: boolean
+	) =>
 		draw( `patron:${ sidecar }`, 'patron', source, target, {
 			rate: liveRate( sidecar ),
 			directed,
@@ -440,12 +460,16 @@ export const toForceGraph = ( {
 		drawPatron( sidecar, from, to, true );
 		const line = links.get( `patron:${ sidecar }` );
 		if ( event ) {
+			if ( ! line ) {
+				throw new Error( 'forceGraphModel: patron line missing' );
+			}
 			const events = eventsOf.get( sidecar ) ?? new Set();
 			eventsOf.set( sidecar, events.add( event ) );
 			line.title = [ ...events ].join( ', ' );
 		}
 	};
-	const owns = ( owner, id ) => patronOf.get( id )?.owner === owner;
+	const owns = ( owner: string, id: string ) =>
+		patronOf.get( id )?.owner === owner;
 	/** @param edge The edge to draw. */
 	const drawEdge = ( edge: MetadataGraphEdge ) => {
 		const { from, to, registration, event } = edge;
@@ -487,6 +511,10 @@ export const toForceGraph = ( {
 	}
 	if ( showSinks ) {
 		for ( const { id, sink } of bodies.values() ) {
+			// An unpolled sidecar has no sink to draw.
+			if ( undefined === sink ) {
+				continue;
+			}
 			draw( `sink:${ id }/${ sink }`, 'sink', id, sink, {
 				rate: liveRate( id ),
 				directed: true,

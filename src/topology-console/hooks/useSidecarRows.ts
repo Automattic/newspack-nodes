@@ -11,7 +11,6 @@
  * answer lands.
  */
 
-import { Core } from '../../runtime/core';
 import { useNodeField } from '../../runtime/react';
 import { usePoller } from './usePoller';
 import {
@@ -37,7 +36,7 @@ export function useSidecarRows( owners: string[] ): {
 	snapshot: MetadataGraph | null;
 	answered: string[];
 } {
-	const graph = usePoller( {
+	const { value: graph, node: poller } = usePoller( {
 		name: SIDECAR_POLLER,
 		nodeClass: SidecarRowsNode,
 		guard: isSidecarRowsNode,
@@ -47,11 +46,8 @@ export function useSidecarRows( owners: string[] ): {
 		subject: owners.join( ' ' ),
 		enabled: owners.length > 0,
 		retarget: true,
-	} ).value;
+	} );
 	useNodeField( SIDECAR_POLLER, isSidecarRowsNode, 'snapshot' );
-	const poller = graph
-		? Core.nodeOf( SIDECAR_POLLER, isSidecarRowsNode )
-		: null;
 	return {
 		graph,
 		snapshot: poller?.snapshot ?? null,

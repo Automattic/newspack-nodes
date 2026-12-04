@@ -97,7 +97,7 @@ export function formatActivityWindow( nodeCount: number ) {
  * @return An SVG path, or null for fewer than two samples.
  */
 function inspectorSparklinePath(
-	history: number[],
+	history: number[] | undefined,
 	width: number,
 	height: number
 ): string | null {
@@ -204,7 +204,11 @@ export function buildActivity(
 	byteRead: number[],
 	byteWrite: number[]
 ): ActivityRow[] {
-	const row = ( label, series, format ) => ( {
+	const row = (
+		label: string,
+		series: number[],
+		format: ActivityRow[ 'format' ]
+	): ActivityRow => ( {
 		label,
 		history: series,
 		currentValue: lastSample( series ),
@@ -340,7 +344,7 @@ export function ProcessStatsView( {
  * @param series Sample rings for the scope.
  * @return Activity rows.
  */
-export function activityFromSeries( series: RateSeries ) {
+export function activityFromSeries( series: RateSeries | undefined ) {
 	const {
 		in: inSpark = [],
 		out: outSpark = [],

@@ -199,7 +199,11 @@ function sample( rates: Map< string, RateEntry >, graph: Snapshot ) {
  */
 export function useGraphRates( graph: Snapshot | null, resetKey: string ) {
 	const rateRef = useRef( new Map< string, RateEntry >() );
-	const seen = useRef( { graph: null, resetKey, version: 0 } );
+	const seen = useRef< {
+		graph: Snapshot | null;
+		resetKey: string;
+		version: number;
+	} >( { graph: null, resetKey, version: 0 } );
 	const last = seen.current;
 	if ( last.resetKey !== resetKey ) {
 		rateRef.current = new Map();

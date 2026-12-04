@@ -23,6 +23,7 @@
  */
 
 import { PollerNode } from '../../runtime/poller-node';
+import { isRecord } from '../../runtime/message';
 import { tabData } from '../../station/loadTabBundle';
 import consoleMeta from '../tabMeta';
 import { kindGuard } from '../../runtime/node';
@@ -178,8 +179,8 @@ export class TopologyCatalogNode extends PollerNode {
 	 *
 	 * @param body The unwrapped reply body.
 	 */
-	publish( body ) {
-		if ( ! body || ! Array.isArray( body.topologies ) ) {
+	publish( body: unknown ) {
+		if ( ! isRecord( body ) || ! Array.isArray( body.topologies ) ) {
 			return;
 		}
 		const next = catalogFromList(

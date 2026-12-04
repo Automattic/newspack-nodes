@@ -221,18 +221,19 @@ export default function SidecarsPopover( {
 			row,
 			rate,
 			isShown,
-			isIdle: ! isShown && ! ( rate?.rate > 0 ),
-			owns: row?.sidecars?.length > 0,
+			isIdle: ! isShown && ! ( ( rate?.rate ?? 0 ) > 0 ),
+			owns: ( row?.sidecars?.length ?? 0 ) > 0,
 		};
 	} );
 	const nested = cards.find(
 		( c ) => c.sidecar.name === owners[ depth + 1 ]
 	);
 	const activeCard = cards.find( ( c ) => c.sidecar.name === active );
-	const frameRef = useRef( null );
+	const frameRef = useRef< SVGGElement >( null );
 	// What the canvas's keys read when they fire.
-	const keysRef = useRef( null );
-	keysRef.current = { cards, activeCard, depth, onPick, onEnter, onReveal };
+	const live = { cards, activeCard, depth, onPick, onEnter, onReveal };
+	const keysRef = useRef( live );
+	keysRef.current = live;
 	useEffect( () => {
 		const svg = frameRef.current?.ownerSVGElement;
 		/**

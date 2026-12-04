@@ -11,6 +11,8 @@ import {
 	Node,
 	mountExospine,
 	CommandInterpreterNode,
+	TeeNode,
+	TimerNode,
 } from '@newspack-nodes/runtime';
 import { addSliceFetcher } from '@newspack-nodes/shared/helpers/addSliceFetcher';
 import { egressPath } from '@newspack-nodes/shared/helpers/egressPath';
@@ -65,17 +67,17 @@ function layOutPerformanceOverlay( beside = { nodes: [], edges: [] } ) {
 				...extra,
 			} );
 		// A Performance-shaped graph: two polled slices on one Tee, two on demand.
-		const tee = interpreter.makeNode( 'Tee', 'performance:tee' );
+		const tee = interpreter.makeNode( TeeNode, 'performance:tee' );
 		slice( 'overview', 'overview', 'overview', tee );
 		slice( 'urls', 'overview', 'urls', tee );
 		interpreter
-			.makeNode( 'Timer', 'performance:timer' )
+			.makeNode( TimerNode, 'performance:timer' )
 			.connectNode( 'performance:tee' );
 		slice(
 			'url-detail',
 			'url',
 			'dump_url',
-			interpreter.makeNode( 'Timer', 'url-detail:timer' ),
+			interpreter.makeNode( TimerNode, 'url-detail:timer' ),
 			{
 				transform: {
 					name: 'url-detail:transform',
@@ -87,7 +89,7 @@ function layOutPerformanceOverlay( beside = { nodes: [], edges: [] } ) {
 			'request-detail',
 			'request',
 			'dump_request',
-			interpreter.makeNode( 'Timer', 'request-detail:timer' )
+			interpreter.makeNode( TimerNode, 'request-detail:timer' )
 		);
 		// useCommandOnce: a Tee, one slice, then the Timer feeding the Tee.
 		for ( const [ scope, command, ci, group ] of ONE_SHOTS ) {
@@ -95,14 +97,14 @@ function layOutPerformanceOverlay( beside = { nodes: [], edges: [] } ) {
 				scope,
 				group,
 				command,
-				interpreter.makeNode( 'Tee', `${ scope }:tee` ),
+				interpreter.makeNode( TeeNode, `${ scope }:tee` ),
 				{
 					view: `${ scope }:result`,
 					target: egressPath( group, ci ),
 				}
 			);
 			interpreter
-				.makeNode( 'Timer', `${ scope }:timer` )
+				.makeNode( TimerNode, `${ scope }:timer` )
 				.connectNode( `${ scope }:tee` );
 		}
 	} );

@@ -81,7 +81,7 @@ export function sendFromUi(
 ): boolean {
 	const interpreter = Core.node( names.COMMAND_INTERPRETER );
 	const m = interpreter ? minter?.command( verb, args ) : null;
-	if ( ! m ) {
+	if ( ! interpreter || ! m ) {
 		return false;
 	}
 	m[ FROM ] = names.UI;
@@ -120,7 +120,7 @@ export default function ProfilerView() {
 	const profilingOn = null !== all && all.length > 1;
 
 	// Optimistic override; each poll reply reconciles it (server truth wins).
-	const [ optimistic, setOptimistic ] = useState( null );
+	const [ optimistic, setOptimistic ] = useState< boolean | null >( null );
 	// Override: agreement clears; one stale reply tolerated; two surrender.
 	const disagreeRef = useRef( 0 );
 	useEffect( () => {

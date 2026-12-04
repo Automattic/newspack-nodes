@@ -43,11 +43,11 @@ export function useGraphSurface( {
 	const [ transcriptOverlayPx, setTranscriptOverlayPx ] = useState( 0 );
 	// REPL transcript expand state + prompt input (so a parent can refocus).
 	const [ replExpanded, setReplExpanded ] = useState( false );
-	const replInputRef = useRef( null );
+	const replInputRef = useRef< HTMLInputElement >( null );
 
 	// Selecting a node auto-opens the inspector; deselect leaves it as-is.
 	const openInspectorOnSelect = useCallback(
-		( id ) => {
+		( id: string | null ) => {
 			if ( id ) {
 				setInspectorCollapsed( false );
 			}

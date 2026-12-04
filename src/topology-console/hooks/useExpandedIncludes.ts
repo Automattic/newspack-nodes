@@ -20,14 +20,19 @@ import type { Dispatch, SetStateAction } from 'react';
 import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
 import { TOPOLOGIES_CI } from './useCatalogs';
+import type { TopologyExpansion } from '../../runtime/draft-interpreter-node';
+import type { IncludeNode } from '../components/IncludeTree';
 
-/** An include tree: each include's name keyed to the tree of its own. */
-export interface IncludeTree {
-	[ name: string ]: IncludeTree;
+/** `Topology_Analyzer::expand()`'s answer, every list present. */
+export interface Expansion extends Required< TopologyExpansion > {
+	/** The include tree; JSON `[]`, PHP's empty array, when it is empty. */
+	tree: IncludeNode;
+	/** Each include's node names; JSON `[]` when there are none. */
+	hulls: Record< string, string[] > | never[];
 }
 
 /** What an unasked, unanswered or refused include set expands to. */
-const EMPTY = { nodes: [], edges: [], tree: {}, hulls: {} };
+const EMPTY: Expansion = { nodes: [], edges: [], tree: {}, hulls: {} };
 
 /**
  * Expansions by joined include string, at module scope so the load handler
@@ -39,7 +44,7 @@ const EMPTY = { nodes: [], edges: [], tree: {}, hulls: {} };
  * it. An entry is a stable object, so a caller may drive an effect off the
  * expansion without that effect re-running on every render.
  */
-const cache = new Map();
+const cache = new Map< string, Expansion >();
 
 /** Bumped by each invalidation, so a mounted hook asks its set again. */
 let generation = 0;
@@ -72,7 +77,7 @@ function expansionKey( includes: string[], groupChildren: boolean ) {
  * @param value The reply payload, or a primed expansion.
  * @return `{ nodes, edges, tree, hulls }`, each one present.
  */
-function shape( value ) {
+function shape( value: Partial< Expansion > | null | undefined ): Expansion {
 	return {
 		nodes: value?.nodes || [],
 		edges: value?.edges || [],
@@ -116,7 +121,7 @@ export function invalidateExpandedIncludes() {
  */
 export function primeExpandedIncludes(
 	includes: string[],
-	expansion,
+	expansion: Partial< Expansion > | null | undefined,
 	{
 		groupChildren = true,
 	}: {
@@ -226,7 +231,10 @@ export function useExpandedIncludes(
  * @param includes  The document's direct includes.
  * @return True when the expansion belongs to this document.
  */
-export function expansionMatchesIncludes( expansion, includes: string[] ) {
+export function expansionMatchesIncludes(
+	expansion: Pick< Expansion, 'tree' > | null | undefined,
+	includes: string[]
+) {
 	const tree = expansion?.tree ?? {};
 	const declared = includes ?? [];
 	return (

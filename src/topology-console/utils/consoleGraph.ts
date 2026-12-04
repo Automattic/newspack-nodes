@@ -11,23 +11,77 @@
 
 import names from '../../runtime/reserved-node-names.json';
 import type { Invocation } from '../../runtime/draft-interpreter-node';
-import type { MetadataGraphEdge } from '../../runtime/metadata-node';
+import type {
+	MetadataGraphEdge,
+	MetadataGraphNode,
+} from '../../runtime/metadata-node';
+
+/** A command invocation on a canvas node; `seeded` marks one from an include. */
+export type NodeInvocation = Invocation & { seeded?: boolean };
+
+/**
+ * An invocation the Inspector writes back. One it has just added records no
+ * `:config` spelling, which the writer then decides from the class schema.
+ */
+export type EditedInvocation = Omit< NodeInvocation, 'viaConfig' > &
+	Partial< Pick< NodeInvocation, 'viaConfig' > >;
+
+/** A borrowed node's `set_*target` setter, which folds into an edge. */
+export interface ConfigOverride {
+	/** The borrowed node. */
+	from: string;
+	/** The setter's verb. */
+	slot: string;
+	/** Its target as written; empty vacates the slot. */
+	to: string;
+}
+
+/**
+ * A canvas node, live or draft. Every node has an id and a class; each other
+ * field is one that a `dump_metadata` row, a draft record or a reserved anchor
+ * carries, so a reader of it tests that it is there.
+ */
+export interface CanvasNode
+	extends Partial< Omit< MetadataGraphNode, 'id' | 'class' > > {
+	/** Node name. */
+	id: string;
+	/** Shell class name. */
+	class: string;
+	/** Node name again, on a draft record or an anchor. */
+	name?: string;
+	/** A worker's own anchor, which every document leaves undeclared. */
+	reserved?: boolean;
+	/** The draft's fan-out targets after the first. */
+	also?: string[];
+	/** The draft's constructor arguments, as spans. */
+	ctorArgs?: string[];
+	/** The draft's invocations, an include's first. */
+	commandInvocations?: NodeInvocation[];
+	/** On a borrowed node: the top-level includes that supplied it. */
+	origin?: string[];
+	/** On a borrowed node: the include chain down to its declaring file. */
+	via?: string[];
+	/** On a borrowed node: whether its class fans out. */
+	fansOut?: boolean;
+	/** A live row's listeners by event; absent when it has none. */
+	registrations?: Record< string, string[] >;
+}
 
 /**
  * A canvas graph, live or draft, as far as the transforms read it. A draft's
  * other fields ride through, which is why each transform is generic over it.
  */
 export interface CanvasGraph {
-	nodes: {
-		id: string;
-		class: string;
-		commandInvocations?: Pick< Invocation, 'verb' | 'args' >[];
-	}[];
+	nodes: CanvasNode[];
 	edges: MetadataGraphEdge[];
 	/** A borrowed node's config target setters, in source order. */
-	configOverrides?: { from: string; slot: string; to: string }[];
+	configOverrides?: ConfigOverride[];
 	/** The server's answer for `<ns:key>` config targets; null for none. */
 	resolvedConfigEdges?: MetadataGraphEdge[] | null;
+	/** A live graph's canonical reply path. */
+	pwd?: string;
+	/** Whether a live graph's router is profiling. */
+	profiling?: boolean;
 }
 
 /**
@@ -43,7 +97,7 @@ export interface CanvasGraph {
  * @param edge Graph edge; `roles` is absent on a plain connection.
  * @return True when the edge carries a connect role.
  */
-export function edgeHasConnectRole( edge ) {
+export function edgeHasConnectRole( edge: MetadataGraphEdge ) {
 	return ! Array.isArray( edge?.roles ) || edge.roles.includes( 'connect' );
 }
 
@@ -107,7 +161,7 @@ export function withResolvedConfigEdges< G extends CanvasGraph >(
  * @param graph Graph carrying `configOverrides` + `resolvedConfigEdges`.
  * @return The graph with config edges folded in.
  */
-export function withConfigEdges( graph ) {
+export function withConfigEdges< G extends CanvasGraph >( graph: G ): G {
 	const alive = new Set< string >(
 		( graph.nodes || [] ).map( ( n ) => n.id )
 	);
@@ -149,7 +203,11 @@ const REPL_ANCHORS = [
  * @param graph Graph whose `nodes` list receives the anchors.
  * @return Graph carrying both anchors.
  */
-export function withReplAnchor( graph ) {
+export function withReplAnchor< G extends CanvasGraph >(
+	graph: G
+): Omit< G, 'nodes' > & {
+	nodes: Array< G[ 'nodes' ][ number ] | CanvasNode >;
+} {
 	const held = new Set( graph.nodes.map( ( n ) => n.id ) );
 	const missing = REPL_ANCHORS.filter(
 		( anchor ) => ! held.has( anchor.id )
@@ -165,7 +223,7 @@ export function withReplAnchor( graph ) {
  * @param edge Any edge, its slots read only when it holds an array.
  * @return The slot list, empty on an edge with no config role.
  */
-export const configSlotsOf = ( edge ): string[] =>
+export const configSlotsOf = ( edge: MetadataGraphEdge ): string[] =>
 	Array.isArray( edge?.config_slots ) ? edge.config_slots : [];
 
 /**
@@ -175,7 +233,7 @@ export const configSlotsOf = ( edge ): string[] =>
  * @param edge Any edge; one with no `roles` array is a plain connection.
  * @return The role list.
  */
-const edgeRolesOf = ( edge ): string[] =>
+const edgeRolesOf = ( edge: MetadataGraphEdge ): string[] =>
 	Array.isArray( edge?.roles ) ? edge.roles : [ 'connect' ];
 
 /**
@@ -193,8 +251,8 @@ const edgeRolesOf = ( edge ): string[] =>
  * @return Edge state after all setters run in source order.
  */
 function applyConfigOverrides(
-	edges,
-	overrides,
+	edges: MetadataGraphEdge[],
+	overrides: ConfigOverride[] | undefined,
 	alive: Set< string > | null = null
 ) {
 	let next = edges;
@@ -269,7 +327,10 @@ function applyConfigOverrides(
  * @param resolvedEdges Server-resolved config edges.
  * @return Overrides carrying concrete graph targets.
  */
-function resolveConfigOverrideTargets( overrides, resolvedEdges ) {
+function resolveConfigOverrideTargets(
+	overrides: ConfigOverride[] | undefined,
+	resolvedEdges: MetadataGraphEdge[] | null | undefined
+) {
 	return ( overrides || [] ).map( ( override ) => {
 		if ( ! CONFIG_TOKEN_RE.test( override.to ) ) {
 			return override;
