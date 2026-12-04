@@ -935,7 +935,7 @@ describe( 'canonical UI appearance', () => {
 
 	it( 'ships the tab bar its row with the bar, wherever a page renders it', () => {
 		const tabBar = fs.readFileSync(
-			path.join( ROOT, 'src/shared/tabs/TabBar.js' ),
+			path.join( ROOT, 'src/shared/tabs/TabBar.tsx' ),
 			'utf8'
 		);
 		expect( tabBar ).toMatch( /^import '\.\/TabBar\.scss';$/m );

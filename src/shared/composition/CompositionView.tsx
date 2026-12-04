@@ -34,8 +34,21 @@ export interface ViewProps {
 	children?: ReactNode;
 }
 
+/** One attribute's declared JSON schema: the parts an inspector reads. */
+export interface AttributeSchema {
+	/** The JSON type: `boolean`, `integer`, `string`, … */
+	type?: string;
+	/** The values it may take, when they are a fixed set. */
+	enum?: readonly string[];
+	/** An integer's least value. */
+	minimum?: number;
+	/** An integer's greatest value. */
+	maximum?: number;
+	[ part: string ]: unknown;
+}
+
 /** Attribute => its declared JSON schema. */
-export type AttributeSchemas = Record< string, Record< string, unknown > >;
+export type AttributeSchemas = Record< string, AttributeSchema >;
 
 /** What a block's inspector Controls are handed. */
 export interface ControlsProps {

@@ -54,7 +54,7 @@
 </div>
 
 <div class="row" style="gap:12px;margin-top:16px;align-items:stretch">
-  <div class="callout" style="flex:1"><h4>Rejected: a window-global registry</h4><p>As <span class="mono">src/shared/tabs/tabRegistry.js</span> uses for tabs. It makes every bundle's node classes globally visible and collides on name, the ambiguity the per-bundle static avoids. A station tab is meant to be reachable across bundles; a view class is not.</p></div>
+  <div class="callout" style="flex:1"><h4>Rejected: a window-global registry</h4><p>As <span class="mono">src/shared/tabs/tabRegistry.ts</span> uses for tabs. It makes every bundle's node classes globally visible and collides on name, the ambiguity the per-bundle static avoids. A station tab is meant to be reachable across bundles; a view class is not.</p></div>
   <div class="callout" style="flex:1"><h4>Rejected: every bundle registers every class</h4><p>Couples each plugin's build to the union of all of them, and the failure is still silent until the missing one is asked for.</p></div>
   <div class="callout" style="flex:1"><h4>Rejected: lazy resolution across a chain of interpreters</h4><p>Re-invents dynamic scope and picks arbitrarily between two bundles that both registered the name. Revisit if the runtime gains one cross-bundle registry with collision handling.</p></div>
 </div>

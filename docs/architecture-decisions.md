@@ -370,7 +370,7 @@ because overwriting it would deliver the reply to a view instead of its receiver
   correlation. What this ADR forbids is a table that decides WHICH ask a reply belongs to.
   Split by JOB (a command, a poll, a stream), never by SUBJECT: a table of ten servers is one
   node per command, not fifty. A subject is one path segment, so it goes out
-  `encodeURIComponent`'d and is read back on arrival ([`useCommandOnce`](../src/shared/hooks/useCommandOnce.js)'s `subjectOf`). An
+  `encodeURIComponent`'d and is read back on arrival ([`useCommandOnce`](../src/shared/hooks/useCommandOnce.ts)'s `subjectOf`). An
   escaped subject past `SUBJECT_MAX` (128 characters) is a document rather than an identity:
   the command goes out carrying no subject and the log names the one that needs a `subjectOf`
   of its own — better than raising out of a click handler, and better than addressing a reply
@@ -1126,7 +1126,7 @@ substrate is out of reach, which is the standing state for pyrobase,
 nuclear-gyrobase and cache-cozy; the other rules keep running.
 
 **Alternatives considered:** A window-global registry, as
-[`src/shared/tabs/tabRegistry.js`](../src/shared/tabs/tabRegistry.js) uses for tabs — rejected for classes: it makes every
+[`src/shared/tabs/tabRegistry.ts`](../src/shared/tabs/tabRegistry.ts) uses for tabs — rejected for classes: it makes every
 bundle's node classes globally visible and collides on name, the ambiguity the per-bundle
 static avoids; a station tab is meant to be reachable across bundles, and a view class is not.
 Requiring every bundle to register every class — rejected: it couples each plugin's build to

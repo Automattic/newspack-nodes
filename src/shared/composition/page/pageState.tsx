@@ -213,7 +213,7 @@ function holdWriter( held: HeldKey ): () => void {
  * A provider's keys without a `query`, read and written as `useSlot` reads
  * and writes a slot.
  */
-const IN_PROVIDER: SlotHome = {
+const IN_PROVIDER: SlotHome< HeldKey > = {
 	subscribe: ( held, listener ) => {
 		held.listeners.add( listener );
 		return () => held.listeners.delete( listener );

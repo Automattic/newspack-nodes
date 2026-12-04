@@ -60,7 +60,7 @@ registered ([ADR-16](architecture-decisions.md#adr-16-js-node-class-resolution--
 
 `sliceView()` alone returns one class, which is what a view shared across
 dashboards wants instead: `CatalogListViewNode` is declared that way in
-[`src/shared/nodes/catalog-list-view-node.ts`](../src/shared/nodes/catalog-list-view-node.ts), and [`useStreamGraph.js`](../src/shared/hooks/useStreamGraph.js) registers
+[`src/shared/nodes/catalog-list-view-node.ts`](../src/shared/nodes/catalog-list-view-node.ts), and [`useStreamGraph.ts`](../src/shared/hooks/useStreamGraph.ts) registers
 it under the name `CatalogListView`.
 
 Subclass `SliceViewNode` when the view owns more than a slice — its own `fill()`,
@@ -244,7 +244,7 @@ reads needs none — the stream views declare no `registrations` at all.
 
 Every view node in this repo, and which contract it follows. A registered name
 is written out by hand where the class is registered — each bundle's
-`register.js`, and `useStreamGraph.js` for the one shared view — rather than
+`register.js`, and `useStreamGraph.ts` for the one shared view — rather than
 derived, though a named class conventionally registers as its own name minus the
 trailing `Node`. A `sliceView()` declaration returns an anonymous class, so that
 registered name is the only handle TSL and the REPL have on it. An
@@ -317,7 +317,7 @@ A view holds a model that keeps arriving — a poll's replies, or a stream's
 records. A command with a caller waiting on its answer — a save, a delete, a
 test — lands on
 [`CommandResultNode`](../src/shared/nodes/command-result-node.ts) instead, which
-[`useCommandOnce`](../src/shared/hooks/useCommandOnce.js) builds. The two are
+[`useCommandOnce`](../src/shared/hooks/useCommandOnce.ts) builds. The two are
 deliberate opposites, as the sheet under the `view` field draws: a one-shot
 notifies each reply on `result`, refusals included, and holds none of them:
 `result` is an event, not a field. Anything acting once per answer registers a

@@ -70,7 +70,7 @@ const ALLOWLIST = new Map( [
 	// choice: the swatch paints whatever rank the series drew.
 	[ 'shared/components/ChartLegend.js', [ /background: color/ ] ],
 	[
-		'shared/hooks/useSeriesSelection.js',
+		'shared/hooks/useSeriesSelection.ts',
 		[ /color: colorAt/, /color: legendItems\[/ ],
 	],
 	// Block-editor setting flags, each `false` or no presets: they switch the

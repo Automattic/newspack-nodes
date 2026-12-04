@@ -107,7 +107,7 @@ export interface Sources {
 const FIELD_KINDS = [ 'value', 'series', 'line', 'rows' ] as const;
 
 /** One of `FIELD_KINDS`. */
-type FieldKind = ( typeof FIELD_KINDS )[ number ];
+export type FieldKind = ( typeof FIELD_KINDS )[ number ];
 
 /** What a field declares, each part compared by identity. */
 const FIELD_PARTS = [

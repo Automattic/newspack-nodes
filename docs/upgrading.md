@@ -2144,7 +2144,7 @@ Breaking changes that affect a plugin built on the substrate — topology files,
   class in the `classes` reply carries its schema, arguments, commands and
   requests, and each topology in the `topologies` reply carries its frontmatter
   and includes, so both are dumps. The old name is refused as
-  `unknown command: list`, with no alias. [`useCatalogSlice`](../src/shared/hooks/useBatchedPoll.js) takes a `command`
+  `unknown command: list`, with no alias. [`useCatalogSlice`](../src/shared/hooks/useBatchedPoll.ts) takes a `command`
   option (`list` by default) — pass `command: 'dump'` for these two CIs, as
   `useClassCatalog` and `useTopologyList` now do — and a `Poller` or Fetcher
   aimed at either CI changes its verb from `'list'` to `'dump'`. `workers list`,
@@ -2165,7 +2165,7 @@ Breaking changes that affect a plugin built on the substrate — topology files,
   five of its own in the same pass; its [`docs/upgrading.md`](https://github.com/Automattic/newspack-event-logger-nodes/blob/main/docs/upgrading.md) lists them.
 
 - **The node names the shared stream hooks derive are RENAMED.**
-  [`useLogCatalog`](../src/shared/hooks/useStreamGraph.js) and `useLogReaderGraph` name the catalog slice
+  [`useLogCatalog`](../src/shared/hooks/useStreamGraph.ts) and `useLogReaderGraph` name the catalog slice
   `<prefix>-catalog:fetch`, `:in`, `:view`, `:timer` and `:tee` instead of
   `<prefix>:list:*`, `useSteppedRead` defaults its scope to `<prefix>-step`
   instead of `<prefix>:read`, and `useSegmentBrowse` names the refresh Timer

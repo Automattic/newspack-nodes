@@ -163,12 +163,12 @@ export interface ParamCodec {
 }
 
 /** One param a reader opened. */
-interface OpenParam {
+export interface OpenParam {
 	/** The param. */
 	name: string;
 	/** The codec of the reader that last opened it. */
 	codec: ParamCodec;
-	/** What the bar holds, read through the codec. */
+	/** What the bar holds, read through the codec; untyped until Phase C. */
 	value;
 	/** The bar's param as last read, as JSON. */
 	raw: string | null;

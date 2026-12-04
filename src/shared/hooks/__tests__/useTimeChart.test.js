@@ -77,7 +77,7 @@ describe( 'useTimeChart constants', () => {
 		expect( DEFAULT_RETENTION_SECONDS ).toBe( 86400 );
 		expect(
 			readFileSync(
-				resolvePath( __dirname, '../useTimeChart.js' ),
+				resolvePath( __dirname, '../useTimeChart.ts' ),
 				'utf8'
 			)
 		).not.toContain( 'eventLoggerDashboards' );

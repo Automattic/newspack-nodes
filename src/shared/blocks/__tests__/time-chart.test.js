@@ -392,7 +392,10 @@ describe( 'TimeChart panel grid', () => {
 
 	it( 'ships with the component that renders it', () => {
 		expect(
-			readFileSync( resolvePath( __dirname, '../time-chart.js' ), 'utf8' )
+			readFileSync(
+				resolvePath( __dirname, '../time-chart.tsx' ),
+				'utf8'
+			)
 		).toContain( "import './time-chart.scss';" );
 	} );
 
