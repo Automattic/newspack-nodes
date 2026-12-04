@@ -82,7 +82,7 @@ describe( 'settings bundle dependencies', () => {
 				);
 			}
 		};
-		visit( path.join( SRC, 'settings/index.js' ) );
+		visit( path.join( SRC, 'settings/index.ts' ) );
 		expect( seen ).toContain( path.join( SRC, 'shared/skinStore.ts' ) );
 		expect( external ).toEqual( [] );
 	} );

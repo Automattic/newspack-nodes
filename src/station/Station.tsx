@@ -46,7 +46,7 @@ registerLazyTabs();
  * id from the tab click rather than from an effect alone, so the gate flips in
  * the same commit the new tab mounts.
  *
- * @return {import('react').ReactElement} The station page.
+ * @return The station page.
  */
 export default function Station() {
 	const [ activeTabId, setActiveTabId ] = useState( null );

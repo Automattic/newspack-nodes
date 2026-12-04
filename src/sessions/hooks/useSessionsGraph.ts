@@ -20,6 +20,8 @@ import { useCatalogSlice } from '@newspack-nodes/shared/hooks/useBatchedPoll';
 import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
 import { views } from '../nodes/register';
+import type { CommandAnswer } from '@newspack-nodes/shared/hooks/useCommandOnce';
+import type { SessionListModel } from '../nodes/register';
 
 /** The server CI mount all three commands address (`Sessions_CI_Node`). */
 const SESSIONS_CI = 'sessions';
@@ -34,36 +36,52 @@ const GROUP = 'sessions';
  */
 const LIST_INTERVAL_MS = 5000;
 
+/** A verb the Sessions screen sends. */
+type SessionVerb = 'create' | 'revoke';
+
 /**
  * One reply, as `onAnswer` receives it: which verb answered, which row it was
  * about, and what came back.
  *
- * @typedef {Object} SessionAnswer
- * @property {'create'|'revoke'} verb      The verb this reply answers.
- * @property {?string}           subject   The row it was about, read off the
- *                                         reply's address. It is the first
- *                                         argument token, so a create answers
- *                                         to its label and a revoke to its
- *                                         handle or grant id.
- * @property {?Object}           result    What the command returned, or null when
- *                                         it refused. A create's response is
- *                                         the only place the session key is
- *                                         ever disclosed.
- * @property {?string}           error     The refusal, or null.
- * @property {?Object}           errorData Structured detail behind a refusal.
- * @property {string[]}          args      The argument tokens it answered.
+ * Its `subject` is the first argument token, so a create answers to its label
+ * and a revoke to its handle or grant id. A create's `result` is the only
+ * place the session key is ever disclosed.
  */
+export interface SessionAnswer extends CommandAnswer {
+	/** The verb this reply answers. */
+	verb: SessionVerb;
+}
 
 /**
- * @param {Object}                          [o]          Options.
- * @param {(answer: SessionAnswer) => void} [o.onAnswer] Runs once per reply,
- *                                                       naming the row it was
- *                                                       about.
- * @return {{createSession: (fields: {label: string, scope: string, ttl: number}) => void, revoke: (id: string) => void, pendingVerb: (subject: ?string) => ?string, sessions: ?Object[], connections: ?Object[], scopes: Object<string, string>, ttlMax: number, loading: boolean, error: ?string, refresh: () => void}}
- *   The tables' model and the two commands; each answer reaches the caller
- *   through `onAnswer`.
+ * How the form hands a create over: the three fields the `create` command
+ * takes, the label already trimmed and the lifetime already a number, so the
+ * caller only has to spell them as arguments.
  */
-export function useSessionsGraph( { onAnswer } = {} ) {
+export interface SessionFields {
+	/** The operator's name for the session. */
+	label: string;
+	/** Its capability ceiling. */
+	scope: string;
+	/** Its lifetime, in seconds. */
+	ttl: number;
+}
+
+/**
+ * @param o Who hears each answer.
+ * @return The tables' model and the two commands; each answer reaches the
+ *   caller through `onAnswer`.
+ */
+export function useSessionsGraph( {
+	onAnswer,
+}: {
+	/** Runs once per reply, naming the row it was about. */
+	onAnswer?: ( answer: SessionAnswer ) => void;
+} = {} ): SessionListModel & {
+	createSession: ( fields: SessionFields ) => void;
+	revoke: ( id: string ) => void;
+	pendingVerb: ( subject: string | null ) => SessionVerb | null;
+	refresh: () => void;
+} {
 	const list = useCatalogSlice( {
 		scope: 'sessions',
 		group: GROUP,
@@ -75,7 +93,7 @@ export function useSessionsGraph( { onAnswer } = {} ) {
 
 	// A mutation shows in the table at once; the cadence is only the retry.
 	const { refresh } = list;
-	const answered = ( verb ) => ( answer ) => {
+	const answered = ( verb: SessionVerb ) => ( answer: CommandAnswer ) => {
 		onAnswer?.( { verb, ...answer } );
 		refresh();
 	};

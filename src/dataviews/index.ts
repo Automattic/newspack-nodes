@@ -13,10 +13,6 @@
 import * as dataviews from '@wordpress/dataviews';
 import '@wordpress/dataviews/build-style/style.css';
 
-/**
- * The page's window, carrying the substrate's DataViews global.
- *
- * @typedef {Window & { newspackNodesDataViews?: typeof dataviews }} DataViewsWindow
- */
-
-/** @type {DataViewsWindow} */ ( window ).newspackNodesDataViews = dataviews;
+(
+	window as Window & { newspackNodesDataViews?: typeof dataviews }
+ ).newspackNodesDataViews = dataviews;

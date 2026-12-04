@@ -588,7 +588,7 @@ describe( 'canonical appearance ownership', () => {
 		}
 
 		const vaultSource = fs.readFileSync(
-			path.join( NODES_SRC, 'vault/VaultAdmin.js' ),
+			path.join( NODES_SRC, 'vault/VaultAdmin.tsx' ),
 			'utf8'
 		);
 		expect( offenders ).toEqual( [] );

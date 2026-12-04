@@ -7,6 +7,7 @@
  * reads the one a layout in any bundle set.
  */
 import { leaveGuards } from '@newspack-nodes/shared/utils/queryParams';
+import type { TabLeave } from '@newspack-nodes/shared/tabs/tabRegistry';
 
 /** The key the station's answer stands under. */
 const STATION = 'station';
@@ -14,10 +15,10 @@ const STATION = 'station';
 /**
  * Answer the station tab's `beforeLeave` until the returned release runs.
  *
- * @param {(next: import('@newspack-nodes/shared/tabs/tabRegistry').TabLeave) => boolean} guard What a switch is told.
- * @return {() => void} Withdraws the answer.
+ * @param guard What a switch is told.
+ * @return Withdraws the answer.
  */
-export function guardLeave( guard ) {
+export function guardLeave( guard: ( next: TabLeave ) => boolean ) {
 	leaveGuards()[ STATION ] = guard;
 	return () => {
 		const guards = leaveGuards();
@@ -30,10 +31,10 @@ export function guardLeave( guard ) {
 /**
  * The station tabs' `beforeLeave`: the mounted layout's answer, else yes.
  *
- * @param {import('@newspack-nodes/shared/tabs/tabRegistry').TabLeave} next The switch asked for.
- * @return {boolean} Whether the tab may go now.
+ * @param next The switch asked for.
+ * @return Whether the tab may go now.
  */
-export function beforeStationLeave( next ) {
+export function beforeStationLeave( next: TabLeave ): boolean {
 	const answer = leaveGuards()[ STATION ];
 	return answer ? answer( next ) : true;
 }

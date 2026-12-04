@@ -3,7 +3,7 @@
  *
  * A tab bundle the station filter marks `lazy` is never enqueued. `Admin` puts its
  * script URL, stylesheet URL and localize payload on the station handle as
- * `window.NewspackNodesLazyTabs`, and the placeholder `lazyTabs.js` registers
+ * `window.NewspackNodesLazyTabs`, and the placeholder `lazyTabs.tsx` registers
  * calls in here the first time a reader opens that tab, which keeps the heavy
  * tab bundles off every station page load that never reaches them.
  *
@@ -15,35 +15,36 @@
  * prints before the station script, so it stays intact once a tab reads it.
  */
 
-/**
- * One tab's load recipe, as `Admin::lazy_tab_script()` builds it.
- *
- * @typedef {Object} LazyTabEntry
- * @property {string}           src     Bundle URL, cache-busted with a `?ver=`
- *                                      query the browser would otherwise miss.
- * @property {Object<string,*>} data    The tab's own localize extras, without
- *                                      the shared `restUrl` and `nonce`.
- * @property {string}           [style] Stylesheet URL, injected ahead of the
- *                                      script.
- */
+/** One tab's load recipe, as `Admin::lazy_tab_script()` builds it. */
+interface LazyTabEntry {
+	/**
+	 * Bundle URL, cache-busted with a `?ver=` query the browser would
+	 * otherwise miss.
+	 */
+	src: string;
+	/**
+	 * The tab's own localize extras, without the shared `restUrl` and
+	 * `nonce`.
+	 */
+	data: Record< string, unknown >;
+	/** Stylesheet URL, injected ahead of the script. */
+	style?: string;
+}
 
 /**
  * The globals Admin localizes: the lazy-tab recipes keyed by enqueue handle,
  * and the shared localize payload every bundle reads on render.
- *
- * @typedef {Window & {
- *     NewspackNodesLazyTabs?: Object<string,LazyTabEntry>,
- *     NewspackNodesData?: Object<string,*>,
- * }} StationWindow
  */
+type StationWindow = Window & {
+	NewspackNodesLazyTabs?: Record< string, LazyTabEntry >;
+	NewspackNodesData?: Record< string, unknown >;
+};
 
 /**
  * Handles injected during this page load. A placeholder that re-mounts — a
  * switch away from the tab and back — finds its handle here and does nothing.
- *
- * @type {Set<string>}
  */
-const injected = new Set();
+const injected = new Set< string >();
 
 /**
  * Inject the bundle registered under one enqueue handle, at most once.
@@ -52,15 +53,13 @@ const injected = new Set();
  * `index.js` was never built, so an unbuilt tab keeps showing its placeholder
  * instead of fetching a 404.
  *
- * @param {string} handle Enqueue handle whose recipe sits in
- *                        `NewspackNodesLazyTabs`.
- * @return {void}
+ * @param handle Enqueue handle whose recipe sits in `NewspackNodesLazyTabs`.
  */
-export function loadTabBundle( handle ) {
+export function loadTabBundle( handle: string ) {
 	if ( injected.has( handle ) ) {
 		return;
 	}
-	const station = /** @type {StationWindow} */ ( window );
+	const station = window as StationWindow;
 	const entry = ( station.NewspackNodesLazyTabs || {} )[ handle ];
 	if ( ! entry || ! entry.src ) {
 		return;
@@ -89,12 +88,11 @@ export function loadTabBundle( handle ) {
  * enqueued outright, or a test seeding the shared global — answers the shared
  * payload alone.
  *
- * @param {string} handle Enqueue handle whose recipe sits in
- *                        `NewspackNodesLazyTabs`.
- * @return {Object<string,*>} The payload, a fresh object on each call.
+ * @param handle Enqueue handle whose recipe sits in `NewspackNodesLazyTabs`.
+ * @return The payload, a fresh object on each call.
  */
-export function tabData( handle ) {
-	const station = /** @type {StationWindow} */ ( window );
+export function tabData( handle: string ) {
+	const station = window as StationWindow;
 	const entry = ( station.NewspackNodesLazyTabs || {} )[ handle ];
 	return {
 		...( station.NewspackNodesData || {} ),

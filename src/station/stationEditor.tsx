@@ -12,6 +12,8 @@ import { __ } from '@wordpress/i18n';
 import { ComposedPage } from '@newspack-nodes/shared/composition/page';
 import { mountComposedEditor } from '@newspack-nodes/shared/composition/page/mountComposedEditor';
 import { STATION_GROUP, STATION_PAGES, stationContext } from './stationPages';
+import type { LocalizedComposition } from '@newspack-nodes/shared/composition/page/mountComposedEditor';
+import type { CompositionViews } from '@newspack-nodes/shared/composition/CompositionView';
 
 /** Each station page => the editor's heading. */
 const HEADINGS = {
@@ -34,11 +36,14 @@ const EDITOR_PAGE = {
 /**
  * Mount the localized station context's editor.
  *
- * @param {import('@newspack-nodes/shared/composition/page/mountComposedEditor').LocalizedComposition} localized What `Composition::editor()` localized.
- * @param {import('@newspack-nodes/shared/composition/CompositionView').CompositionViews}              views     Every block's view.
+ * @param  localized What `Composition::editor()` localized.
+ * @param  views     Every block's view.
  * @throws {Error} When the localized context lays out none of the station's pages.
  */
-export function mountStationEditor( localized, views ) {
+export function mountStationEditor(
+	localized: LocalizedComposition,
+	views: CompositionViews
+) {
 	const page = Object.keys( STATION_PAGES ).find(
 		( one ) => stationContext( one ) === localized.context
 	);

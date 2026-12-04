@@ -30,7 +30,7 @@ use Newspack_Nodes\Worker_Should_Stop;
 
 /**
  * Per-field reset takes three parts, and this class emits the markup. The
- * browser part is `src/admin-field-reset/index.js`; the save part is
+ * browser part is `src/admin-field-reset/index.ts`; the save part is
  * {@see Reset_Gate}.
  *
  * Every control goes out through `reset_wrapper()`, so the `↺` toggle and the
@@ -484,7 +484,7 @@ class Settings_Renderer {
 	 * left, the `↺` toggle on the right.
 	 *
 	 * `data-nn-reset` carries the exact hidden-input name a Save must post, so the
-	 * one built module — `src/admin-field-reset/index.js`, which every settings
+	 * one built module — `src/admin-field-reset/index.ts`, which every settings
 	 * admin enqueues through {@see Field_Reset_Assets} — needs no plugin's option
 	 * prefix compiled into it.
 	 *

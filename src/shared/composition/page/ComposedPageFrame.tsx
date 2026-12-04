@@ -46,7 +46,7 @@ interface FrameLeave {
 }
 
 /** What a composed page's frame is handed. */
-interface ComposedPageFrameProps
+export interface ComposedPageFrameProps
 	extends Pick< ComposedPageValue, 'group' | 'canTune' > {
 	context: string;
 	page: string;

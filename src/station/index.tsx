@@ -6,7 +6,7 @@
  * `host:'station'` tab from its own bundle — Overview, Jobs, Tables, the
  * Log Viewer and Config Audit come from event-dashboards, enqueued beside this
  * bundle; the Console, Vault, Sessions and Aggregator tabs are injected on
- * first activation by `lazyTabs.js`.
+ * first activation by `lazyTabs.tsx`.
  *
  * Mounting runs at import with no `DOMContentLoaded` wait, because
  * `Admin::enqueue_react_page()` enqueues this bundle in the footer, below the

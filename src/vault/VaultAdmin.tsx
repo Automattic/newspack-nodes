@@ -32,6 +32,14 @@ import { answerStatus } from '@newspack-nodes/shared/utils/answerStatus';
 import Modal, { ModalHeader } from '@newspack-nodes/shared/components/Modal';
 import { HeaderSlot } from '@newspack-nodes/shared/components/HeaderSlot';
 import { useSubjectAnswers } from '@newspack-nodes/shared/hooks/useSubjectAnswers';
+import type { MutableRefObject } from 'react';
+import type { DialogHandle } from '@newspack-nodes/shared/hooks/useDialog';
+import type { ComposedPageFrameProps } from '@newspack-nodes/shared/composition/page/ComposedPageFrame';
+import type { VaultAnswer, VaultServerFields } from './hooks/useVaultGraph';
+import type { VaultServer } from './nodes/register';
+
+/** A row's last answer, as the screen files it. */
+type FiledAnswer = Pick< VaultAnswer, 'verb' | 'error' >;
 
 /**
  * Minimal confirm dialog for a removal.
@@ -40,12 +48,18 @@ import { useSubjectAnswers } from '@newspack-nodes/shared/hooks/useSubjectAnswer
  * keyboard the moment it opens. ESC and the backdrop cancel through `Modal`.
  * Remove runs the removal at once, then plays the exit like Cancel.
  *
- * @param {Object}     props
- * @param {() => void} props.onClose   Runs once the exit has played.
- * @param {() => void} props.onConfirm Runs the removal.
- * @return {import('react').ReactElement} The modal.
+ * @param props How the dialog ends.
+ * @return The modal.
  */
-function ConfirmRemoveModal( { onClose, onConfirm } ) {
+function ConfirmRemoveModal( {
+	onClose,
+	onConfirm,
+}: {
+	/** Runs once the exit has played. */
+	onClose: () => void;
+	/** Runs the removal. */
+	onConfirm: () => void;
+} ) {
 	const confirmRef = useRef( null );
 	const modal = useRef( null );
 
@@ -89,10 +103,10 @@ function ConfirmRemoveModal( { onClose, onConfirm } ) {
 /**
  * A refusal in the plainest words a status line can carry.
  *
- * @param {string} e The refusal text the reply carried.
- * @return {string} The status line.
+ * @param e The refusal text the reply carried.
+ * @return The status line.
  */
-const errorText = ( e ) =>
+const errorText = ( e: string ) =>
 	// translators: %s: error message.
 	sprintf( __( 'Error: %s', 'newspack-nodes' ), e );
 
@@ -148,16 +162,30 @@ const ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
  * addressed to one server — the sender put it in the reply path — so the table
  * hands each row its own, and a sibling being tested cannot blank this line.
  *
- * @param {Object}                          props          Component props.
- * @param {Object}                          props.server   Public server shape from the view model: id, url, auth_username, auth_header, auth_scheme, has_credentials, group.
- * @param {?{verb: string, error: ?string}} props.answer   This row's last answer, or null.
- * @param {?string}                         props.pending  The verb outstanding about this row, if any.
- * @param {Function}                        props.onEdit   Opens the form on this server; called with the row.
- * @param {Function}                        props.onRemove Removes the server; called with its id.
- * @param {Function}                        props.onTest   Probes the connection; called with the id.
- * @return {import('react').ReactElement} The rendered row.
+ * @param props The server the row lists, and what its buttons do.
+ * @return The rendered row.
  */
-function ServerRow( { server, answer, pending, onEdit, onRemove, onTest } ) {
+function ServerRow( {
+	server,
+	answer,
+	pending,
+	onEdit,
+	onRemove,
+	onTest,
+}: {
+	/** Public server shape from the view model. */
+	server: VaultServer;
+	/** This row's last answer, or null. */
+	answer: FiledAnswer | null;
+	/** The verb outstanding about this row, if any. */
+	pending: string | null;
+	/** Opens the form on this server. */
+	onEdit: ( server: VaultServer ) => void;
+	/** Removes the server. */
+	onRemove: ( id: string ) => void;
+	/** Probes the connection. */
+	onTest: ( id: string ) => void;
+} ) {
 	const { id, url, group } = server;
 	const [ isConfirmOpen, setIsConfirmOpen ] = useState( false );
 	const busy = Boolean( pending );
@@ -228,12 +256,12 @@ function ServerRow( { server, answer, pending, onEdit, onRemove, onTest } ) {
  * message beside the field rather than a round trip ending in `add failed:
  * check URL format`.
  *
- * @param {string} id    Trimmed server id.
- * @param {string} url   Trimmed server URL.
- * @param {string} group Trimmed group name; '' joins no group.
- * @return {string} The refusal text, or '' when the fields are usable.
+ * @param id    Trimmed server id.
+ * @param url   Trimmed server URL.
+ * @param group Trimmed group name; '' joins no group.
+ * @return The refusal text, or '' when the fields are usable.
  */
-function validate( id, url, group ) {
+function validate( id: string, url: string, group: string ) {
 	if ( ! id ) {
 		return __( 'ID is required', 'newspack-nodes' );
 	}
@@ -270,16 +298,30 @@ function validate( id, url, group ) {
  * on an edit — like every other command here, so the form reads it the way a row
  * does.
  *
- * @param {Object}                                                                    props           Component props.
- * @param {Object}                                                                    props.server    The row being edited, or BLANK_SERVER.
- * @param {Function}                                                                  props.onSave    Save callback; called with the form's fields, the password untrimmed.
- * @param {?{verb: string, error: ?string}}                                           props.answer    The answer for the submitted id, if any.
- * @param {boolean}                                                                   props.busy      Whether the save is outstanding.
- * @param {() => void}                                                                props.onClose   Runs once the modal's exit has played.
- * @param {{current: ?import('@newspack-nodes/shared/hooks/useDialog').DialogHandle}} props.handleRef Takes the modal's animated close.
- * @return {import('react').ReactElement} The modal.
+ * @param props The entry the form starts from, and where a save goes.
+ * @return The modal.
  */
-function ServerModal( { server, onSave, answer, busy, onClose, handleRef } ) {
+function ServerModal( {
+	server,
+	onSave,
+	answer,
+	busy,
+	onClose,
+	handleRef,
+}: {
+	/** The row being edited, or BLANK_SERVER. */
+	server: Omit< VaultServer, 'has_credentials' >;
+	/** Save callback; the password rides untrimmed. */
+	onSave: ( fields: VaultServerFields ) => void;
+	/** The answer for the submitted id, if any. */
+	answer: FiledAnswer | null;
+	/** Whether the save is outstanding. */
+	busy: boolean;
+	/** Runs once the modal's exit has played. */
+	onClose: () => void;
+	/** Takes the modal's animated close. */
+	handleRef: MutableRefObject< DialogHandle | null >;
+} ) {
 	const isNew = '' === server.id;
 	const title = isNew
 		? __( 'Add New Server', 'newspack-nodes' )
@@ -547,11 +589,18 @@ function ServerModal( { server, onSave, answer, busy, onClose, handleRef } ) {
  * on, which id the outstanding save was addressed to, and each row's last
  * answer. Everything else comes from `useVaultGraph`.
  *
- * @param {Object}   props                      Component props.
- * @param {?Element} [props.headerControlsSlot] Station shared-header slot to portal the Add control into; null withholds it while the host's slot mounts, undefined renders it inline.
- * @return {import('react').ReactElement} The rendered admin app.
+ * @param props Where the screen's controls go.
+ * @return The rendered admin app.
  */
-export default function VaultAdmin( { headerControlsSlot } ) {
+export default function VaultAdmin( {
+	headerControlsSlot,
+}: {
+	/**
+	 * Station shared-header slot to portal the Add control into; null
+	 * withholds it while the host's slot mounts, undefined renders it inline.
+	 */
+	headerControlsSlot?: ComposedPageFrameProps[ 'headerControlsSlot' ];
+} ) {
 	// The row open in the form; BLANK_SERVER means adding, null means closed.
 	const [ editing, setEditing ] = useState( null );
 	const [ submitted, setSubmitted ] = useState( null );

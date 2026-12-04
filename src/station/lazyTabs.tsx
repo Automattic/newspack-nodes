@@ -8,10 +8,10 @@
  * recipe for each onto `window.NewspackNodesLazyTabs` instead.
  *
  * This module registers a placeholder per bundle carrying that tab's shared
- * `tabMeta` — the descriptor the bundle's own `tabs.js` spreads — so the tab bar
- * and the `?tab=` deep link resolve the same label, slug, order and `fullBleed`
- * flag before anything loads. Two spellings of that metadata would show as two
- * tabs.
+ * `tabMeta` — the descriptor the bundle's own `tabs` module spreads — so the tab
+ * bar and the `?tab=` deep link resolve the same label, slug, order and
+ * `fullBleed` flag before anything loads. Two spellings of that metadata would
+ * show as two tabs.
  *
  * On first activation the placeholder injects its bundle, whose
  * `registerTab` call shadows this descriptor with the live component
@@ -21,6 +21,7 @@
 
 import { useEffect } from '@wordpress/element';
 import { registerTab } from '@newspack-nodes/shared/tabs/tabRegistry';
+import type { TabDescriptor } from '@newspack-nodes/shared/tabs/tabRegistry';
 import Skeleton from '@newspack-nodes/shared/components/Skeleton';
 import consoleMeta from '../topology-console/tabMeta';
 import vaultMeta from '../vault/tabMeta';
@@ -33,11 +34,11 @@ import { loadTabBundle } from './loadTabBundle';
  * localizes its load recipe under, which is the only join between the two
  * halves and need not resemble the build directory — Aggregator ships from
  * `event-aggregator` under `newspack-nodes-aggregator-tab` — so a rename on the
- * PHP side has to land in that tab's `tabMeta.js` too.
- *
- * @type {Array<Omit<import('@newspack-nodes/shared/tabs/tabRegistry').TabDescriptor,'component'> & {handle:string}>}
+ * PHP side has to land in that tab's `tabMeta` too.
  */
-const LAZY_TABS = [ consoleMeta, vaultMeta, sessionsMeta, aggregatorMeta ];
+const LAZY_TABS: Array<
+	Omit< TabDescriptor, 'component' > & { handle: string }
+> = [ consoleMeta, vaultMeta, sessionsMeta, aggregatorMeta ];
 
 /**
  * A tab's stand-in until its bundle arrives: injects the bundle on mount and
@@ -50,11 +51,15 @@ const LAZY_TABS = [ consoleMeta, vaultMeta, sessionsMeta, aggregatorMeta ];
  * here swaps in the real component: the bundle's own registration bumps the
  * registry version, and the host re-renders with what the bundle registered.
  *
- * @param {Object} props
- * @param {string} props.handle Enqueue handle naming the bundle to inject.
- * @return {import('react').ReactElement} The loading placeholder.
+ * @param props Which bundle to inject.
+ * @return The loading placeholder.
  */
-function LazyTabPlaceholder( { handle } ) {
+function LazyTabPlaceholder( {
+	handle,
+}: {
+	/** Enqueue handle naming the bundle to inject. */
+	handle: string;
+} ) {
 	useEffect( () => {
 		loadTabBundle( handle );
 	}, [ handle ] );

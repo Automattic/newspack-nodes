@@ -79,15 +79,15 @@ const alias = esbuildAlias( path.resolve( ROOT, 'src' ) );
  */
 const ENTRIES = [
 	{
-		entry: 'src/theme/index.js',
+		entry: 'src/theme/index.ts',
 		outDir: path.resolve( ROOT, 'build/theme' ),
 	},
 	{
-		entry: 'src/ui/index.js',
+		entry: 'src/ui/index.ts',
 		outDir: path.resolve( ROOT, 'build/ui' ),
 	},
 	{
-		entry: 'src/graph/index.js',
+		entry: 'src/graph/index.ts',
 		outDir: path.resolve( ROOT, 'build/graph' ),
 	},
 	{
@@ -99,27 +99,27 @@ const ENTRIES = [
 		outDir: path.resolve( ROOT, 'build/topology-console' ),
 	},
 	{
-		entry: 'src/admin-field-reset/index.js',
+		entry: 'src/admin-field-reset/index.ts',
 		outDir: path.resolve( ROOT, 'build/admin-field-reset' ),
 	},
 	{
-		entry: 'src/settings/index.js',
+		entry: 'src/settings/index.ts',
 		outDir: path.resolve( ROOT, 'build/settings' ),
 	},
 	{
-		entry: 'src/early-skin/index.js',
+		entry: 'src/early-skin/index.ts',
 		outDir: path.resolve( ROOT, 'build/early-skin' ),
 	},
 	{
-		entry: 'src/station/index.js',
+		entry: 'src/station/index.tsx',
 		outDir: path.resolve( ROOT, 'build/station' ),
 	},
 	{
-		entry: 'src/vault/index.js',
+		entry: 'src/vault/index.ts',
 		outDir: path.resolve( ROOT, 'build/vault' ),
 	},
 	{
-		entry: 'src/sessions/index.js',
+		entry: 'src/sessions/index.ts',
 		outDir: path.resolve( ROOT, 'build/sessions' ),
 	},
 	{
@@ -135,7 +135,7 @@ const ENTRIES = [
 		outDir: path.resolve( ROOT, 'build/aggregator-editor' ),
 	},
 	{
-		entry: 'src/dataviews/index.js',
+		entry: 'src/dataviews/index.ts',
 		outDir: path.resolve( ROOT, 'build/dataviews' ),
 		provides: [ '@wordpress/dataviews' ],
 	},

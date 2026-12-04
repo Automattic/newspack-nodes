@@ -8,7 +8,7 @@ import * as dataviews from '@wordpress/dataviews';
 describe( 'the DataViews entry', () => {
 	it( 'publishes the whole package as the substrate global', () => {
 		delete window.newspackNodesDataViews;
-		require( '../index.js' );
+		require( '../index.ts' );
 		expect( window.newspackNodesDataViews.DataViews ).toBe(
 			dataviews.DataViews
 		);

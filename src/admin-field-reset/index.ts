@@ -36,12 +36,11 @@ const DANGER_ROLE = 'is-danger';
 /**
  * One submittable control inside a resettable field.
  *
- * `controlsOf()` casts to this union because a selector string is opaque to the
- * type checker. `checked` belongs to the input alone, so every read of it
- * stands behind `isToggleState()`.
- *
- * @typedef {HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement} Control
+ * `controlsOf()` asks its query for this union because a selector string is
+ * opaque to the type checker. `checked` belongs to the input alone, so every
+ * read of it stands behind `isToggleState()`.
  */
+type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 /**
  * Does this control carry its state in `checked` rather than `value`?
@@ -49,10 +48,10 @@ const DANGER_ROLE = 'is-danger';
  * Answering true narrows the control to an `input`, the one element carrying
  * `checked`.
  *
- * @param {Control} control One submittable control.
- * @return {control is HTMLInputElement} True for a checkbox or a radio.
+ * @param control One submittable control.
+ * @return True for a checkbox or a radio.
  */
-const isToggleState = ( control ) =>
+const isToggleState = ( control: Control ): control is HTMLInputElement =>
 	'checkbox' === control.type || 'radio' === control.type;
 
 /**
@@ -61,10 +60,10 @@ const isToggleState = ( control ) =>
  * A snapshot carries `checked` or `value` and never both, so its shape is also
  * the discriminator `restore()` branches on.
  *
- * @param {Control} control Control to snapshot.
- * @return {{checked: boolean}|{value: string}} Its captured state.
+ * @param control Control to snapshot.
+ * @return Its captured state.
  */
-const snapshot = ( control ) =>
+const snapshot = ( control: Control ) =>
 	isToggleState( control )
 		? { checked: control.checked }
 		: { value: control.value };
@@ -77,9 +76,9 @@ const snapshot = ( control ) =>
  * has to preview as checked, or the reset shows the operator the one state they
  * did not ask for. A toggle without the attribute previews unchecked.
  *
- * @param {Control} control Control to clear.
+ * @param control Control to clear.
  */
-const clear = ( control ) => {
+const clear = ( control: Control ) => {
 	if ( isToggleState( control ) ) {
 		control.checked =
 			'1' === control.getAttribute( 'data-nn-reset-default' );
@@ -96,12 +95,12 @@ const clear = ( control ) => {
  * a checkbox or a radio ever produced a `checked` snapshot, which is what the
  * cast states.
  *
- * @param {Control}                            control Control to restore.
- * @param {{checked: boolean}|{value: string}} snap    Its snapshot.
+ * @param control Control to restore.
+ * @param snap    Its snapshot.
  */
-const restore = ( control, snap ) => {
+const restore = ( control: Control, snap: ReturnType< typeof snapshot > ) => {
 	if ( 'checked' in snap ) {
-		/** @type {HTMLInputElement} */ ( control ).checked = snap.checked;
+		( control as HTMLInputElement ).checked = snap.checked;
 	} else {
 		control.value = snap.value;
 	}
@@ -116,19 +115,16 @@ const restore = ( control, snap ) => {
  * state through. Marking such a field flags its option for deletion without
  * disturbing the tree that owns it.
  *
- * @param {Element} wrapper A `[data-nn-reset]` wrapper.
- * @return {Control[]} Its visible submittable controls.
+ * @param wrapper A `[data-nn-reset]` wrapper.
+ * @return Its visible submittable controls.
  */
-const controlsOf = ( wrapper ) =>
-	/** @type {Control[]} */ ( [
-		...wrapper.querySelectorAll( 'input, textarea, select' ),
-	] ).filter( ( el ) => 'hidden' !== el.type );
+const controlsOf = ( wrapper: Element ) =>
+	[
+		...wrapper.querySelectorAll< Control >( 'input, textarea, select' ),
+	].filter( ( el ) => 'hidden' !== el.type );
 
-/**
- * A `[data-nn-reset]` wrapper, carrying the flag `wire()` stamps on it.
- *
- * @typedef {Element & { __nnResetWired?: boolean }} ResetWrapper
- */
+/** A `[data-nn-reset]` wrapper, carrying the flag `wire()` stamps on it. */
+type ResetWrapper = Element & { __nnResetWired?: boolean };
 
 /**
  * Bind one wrapper's toggle and its controls.
@@ -143,9 +139,9 @@ const controlsOf = ( wrapper ) =>
  * half-wired. The mark name is the hidden input's name, and there is no reset
  * to offer without it.
  *
- * @param {ResetWrapper} wrapper A `[data-nn-reset]` wrapper.
+ * @param wrapper A `[data-nn-reset]` wrapper.
  */
-function wire( wrapper ) {
+function wire( wrapper: ResetWrapper ) {
 	if ( wrapper.__nnResetWired ) {
 		return;
 	}
@@ -185,9 +181,9 @@ function wire( wrapper ) {
 	 * Toggling off means "never mind", so it restores. An edit means the
 	 * operator is supplying a value, so it keeps what they typed.
 	 *
-	 * @param {boolean} withRestore Whether to put the snapshot back.
+	 * @param withRestore Whether to put the snapshot back.
 	 */
-	const unmark = ( withRestore ) => {
+	const unmark = ( withRestore: boolean ) => {
 		if ( withRestore ) {
 			controls.forEach( ( control, i ) =>
 				restore( control, snaps[ i ] )
@@ -216,10 +212,10 @@ function wire( wrapper ) {
  * Idempotent: a wrapper already wired is skipped, so this is safe to call
  * again after part of the settings form is re-rendered.
  *
- * @param {Document|Element} root Subtree to scan for `[data-nn-reset]`
- *                                wrappers. Defaults to the whole document.
+ * @param root Subtree to scan for `[data-nn-reset]` wrappers. Defaults to the
+ *             whole document.
  */
-export function initFieldReset( root = document ) {
+export function initFieldReset( root: Document | Element = document ) {
 	root.querySelectorAll( '[data-nn-reset]' ).forEach( wire );
 }
 

@@ -20,6 +20,8 @@ import { useCatalogSlice } from '@newspack-nodes/shared/hooks/useBatchedPoll';
 import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
 import { views } from '../nodes/register';
+import type { CommandAnswer } from '@newspack-nodes/shared/hooks/useCommandOnce';
+import type { VaultListModel, VaultServer } from '../nodes/register';
 
 /** The server CI mount the list poll and all four commands are addressed to. */
 const VAULT_CI = 'vault';
@@ -35,53 +37,55 @@ const GROUP = 'vault';
  */
 const LIST_INTERVAL_MS = 30000;
 
-/**
- * One command's outcome for one row, as `onAnswer` receives it.
- *
- * @typedef {Object} VaultAnswer
- * @property {string}  verb    The verb answered: add, update, delete or test.
- * @property {?string} subject The server id the send was about, read off the
- *                             reply's own address.
- * @property {?string} error   The refusal, or null when the command succeeded.
- */
+/** A verb the Vault screen sends. */
+type VaultVerb = 'add' | 'update' | 'delete' | 'test';
 
 /**
- * What the screen runs to file one row's outcome.
- *
- * @typedef {(answer: VaultAnswer) => void} OnVaultAnswer
+ * One command's outcome for one row, as `onAnswer` receives it: its `subject`
+ * is the server id the send was about, read off the reply's own address.
  */
+export interface VaultAnswer
+	extends Pick< CommandAnswer, 'subject' | 'error' > {
+	/** The verb answered. */
+	verb: VaultVerb;
+}
 
 /**
- * The fields the add and the edit form both collect.
- *
- * @typedef {Object} VaultServerFields
- * @property {string} id            The id the entry is to carry.
- * @property {string} url           The spoke's HTTPS base URL.
- * @property {string} auth_username HTTP Basic user, or '' for none.
- * @property {string} auth_password HTTP Basic password; blank on an edit keeps
- *                                  the stored one.
- * @property {string} group         Vault_Group membership, or '' for none;
- *                                  blank on an edit CLEARS the stored one.
- * @property {string} auth_header   The header a password-only credential
- *                                  rides in, or '' for Basic and Bearer;
- *                                  blank on an edit CLEARS the stored one.
- * @property {string} auth_scheme   The word before that credential, or ''
- *                                  for none; blank on an edit CLEARS it.
+ * The fields the add and the edit form both collect: the row's own, `id` the
+ * one the entry is to carry, and the password. Blank on an edit, the password
+ * keeps the stored one, and `group`, `auth_header` and `auth_scheme` each
+ * CLEAR theirs.
  */
+export interface VaultServerFields
+	extends Omit< VaultServer, 'has_credentials' > {
+	/** HTTP Basic password, or the token a credential header carries. */
+	auth_password: string;
+}
 
 /**
  * Mount the vault catalog and its four commands, and hand back the table's model
  * with the calls that change it.
  *
- * @param {Object}        [o]          Options.
- * @param {OnVaultAnswer} [o.onAnswer] Runs once per reply, naming the row it
- *                                     was about. This is where a row learns
- *                                     its own outcome; the model carries none.
- * @return {{addServer: (fields: VaultServerFields) => void, updateServer: (id: string, fields: VaultServerFields) => void, removeServer: (id: string) => void, testServer: (id: string) => void, pendingVerb: (subject: ?string) => ('add'|'update'|'delete'|'test'|null), servers: ?Object[], loading: boolean, error: ?string, refresh: () => void}}
- *   The catalog model — `servers` stays null until the first reply lands —
- *   plus the four commands and `pendingVerb()`.
+ * @param o Who hears each answer.
+ * @return The catalog model — `servers` stays null until the first reply
+ *   lands — plus the four commands and `pendingVerb()`.
  */
-export function useVaultGraph( { onAnswer } = {} ) {
+export function useVaultGraph( {
+	onAnswer,
+}: {
+	/**
+	 * Runs once per reply, naming the row it was about. This is where a row
+	 * learns its own outcome; the model carries none.
+	 */
+	onAnswer?: ( answer: VaultAnswer ) => void;
+} = {} ): VaultListModel & {
+	addServer: ( fields: VaultServerFields ) => void;
+	updateServer: ( id: string, fields: VaultServerFields ) => void;
+	removeServer: ( id: string ) => void;
+	testServer: ( id: string ) => void;
+	pendingVerb: ( subject: string | null ) => VaultVerb | null;
+	refresh: () => void;
+} {
 	const list = useCatalogSlice( {
 		scope: 'vault',
 		group: GROUP,
@@ -99,13 +103,13 @@ export function useVaultGraph( { onAnswer } = {} ) {
 	 * that earned it, then re-`list()` after a write. A mutation shows in the
 	 * table at once; the cadence is only the retry.
 	 *
-	 * @param {'add'|'update'|'delete'|'test'} verb The verb of the commands being answered.
-	 * @return {(answer: {subject: ?string, error: ?string}) => void} The
-	 *   handler `useCommandOnce` runs once per reply to that verb's commands.
+	 * @param verb The verb of the commands being answered.
+	 * @return The handler `useCommandOnce` runs once per reply to that verb's
+	 *   commands.
 	 */
 	const answered =
-		( verb ) =>
-		( { subject, error } ) => {
+		( verb: VaultVerb ) =>
+		( { subject, error }: Pick< VaultAnswer, 'subject' | 'error' > ) => {
 			onAnswer?.( { verb, subject, error } );
 			if ( 'test' !== verb ) {
 				refresh();
@@ -194,7 +198,7 @@ export function useVaultGraph( { onAnswer } = {} ) {
 	 */
 	const updateServer = useCallback(
 		( id, fields ) => {
-			const options = {};
+			const options: Record< string, string > = {};
 			if ( fields.id !== id ) {
 				options.new_id = fields.id;
 			}

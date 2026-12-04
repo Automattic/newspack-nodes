@@ -11,6 +11,46 @@
 
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
 
+/** One issued session, as `Sessions::listing()` lists it: never the key. */
+export interface IssuedSession {
+	/** Names the session, and is what a revoke sends. */
+	handle: string;
+	/** The operator's name for it. */
+	label: string;
+	scope: string;
+	/** When it was minted, in Unix seconds. */
+	created: number;
+	/** When it lapses, in Unix seconds. */
+	expires: number;
+}
+
+/** One approved OAuth connection, as `Oauth_Store::grants()` lists it. */
+export interface OauthConnection {
+	/** Names the grant, and is what a revoke sends. */
+	grant: string;
+	/** The name its approver gave it. */
+	name: string;
+	/** The name its client registered, or '' once that registration lapsed. */
+	client: string;
+	scope: string;
+	/** When it was approved, in Unix seconds. */
+	created: number;
+	/** When it lapses, in Unix seconds. */
+	expires: number;
+}
+
+/** The whole tab's slice: both tables, the TTL bound and the scope labels. */
+export interface SessionListModel {
+	sessions: IssuedSession[] | null;
+	connections: OauthConnection[] | null;
+	/** Each scope a create may name, with its label. */
+	scopes: Record< string, string >;
+	/** The server's TTL ceiling in seconds, 0 until a reply lands. */
+	ttlMax: number;
+	loading: boolean;
+	error: string | null;
+}
+
 /**
  * The view classes. `useSessionsGraph` hands `makeNode` the class itself rather
  * than its name, because the station mounts this tab against an interpreter from
@@ -27,9 +67,9 @@ export const views = registerSliceViews( {
 			ttlMax: 0,
 			loading: true,
 			error: null,
-		},
+		} satisfies SessionListModel,
 		// Guard the two fields the tables map; a shape miss keeps the rows.
-		parse: ( body ) =>
+		parse: ( body ): SessionListModel | null =>
 			body &&
 			'object' === typeof body &&
 			Array.isArray( body.sessions ) &&
@@ -49,9 +89,9 @@ export const views = registerSliceViews( {
 /**
  * Whether the `list` command's `scopes` is the scope-to-label map it serves.
  *
- * @param {*} scopes The reply's `scopes`.
- * @return {boolean} True for a plain object; a list does not name any labels.
+ * @param scopes The reply's `scopes`.
+ * @return True for a plain object; a list does not name any labels.
  */
-function isScopeMap( scopes ) {
+function isScopeMap( scopes: unknown ) {
 	return !! scopes && 'object' === typeof scopes && ! Array.isArray( scopes );
 }

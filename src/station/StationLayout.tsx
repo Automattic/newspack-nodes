@@ -22,21 +22,20 @@ import {
 	stationContext,
 	stationPages,
 } from './stationPages';
+import type { ComposedPageFrameProps } from '@newspack-nodes/shared/composition/page/ComposedPageFrame';
+import type { CompositionAnswer } from '@newspack-nodes/shared/composition/useComposition';
+
+/** A station tab: `page` a STATION_PAGES key, `children` its chrome. */
+type StationLayoutProps = Pick<
+	ComposedPageFrameProps,
+	'page' | 'views' | 'headerControlsSlot' | 'controls' | 'children'
+>;
 
 /**
- * @typedef {Object} StationLayoutProps
- * @property {string}                                                                        page                 A STATION_PAGES key.
- * @property {import('@newspack-nodes/shared/composition/CompositionView').CompositionViews} views                Every block's view.
- * @property {?Element}                                                                      [headerControlsSlot] The station header's slot; null withholds the controls, undefined renders them inline.
- * @property {import('react').ReactNode}                                                     [controls]           The tab's own header controls.
- * @property {import('react').ReactNode}                                                     [children]           The chrome above the layout.
+ * @param props What the tab draws its page with.
+ * @return The tab.
  */
-
-/**
- * @param {StationLayoutProps} props
- * @return {import('react').ReactElement} The tab.
- */
-export default function StationLayout( props ) {
+export default function StationLayout( props: StationLayoutProps ) {
 	const inlined = stationPages().compositions[ stationContext( props.page ) ];
 	return inlined ? (
 		<StationFrame { ...props } layout={ inlined } />
@@ -49,13 +48,13 @@ export default function StationLayout( props ) {
  * A tab the load did not inline: its layout as `compositions get` answers
  * it, an empty one while the answer is owed, and a refusal in its place.
  *
- * @param {StationLayoutProps} props
- * @return {import('react').ReactElement} The tab.
+ * @param props What the tab draws its page with.
+ * @return The tab.
  */
-function ReadStationFrame( props ) {
+function ReadStationFrame( props: StationLayoutProps ) {
 	const context = stationContext( props.page );
 	const { answer, error } = useComposition( STATION_GROUP, context );
-	const owed = useMemo(
+	const owed = useMemo< CompositionAnswer >(
 		() => ( {
 			context,
 			source: 'default',
@@ -73,8 +72,8 @@ function ReadStationFrame( props ) {
 }
 
 /**
- * @param {StationLayoutProps & {layout: Object}} props
- * @return {import('react').ReactElement} The tab over `layout`.
+ * @param props What the tab draws, over the layout its page read.
+ * @return The tab over `layout`.
  */
 function StationFrame( {
 	page,
@@ -83,7 +82,7 @@ function StationFrame( {
 	headerControlsSlot,
 	controls = null,
 	children = null,
-} ) {
+}: StationLayoutProps & Pick< ComposedPageFrameProps, 'layout' > ) {
 	const { canTune, canManage } = stationPages();
 	return (
 		<ComposedPageFrame

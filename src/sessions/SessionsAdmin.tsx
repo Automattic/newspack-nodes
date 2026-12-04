@@ -25,6 +25,27 @@ import { answerStatus } from '@newspack-nodes/shared/utils/answerStatus';
 import './sessions-admin.scss';
 import { HeaderSlot } from '@newspack-nodes/shared/components/HeaderSlot';
 import { useSubjectAnswers } from '@newspack-nodes/shared/hooks/useSubjectAnswers';
+import type { ReactElement } from 'react';
+import type { ComposedPageFrameProps } from '@newspack-nodes/shared/composition/page/ComposedPageFrame';
+import type { CommandSession } from '../runtime/command-auth';
+import type { SessionAnswer, SessionFields } from './hooks/useSessionsGraph';
+import type { IssuedSession, OauthConnection } from './nodes/register';
+
+/** A row's last answer, as the screen files it. */
+type FiledAnswer = Pick< SessionAnswer, 'verb' | 'error' >;
+
+/** A create's mint, as its answer discloses it, once. */
+type IssuedKey = Omit< CommandSession, 'now' > & { scope: string };
+
+/** What a row hands its Revoke: the row's last answer, and how to revoke. */
+interface RevokeProps {
+	/** This row's last answer, or null. */
+	answer: FiledAnswer | null;
+	/** Whether a revoke of this row is outstanding. */
+	busy: boolean;
+	/** Revoke callback, taking a session's handle or a connection's grant. */
+	onRevoke: ( id: string ) => void;
+}
 
 /** The scope the form preselects when the server lists it. */
 const DEFAULT_SCOPE = 'tune';
@@ -68,10 +89,10 @@ const CREATE_TEXTS = {
 /**
  * Absolute time, or an em dash when the stamp is missing.
  *
- * @param {number} seconds Unix timestamp in seconds.
- * @return {string} Localized time, or an em dash.
+ * @param seconds Unix timestamp in seconds.
+ * @return Localized time, or an em dash.
  */
-function when( seconds ) {
+function when( seconds: number ) {
 	if ( ! seconds ) {
 		return '—';
 	}
@@ -81,11 +102,15 @@ function when( seconds ) {
 /**
  * A scope as the tables show it, one badge class per scope.
  *
- * @param {Object} props
- * @param {string} props.scope The scope name.
- * @return {import('react').ReactElement} The badge.
+ * @param props What the badge names.
+ * @return The badge.
  */
-function ScopeBadge( { scope } ) {
+function ScopeBadge( {
+	scope,
+}: {
+	/** The scope name. */
+	scope: string;
+} ) {
 	return (
 		<span
 			className={ `newspack-nodes-badge nodes-sessions__scope is-${ scope }` }
@@ -102,16 +127,24 @@ function ScopeBadge( { scope } ) {
  * about, and the graph keeps that answer per id, so a row keeps its own line
  * while a sibling is revoked in the same second.
  *
- * @param {Object}   props
- * @param {string}   props.id       The session handle or grant id to revoke.
- * @param {?Object}  props.answer   This row's last answer, or null.
- * @param {boolean}  props.busy     Whether a revoke of this row is outstanding.
- * @param {Function} props.onRevoke Revoke callback, taking the id.
- * @param {string}   props.title    The confirmation dialog's accessible name.
- * @param {string}   props.warning  What revoking ends, as the dialog says it.
- * @return {import('react').ReactElement} The rendered cell.
+ * @param props What the cell revokes, and how its dialog asks first.
+ * @return The rendered cell.
  */
-function RevokeCell( { id, answer, busy, onRevoke, title, warning } ) {
+function RevokeCell( {
+	id,
+	answer,
+	busy,
+	onRevoke,
+	title,
+	warning,
+}: RevokeProps & {
+	/** The session handle or grant id to revoke. */
+	id: string;
+	/** The confirmation dialog's accessible name. */
+	title: string;
+	/** What revoking ends, as the dialog says it. */
+	warning: string;
+} ) {
 	const [ isConfirmOpen, setIsConfirmOpen ] = useState( false );
 	const confirmModal = useRef( null );
 	const status = answerStatus( answer, REVOKE_TEXTS, busy ).text;
@@ -169,14 +202,18 @@ function RevokeCell( { id, answer, busy, onRevoke, title, warning } ) {
  * Every listed row is live: `Sessions::listing()` lists a session only while
  * its row in the session store stands, and reads each fact from that row.
  *
- * @param {Object}   props
- * @param {Object}   props.session  A row from the view model.
- * @param {?Object}  props.answer   This row's last answer, or null.
- * @param {boolean}  props.busy     Whether a revoke of this row is outstanding.
- * @param {Function} props.onRevoke Revoke callback, taking the row's handle.
- * @return {import('react').ReactElement} The rendered row.
+ * @param props The session the row lists, and how to revoke it.
+ * @return The rendered row.
  */
-function SessionRow( { session, answer, busy, onRevoke } ) {
+function SessionRow( {
+	session,
+	answer,
+	busy,
+	onRevoke,
+}: RevokeProps & {
+	/** A row from the view model. */
+	session: IssuedSession;
+} ) {
 	const { handle, label, scope, expires, created } = session;
 	return (
 		<tr data-session-handle={ handle }>
@@ -209,14 +246,18 @@ function SessionRow( { session, answer, busy, onRevoke } ) {
  * button. A connection lists whether or not it holds a live session, and
  * revoking it ends the grant and every session it minted.
  *
- * @param {Object}   props
- * @param {Object}   props.connection A row from the view model.
- * @param {?Object}  props.answer     This row's last answer, or null.
- * @param {boolean}  props.busy       Whether a revoke of this row is outstanding.
- * @param {Function} props.onRevoke   Revoke callback, taking the grant id.
- * @return {import('react').ReactElement} The rendered row.
+ * @param props The connection the row lists, and how to revoke it.
+ * @return The rendered row.
  */
-function ConnectionRow( { connection, answer, busy, onRevoke } ) {
+function ConnectionRow( {
+	connection,
+	answer,
+	busy,
+	onRevoke,
+}: RevokeProps & {
+	/** A row from the view model. */
+	connection: OauthConnection;
+} ) {
 	const { grant, name, client, scope, created, expires } = connection;
 	return (
 		<tr data-connection-grant={ grant }>
@@ -246,14 +287,24 @@ function ConnectionRow( { connection, answer, busy, onRevoke } ) {
  * A listing table: its header row, then its rows, or one row saying it is
  * empty.
  *
- * @param {Object}                         props
- * @param {string}                         props.className Names which listing it is.
- * @param {Array<[string, string]>}        props.columns   Each header and its width.
- * @param {string}                         props.empty     What an empty listing says.
- * @param {import('react').ReactElement[]} props.rows      The rows.
- * @return {import('react').ReactElement} The table.
+ * @param props Which listing this is, and what it shows.
+ * @return The table.
  */
-function ListTable( { className, columns, empty, rows } ) {
+function ListTable( {
+	className,
+	columns,
+	empty,
+	rows,
+}: {
+	/** Names which listing it is. */
+	className: string;
+	/** Each header and its width. */
+	columns: Array< [ string, string ] >;
+	/** What an empty listing says. */
+	empty: string;
+	/** The rows. */
+	rows: ReactElement[];
+} ) {
 	return (
 		<table className={ `newspack-nodes-table ${ className }` }>
 			<thead>
@@ -279,14 +330,6 @@ function ListTable( { className, columns, empty, rows } ) {
 }
 
 /**
- * How the form hands a create over: the three fields the `create` command takes,
- * the label already trimmed and the lifetime already a number, so the caller
- * only has to spell them as arguments.
- *
- * @typedef {(fields:{label:string,scope:string,ttl:number})=>void} CreateHandler
- */
-
-/**
  * The create dialog: a label, a scope and a lifetime, handed to `onCreate`.
  * The dialog is the form, so Enter in a field issues, as the button does.
  *
@@ -298,14 +341,8 @@ function ListTable( { className, columns, empty, rows } ) {
  * Success does not close the dialog. The parent swaps it for the key dialog,
  * because the create answer is the one place the key is disclosed.
  *
- * @param {Object}                 props
- * @param {CreateHandler}          props.onCreate Receives the validated fields.
- * @param {?Object}                props.answer   The answer for the submitted label, if any.
- * @param {boolean}                props.busy     Whether the create is outstanding.
- * @param {() => void}             props.onCancel Dismisses the modal.
- * @param {Object<string, string>} props.scopes   Each scope the `list` command serves, with its label.
- * @param {number}                 props.ttlMax   Server-side TTL ceiling, in seconds.
- * @return {import('react').ReactElement} The dialog.
+ * @param props Where a create goes, and what the server bounds it by.
+ * @return The dialog.
  */
 function CreateSessionModal( {
 	onCreate,
@@ -314,6 +351,19 @@ function CreateSessionModal( {
 	onCancel,
 	scopes,
 	ttlMax,
+}: {
+	/** Receives the validated fields. */
+	onCreate: ( fields: SessionFields ) => void;
+	/** The answer for the submitted label, if any. */
+	answer: FiledAnswer | null;
+	/** Whether the create is outstanding. */
+	busy: boolean;
+	/** Dismisses the modal. */
+	onCancel: () => void;
+	/** Each scope the `list` command serves, with its label. */
+	scopes: Record< string, string >;
+	/** Server-side TTL ceiling, in seconds. */
+	ttlMax: number;
 } ) {
 	const [ label, setLabel ] = useState( '' );
 	const [ picked, setScope ] = useState( '' );
@@ -456,12 +506,17 @@ function CreateSessionModal( {
  * wire keeps them apart — the handle names the session in the `auth` envelope,
  * the secret signs it.
  *
- * @param {Object}     props
- * @param {Object}     props.session The mint: handle, secret, scope and `expires_in`.
- * @param {() => void} props.onClose Dismisses the modal.
- * @return {import('react').ReactElement} The dialog.
+ * @param props The mint the dialog shows.
+ * @return The dialog.
  */
-function IssuedKeyModal( { session, onClose } ) {
+function IssuedKeyModal( {
+	session,
+	onClose,
+}: {
+	session: IssuedKey;
+	/** Dismisses the modal. */
+	onClose: () => void;
+} ) {
 	const modal = useRef( null );
 	return (
 		<Modal onClose={ onClose } handleRef={ modal }>
@@ -509,14 +564,18 @@ function IssuedKeyModal( { session, onClose } ) {
  * and each row's last answer. The label is state because an answer comes back
  * under the subject it was sent as, and a create's subject is its label.
  *
- * @param {Object}  props
- * @param {Element} [props.headerControlsSlot] Station header slot to portal the controls into.
- * @return {import('react').ReactElement} The rendered admin app.
+ * @param props Where the screen's controls go.
+ * @return The rendered admin app.
  */
-export default function SessionsAdmin( { headerControlsSlot } ) {
+export default function SessionsAdmin( {
+	headerControlsSlot,
+}: {
+	/** Station header slot to portal the controls into. */
+	headerControlsSlot?: ComposedPageFrameProps[ 'headerControlsSlot' ];
+} ) {
 	const [ isCreateOpen, setIsCreateOpen ] = useState( false );
 	// Disclosed once, so the create hands the key over, never publishes it.
-	const [ issued, setIssued ] = useState( null );
+	const [ issued, setIssued ] = useState< IssuedKey | null >( null );
 	const [ submitted, setSubmitted ] = useState( null );
 	const { file, answerFor } = useSubjectAnswers();
 	const {

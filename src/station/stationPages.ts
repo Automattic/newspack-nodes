@@ -6,16 +6,17 @@
  * `tab` param and names no view.
  */
 
+import type { ComposedPages } from '@newspack-nodes/shared/composition/page/editMode';
+import type { PageLayout } from '@newspack-nodes/shared/composition/page/ComposedLayout';
+
 /** The surface every station page's layout commands are sent for. */
 export const STATION_GROUP = 'station';
 
 /**
  * Each composed station page => the edit-mode entry the substrate's edit
  * links read.
- *
- * @type {import('@newspack-nodes/shared/composition/page/editMode').ComposedPages}
  */
-export const STATION_PAGES = {
+export const STATION_PAGES: ComposedPages = {
 	'station-overview': { view: null, subject: null },
 	'station-jobs': { view: null, subject: null },
 	'station-tables': { view: null, subject: null },
@@ -25,31 +26,33 @@ export const STATION_PAGES = {
 /**
  * The context a station page lays out.
  *
- * @param {string} page A STATION_PAGES key.
- * @return {string} Its context.
+ * @param page A STATION_PAGES key.
+ * @return Its context.
  */
-export const stationContext = ( page ) => `newspack-nodes/${ page }`;
+export const stationContext = ( page: string ) => `newspack-nodes/${ page }`;
 
 /**
  * What a station load localized: whether the reader may curate and read a
  * refusal's own words, and each context's layout or its refusal.
- *
- * @typedef {Object} StationPageData
- * @property {boolean}                                                                                    canTune      Whether the reader may curate.
- * @property {boolean}                                                                                    canManage    Whether the reader is an operator.
- * @property {Object<string,import('@newspack-nodes/shared/composition/page/ComposedLayout').PageLayout>} compositions Context => its layout or refusal.
  */
+interface StationPageData {
+	/** Whether the reader may curate. */
+	canTune: boolean;
+	/** Whether the reader is an operator. */
+	canManage: boolean;
+	/** Context => its layout or refusal. */
+	compositions: Record< string, PageLayout >;
+}
 
 /**
  * The page data a station load localized.
  *
- * @return {StationPageData} It.
  * @throws {Error} On a page that localized none.
  */
 export function stationPages() {
-	const data = /** @type {{NewspackNodesStationPages?: StationPageData}} */ (
-		/** @type {unknown} */ ( window )
-	).NewspackNodesStationPages;
+	const data = (
+		window as Window & { NewspackNodesStationPages?: StationPageData }
+	 ).NewspackNodesStationPages;
 	if ( ! data ) {
 		throw new Error(
 			'a station page reads NewspackNodesStationPages, which the station load localizes'

@@ -5,7 +5,7 @@
  * would misstate what Save does, which is restore the default.
  */
 
-import { initFieldReset } from '../index.js';
+import { initFieldReset } from '../index.ts';
 
 /**
  * Build a wired reset wrapper holding one checkbox + a toggle button.

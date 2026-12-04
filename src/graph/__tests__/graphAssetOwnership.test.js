@@ -45,7 +45,7 @@ it( 'delivers graph CSS only in the graph bundle after a fresh isolated build', 
 	const entryPaths = [ ...source.matchAll( /\bentry:\s*'([^']+)'/g ) ].map(
 		( match ) => match[ 1 ]
 	);
-	expect( entryPaths ).toContain( 'src/graph/index.js' );
+	expect( entryPaths ).toContain( 'src/graph/index.ts' );
 	expect( new Set( entryPaths ).size ).toBe( entryPaths.length );
 
 	const outputRoot = await fs.mkdtemp(
@@ -77,7 +77,7 @@ it( 'delivers graph CSS only in the graph bundle after a fresh isolated build', 
 		} );
 
 		const graphCssPath = path.join(
-			outputDirs.get( 'src/graph/index.js' ),
+			outputDirs.get( 'src/graph/index.ts' ),
 			'index.css'
 		);
 		const graphRules = ruleSignatures(
@@ -88,7 +88,7 @@ it( 'delivers graph CSS only in the graph bundle after a fresh isolated build', 
 
 		const duplicates = [];
 		for ( const entry of entryPaths ) {
-			if ( 'src/graph/index.js' === entry ) {
+			if ( 'src/graph/index.ts' === entry ) {
 				continue;
 			}
 			const cssPath = path.join( outputDirs.get( entry ), 'index.css' );
