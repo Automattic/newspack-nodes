@@ -30,6 +30,10 @@ describe( 'createJestConfig', () => {
 		);
 	} );
 
+	test( 'runs on half the cores, so concurrent suites leave the host room', () => {
+		expect( createJestConfig( { aliasBase } ).maxWorkers ).toBe( '50%' );
+	} );
+
 	test( 'hands every test the base it maps, as NEWSPACK_NODES_SRC', () => {
 		const cfg = createJestConfig( { aliasBase } );
 		expect( cfg.globals ).toEqual( { NEWSPACK_NODES_SRC: aliasBase } );

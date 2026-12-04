@@ -73,6 +73,8 @@ function createJestConfig( {
 			'json',
 			'node',
 		],
+		// Half the cores: suites run side by side without swapping the host.
+		maxWorkers: '50%',
 		// Full heaps outlast Jest's 500ms exit grace.
 		workerIdleMemoryLimit: '300MB',
 		// A test or a test helper is not code the coverage gate holds.
