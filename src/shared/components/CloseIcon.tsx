@@ -12,12 +12,18 @@ const CLOSE_SMALL =
  * filled with the text colour, hidden from assistive technology, since the
  * button carrying it names itself.
  *
- * @param {Object}  props
- * @param {boolean} [props.small] Draw `closeSmall`, the glyph DataViews' bulk
- *                                toolbar clears a selection with.
- * @return {import('react').ReactElement} The icon.
+ * @param props The glyph to draw.
+ * @return The icon.
  */
-export default function CloseIcon( { small = false } ) {
+export default function CloseIcon( {
+	small = false,
+}: {
+	/**
+	 * Draw `closeSmall`, the glyph DataViews' bulk toolbar clears a
+	 * selection with.
+	 */
+	small?: boolean;
+} ) {
 	return (
 		<svg
 			width="24"

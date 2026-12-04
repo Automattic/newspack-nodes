@@ -10,13 +10,24 @@ import { ComposedPage } from '../composition/page/pageContext';
  * leaves it to the page the status stands on, so the words it already holds
  * reach only someone who can act on them; outside a page none is.
  *
- * @param {Object}     props
- * @param {?string}    props.error      The refusal.
- * @param {() => void} [props.refresh]  Asks the read again; absent where asking again refuses again.
- * @param {boolean}    [props.operator] Whether the reader can act on the refusal's own words; the page's `operator` when omitted.
- * @return {?import('react').ReactElement} The status.
+ * @param props The refusal, a way to ask again, and who reads its words.
+ * @return The status.
  */
-export default function Unread( { error, refresh, operator } ) {
+export default function Unread( {
+	error,
+	refresh,
+	operator,
+}: {
+	/** The refusal. */
+	error: string | null;
+	/** Asks the read again; absent where asking again refuses again. */
+	refresh?: () => void;
+	/**
+	 * Whether the reader can act on the refusal's own words; the page's
+	 * `operator` when omitted.
+	 */
+	operator?: boolean;
+} ) {
 	const page = useContext( ComposedPage );
 	const shown = operator ?? true === page?.operator;
 	if ( ! error ) {

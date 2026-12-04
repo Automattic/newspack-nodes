@@ -15,15 +15,23 @@
  * that adds instead of replacing.
  */
 
+import type { LegendItem, SeriesSelection } from '../hooks/useSeriesSelection';
+
 /**
- * @param {Object}                                       props          Component props.
- * @param {Array<{label: string, color: string}>}        props.items    One row per series, in draw order.
- * @param {Set<string>}                                  props.selected The series picked; empty means every one is shown.
- * @param {( label: string, additive: boolean ) => void} props.onSelect Called with the clicked label and whether ctrl or cmd was held.
- * @param {number}                                       props.height   The chart's height in pixels, which bounds the list.
- * @return {import('react').ReactElement} The legend list.
+ * @param props The rows, the pick, and the height bounding the list.
+ * @return The legend list.
  */
-export default function ChartLegend( { items, selected, onSelect, height } ) {
+export default function ChartLegend( {
+	items,
+	selected,
+	onSelect,
+	height,
+}: Pick< SeriesSelection, 'selected' | 'onSelect' > & {
+	/** One row per series, in draw order. */
+	items: LegendItem[];
+	/** The chart's height in pixels, which bounds the list. */
+	height: number;
+} ) {
 	const dimming = selected.size > 0;
 	return (
 		<ul

@@ -24,10 +24,10 @@ import useAdminMenuWidth from '../hooks/useAdminMenuWidth';
  * `clientWidth` and `clientHeight` already exclude that box's own scrollbar,
  * so the line lands inside it rather than reading as a browser edge.
  *
- * @param {Element} el The page-sized ask target.
- * @return {{top: string, left: string, width: string, height: string}} Inline geometry.
+ * @param el The page-sized ask target.
+ * @return Inline geometry.
  */
-function boxOf( el ) {
+function boxOf( el: Element ) {
 	const rect = el.getBoundingClientRect();
 	return {
 		top: `${ rect.top + ( el.clientTop || 0 ) }px`,
@@ -38,13 +38,19 @@ function boxOf( el ) {
 }
 
 /**
- * @param {Object}  props
- * @param {boolean} props.active Whether the picker is armed.
- * @return {?import('react').ReactElement} The ring, or null when there is
- *                                         nothing armed or nothing to ring.
+ * @param props The picker's state.
+ * @return The ring, or null when there is nothing armed or nothing to ring.
  */
-export default function AskPageRing( { active } ) {
-	const [ box, setBox ] = useState( null );
+export default function AskPageRing( {
+	active,
+}: {
+	/** Whether the picker is armed. */
+	active: boolean;
+} ) {
+	// The box's geometry, and whether the page is picked.
+	const [ box, setBox ] = useState<
+		( ReturnType< typeof boxOf > & { picked: boolean } ) | null
+	>( null );
 	// The menu fold moves the box without resizing the window.
 	const menuWidth = useAdminMenuWidth();
 

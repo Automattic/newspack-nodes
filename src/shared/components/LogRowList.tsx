@@ -28,6 +28,7 @@ import {
 	useRef,
 	useMemo,
 } from '@wordpress/element';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import './LogRowList.scss';
 
 /** Rows pulled past each edge of the viewport, so a scroll shows no gap. */
@@ -70,69 +71,89 @@ const STATS_INTERVAL_MS = 250;
 export const DEBUG_MAX_ROWS = 500;
 
 /**
- * The ring-backed view node this list windows over. A row with a numeric `id`
- * belongs to a ring, whose new rows glide in above the reader; a snapshot view,
- * which replaces its rows each refresh, keys them otherwise, and the list
- * redraws whenever its newest row is another object.
- *
- * @typedef  {Object}                LogRowSource
- * @property {number}                linesCount Rows the ring holds.
- * @property {(i: number) => Object} lineAt     One row, by newest-first index.
- * @property {number}                [lps]      Lines per second, when the view node measures one.
+ * One row as the list reads it: its `id` alone. A ring's is numeric; the rest
+ * of the row is its source's.
  */
+interface RingRow {
+	id?: unknown;
+}
+
+/**
+ * The ring-backed view node this list windows over, yielding rows of type
+ * `R`. A row with a numeric `id` belongs to a ring, whose new rows glide in
+ * above the reader; a snapshot view, which replaces its rows each refresh,
+ * keys them otherwise, and the list redraws whenever its newest row is
+ * another object.
+ */
+export interface LogRowSource< R extends RingRow = RingRow > {
+	/** Rows the ring holds. */
+	linesCount: number;
+	/** One row, by newest-first index. */
+	lineAt: ( i: number ) => R | undefined;
+	/** Lines per second, when the view node measures one. */
+	lps?: number;
+}
 
 /**
  * The committed render model: the pulled window plus the geometry placing it.
  *
  * Every field is written together on a model commit, so the rows and the
  * geometry describing them can never disagree by a frame.
- *
- * @typedef  {Object}   LogRowModel
- * @property {Object[]} rows        The pulled window, newest first.
- * @property {number}   spacerTop   Height in px of the spacer standing in for the rows above the window.
- * @property {number}   totalHeight Full scroll height in px; 0 in the debug regime, which is unvirtualized.
- * @property {number}   visible     Rows the ring holds. It sizes `totalHeight`
- *                                  and gates the empty state, so it stays the
- *                                  full count in the debug regime, where only
- *                                  DEBUG_MAX_ROWS of them render.
- * @property {number}   [offset]    Smooth-scroll offset in px, committed with its rows. Absent in the debug regime, which never glides.
  */
+interface LogRowModel< R extends RingRow > {
+	/** The pulled window, newest first. */
+	rows: R[];
+	/** Height in px of the spacer standing in for the rows above the window. */
+	spacerTop: number;
+	/** Full scroll height in px; 0 in the debug regime, which is unvirtualized. */
+	totalHeight: number;
+	/**
+	 * Rows the ring holds. It sizes `totalHeight` and gates the empty state,
+	 * so it stays the full count in the debug regime, where only
+	 * DEBUG_MAX_ROWS of them render.
+	 */
+	visible: number;
+	/**
+	 * Smooth-scroll offset in px, committed with its rows. Absent in the
+	 * debug regime, which never glides.
+	 */
+	offset?: number;
+}
+
+/** The counts the list reports up to the consumer's toolbar. */
+export interface LogRowStats {
+	/** Rows the ring holds. */
+	total: number;
+	/**
+	 * Rows on display: the ring total, or the DEBUG_MAX_ROWS cap in the debug
+	 * regime.
+	 */
+	visible: number;
+	/**
+	 * Lines per second, passed through from the view node; an idle stream
+	 * decays to 0.
+	 */
+	lps: number;
+}
 
 /**
- * The counts the list reports up to the consumer's toolbar.
- *
- * @typedef  {Object} LogRowStats
- * @property {number} total   Rows the ring holds.
- * @property {number} visible Rows on display: the ring total, or the DEBUG_MAX_ROWS cap in the debug regime.
- * @property {number} lps     Lines per second, passed through from the view node; an idle stream decays to 0.
- */
-
-/**
- * One-row renderer: the element standing in for a row of the pulled window.
+ * One-row renderer: the element standing in for a row of the pulled window,
+ * the row as the view node yields it from the ring. The element must set its
+ * own key, and keep a stable identity or row memoization drops.
  *
  * It is handed straight to `Array.map`, so the window index and the window
  * array follow the row — unread by contract, and that index counts in the WINDOW,
  * not the ring.
- *
- * @callback RenderRow
- * @param {Object} row One row, as the view node yields it from the ring.
- * @return {import('react').ReactElement} The rendered row; it must set its own
- *   key, and keep a stable identity or row memoization drops.
  */
+export type RenderRow< R extends RingRow = RingRow > = (
+	row: R
+) => ReactElement;
 
 /**
- * @param {Object}                       props
- * @param {() => LogRowSource|null}      props.getNode         Read fresh each frame, so a graph rebuild is picked up.
- * @param {number}                       props.rowHeight       Fixed row height in px; every window bound is computed from it.
- * @param {RenderRow}                    props.renderRow       Renders one row of the pulled window.
- * @param {*}                            [props.emptyLabel]    Rendered in place of the rows while the ring is empty.
- * @param {(stats: LogRowStats) => void} [props.onStats]       Called on change, and no more often than STATS_INTERVAL_MS.
- * @param {number}                       [props.resetSignal]   Change it to rebase the projection (a clear, or a new subscription).
- * @param {string}                       [props.listClassName] Extra class on the scroll container.
- * @param {boolean}                      [props.debug]         Unvirtualized debug regime: the newest DEBUG_MAX_ROWS rows at natural height.
- * @return {import('react').ReactElement} The virtualized list.
+ * @param props The view node, the row geometry and renderer, and the regime.
+ * @return The virtualized list.
  */
-export default function LogRowList( {
+export default function LogRowList< R extends RingRow >( {
 	getNode,
 	rowHeight,
 	renderRow,
@@ -141,13 +162,35 @@ export default function LogRowList( {
 	resetSignal = 0,
 	listClassName = '',
 	debug = false,
+}: {
+	/** Read fresh each frame, so a graph rebuild is picked up. */
+	getNode: () => LogRowSource< R > | null;
+	/** Fixed row height in px; every window bound is computed from it. */
+	rowHeight: number;
+	/** Renders one row of the pulled window. */
+	renderRow: RenderRow< R >;
+	/** Rendered in place of the rows while the ring is empty. */
+	emptyLabel?: ReactNode;
+	/** Called on change, and no more often than STATS_INTERVAL_MS. */
+	onStats?: ( stats: LogRowStats ) => void;
+	/**
+	 * Change it to rebase the projection (a clear, or a new subscription).
+	 */
+	resetSignal?: number;
+	/** Extra class on the scroll container. */
+	listClassName?: string;
+	/**
+	 * Unvirtualized debug regime: the newest DEBUG_MAX_ROWS rows at natural
+	 * height.
+	 */
+	debug?: boolean;
 } ) {
-	const listRef = useRef( null );
-	const contentRef = useRef( null );
+	const listRef = useRef< HTMLDivElement >( null );
+	const contentRef = useRef< HTMLDivElement >( null );
 	const offsetRef = useRef( 0 );
 	// Scroll owed to the reader, applied on the commit that shifts the rows.
 	const scrollOwedRef = useRef( 0 );
-	const rafRef = useRef( null );
+	const rafRef = useRef< number | null >( null );
 	// Hysteresis state: whether new rows glide (true) or anchor scrollTop.
 	const glidingRef = useRef( true );
 	// Newest row id already glided for. Ids climb even when the ring is full.
@@ -156,7 +199,13 @@ export default function LogRowList( {
 	const onStatsRef = useRef( onStats );
 	onStatsRef.current = onStats;
 	// Change-detect gate: idle frames push no React state.
-	const modelPushedRef = useRef( {
+	const modelPushedRef = useRef< {
+		visible: number;
+		start: number;
+		end: number;
+		topRow: R | undefined;
+		node: LogRowSource< R > | null;
+	} >( {
 		visible: -1,
 		start: -1,
 		end: -1,
@@ -171,15 +220,13 @@ export default function LogRowList( {
 		at: -Infinity,
 	} );
 
-	const [ model, setModel ] = useState(
-		/** @type {LogRowModel} */ ( {
-			rows: [],
-			spacerTop: 0,
-			totalHeight: 0,
-			visible: 0,
-			offset: 0,
-		} )
-	);
+	const [ model, setModel ] = useState< LogRowModel< R > >( {
+		rows: [],
+		spacerTop: 0,
+		totalHeight: 0,
+		visible: 0,
+		offset: 0,
+	} );
 
 	// Rebase on clear: forget the motion and the new-row baseline.
 	useEffect( () => {
@@ -210,9 +257,9 @@ export default function LogRowList( {
 		 * It re-arms on every exit path, so the debug branch's early return
 		 * cannot drop the loop.
 		 *
-		 * @param {number} frameTs This frame's timestamp, as rAF hands it over.
+		 * @param frameTs This frame's timestamp, as rAF hands it over.
 		 */
-		const draw = ( frameTs ) => {
+		const draw = ( frameTs: number ) => {
 			const node = getNode();
 			const total = node?.linesCount ?? 0;
 			const lps = node?.lps ?? 0;
@@ -223,9 +270,9 @@ export default function LogRowList( {
 			 * A change throttled inside the interval is not queued: the first
 			 * frame past the interval publishes whatever is current then.
 			 *
-			 * @param {number} visibleNow Rows on display this frame.
+			 * @param visibleNow Rows on display this frame.
 			 */
-			const pushStats = ( visibleNow ) => {
+			const pushStats = ( visibleNow: number ) => {
 				const s = statsPushedRef.current;
 				if (
 					( total !== s.total ||
@@ -270,7 +317,7 @@ export default function LogRowList( {
 					end !== pushed2.end ||
 					topRow !== pushed2.topRow
 				) {
-					const debugRows = [];
+					const debugRows: R[] = [];
 					for ( let i = 0; i < end; i++ ) {
 						const row = node.lineAt( i );
 						if ( row ) {
@@ -375,7 +422,7 @@ export default function LogRowList( {
 				end !== pushed.end ||
 				topRow !== pushed.topRow
 			) {
-				const rows = [];
+				const rows: R[] = [];
 				for ( let i = start; i < end; i++ ) {
 					const row = node.lineAt( i );
 					if ( row ) {
@@ -431,9 +478,9 @@ export default function LogRowList( {
 			role="rowgroup"
 			ref={ listRef }
 			style={
-				/** @type {import('react').CSSProperties} */ ( {
+				{
 					'--log-row-height': `${ rowHeight }px`,
-				} )
+				} as CSSProperties
 			}
 		>
 			<div

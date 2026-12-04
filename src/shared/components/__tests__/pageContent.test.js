@@ -16,7 +16,7 @@ describe( 'pageContent', () => {
 
 	test( 'imports nothing, so a consumer bundles one string', () => {
 		const source = readFileSync(
-			path.resolve( __dirname, '../pageContent.js' ),
+			path.resolve( __dirname, '../pageContent.ts' ),
 			'utf8'
 		);
 		expect( source ).not.toMatch( /^\s*import\b/m );

@@ -1,11 +1,13 @@
+import type { KeyboardEvent, ReactNode } from 'react';
+
 /**
  * Whether a key press belongs to an input method still composing text, which
  * takes its own Enter, Escape and Backspace.
  *
- * @param {import('react').KeyboardEvent} event The key press.
- * @return {boolean} Whether it does.
+ * @param event The key press.
+ * @return Whether it does.
  */
-export const composing = ( event ) =>
+export const composing = ( event: KeyboardEvent ) =>
 	event.nativeEvent.isComposing || 229 === event.keyCode;
 
 /**
@@ -15,12 +17,18 @@ export const composing = ( event ) =>
  * before the picker does, and passes on only an Escape the list does not
  * need, read off the picker's input as `aria-expanded="false"`.
  *
- * @param {Object}                    props
- * @param {() => void}                [props.onEscape] Takes Escape while the list is closed.
- * @param {import('react').ReactNode} props.children   The picker.
- * @return {import('react').ReactElement} The picker.
+ * @param props The picker, and what takes the Escape it passes on.
+ * @return The picker.
  */
-export default function PickerEscape( { onEscape, children } ) {
+export default function PickerEscape( {
+	onEscape,
+	children,
+}: {
+	/** Takes Escape while the list is closed. */
+	onEscape?: () => void;
+	/** The picker. */
+	children: ReactNode;
+} ) {
 	return (
 		// eslint-disable-next-line jsx-a11y/no-static-element-interactions -- the picker inside takes the keys; this only listens.
 		<div

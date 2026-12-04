@@ -1,9 +1,13 @@
 import { _n, sprintf } from '@wordpress/i18n';
 import { reservedNames, useNodeField } from '@newspack-nodes/runtime';
 import { anyCarries } from '../../runtime/log-stamp';
+import type { RemoteLinkNode } from '../../runtime/remote-link-node';
+
+/** Lines skipped, by the stamp they were read from. */
+type Counts = Readonly< RemoteLinkNode[ 'unparseableByStamp' ] >;
 
 /** No counts yet: the page link has published none. */
-const NO_COUNTS = {};
+const NO_COUNTS: Counts = {};
 
 /**
  * The warning a log reader shows when lines it read would not parse and were
@@ -32,14 +36,25 @@ const NO_COUNTS = {};
  * where, and the per-poll count of a server read does not add to the running
  * count of a stream.
  *
- * @param {Object}   props
- * @param {string[]} [props.subscribe] The view's subscriptions, whose stamps' counts it sums.
- * @param {?number}  [props.count]     Lines skipped, for a reader with no subscription; ignored beside `subscribe`. Zero or absent renders nothing.
- * @param {string}   [props.source]    What read the lines, for a view with several readers.
- * @return {import('react').ReactElement|null} The notice, or null when nothing was skipped.
+ * @param props Where the count comes from, and what read the lines.
+ * @return The notice, or null when nothing was skipped.
  */
-export default function UnparseableLinesNotice( { subscribe, count, source } ) {
-	const byStamp =
+export default function UnparseableLinesNotice( {
+	subscribe,
+	count,
+	source,
+}: {
+	/** The view's subscriptions, whose stamps' counts it sums. */
+	subscribe?: string[];
+	/**
+	 * Lines skipped, for a reader with no subscription; ignored beside
+	 * `subscribe`. Zero or absent renders nothing.
+	 */
+	count?: number | null;
+	/** What read the lines, for a view with several readers. */
+	source?: string;
+} ) {
+	const byStamp: Counts =
 		useNodeField( reservedNames.STREAM, 'unparseableByStamp' ) ?? NO_COUNTS;
 	const skipped = subscribe
 		? Object.entries( byStamp )

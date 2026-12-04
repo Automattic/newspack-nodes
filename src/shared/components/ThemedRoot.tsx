@@ -1,5 +1,6 @@
 import { Popover, SlotFillProvider } from '@wordpress/components';
 import { useRef } from '@wordpress/element';
+import type { ReactNode } from 'react';
 import useSkinGutters from '../hooks/useSkinGutters';
 
 /**
@@ -40,12 +41,16 @@ export const SKIN_ROOT_CLASSES =
  * never delivers — so every gutter tracks the live skin. Unmounting restores
  * the original background.
  *
- * @param {Object}                    props          Component props.
- * @param {import('react').ReactNode} props.children Dashboard root(s) to skin.
- * @return {import('react').ReactElement} The themed token provider.
+ * @param props What the provider skins.
+ * @return The themed token provider.
  */
-export default function ThemedRoot( { children } ) {
-	const ref = useRef( null );
+export default function ThemedRoot( {
+	children,
+}: {
+	/** Dashboard root(s) to skin. */
+	children: ReactNode;
+} ) {
+	const ref = useRef< HTMLDivElement >( null );
 
 	useSkinGutters( ref );
 

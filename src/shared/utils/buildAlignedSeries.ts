@@ -23,6 +23,21 @@
  * here infers it from a metric name. A series with none reads as a RATE.
  */
 
+/**
+ * One series over a chart's slots, each point its slot's `date` and value. A
+ * chart takes the default point, whose missing or null value is unmeasured
+ * and draws as a gap; an aligned series fills every slot (`AlignedPoint`).
+ */
+export interface TimeSeries<
+	P extends { date: Date } = { date: Date; value?: number | null },
+> {
+	label: string;
+	values: P[];
+}
+
+/** One slot of an aligned series: its bucket instant and its value. */
+type AlignedPoint = { date: Date; value: number };
+
 /** Seconds a sampled reading stays current, four 15-second probe sweeps. */
 export const LIVE_WINDOW_S = 60;
 
@@ -124,10 +139,7 @@ export function buildAlignedSeries(
 	series: ChartPanel | null,
 	maxPoints: number
 ): {
-	series: Array< {
-		label: string;
-		values: Array< { date: Date; value: number } >;
-	} >;
+	series: TimeSeries< AlignedPoint >[];
 	dates: Date[];
 } {
 	const ranked = Object.keys( series || {} )

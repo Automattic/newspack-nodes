@@ -929,7 +929,7 @@ const bindDrag = (
 };
 
 /** The elements one chart's draw is wired through, plus its pointer state. */
-interface ChartRefs {
+export interface ChartRefs {
 	/** Ref to the element the SVG is drawn into. */
 	containerRef: MutableRefObject< HTMLDivElement | null >;
 	/** Ref to the tooltip element. */

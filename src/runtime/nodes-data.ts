@@ -21,21 +21,23 @@ import apiFetch from '@wordpress/api-fetch';
 let nonceRefreshPromise: Promise< string > | null = null;
 
 /**
- * The subset of the PHP-localized payload this module reads and writes. Admin
- * localizes many more per-screen keys onto the same global; both of these are
- * absent on a page that enqueued a bundle without them.
+ * The subset of the PHP-localized payload the substrate reads and writes.
+ * Admin localizes many more per-screen keys onto the same global; each of
+ * these is absent on a page that enqueued a bundle without it.
  */
 interface NodesLocalizedData {
 	/** REST base the boundary nodes build URLs from. */
 	restUrl?: string;
 	/** Request-scoped `wp_rest` nonce, replaced by `refreshNodesNonce()`. */
 	nonce?: string;
+	/** The plugin version the shared header's subtitle stamps. */
+	version?: string;
 }
 
 /**
  * `window` carrying the localize payload PHP writes before any bundle runs.
  */
-type NodesDataWindow = Window & {
+export type NodesDataWindow = Window & {
 	NewspackNodesData?: NodesLocalizedData;
 };
 

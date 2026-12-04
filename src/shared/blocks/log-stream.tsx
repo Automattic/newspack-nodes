@@ -37,6 +37,7 @@ import {
 } from '../composition/page/pageContext';
 import type { CSSProperties, ReactElement } from 'react';
 import type { RenderRow } from '../components/LogRowList';
+import type { LogRow as ViewRow } from '../nodes/log-stream-view-node';
 import { sourceDeclaration } from '../sources';
 import type { SourceDeclaration } from '../sources/registry';
 import type { StreamControls } from '../sources/useSource';
@@ -109,7 +110,7 @@ const LogRow = memo(
  * @param fields The columns.
  * @return The renderer.
  */
-export const logRow = ( fields: BlockField[] ): RenderRow => {
+export const logRow = ( fields: BlockField[] ): RenderRow< ViewRow > => {
 	const style = { gridTemplateColumns: tracks( fields ) };
 	return ( row ) => (
 		<LogRow key={ row.id } row={ row } fields={ fields } style={ style } />

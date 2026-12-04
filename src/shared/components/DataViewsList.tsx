@@ -21,6 +21,13 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import type { DataViewRenderFieldProps, Field } from '@wordpress/dataviews';
+import type {
+	ComponentType,
+	MutableRefObject,
+	ReactNode,
+	RefObject,
+} from 'react';
 import CloseIcon from './CloseIcon';
 import useNarrow from '../hooks/useNarrow';
 
@@ -28,10 +35,20 @@ import useNarrow from '../hooks/useNarrow';
 const ROW = 'row';
 
 /** What the one cell draws each row with, set by the list around it. */
-const RowContext = createContext( null );
+const RowContext = createContext<
+	| ( Pick<
+			DataViewsListProps,
+			| 'rowProps'
+			| 'selectLabel'
+			| 'getItemId'
+			| 'selection'
+			| 'onChangeSelection'
+	  > & { Row: DataViewsListProps[ 'render' ] } )
+	| null
+>( null );
 
 /** The selection DataViews holds in a list its caller picks no row of: none. */
-const NO_SELECTION = [];
+const NO_SELECTION: string[] = [];
 
 /** What DataViews may change that selection through: nothing. */
 const keepRun = () => {};
@@ -40,11 +57,15 @@ const keepRun = () => {};
  * One item's row, as the list names it, after its checkbox where the list
  * checks rows. A component of its own, so every render keeps the row.
  *
- * @param {Object} props
- * @param {Object} props.item The item.
- * @return {import('react').ReactElement} The row.
+ * @param props What DataViews hands the cell.
+ * @return The row.
  */
-function RowCell( { item } ) {
+function RowCell( {
+	item,
+}: {
+	/** The item. */
+	item: unknown;
+} ) {
 	const {
 		Row,
 		rowProps,
@@ -81,19 +102,23 @@ function RowCell( { item } ) {
  * "Page %1$d of %2$d" with Previous and Next, drawn past one page or on a view
  * left past the last, whose Previous leads back to it.
  *
- * @param {Object}                 props
- * @param {Object}                 props.view         The view.
- * @param {(view: Object) => void} props.onChangeView Moves the view.
- * @param {number}                 props.totalPages   The pages there are.
- * @return {?import('react').ReactElement} The pager.
+ * @param props Where the view stands, and what moves it.
+ * @return The pager.
  */
-function Pager( { view, onChangeView, totalPages } ) {
+function Pager( {
+	view,
+	onChangeView,
+	totalPages,
+}: Pick< DataViewsListProps, 'view' | 'onChangeView' > & {
+	/** The pages there are. */
+	totalPages: number;
+} ) {
 	const page = view.page ?? 1;
 	if ( totalPages <= 1 && page <= 1 ) {
 		return null;
 	}
 	const pages = Math.max( totalPages, 1 );
-	const go = ( to ) => onChangeView( { ...view, page: to } );
+	const go = ( to: number ) => onChangeView( { ...view, page: to } );
 	return (
 		<div className="newspack-nodes-dataviews__pager">
 			<span className="newspack-nodes-status is-muted">
@@ -130,11 +155,11 @@ function Pager( { view, onChangeView, totalPages } ) {
  * Whether an action may act on an item: it declares no `isEligible`, or that
  * passes the item.
  *
- * @param {Object} action The DataViews action.
- * @param {Object} item   The item.
- * @return {boolean} Whether it fits.
+ * @param action The DataViews action.
+ * @param item   The item.
+ * @return Whether it fits.
  */
-const fits = ( action, item ) =>
+const fits = ( action, item: unknown ): boolean =>
 	! action.isEligible || action.isEligible( item );
 
 /**
@@ -142,13 +167,13 @@ const fits = ( action, item ) =>
  * this page when some is not, since the actions take this page's rows alone;
  * or with none checked the items as DataViews' own footer counts them.
  *
- * @param {number} run   How many keys the run holds, on any page.
- * @param {number} on    How many of them are on this page.
- * @param {number} shown The items on this page.
- * @param {number} total The items on every page.
- * @return {string} The count.
+ * @param run   How many keys the run holds, on any page.
+ * @param on    How many of them are on this page.
+ * @param shown The items on this page.
+ * @param total The items on every page.
+ * @return The count.
  */
-function runCount( run, on, shown, total ) {
+function runCount( run: number, on: number, shown: number, total: number ) {
 	if ( 0 < run && on < run ) {
 		return sprintf(
 			/* translators: 1: how many items the checked run holds, 2: how many of them are on this page. */
@@ -204,24 +229,27 @@ function runCount( run, on, shown, total ) {
  * while its callback runs; and a clear button emptying the run. Deselecting
  * takes out every row of this page, one no bulk action takes included.
  *
- * @param {Object}                        props
- * @param {Object[]}                      props.items             The page's items.
- * @param {Object[]}                      props.actions           DataViews actions.
- * @param {(item: Object) => string}      props.getItemId         An item's key.
- * @param {string[]}                      props.selection         The run.
- * @param {(selection: string[]) => void} props.onChangeSelection Takes the run changed.
- * @param {number}                        props.totalItems        The items on every page.
- * @return {import('react').ReactElement} The toolbar.
+ * @param props The page's items, the actions, the run, and the items on
+ *              every page.
+ * @return The toolbar.
  */
-function RunToolbar( {
+function RunToolbar< Item >( {
 	items,
 	actions,
 	getItemId,
 	selection,
 	onChangeSelection,
 	totalItems,
+}: Required<
+	Pick<
+		DataViewsListProps< Item >,
+		'items' | 'actions' | 'getItemId' | 'selection' | 'onChangeSelection'
+	>
+> & {
+	/** The items on every page. */
+	totalItems: number;
 } ) {
-	const [ busy, setBusy ] = useState( null );
+	const [ busy, setBusy ] = useState< string | null >( null );
 	const narrow = useNarrow();
 	const bulk = actions.filter( ( action ) => action.supportsBulk );
 	const page = items.filter( ( item ) =>
@@ -321,24 +349,40 @@ function RunToolbar( {
 }
 
 /**
- * The focus a list hands back: the element, read as a field so a text
- * control's selection can be read, that selection, null for none, and the
- * scroll position of the element's scroll container.
- *
- * @typedef {{element: HTMLInputElement, selection: ?number[], scroller: Element, top: number, left: number}} HeldFocus
+ * The focused element as `activeElement` hands it: any element, which takes
+ * `focus()` where it is an HTML or SVG one, and carries the selection API
+ * where it is a text field.
  */
+type Focused = Element &
+	Partial< Pick< HTMLElement, 'focus' > > &
+	Partial<
+		Pick<
+			HTMLInputElement,
+			'selectionStart' | 'selectionEnd' | 'setSelectionRange'
+		>
+	>;
+
+/**
+ * The focus a list hands back: the element, that text control's selection,
+ * null for none, and the scroll position of the element's scroll container.
+ */
+interface HeldFocus {
+	element: Focused;
+	selection: number[] | null;
+	scroller: Element;
+	top: number;
+	left: number;
+}
 
 /**
  * What holds focus outside the layout, with a text field's selection and its
  * scroll container's place: null when the layout holds it or nothing does.
  *
- * @param {?Element} layout The layout's wrapper.
- * @return {?HeldFocus} The focus to restore.
+ * @param layout The layout's wrapper.
+ * @return The focus to restore.
  */
-function heldFocus( layout ) {
-	const element = /** @type {?HTMLInputElement} */ (
-		layout?.ownerDocument.activeElement
-	);
+function heldFocus( layout: Element | null ) {
+	const element: Focused | undefined = layout?.ownerDocument.activeElement;
 	if (
 		! element ||
 		element === element.ownerDocument.body ||
@@ -346,7 +390,7 @@ function heldFocus( layout ) {
 	) {
 		return null;
 	}
-	let selection = null;
+	let selection: number[] | null = null;
 	try {
 		if ( 'number' === typeof element.selectionStart ) {
 			selection = [ element.selectionStart, element.selectionEnd ];
@@ -367,10 +411,10 @@ function heldFocus( layout ) {
 /**
  * The nearest ancestor that scrolls, or the document's own scroller.
  *
- * @param {Element} element The element.
- * @return {Element} Its scroll container.
+ * @param element The element.
+ * @return Its scroll container.
  */
-function scrollerOf( element ) {
+function scrollerOf( element: Element ) {
 	const view = element.ownerDocument.defaultView;
 	for ( let node = element.parentElement; node; node = node.parentElement ) {
 		if (
@@ -393,13 +437,21 @@ function scrollerOf( element ) {
  * into a row included, and before the layout's own effect moves it, so a
  * move the list hands back is the layout's alone.
  *
- * @param {Object}                props
- * @param {string}                props.ids       The keys shown.
- * @param {{current: ?Element}}   props.layoutRef The layout's wrapper.
- * @param {{current: ?HeldFocus}} props.held      Where the note goes.
- * @return {null} Nothing.
+ * @param props What the note watches, and where it goes.
+ * @return Null: the note is its effect.
  */
-function FocusNote( { ids, layoutRef, held } ) {
+function FocusNote( {
+	ids,
+	layoutRef,
+	held,
+}: {
+	/** The keys shown. */
+	ids: string;
+	/** The layout's wrapper. */
+	layoutRef: RefObject< Element >;
+	/** Where the note goes. */
+	held: MutableRefObject< HeldFocus | null >;
+} ) {
 	useEffect( () => {
 		held.current = heldFocus( layoutRef.current );
 	}, [ ids, layoutRef, held ] );
@@ -411,10 +463,10 @@ function FocusNote( { ids, layoutRef, held } ) {
  * row's item since: only to an element still in the document, with a text
  * field's selection kept and its scroll container back where it was.
  *
- * @param {?Element}   layout The layout's wrapper.
- * @param {?HeldFocus} was    The focus noted.
+ * @param layout The layout's wrapper.
+ * @param was    The focus noted.
  */
-function giveFocusBack( layout, was ) {
+function giveFocusBack( layout: Element | null, was: HeldFocus | null ) {
 	const now = layout?.ownerDocument.activeElement;
 	if (
 		! was ||
@@ -441,20 +493,23 @@ function giveFocusBack( layout, was ) {
 /**
  * An item's key as DataViews reads it when the caller names none.
  *
- * @param {Object} item The item.
- * @return {string} Its `id`.
+ * @param item The item.
+ * @return Its `id`.
  */
-const itemId = ( item ) => item.id;
+const itemId = ( item ): string => item.id;
 
 /**
  * The view DataViews draws: in a table drawn by its columns, the first in the
  * title place and the rest in order, none movable; else the row as the title.
  *
- * @param {Object}    view    The caller's view.
- * @param {?string[]} columns The table's columns, or null.
- * @return {Object} The view drawn.
+ * @param view    The caller's view.
+ * @param columns The table's columns, or null.
+ * @return The view drawn.
  */
-function shownView( view, columns ) {
+function shownView(
+	view: DataViewsListProps[ 'view' ],
+	columns: string[] | null
+) {
 	if ( ! columns ) {
 		return { ...view, titleField: ROW };
 	}
@@ -472,11 +527,11 @@ function shownView( view, columns ) {
  * title, the fields and the `enableMoving` that `shownView()` drew put back
  * as the caller's own view holds them, and any other layout change kept.
  *
- * @param {Object} next The view moved.
- * @param {Object} view The caller's view.
- * @return {Object} The caller's view, moved.
+ * @param next The view moved.
+ * @param view The caller's view.
+ * @return The caller's view, moved.
  */
-function heldView( next, view ) {
+function heldView( next, view: DataViewsListProps[ 'view' ] ) {
 	const held = { ...next, layout: { ...next.layout } };
 	for ( const key of [ 'titleField', 'fields' ] ) {
 		if ( key in view ) {
@@ -496,18 +551,21 @@ function heldView( next, view ) {
 	return held;
 }
 
+/** A field's render, or the cell wrapping one. */
+type Cell = ComponentType< DataViewRenderFieldProps< unknown > >;
+
 /** Each column's render, wrapped once to take the row props. */
-const COLUMN_CELLS = new WeakMap();
+const COLUMN_CELLS = new WeakMap< Cell, Cell >();
 
 /**
  * A column's render, taking the row props beside DataViews' own props, as
  * the row takes them; the same component for the same render, so a render
  * of the list keeps every cell mounted.
  *
- * @param {import('react').ComponentType<Object>} Render The field's render.
- * @return {import('react').ComponentType<Object>} The cell.
+ * @param Render The field's render.
+ * @return The cell.
  */
-function columnCell( Render ) {
+function columnCell( Render: Cell ) {
 	if ( ! COLUMN_CELLS.has( Render ) ) {
 		COLUMN_CELLS.set( Render, function ColumnCell( props ) {
 			const { rowProps } = useContext( RowContext );
@@ -521,16 +579,69 @@ function columnCell( Render ) {
  * The fields DataViews is handed: each one `columns` names drawn through
  * `columnCell()`, every other as given.
  *
- * @param {Object[]}  fields  The caller's fields.
- * @param {?string[]} columns The table's columns, or none.
- * @return {Object[]} The fields.
+ * @param fields  The caller's fields.
+ * @param columns The table's columns, or none.
+ * @return The fields.
  */
-const columnFields = ( fields, columns ) =>
+const columnFields = < Item, >(
+	fields: Field< Item >[],
+	columns: DataViewsListProps[ 'columns' ] | null
+) =>
 	fields.map( ( field ) =>
 		columns?.includes( field.id ) && field.render
 			? { ...field, render: columnCell( field.render ) }
 			: field
 	);
+
+/**
+ * What a list of `Item`s takes beside any DataViews prop, which passes
+ * through.
+ */
+export interface DataViewsListProps< Item = unknown > {
+	/** The page's items. */
+	items: Item[];
+	/**
+	 * The DataViews view: `type`, `page`, `perPage`, and any `sort`,
+	 * `search`, `filters` or `groupBy`.
+	 */
+	view;
+	/** Takes the view moved. */
+	onChangeView: ( view ) => void;
+	/**
+	 * `list`, `activity`, `table` or `grid`, or several, the first the
+	 * default.
+	 */
+	layout?: string | string[];
+	/** What an empty list says, in place of DataViews' own. */
+	empty: ReactNode;
+	/** The server's total, and the pages it makes. */
+	paginationInfo: { totalItems: number; totalPages: number };
+	/** The row. */
+	render: ComponentType< { item: Item } >;
+	/** Props each row takes beside its item. */
+	rowProps?: object;
+	/** The row column's heading, "Item" unless named. */
+	label?: string;
+	/** Further DataViews fields, as columns or filters. */
+	fields?: Field< Item >[];
+	/**
+	 * The `fields` a table draws in place of the row, by id, the first the
+	 * title.
+	 */
+	columns?: string[];
+	/** DataViews actions. */
+	actions?;
+	/** Controls above the list. */
+	header?: ReactNode;
+	/** An item's key, its `id` unless named. */
+	getItemId?: ( item: Item ) => string;
+	/** The keys of the checked run. */
+	selection?: string[];
+	/** Takes the run changed. */
+	onChangeSelection?: ( selection: string[] ) => void;
+	/** Names a row's checkbox; given, the rows are checked into a run. */
+	selectLabel?: ( item: Item ) => string;
+}
 
 /**
  * `<DataViewsList items view onChangeView layout? empty paginationInfo render
@@ -585,29 +696,10 @@ const columnFields = ( fields, columns ) =>
  * action cells and the selection checkboxes DataViews draws in each row.
  * `selectLabel` without `selection` and `onChangeSelection` throws.
  *
- * @typedef {Object} DataViewsListProps
- * @property {Object[]}                                      items               The page's items.
- * @property {Object}                                        view                The DataViews view: `type`, `page`, `perPage`, and any `sort`, `search`, `filters` or `groupBy`.
- * @property {(view: Object) => void}                        onChangeView        Takes the view moved.
- * @property {string | string[]}                             [layout]            `list`, `activity`, `table` or `grid`, or several, the first the default.
- * @property {import('react').ReactNode}                     empty               What an empty list says, in place of DataViews' own.
- * @property {{totalItems: number, totalPages: number}}      paginationInfo      The server's total, and the pages it makes.
- * @property {import('react').ComponentType<{item: Object}>} render              The row.
- * @property {Object}                                        [rowProps]          Props each row takes beside its item.
- * @property {string}                                        [label]             The row column's heading, "Item" unless named.
- * @property {Object[]}                                      [fields]            Further DataViews fields, as columns or filters.
- * @property {string[]}                                      [columns]           The `fields` a table draws in place of the row, by id, the first the title.
- * @property {Object[]}                                      [actions]           DataViews actions.
- * @property {import('react').ReactNode}                     [header]            Controls above the list.
- * @property {(item: Object) => string}                      [getItemId]         An item's key, its `id` unless named.
- * @property {string[]}                                      [selection]         The keys of the checked run.
- * @property {(selection: string[]) => void}                 [onChangeSelection] Takes the run changed.
- * @property {(item: Object) => string}                      [selectLabel]       Names a row's checkbox; given, the rows are checked into a run.
- *
- * @param    {DataViewsListProps & Object<string, any>}      props               Its own props, and any DataViews prop, which passes through.
- * @return {import('react').ReactElement} The list.
+ * @param props Its own props, and any DataViews prop, which passes through.
+ * @return The list.
  */
-export default function DataViewsList( {
+export default function DataViewsList< Item >( {
 	items,
 	view,
 	onChangeView,
@@ -626,7 +718,7 @@ export default function DataViewsList( {
 	onChangeSelection,
 	selectLabel,
 	...rest
-} ) {
+}: DataViewsListProps< Item > & Record< string, unknown > ) {
 	if ( selectLabel && ( ! selection || ! onChangeSelection ) ) {
 		throw new Error(
 			'DataViewsList: selectLabel checks rows into selection, so it needs selection and onChangeSelection'
@@ -644,8 +736,8 @@ export default function DataViewsList( {
 	}
 	const columned = columns && 'table' === view.type;
 	const picks = ! selectLabel && !! selection && !! onChangeSelection;
-	const layoutRef = useRef( null );
-	const held = useRef( null );
+	const layoutRef = useRef< HTMLDivElement >( null );
+	const held = useRef< HeldFocus | null >( null );
 	const ids = useMemo(
 		() => items.map( getItemId ).join( '\n' ),
 		[ items, getItemId ]

@@ -12,7 +12,7 @@ import { useCallback, useMemo } from '@wordpress/element';
 import { usePersistedState } from './usePersistedState';
 
 /** One declared column: its header, its track, its tooltip and its class. */
-interface Column {
+export interface Column {
 	label: string;
 	width?: string;
 	tooltip?: string;

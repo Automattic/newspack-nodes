@@ -6,7 +6,9 @@ import {
 	useRef,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 import { useDialog } from '../hooks/useDialog';
+import type { DialogHandle, DialogOptions } from '../hooks/useDialog';
 import { primaryButtonClass } from '../utils/buttonClass';
 import { submitProps } from '../utils/submitProps';
 import CloseIcon from './CloseIcon';
@@ -16,10 +18,11 @@ import './Modal.scss';
 /**
  * The class attribute for the names given, falsy ones skipped.
  *
- * @param {...(string|false|undefined)} names Class names.
- * @return {string} The names, space-separated.
+ * @param names Class names.
+ * @return The names, space-separated.
  */
-export const classes = ( ...names ) => names.filter( Boolean ).join( ' ' );
+export const classes = ( ...names: Array< string | false | undefined > ) =>
+	names.filter( Boolean ).join( ' ' );
 
 /**
  * The body-level host for what must paint above every box on the page: a
@@ -34,11 +37,15 @@ export const classes = ( ...names ) => names.filter( Boolean ).join( ' ' );
  * rules key off those class names, so the host wears them; `display: contents`
  * keeps it from adding a box between `<body>` and what it carries.
  *
- * @param {Object}                    props
- * @param {import('react').ReactNode} props.children What to render at body level.
- * @return {import('react').ReactNode} The portal, or null where there is no document.
+ * @param props What the portal carries.
+ * @return The portal, or null where there is no document.
  */
-export function BodyPortal( { children } ) {
+export function BodyPortal( {
+	children,
+}: {
+	/** What to render at body level. */
+	children: ReactNode;
+} ) {
 	if ( 'undefined' === typeof document ) {
 		return null;
 	}
@@ -56,20 +63,16 @@ export function BodyPortal( { children } ) {
  * it, and the `ModalHeader` inside gives it to its title. `ModalBox` provides
  * it from its own `useId()`, for `Modal` and the console's `ModalShell`
  * alike.
- *
- * @type {import('react').Context<string|null>}
  */
-export const ModalTitleId = createContext( null );
+export const ModalTitleId = createContext< string | null >( null );
 
 /**
  * The close a dialog shell plays its exit through, which `ModalHeader`'s close
  * button runs. `ModalBox` provides it from the shell's `useDialog`, or null
  * for a shell without `onClose`, which stays open until its caller unmounts
  * it.
- *
- * @type {import('react').Context<(() => void)|null>}
  */
-export const ModalClose = createContext( null );
+export const ModalClose = createContext< ( () => void ) | null >( null );
 
 /**
  * The one dialog header: the title, then any `actions`, then an icon close
@@ -88,13 +91,8 @@ export const ModalClose = createContext( null );
  * bundle translates; a consumer hands in its own, translated in its own text
  * domain, as it does `LogStreamViewer`'s `pickerLabel`.
  *
- * @param {Object}                                 props
- * @param {string}                                 props.title        The dialog's title, and its name.
- * @param {import('react').Ref<HTMLButtonElement>} [props.closeRef]   Takes the close button.
- * @param {string}                                 [props.closeLabel] The close button's name.
- * @param {import('react').ReactNode}              [props.actions]    Rendered between the title and the close.
- * @param {boolean}                                [props.compact]    The compact header style.
- * @return {import('react').ReactElement} The header.
+ * @param  props The title, the close button and its name, and the actions.
+ * @return The header.
  * @throws {Error} Outside a dialog providing `ModalTitleId`, which would be left unnamed.
  */
 export function ModalHeader( {
@@ -103,6 +101,17 @@ export function ModalHeader( {
 	closeLabel = __( 'Close', 'newspack-nodes' ),
 	actions,
 	compact = false,
+}: {
+	/** The dialog's title, and its name. */
+	title: string;
+	/** Takes the close button. */
+	closeRef?: Ref< HTMLButtonElement >;
+	/** The close button's name. */
+	closeLabel?: string;
+	/** Rendered between the title and the close. */
+	actions?: ReactNode;
+	/** The compact header style. */
+	compact?: boolean;
 } ) {
 	const titleId = useContext( ModalTitleId );
 	const close = useContext( ModalClose );
@@ -146,6 +155,24 @@ export function ModalHeader( {
 	);
 }
 
+/** What both shells' box takes: its role, its name and its default action. */
+interface BoxProps {
+	/** `dialog`, or `alertdialog` for a refusal. */
+	role?: 'dialog' | 'alertdialog';
+	/**
+	 * The name of a box with no `ModalHeader`; one headed by it is named by
+	 * its title.
+	 */
+	ariaLabel?: string;
+	/**
+	 * The id of the element that describes the box, such as an alert's
+	 * message.
+	 */
+	ariaDescribedby?: string;
+	/** The default action; makes the box a form. */
+	onSubmit?: () => void;
+}
+
 /**
  * The shared plain-DOM modal shell (no `@wordpress/components`): a backdrop and
  * a `dialog` (or `alertdialog`) box carrying the canonical `.newspack-nodes-modal`
@@ -185,31 +212,9 @@ export function ModalHeader( {
  * primary button is then `type="submit"` and every other button
  * `type="button"`.
  *
- * @param {Object}                                                props
- * @param {string}                                                [props.ariaLabel]         The name of a dialog with no `ModalHeader`;
- *                                                                                          one headed by it is named by its title.
- * @param {string}                                                [props.ariaDescribedby]   The id of the element that describes the
- *                                                                                          dialog, such as an alert's message.
- * @param {() => void}                                            [props.onClose]           Runs once a close (ESC, backdrop, header close,
- *                                                                                          handle) has played the exit; omitted, the
- *                                                                                          dialog cannot be dismissed.
- * @param {string}                                                [props.size]              `medium`, the default, or `large`.
- * @param {string}                                                [props.role]              `dialog`, or `alertdialog` for a refusal.
- * @param {{current: ?import('../hooks/useDialog').DialogHandle}} [props.handleRef]         Takes `{ close, closeWith }`, the animated close.
- * @param {string}                                                [props.className]         Extra classes on the dialog box.
- * @param {string}                                                [props.backdropClassName] Extra classes on the BACKDROP — where
- *                                                                                          `position`/`z-index` live, so a dialog
- *                                                                                          opened over another modal layer raises
- *                                                                                          itself here.
- * @param {() => void}                                            [props.onSubmit]          The default action; makes the box a form.
- * @param {{current: ?HTMLElement}}                               [props.returnFocus]       The element closing hands focus to, such as
- *                                                                                          the dialog's trigger, over what held focus
- *                                                                                          as it opened.
- * @param {import('../hooks/useDialog').InitialFocus}             [props.initialFocus]      What takes first focus, over the title: a ref,
- *                                                                                          or `'field'`, the first enabled input, select
- *                                                                                          or textarea, a button-type input excepted.
- * @param {import('react').ReactNode}                             props.children            Dialog body.
- * @return {import('react').ReactElement} The modal.
+ * @param props The box's name, role, size and classes, its close and its
+ *              focus, and the body.
+ * @return The modal.
  */
 export default function Modal( {
 	ariaLabel,
@@ -224,9 +229,27 @@ export default function Modal( {
 	returnFocus,
 	initialFocus,
 	children,
-} ) {
-	const dialogRef = useRef( null );
-	const backdropRef = useRef( null );
+}: BoxProps &
+	Pick< DialogOptions, 'handleRef' | 'returnFocus' | 'initialFocus' > & {
+		/**
+		 * Runs once a close (ESC, backdrop, header close, handle) has played
+		 * the exit; omitted, the dialog cannot be dismissed.
+		 */
+		onClose?: () => void;
+		/** `medium`, the default, or `large`. */
+		size?: 'medium' | 'large';
+		/** Extra classes on the dialog box. */
+		className?: string;
+		/**
+		 * Extra classes on the BACKDROP — where `position`/`z-index` live, so
+		 * a dialog opened over another modal layer raises itself here.
+		 */
+		backdropClassName?: string;
+		/** Dialog body. */
+		children: ReactNode;
+	} ) {
+	const dialogRef = useRef< HTMLElement >( null );
+	const backdropRef = useRef< HTMLDivElement >( null );
 	const { closing, close } = useDialog( dialogRef, onClose, {
 		handleRef,
 		returnFocus,
@@ -272,18 +295,9 @@ export default function Modal( {
  * `onSubmit`, and the `ModalTitleId` and `ModalClose` its header reads. The
  * shell keeps its own classes, style and backdrop.
  *
- * @param {Object}                        props
- * @param {import('react').Ref<any>}      props.boxRef            Takes the box, a `div` or a `form`, as `useDialog`'s `ref`.
- * @param {boolean}                       props.closing           `useDialog`'s `closing`.
- * @param {(() => void)|null}             props.close             `useDialog`'s `close`, null for a box that stays open until its caller unmounts it.
- * @param {string}                        props.className         The box's classes.
- * @param {string}                        [props.role]            `dialog`, or `alertdialog` for a refusal.
- * @param {string}                        [props.ariaLabel]       The name of a box with no `ModalHeader`.
- * @param {string}                        [props.ariaDescribedby] The id of the element that describes the box.
- * @param {() => void}                    [props.onSubmit]        The default action; makes the box a form.
- * @param {import('react').CSSProperties} [props.style]           Inline style on the box.
- * @param {import('react').ReactNode}     props.children          The header and body.
- * @return {import('react').ReactElement} The box.
+ * @param props The box, `useDialog`'s state, its name and role, and the
+ *              header and body.
+ * @return The box.
  */
 export function ModalBox( {
 	boxRef,
@@ -296,6 +310,22 @@ export function ModalBox( {
 	onSubmit,
 	style,
 	children,
+}: BoxProps & {
+	/** Takes the box, a `div` or a `form`, as `useDialog`'s `ref`. */
+	boxRef;
+	/** `useDialog`'s `closing`. */
+	closing: boolean;
+	/**
+	 * `useDialog`'s `close`, null for a box that stays open until its caller
+	 * unmounts it.
+	 */
+	close: ( () => void ) | null;
+	/** The box's classes. */
+	className: string;
+	/** Inline style on the box. */
+	style?: CSSProperties;
+	/** The header and body. */
+	children: ReactNode;
 } ) {
 	const titleId = useId();
 	const Box = onSubmit ? 'form' : 'div';
@@ -331,18 +361,35 @@ export function ModalBox( {
  * the first close is the one that runs, and a close without a button (ESC,
  * outside, the header's close) answers no.
  *
- * @param {Object}     props
- * @param {string}     props.title  The question.
- * @param {string}     [props.body] What the yes costs.
- * @param {string}     props.yes    The yes button.
- * @param {string}     props.no     The safe button.
- * @param {() => void} props.onYes  Runs on the yes, once the exit has played.
- * @param {() => void} props.onNo   Runs on the safe answer, ESC or a click outside, once the exit has played.
- * @return {import('react').ReactElement} The dialog.
+ * @param props The question, its cost, the two buttons and what each runs.
+ * @return The dialog.
  */
-export function Confirm( { title, body, yes, no, onYes, onNo } ) {
-	const noRef = useRef( null );
-	const handle = useRef( null );
+export function Confirm( {
+	title,
+	body,
+	yes,
+	no,
+	onYes,
+	onNo,
+}: {
+	/** The question. */
+	title: string;
+	/** What the yes costs. */
+	body?: string;
+	/** The yes button. */
+	yes: string;
+	/** The safe button. */
+	no: string;
+	/** Runs on the yes, once the exit has played. */
+	onYes: () => void;
+	/**
+	 * Runs on the safe answer, ESC or a click outside, once the exit has
+	 * played.
+	 */
+	onNo: () => void;
+} ) {
+	const noRef = useRef< HTMLButtonElement >( null );
+	const handle = useRef< DialogHandle >( null );
 	return (
 		<Modal onClose={ onNo } handleRef={ handle } initialFocus={ noRef }>
 			<ModalHeader title={ title } compact />

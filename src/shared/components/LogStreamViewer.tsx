@@ -22,9 +22,12 @@
 import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { SearchControl } from '@wordpress/components';
+import type { ReactNode } from 'react';
 
 import { Core } from '../../runtime/core';
 import LogRowList from './LogRowList';
+import type { LogRowSource, LogRowStats, RenderRow } from './LogRowList';
+import type { LogRow } from '../nodes/log-stream-view-node';
 import LogListHeader from './LogListHeader';
 import ConnectionBanner from './ConnectionBanner';
 import CommitInput from './CommitInput';
@@ -42,10 +45,10 @@ const EMPTY_STATS = { total: 0, visible: 0, lps: 0 };
  * Grammar only: the owner resolves a bare offset against the segment it is
  * reading, which this chrome never sees, so any segment stands in here.
  *
- * @param {string} draft The trimmed jump text.
- * @return {?string} Why it is refused, or null.
+ * @param draft The trimmed jump text.
+ * @return Why it is refused, or null.
  */
-const refuseJump = ( draft ) =>
+const refuseJump = ( draft: string ) =>
 	parseOffsetJump( draft, 0 )
 		? null
 		: __(
@@ -60,10 +63,10 @@ const refuseJump = ( draft ) =>
  * Unparseable JSON falls back to the raw text rather than an error, because a
  * malformed line is the one a reader most needs to see.
  *
- * @param {Object} row One row, as the view node yields it from the ring.
- * @return {string} The text of the VALUE cell.
+ * @param row One row, as the view node yields it from the ring.
+ * @return The text of the VALUE cell.
  */
-export const debugValue = ( row ) => {
+export const debugValue = ( row: LogRow ) => {
 	if ( row.struct && row.raw ) {
 		try {
 			return JSON.stringify( JSON.parse( row.raw ), null, 2 );
@@ -81,9 +84,9 @@ export const debugValue = ( row ) => {
  * window on the renderer's identity, so a re-render of this viewer never
  * re-maps the rows.
  *
- * @type {RenderRow}
+ * @param row The row, which keys the element.
  */
-const renderDebugRow = ( row ) => (
+const renderDebugRow: RenderRow< LogRow > = ( row ) => (
 	<div
 		key={ row.id }
 		className={ `newspack-nodes-table__row newspack-nodes-log-row is-debug ${
@@ -107,8 +110,6 @@ const renderDebugRow = ( row ) => (
  *
  * Its cells reuse the row's classes, so header and rows take their widths
  * from one CSS rule.
- *
- * @type {import('react').ReactElement}
  */
 const DEBUG_HEADER = (
 	<LogListHeader
@@ -132,50 +133,14 @@ const DEBUG_HEADER = (
 	/>
 );
 
-/** @typedef {import('./LogRowList').RenderRow} RenderRow */
-
 /**
  * Render the log-stream chrome around a consumer's view node.
  *
- * @param {Object}                    props                      Props.
- * @param {string}                    props.className            Root class; the body wrapper is `${className}__body`.
- * @param {string}                    props.ariaLabel            The region's accessible name, and the table's its header and rows stand in.
- * @param {?Element}                  [props.headerControlsSlot] Station shared-header slot to portal the controls into; null renders none, undefined renders them inline.
- * @param {?Array<Object>}            [props.pickerOptions]
- *                                                               `{ key?, label, disabled? }` rows for the source dropdown; a row
- *                                                               without a key does not name a source and is disabled. Two or more
- *                                                               render the picker; exactly one renders its label as static text,
- *                                                               because one source is not a choice and a dropdown that cannot be
- *                                                               changed reads as one that is broken; none renders `pickerEmptyLabel`.
- * @param {string}                    [props.selectedKey]        The picked option's key; required only with a picker.
- * @param {Function}                  [props.onPick]             `(key) => void` — switch the source; required only with a picker.
- * @param {string}                    [props.pickerEmptyLabel]   Status text for an empty catalog; omit to say nothing about one.
- * @param {string}                    [props.pickerLabel]        The picker's accessible name; defaulted, never absent.
- * @param {boolean}                   props.isPaused             The view's paused flag.
- * @param {boolean}                   props.connectionError      The view's reconnect flag.
- * @param {string[]}                  [props.subscribe]          The subscriptions the view streams, whose skipped lines the page link counts; absent shows none.
- * @param {() => void}                props.onTogglePause        Pause or resume the stream.
- * @param {() => void}                [props.onStep]             Deliver one message; absent renders no step button, and it is disabled while the stream runs.
- * @param {(text: string) => ?string} [props.onJump]             Takes a parseable offset on Enter, trimmed, and answers why it refuses one, or null; absent renders no input.
- * @param {() => ?Object}             props.getViewNode          The live ring node `LogRowList` reads. Read per call, so a graph rebuild is picked up.
- * @param {() => void}                props.onClear              Send the view's `clear` control.
- * @param {*}                         props.sidebar              The configured `LogBrowser` element; falsy docks no rail.
- * @param {RenderRow}                 props.renderRow            One-row renderer, forwarded to `LogRowList`.
- * @param {number}                    props.rowHeight            Fixed row height in px.
- * @param {string}                    [props.listClassName]      Extra `LogRowList` class.
- * @param {(term: string) => void}    [props.onFilter]           Send the view's `filter` control; the node gates INGEST on it, so the ring holds only what is displayed. Absent draws no filter.
- * @param {string}                    [props.filterPlaceholder]  Filter input placeholder override.
- * @param {(stats: Object) => string} [props.renderCount]        Count-label override, taking `{ total, visible, lps }`; the default counts lines.
- * @param {(lps: number) => string}   [props.renderRate]         Rate-label override; the default reads lines per second.
- * @param {string}                    [props.emptyLabel]         What the list says while it holds nothing and the stream runs; the default waits for log lines.
- * @param {*}                         [props.toolbarExtras]      Extra toolbar controls, placed before Clear.
- * @param {*}                         [props.belowToolbar]       Panel under the banner, such as a column picker.
- * @param {*}                         [props.listHeader]         Header row above the list.
- * @param {RenderRow}                 [props.renderDebugRow]     Debug-mode row renderer; defaults to the shared ID · KEY · VALUE row.
- * @param {*}                         [props.renderDebugHeader]  Debug-mode header; defaults to the header matching that row.
- * @return {import('react').ReactElement} Rendered component.
+ * @param props The region, the source picker, the stream's state and
+ *              controls, the view node and its rows, and the toolbar's parts.
+ * @return The region: the toolbar, the banners, and the list beside its rail.
  */
-export default function LogStreamViewer( {
+export default function LogStreamViewer< R extends LogRow >( {
 	className,
 	ariaLabel,
 	headerControlsSlot,
@@ -206,6 +171,103 @@ export default function LogStreamViewer( {
 	listHeader,
 	renderDebugRow: renderDebugRowOverride,
 	renderDebugHeader,
+}: {
+	/** Root class; the body wrapper is `${className}__body`. */
+	className: string;
+	/**
+	 * The region's accessible name, and the table's its header and rows
+	 * stand in.
+	 */
+	ariaLabel: string;
+	/**
+	 * Station shared-header slot to portal the controls into; null renders
+	 * none, undefined renders them inline.
+	 */
+	headerControlsSlot?: Element | null;
+	/**
+	 * Rows for the source dropdown; a row without a key does not name a
+	 * source and is disabled. Two or more render the picker; exactly one
+	 * renders its label as static text, because one source is not a choice
+	 * and a dropdown that cannot be changed reads as one that is broken;
+	 * none renders `pickerEmptyLabel`.
+	 */
+	pickerOptions?: Array< {
+		key?: string;
+		label: string;
+		disabled?: boolean;
+	} > | null;
+	/** The picked option's key; required only with a picker. */
+	selectedKey?: string;
+	/** Switch the source; required only with a picker. */
+	onPick?: ( key: string ) => void;
+	/** Status text for an empty catalog; omit to say nothing about one. */
+	pickerEmptyLabel?: string;
+	/** The picker's accessible name; defaulted, never absent. */
+	pickerLabel?: string;
+	/** The view's paused flag. */
+	isPaused: boolean;
+	/** The view's reconnect flag. */
+	connectionError: boolean;
+	/**
+	 * The subscriptions the view streams, whose skipped lines the page link
+	 * counts; absent shows none.
+	 */
+	subscribe?: string[];
+	/** Pause or resume the stream. */
+	onTogglePause: () => void;
+	/**
+	 * Deliver one message; absent renders no step button, and it is disabled
+	 * while the stream runs.
+	 */
+	onStep?: () => void;
+	/**
+	 * Takes a parseable offset on Enter, trimmed, and answers why it refuses
+	 * one, or null; absent renders no input.
+	 */
+	onJump?: ( text: string ) => string | null;
+	/**
+	 * The live ring node `LogRowList` reads. Read per call, so a graph
+	 * rebuild is picked up.
+	 */
+	getViewNode: () => LogRowSource< R > | null;
+	/** Send the view's `clear` control. */
+	onClear: () => void;
+	/** The configured `LogBrowser` element; falsy docks no rail. */
+	sidebar: ReactNode;
+	/** One-row renderer, forwarded to `LogRowList`. */
+	renderRow: RenderRow< R >;
+	/** Fixed row height in px. */
+	rowHeight: number;
+	/** Extra `LogRowList` class. */
+	listClassName?: string;
+	/**
+	 * Send the view's `filter` control; the node gates INGEST on it, so the
+	 * ring holds only what is displayed. Absent draws no filter.
+	 */
+	onFilter?: ( term: string ) => void;
+	/** Filter input placeholder override. */
+	filterPlaceholder?: string;
+	/** Count-label override; the default counts lines. */
+	renderCount?: ( stats: LogRowStats ) => string;
+	/** Rate-label override; the default reads lines per second. */
+	renderRate?: ( lps: number ) => string;
+	/**
+	 * What the list says while it holds nothing and the stream runs; the
+	 * default waits for log lines.
+	 */
+	emptyLabel?: string;
+	/** Extra toolbar controls, placed before Clear. */
+	toolbarExtras?: ReactNode;
+	/** Panel under the banner, such as a column picker. */
+	belowToolbar?: ReactNode;
+	/** Header row above the list. */
+	listHeader?: ReactNode;
+	/**
+	 * Debug-mode row renderer; defaults to the shared ID · KEY · VALUE row.
+	 */
+	renderDebugRow?: RenderRow< R >;
+	/** Debug-mode header; defaults to the header matching that row. */
+	renderDebugHeader?: ReactNode;
 } ) {
 	const [ filter, setFilter ] = useState( '' );
 	// Rail visibility, per dashboard (className-keyed); folded until asked for.

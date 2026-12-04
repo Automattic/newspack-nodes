@@ -11,13 +11,25 @@ import type { StreamControl } from './seekTracker';
 
 /**
  * One row of the ring: the fields `shapeRow()` returns, stamped with the
- * monotonic `id` a row carries as its React key and the `isEven` stripe.
+ * monotonic `id` a row carries as its React key and the `isEven` stripe. A
+ * subclass's row adds its own fields to the shared debug trio and `content`.
  */
-interface LogRow {
+export type LogRow = {
+	/** The monotonic id, the row's React key. */
 	id?: number;
+	/** Which stripe the row wears. */
 	isEven?: boolean;
-	content?: unknown;
-}
+	/** The record's ID, its `segment:offset:length` breadcrumb. */
+	msgId?: string;
+	/** The message KEY. */
+	key?: string;
+	/** Whether `raw` is a struct's JSON. */
+	struct?: boolean;
+	/** The VALUE as it arrived, for the debug row. */
+	raw?: string;
+	/** The line the default filter matches, and the debug row's fallback. */
+	content?: string;
+};
 
 /**
  * Default ring cap, and with it the ceiling on a view's memory: every live row

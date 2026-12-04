@@ -56,10 +56,13 @@ export interface DialogHandle {
 export type InitialFocus = RefObject< HTMLElement > | 'field';
 
 /** The options `useDialog` takes beside the box and its close. */
-interface DialogOptions {
+export interface DialogOptions {
 	/** Takes `{ close, closeWith }`, the animated close. */
 	handleRef?: RefObject< DialogHandle >;
-	/** The element closing hands focus to. */
+	/**
+	 * The element closing hands focus to, such as the dialog's trigger, over
+	 * what held focus as it opened.
+	 */
 	returnFocus?: RefObject< HTMLElement >;
 	/** The backdrop; a mousedown on it, and on nothing inside it, closes the dialog. */
 	backdropRef?: RefObject< HTMLElement >;

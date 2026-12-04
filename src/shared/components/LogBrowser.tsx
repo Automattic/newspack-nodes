@@ -1,8 +1,10 @@
 import { __ } from '@wordpress/i18n';
+import type { ReactNode } from 'react';
 import { LIVE } from '../nodes/seekTracker';
 import './LogBrowser.scss';
 
-/** @typedef {import('react').ReactNode} ItemNode */
+/** A clicked or arrived item's key; null for none. */
+type ItemKey = string | number | null;
 
 /**
  * LogBrowser — the shared Kafka-UI-style browse sidebar: a Live/Replay control
@@ -14,24 +16,13 @@ import './LogBrowser.scss';
  * `SeekTracker.mode`. Live/Replay therefore stays one state machine, rather
  * than a second copy here that could disagree with the records arriving.
  *
- * @template T The listed item — a segment row carrying `id` and `size` in both
+ * `T` is the listed item — a segment row carrying `id` and `size` in both
  * dashboards.
- * @param {Object}                     props
- * @param {string}                     props.mode          Displayed mode: 'live' lights Live, anything else lights Replay.
- * @param {() => void}                 props.onFollow      Return to the live tail. Wired straight to the button's `onClick`, so a click event arrives and goes unread.
- * @param {() => void}                 props.onReplay      Replay from the earliest record; the same `onClick` wiring as `onFollow`.
- * @param {Array<T>}                   props.items         The rows to list, drawn in array order.
- * @param {?(string|number)}           [props.selectedKey] Key of the clicked item. NOT guaranteed to name a listed item: replay-from-start passes the literal `'start'` token, which matches no id, and `activeKey` lights the row instead.
- * @param {?(string|number)}           [props.activeKey]   Key of the item the newest record ARRIVED from; it outranks `selectedKey` for the highlight.
- * @param {(item: T) => void}          props.onSelectItem  Browse that item.
- * @param {(item: T) => string|number} props.itemKey       The row's React key, and the value both highlight keys are matched against.
- * @param {(item: T) => ItemNode}      props.itemLabel     The row's primary line.
- * @param {(item: T) => ItemNode}      [props.itemMeta]    The row's secondary line; omitted, the row is label-only.
- * @param {string}                     [props.title]       Sidebar heading; omitted, none is drawn.
- * @param {ItemNode}                   [props.emptyLabel]  Drawn in place of the list when `items` is empty.
- * @return {import('react').ReactElement} The sidebar.
+ *
+ * @param props The mode and its two controls, the items and how each draws.
+ * @return The sidebar.
  */
-export default function LogBrowser( {
+export default function LogBrowser< T >( {
 	mode,
 	onFollow,
 	onReplay,
@@ -44,6 +35,47 @@ export default function LogBrowser( {
 	itemMeta,
 	title,
 	emptyLabel,
+}: {
+	/** Displayed mode: 'live' lights Live, anything else lights Replay. */
+	mode: string;
+	/**
+	 * Return to the live tail. Wired straight to the button's `onClick`, so
+	 * a click event arrives and goes unread.
+	 */
+	onFollow: () => void;
+	/**
+	 * Replay from the earliest record; the same `onClick` wiring as
+	 * `onFollow`.
+	 */
+	onReplay: () => void;
+	/** The rows to list, drawn in array order. */
+	items: T[];
+	/**
+	 * Key of the clicked item. NOT guaranteed to name a listed item:
+	 * replay-from-start passes the literal `'start'` token, which matches no
+	 * id, and `activeKey` lights the row instead.
+	 */
+	selectedKey?: ItemKey;
+	/**
+	 * Key of the item the newest record ARRIVED from; it outranks
+	 * `selectedKey` for the highlight.
+	 */
+	activeKey?: ItemKey;
+	/** Browse that item. */
+	onSelectItem: ( item: T ) => void;
+	/**
+	 * The row's React key, and the value both highlight keys are matched
+	 * against.
+	 */
+	itemKey: ( item: T ) => string | number;
+	/** The row's primary line. */
+	itemLabel: ( item: T ) => ReactNode;
+	/** The row's secondary line; omitted, the row is label-only. */
+	itemMeta?: ( item: T ) => ReactNode;
+	/** Sidebar heading; omitted, none is drawn. */
+	title?: string;
+	/** Drawn in place of the list when `items` is empty. */
+	emptyLabel?: ReactNode;
 } ) {
 	const isLive = LIVE === mode;
 	// Last-received wins the highlight; else the clicked item.

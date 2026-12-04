@@ -185,7 +185,7 @@ describe( 'SKIN_ROOT_CLASSES', () => {
 
 	it( 'is spelled out in ThemedRoot alone', () => {
 		const spelled = sources( SRC )
-			.filter( ( file ) => ! file.endsWith( 'ThemedRoot.js' ) )
+			.filter( ( file ) => ! file.endsWith( 'ThemedRoot.tsx' ) )
 			.filter( ( file ) =>
 				fs
 					.readFileSync( file, 'utf8' )

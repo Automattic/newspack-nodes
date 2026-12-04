@@ -11,12 +11,21 @@
  * `role="status"` makes each a polite live region, as `ConnectionBanner` is:
  * a failure that clears on the next poll must not interrupt the reader.
  *
- * @param {Object}                                    props
- * @param {Object<string,string>|Array|undefined}     props.failures Name => message. PHP encodes an empty map as `[]`, which renders nothing.
- * @param {(name: string, message: string) => string} props.describe The translated sentence for one failure.
- * @return {import('react').ReactElement[]} One banner per failure; none when nothing failed.
+ * @param props The failures, and how to word one.
+ * @return One banner per failure; none when nothing failed.
  */
-export default function UnreadableNotice( { failures, describe } ) {
+export default function UnreadableNotice( {
+	failures,
+	describe,
+}: {
+	/**
+	 * Name => message. PHP encodes an empty map as `[]`, which renders
+	 * nothing.
+	 */
+	failures?: Record< string, string > | [];
+	/** The translated sentence for one failure. */
+	describe: ( name: string, message: string ) => string;
+} ) {
 	return Object.entries( failures ?? {} ).map( ( [ name, message ] ) => (
 		<div key={ name } className="newspack-nodes-error-banner" role="status">
 			{ describe( name, message ) }

@@ -5,6 +5,15 @@
  */
 
 import { forwardRef, useId } from '@wordpress/element';
+import type { ForwardedRef, ReactNode } from 'react';
+
+/** What stands beside a heading's text. */
+interface HeadingExtras {
+	/** One muted line under it. */
+	description?: string;
+	/** Controls at the end of the line. */
+	actions?: ReactNode;
+}
 
 /**
  * A row in the shared section-heading role, which rules it: a title, a
@@ -12,15 +21,24 @@ import { forwardRef, useId } from '@wordpress/element';
  * that focuses the heading hands it a ref, and only then does the heading
  * take `tabIndex` -1.
  *
- * @param {Object}                                  props
- * @param {string}                                  props.title         The heading, plain text.
- * @param {string}                                  [props.description] One muted line under it.
- * @param {import('react').ReactNode}               [props.actions]     Controls at the end of the line.
- * @param {string}                                  [props.id]          The heading's id, which names a region.
- * @param {import('react').Ref<HTMLHeadingElement>} ref                 The heading, for a caller that focuses it.
- * @return {import('react').ReactElement} The header.
+ * @param props The heading, its id and what stands beside it.
+ * @param ref   The heading, for a caller that focuses it.
+ * @return The header.
  */
-function SectionHeaderOf( { title, description, actions, id }, ref ) {
+function SectionHeaderOf(
+	{
+		title,
+		description,
+		actions,
+		id,
+	}: HeadingExtras & {
+		/** The heading, plain text. */
+		title: string;
+		/** The heading's id, which names a region. */
+		id?: string;
+	},
+	ref: ForwardedRef< HTMLHeadingElement >
+) {
 	return (
 		<div className="newspack-nodes-composed-section-head newspack-nodes-section-heading">
 			<div>
@@ -47,18 +65,26 @@ export const SectionHeader = forwardRef( SectionHeaderOf );
 /**
  * A region named by its `SectionHeader`, which heads its body.
  *
- * @param {Object}                                  props
- * @param {string}                                  props.heading       The heading, plain text.
- * @param {string}                                  [props.description] One muted line under it.
- * @param {import('react').ReactNode}               [props.actions]     Controls at the end of the line.
- * @param {string}                                  [props.className]   A class beside the section's own.
- * @param {import('react').ReactNode}               props.children      The body.
- * @param {import('react').Ref<HTMLHeadingElement>} ref                 The heading, for a caller that focuses it.
- * @return {import('react').ReactElement} The section.
+ * @param props The heading, what stands beside it, and the body.
+ * @param ref   The heading, for a caller that focuses it.
+ * @return The section.
  */
 function SectionOf(
-	{ heading, description, actions, className = '', children },
-	ref
+	{
+		heading,
+		description,
+		actions,
+		className = '',
+		children,
+	}: HeadingExtras & {
+		/** The heading, plain text. */
+		heading: string;
+		/** A class beside the section's own. */
+		className?: string;
+		/** The body. */
+		children: ReactNode;
+	},
+	ref: ForwardedRef< HTMLHeadingElement >
 ) {
 	const id = useId();
 	return (

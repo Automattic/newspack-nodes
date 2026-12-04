@@ -4,11 +4,15 @@ import { __ } from '@wordpress/i18n';
  * One placeholder bar in the shared skeleton role, sized by the shared sheet
  * for the part of a row it stands for.
  *
- * @param {Object}                                props
- * @param {'title' | 'meta' | 'summary' | 'line'} props.part The part.
- * @return {import('react').ReactElement} The bar.
+ * @param props What the bar stands for.
+ * @return The bar.
  */
-function Bar( { part } ) {
+function Bar( {
+	part,
+}: {
+	/** The part of a row. */
+	part: 'title' | 'meta' | 'summary' | 'line';
+} ) {
 	return (
 		<span
 			className={ `newspack-nodes-skeleton newspack-nodes-skeleton--${ part }` }
@@ -21,12 +25,18 @@ function Bar( { part } ) {
  * page moving. The whole is announced as loading and carries no text of its
  * own.
  *
- * @param {Object}         props
- * @param {'row' | 'line'} [props.shape] An item row, or a line of prose.
- * @param {number}         [props.count] How many.
- * @return {import('react').ReactElement} The placeholders.
+ * @param props What each placeholder stands for, and how many.
+ * @return The placeholders.
  */
-export default function Skeleton( { shape = 'row', count = 3 } ) {
+export default function Skeleton( {
+	shape = 'row',
+	count = 3,
+}: {
+	/** An item row, or a line of prose. */
+	shape?: 'row' | 'line';
+	/** How many. */
+	count?: number;
+} ) {
 	const each = Array.from( { length: count }, ( _, n ) => n );
 	return (
 		<div role="status" aria-label={ __( 'Loading', 'newspack-nodes' ) }>

@@ -68,7 +68,7 @@ const CSS_APPEARANCE = new RegExp(
 const ALLOWLIST = new Map( [
 	// A series colour is DATA the chart computed and handed down, not a style
 	// choice: the swatch paints whatever rank the series drew.
-	[ 'shared/components/ChartLegend.js', [ /background: color/ ] ],
+	[ 'shared/components/ChartLegend.tsx', [ /background: color/ ] ],
 	[
 		'shared/hooks/useSeriesSelection.ts',
 		[ /color: colorAt/, /color: legendItems\[/ ],

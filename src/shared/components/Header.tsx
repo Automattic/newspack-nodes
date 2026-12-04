@@ -19,24 +19,12 @@
 
 import { useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import type { RefCallback } from 'react';
+import type { NodesDataWindow } from '../../runtime/nodes-data';
 import CloseIcon from './CloseIcon';
 
-/**
- * `window` carrying the payload PHP localizes before any bundle runs. `version`
- * is the plugin version the subtitle stamps, absent on a page that enqueued a
- * bundle without it.
- *
- * @typedef {Window & {
- *     NewspackNodesData?: { version?: string },
- * }} NodesDataWindow
- */
-
-/**
- * The page's `window`, narrowed to the localized payload.
- *
- * @type {NodesDataWindow}
- */
-const NODES_WINDOW = window;
+/** The page's `window`, narrowed to the localized payload. */
+const NODES_WINDOW: NodesDataWindow = window;
 
 /**
  * Plugin version the subtitle stamps, empty on a page that enqueued a bundle
@@ -53,6 +41,55 @@ const VERSION =
  */
 const HOST = window.location.hostname;
 
+/** The control cluster's props, every one optional. */
+export interface HeaderControlsProps {
+	/**
+	 * Selectable cwds; the selector renders in view mode only, and only with
+	 * at least two.
+	 */
+	pathOptions?: string[];
+	/**
+	 * Current cwd. A value not in `pathOptions` (set by `cd`) is appended as
+	 * an extra option.
+	 */
+	path?: string;
+	/** Called with the newly selected cwd. */
+	onPathChange?: ( path: string ) => void;
+	/** SSE status; `'open'` in view mode marks LIVE active and pulses its LED. */
+	streamStatus?: string;
+	/**
+	 * Worker uptime for the LIVE button; an em-dash holds the slot until the
+	 * first value.
+	 */
+	uptime?: string | null;
+	/** `'view'` (live) or `'edit'` (editor); gates which buttons render. */
+	mode?: string;
+	/** Whether the cwd resolves to a worker, so EDIT is offered. */
+	canEdit?: boolean;
+	/** Switch to `'edit'` or `'view'`. */
+	onModeChange?: ( mode: 'view' | 'edit' ) => void;
+	/** SAVE the draft; edit mode only. */
+	onSave?: () => void;
+	/** DOWNLOAD the editor topology as a .tsl file. */
+	onDownload?: () => void;
+	/** Receives the .tsl the hidden file input picked up. */
+	onUpload?: ( file: File ) => void;
+	/** OPEN the topology picker, which lands in edit mode. */
+	onOpen?: () => void;
+	/** NEW: start a blank topology. */
+	onNew?: () => void;
+	/** DELETE the current user-saved topology. */
+	onDelete?: () => void;
+	/** Whether the current topology is user-saved, so DELETE renders. */
+	canDelete?: boolean;
+	/** Toggle the topology settings panel. */
+	onSettings?: () => void;
+	/** Whether that panel is open, which highlights SETTINGS. */
+	settingsActive?: boolean;
+	/** Overlay only: renders a lone close X in place of the mode buttons. */
+	onClose?: () => void;
+}
+
 /**
  * The control cluster — path selector plus the mode and action buttons — with
  * no wrapper element, so a tab can portal it into the shared header's slot.
@@ -62,26 +99,8 @@ const HOST = window.location.hostname;
  * button row for a single close X, and every other handler is guarded at its
  * call site.
  *
- * @param {Object}                 props
- * @param {string[]}               [props.pathOptions]    Selectable cwds; the selector renders in view mode only, and only with at least two.
- * @param {string}                 [props.path]           Current cwd. A value not in `pathOptions` (set by `cd`) is appended as an extra option.
- * @param {(path: string) => void} [props.onPathChange]   Called with the newly selected cwd.
- * @param {string}                 [props.streamStatus]   SSE status; `'open'` in view mode marks LIVE active and pulses its LED.
- * @param {string|null}            [props.uptime]         Worker uptime for the LIVE button; an em-dash holds the slot until the first value.
- * @param {string}                 [props.mode]           `'view'` (live) or `'edit'` (editor); gates which buttons render.
- * @param {boolean}                [props.canEdit]        Whether the cwd resolves to a worker, so EDIT is offered.
- * @param {(mode: string) => void} [props.onModeChange]   Switch to `'edit'` or `'view'`.
- * @param {() => void}             [props.onSave]         SAVE the draft; edit mode only.
- * @param {() => void}             [props.onDownload]     DOWNLOAD the editor topology as a .tsl file.
- * @param {(file: File) => void}   [props.onUpload]       Receives the .tsl the hidden file input picked up.
- * @param {() => void}             [props.onOpen]         OPEN the topology picker, which lands in edit mode.
- * @param {() => void}             [props.onNew]          NEW: start a blank topology.
- * @param {() => void}             [props.onDelete]       DELETE the current user-saved topology.
- * @param {boolean}                [props.canDelete]      Whether the current topology is user-saved, so DELETE renders.
- * @param {() => void}             [props.onSettings]     Toggle the topology settings panel.
- * @param {boolean}                [props.settingsActive] Whether that panel is open, which highlights SETTINGS.
- * @param {() => void}             [props.onClose]        Overlay only: renders a lone close X in place of the mode buttons.
- * @return {import('react').ReactElement} The controls, as a Fragment.
+ * @param props The cwd, the mode and the handlers the buttons run.
+ * @return The controls, as a Fragment.
  */
 export function HeaderControls( {
 	pathOptions = [],
@@ -102,9 +121,9 @@ export function HeaderControls( {
 	onSettings,
 	settingsActive = false,
 	onClose,
-} ) {
+}: HeaderControlsProps ) {
 	// Hidden file input the UPLOAD button proxies its click onto.
-	const uploadInputRef = useRef( null );
+	const uploadInputRef = useRef< HTMLInputElement >( null );
 	return (
 		<>
 			{ /* Live feed only; hidden when there is a single option. */ }
@@ -298,27 +317,15 @@ export function HeaderControls( {
 }
 
 /**
- * Callback ref receiving the empty controls slot element, or null on unmount.
- * The station hands it a `useState` setter so the active tab can portal into it.
- *
- * @typedef {import('react').RefCallback<HTMLDivElement>} ControlsSlotRef
- */
-
-/**
  * Renders the header bar: the brand and subtitle, then either the control
  * cluster inline or the empty slot the active tab portals its own controls
  * into. A host picks one of those two, never both.
  *
- * Props other than the four below are forwarded to `HeaderControls`, so a
+ * Props other than the five below are forwarded to `HeaderControls`, so a
  * caller rendering inline configures the cluster through this component.
  *
- * @param {Object}          props
- * @param {string}          [props.title]           The page's own name, rendered as its `h1` in place of the brand, the subtitle, the version and the host.
- * @param {boolean}         [props.showBrand]       Render the brand + subtitle (default true).
- * @param {boolean}         [props.showControls]    Render the controls cluster inline (default true).
- * @param {string}          [props.subtitle]        Names the SURFACE this header rides, not the tab open on it — a shared header outlives any one tab. There is no default: a shared component cannot name one host's surface for another, and a wrong name is worse than none.
- * @param {ControlsSlotRef} [props.controlsSlotRef] Callback ref for an EMPTY `.topology-header__controls` slot — when set, the active tab portals its controls in (the shared header), and the inline controls are not rendered.
- * @return {import('react').ReactElement} The header.
+ * @param props The page's name or the brand, and where the controls go.
+ * @return The header.
  */
 export default function Header( {
 	title = '',
@@ -327,6 +334,30 @@ export default function Header( {
 	subtitle = '',
 	controlsSlotRef,
 	...controlProps
+}: HeaderControlsProps & {
+	/**
+	 * The page's own name, rendered as its `h1` in place of the brand, the
+	 * subtitle, the version and the host.
+	 */
+	title?: string;
+	/** Render the brand + subtitle. */
+	showBrand?: boolean;
+	/** Render the controls cluster inline. */
+	showControls?: boolean;
+	/**
+	 * Names the SURFACE this header rides, not the tab open on it — a shared
+	 * header outlives any one tab. There is no default: a shared component
+	 * cannot name one host's surface for another, and a wrong name is worse
+	 * than none.
+	 */
+	subtitle?: string;
+	/**
+	 * Callback ref for an EMPTY `.topology-header__controls` slot, receiving
+	 * the element, or null on unmount — when set, the active tab portals its
+	 * controls in (the shared header), and the inline controls are not
+	 * rendered. The station hands it a `useState` setter.
+	 */
+	controlsSlotRef?: RefCallback< HTMLDivElement >;
 } ) {
 	return (
 		<header className="topology-header">

@@ -62,6 +62,7 @@ import {
 	subscribe,
 } from './registry';
 import type { ReactElement, ReactNode } from 'react';
+import type { LogStreamViewNode } from '../nodes/log-stream-view-node';
 import type {
 	Entry,
 	SourceDeclaration,
@@ -94,7 +95,7 @@ export interface SourceState {
  */
 export interface StreamControls {
 	/** The view node holding the ring. */
-	node: () => object | null;
+	node: () => LogStreamViewNode | null;
 	/** Pause or resume the stream. */
 	setPaused: ( paused: boolean ) => void;
 	/** Admit only rows matching a term. */

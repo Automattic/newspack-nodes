@@ -3,6 +3,7 @@ import { __ } from '@wordpress/i18n';
 import type { ReactElement } from 'react';
 import TabHost from '@newspack-nodes/shared/tabs/TabHost';
 import Header from '../shared/components/Header';
+import type { HeaderControlsProps } from '../shared/components/Header';
 import { isTypingTarget } from '../shared/utils/isTypingTarget';
 import { lockPageScroll, unlockPageScroll } from './pageScrollLock';
 import { useDebugFrame } from './useDebugFrame';
@@ -12,7 +13,7 @@ import type { Frame } from './useDebugFrame';
  * How a tab hands the panel's shared Header its extras, spread over the
  * Header's props; null retracts them.
  */
-type PublishHeader = ( extras: Record< string, unknown > | null ) => void;
+type PublishHeader = ( extras: HeaderControlsProps | null ) => void;
 
 /** The props the panel hands every `overlay` tab, through `tabProps`. */
 export interface OverlayTabProps {
@@ -67,7 +68,8 @@ export default function DebugPanel( {
 	} = useDebugFrame( 'newspack-nodes:debug:frame', true, panelRef );
 
 	// The active tab publishes the header controls it owns; merged into Header.
-	const [ headerExtras, setHeaderExtras ] = useState( null );
+	const [ headerExtras, setHeaderExtras ] =
+		useState< HeaderControlsProps | null >( null );
 
 	// Eat the wheel inside the panel so the page behind it can't scroll.
 	useEffect( () => {

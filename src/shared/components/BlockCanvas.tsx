@@ -17,29 +17,46 @@ import {
 	ObserveTyping,
 } from '@wordpress/block-editor';
 import { SlotFillProvider, Popover } from '@wordpress/components';
+import type { ReactNode } from 'react';
 
 // One object for every render, so the provider never sees settings change.
 const NO_SETTINGS = Object.freeze( {} );
 
+/** The canvas's selection, one block at both ends. */
+export interface CanvasSelection {
+	selectionStart: { clientId: string };
+	selectionEnd: { clientId: string };
+}
+
 /**
- * @param {Object}                    props
- * @param {Object[]}                  props.blocks      The block list edited.
- * @param {Function}                  props.onInput     Takes each transient edit's block list.
- * @param {Function}                  props.onChange    Takes each committed edit's block list.
- * @param {Object}                    [props.settings]  The block-editor settings, `allowedBlockTypes` among them;
- *                                                      none hands the provider one frozen empty object.
- * @param {Object}                    [props.selection] `{ selectionStart, selectionEnd }`, each `{ clientId }`, which the
- *                                                      provider applies when it next takes `blocks` from outside.
- * @param {import('react').ReactNode} [props.children]  Rendered inside the provider, beside the list.
- * @return {import('react').ReactElement} The canvas.
+ * @param props The block list, its edits, the settings and the selection.
+ * @return The canvas.
  */
-export default function BlockCanvas( {
+export default function BlockCanvas< Block >( {
 	blocks,
 	onInput,
 	onChange,
 	settings = NO_SETTINGS,
 	selection,
 	children,
+}: {
+	/** The block list edited. */
+	blocks: Block[];
+	/** Takes each transient edit's block list. */
+	onInput: ( blocks: Block[] ) => void;
+	/** Takes each committed edit's block list. */
+	onChange: ( blocks: Block[] ) => void;
+	/**
+	 * The block-editor settings, `allowedBlockTypes` among them; none hands
+	 * the provider one frozen empty object.
+	 */
+	settings?: Readonly< Record< string, unknown > >;
+	/**
+	 * Applied by the provider when it next takes `blocks` from outside.
+	 */
+	selection?: CanvasSelection | null;
+	/** Rendered inside the provider, beside the list. */
+	children?: ReactNode;
 } ) {
 	return (
 		<SlotFillProvider>

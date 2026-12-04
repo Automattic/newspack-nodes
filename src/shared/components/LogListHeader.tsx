@@ -1,12 +1,11 @@
+import type { Column } from '../hooks/useColumnPicker';
+
 /**
- * One column of a log-pane header.
- *
- * @typedef  {Object} LogHeaderColumn
- * @property {string} key         React key, unique within the column set.
- * @property {string} label       The visible, translated header text.
- * @property {string} [className] The row cell class carrying this column's width.
- * @property {string} [tooltip]   Hover text; omitted leaves the cell without a title.
+ * One column of a log-pane header: its React key, unique within the column
+ * set; the visible, translated header text; the row cell class carrying the
+ * column's width; and hover text, without which the cell has no title.
  */
+type LogHeaderColumn = Omit< Column, 'width' > & { key: string };
 
 /**
  * LogListHeader — the column-header row capping a shared log pane.
@@ -24,11 +23,15 @@
  * that rowgroup alone. Rows are divs rather than table elements, so `role="row"`
  * and `role="columnheader"` carry the semantics the markup does not.
  *
- * @param {Object}            props         Props.
- * @param {LogHeaderColumn[]} props.columns The columns, in table order.
- * @return {import('react').ReactElement} The header row.
+ * @param props What the header row draws.
+ * @return The header row.
  */
-export default function LogListHeader( { columns } ) {
+export default function LogListHeader( {
+	columns,
+}: {
+	/** The columns, in table order. */
+	columns: LogHeaderColumn[];
+} ) {
 	return (
 		<div
 			className="newspack-nodes-table__header newspack-nodes-log-header"

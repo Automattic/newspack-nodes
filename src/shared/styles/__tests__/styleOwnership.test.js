@@ -2629,7 +2629,7 @@ describe( 'shared field chrome', () => {
 	it( 'ships the DataViews skin once, in the UI entry, not in a component sheet', () => {
 		const component = path.join(
 			NODES_SRC,
-			'shared/components/DataViewsList.js'
+			'shared/components/DataViewsList.tsx'
 		);
 		expect( fs.readFileSync( component, 'utf8' ) ).not.toMatch(
 			/import\s+['"][^'"]+\.scss['"]/

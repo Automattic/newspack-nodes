@@ -16,16 +16,26 @@
  */
 
 import { createPortal } from '@wordpress/element';
+import type { ReactNode } from 'react';
 
 /**
  * Renders the controls into the host's slot, inline, or not at all.
  *
- * @param {Object}                    props
- * @param {?Element}                  props.slot     Host header slot; null while the host's slot is pending, undefined when standalone.
- * @param {import('react').ReactNode} props.children The controls to place.
- * @return {import('react').ReactNode} The portal, the controls inline, or nothing.
+ * @param props The host's slot and the controls.
+ * @return The portal, the controls inline, or nothing.
  */
-export function HeaderSlot( { slot, children } ) {
+export function HeaderSlot( {
+	slot,
+	children,
+}: {
+	/**
+	 * Host header slot; null while the host's slot is pending, undefined
+	 * when standalone.
+	 */
+	slot?: Element | null;
+	/** The controls to place. */
+	children: ReactNode;
+} ) {
 	if ( slot ) {
 		return createPortal( children, slot );
 	}

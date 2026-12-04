@@ -41,6 +41,7 @@ import { CANVAS_FEATURES, sweepFormats } from './confineCanvas';
 import { useComposition } from './useComposition';
 import './CompositionEditor.scss';
 import type { ReactElement, ReactNode } from 'react';
+import type { CanvasSelection } from '../components/BlockCanvas';
 import type { WpWindow } from './confineCanvas';
 import type { CompositionNode } from './CompositionView';
 import type { SlotProps } from './editorRegistry';
@@ -218,12 +219,6 @@ interface CompositionEditorProps
 
 /** A pending question: restore the default, or discard changes first. */
 type Asking = null | 'restore' | { then: CompositionPattern | null };
-
-/** The canvas's selection, one block at both ends. */
-interface CanvasSelection {
-	selectionStart: { clientId: string };
-	selectionEnd: { clientId: string };
-}
 
 /**
  * The layout editor.

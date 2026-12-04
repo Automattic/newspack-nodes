@@ -18,7 +18,7 @@
 import { useCallback, useMemo, useState } from '@wordpress/element';
 
 /** A chart's effective series selection and its pick handler. */
-interface SeriesSelection {
+export interface SeriesSelection {
 	/** The labels picked that the chart still carries; empty means every series. */
 	selected: Set< string >;
 	/** Pick a label; `additive` is the modified click that toggles it in the set. */
@@ -71,12 +71,18 @@ export function useSeriesSelection( labels: string[] ): SeriesSelection {
 	return { selected, onSelect, isShown };
 }
 
+/** One legend row: a series' label and the colour its rank gave it. */
+export interface LegendItem {
+	label: string;
+	color: string;
+}
+
 /** A chart's legend, the series it leaves drawn and the pick. */
 interface Legend< S extends { label: string } > {
 	/** One row per series in the full list, coloured by rank. */
-	legendItems: Array< { label: string; color: string } >;
+	legendItems: LegendItem[];
 	/** The series to draw: the picked ones, each carrying its `color`. */
-	drawn: Array< S & { color: string } >;
+	drawn: Array< S & Pick< LegendItem, 'color' > >;
 	/** The labels picked; empty means every series. */
 	selected: Set< string >;
 	/** The pick handler `ChartLegend` calls. */

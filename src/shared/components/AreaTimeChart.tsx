@@ -63,15 +63,34 @@ import {
 	shadeSlots,
 	useTimeChart,
 } from '../hooks/useTimeChart';
+import type { ChartRefs, SlotClick, SlotRange } from '../hooks/useTimeChart';
 import { useChartExpand } from '../hooks/useChartExpand';
 import useNarrow from '../hooks/useNarrow';
 import { usePersistedFlag } from '../hooks/usePersistedState';
 import { useLegend } from '../hooks/useSeriesSelection';
+import type { LegendItem } from '../hooks/useSeriesSelection';
+import type { AxisFormatter } from '../utils/axis-ticks';
+import type { TimeSeries } from '../utils/buildAlignedSeries';
 import ChartLegend from './ChartLegend';
 import { BodyPortal } from './Modal';
 
 /** How many series the tooltip lists for a column, largest first. */
 const TOOLTIP_ROWS = 12;
+
+/**
+ * The current bucket, after the last slot: its count so far, each series'
+ * count keyed by its label when given, and its translated label, without
+ * which the bar is unlabelled.
+ */
+interface Bucket {
+	bucket: string | Date;
+	count: number;
+	counts?: Record< string, number >;
+	label: string | null;
+}
+
+/** The frame `openFrame()` opens: the svg and its plot-area group. */
+type Frame = ReturnType< typeof openFrame >;
 
 /** Pixel radius of the dot marking a measured slot between two gaps. */
 const LONE_POINT_RADIUS = 2;
@@ -89,22 +108,22 @@ const PARTIAL_LABEL_GAP = 4;
  * One slot's value on one series; a missing or unmeasured (null) slot reads
  * as 0, so it adds nothing to a peak or a tooltip row.
  *
- * @param {{values: Array<{value?: number}>}} s   The series.
- * @param {number}                            idx The slot.
- * @return {number} The value.
+ * @param s   The series.
+ * @param idx The slot.
+ * @return The value.
  */
-const valueAt = ( s, idx ) => s.values[ idx ]?.value || 0;
+const valueAt = ( s: TimeSeries, idx: number ) => s.values[ idx ]?.value || 0;
 
 /**
  * The peak a series list reaches across its slots: the stack's total where
  * the series add up, else the tallest single band. Plain arithmetic rather
  * than `d3.max`, so the formatter this feeds always gets a number.
  *
- * @param {Array<{values: Array<{value?: number}>}>} list    The series, sharing one slot list.
- * @param {boolean}                                  stacked Whether the series add up.
- * @return {number} The peak; 0 for an empty list.
+ * @param list    The series, sharing one slot list.
+ * @param stacked Whether the series add up.
+ * @return The peak; 0 for an empty list.
  */
-const peakOf = ( list, stacked ) => {
+const peakOf = ( list: TimeSeries[], stacked: boolean ) => {
 	const slots = list[ 0 ]?.values.length ?? 0;
 	let peak = 0;
 	for ( let idx = 0; idx < slots; idx++ ) {
@@ -129,21 +148,37 @@ const peakOf = ( list, stacked ) => {
  * label is given and titled with that label and its count. The
  * `newspack-nodes-chart__partial` role paints the hatch and the label.
  *
- * @param {Object} svg            The chart's SVG selection, which holds the hatch.
- * @param {Object} g              The plot-area group.
- * @param {Object} params         Configuration.
- * @param {string} params.id      The hatch pattern's page-unique id.
- * @param {number} params.x       The bucket's x.
- * @param {number} params.top     The count's y.
- * @param {number} params.innerH  The plot's height.
- * @param {number} params.column  One slot column's width.
- * @param {string} params.value   The count, formatted for the axis.
- * @param {string} [params.label] The bar's translated label; none draws it unlabelled.
+ * @param svg    The chart's SVG selection, which holds the hatch.
+ * @param g      The plot-area group.
+ * @param params Configuration.
  */
 const drawPartial = (
-	svg,
-	g,
-	{ id, x, top, innerH, column, value, label }
+	svg: Frame[ 'svg' ],
+	g: Frame[ 'g' ],
+	{
+		id,
+		x,
+		top,
+		innerH,
+		column,
+		value,
+		label,
+	}: {
+		/** The hatch pattern's page-unique id. */
+		id: string;
+		/** The bucket's x. */
+		x: number;
+		/** The count's y. */
+		top: number;
+		/** The plot's height. */
+		innerH: number;
+		/** One slot column's width. */
+		column: number;
+		/** The count, formatted for the axis. */
+		value: string;
+		/** The bar's translated label; none draws it unlabelled. */
+		label?: Bucket[ 'label' ];
+	}
 ) => {
 	svg.append( 'defs' )
 		.append( 'pattern' )
@@ -194,16 +229,33 @@ const drawPartial = (
  * axis as the bands are, or each from the axis while they are overlaid; a
  * series counting nothing draws none, as an empty band draws none.
  *
- * @param {Object}                                g              The plot-area group.
- * @param {Object}                                params         Configuration.
- * @param {Array<{label: string, color: string}>} params.drawn   The drawn series.
- * @param {Object<string, number>}                params.counts  Each series' count, keyed by its label.
- * @param {boolean}                               params.stacked Whether the series add up.
- * @param {number}                                params.x       The bucket's x.
- * @param {number}                                params.column  One slot column's width.
- * @param {(value: number) => number}             params.y       The y scale.
+ * @param g      The plot-area group.
+ * @param params Configuration.
  */
-const drawSegments = ( g, { drawn, counts, stacked, x, column, y } ) => {
+const drawSegments = (
+	g: Frame[ 'g' ],
+	{
+		drawn,
+		counts,
+		stacked,
+		x,
+		column,
+		y,
+	}: {
+		/** The drawn series. */
+		drawn: LegendItem[];
+		/** Each series' count, keyed by its label. */
+		counts: Bucket[ 'counts' ];
+		/** Whether the series add up. */
+		stacked: boolean;
+		/** The bucket's x. */
+		x: number;
+		/** One slot column's width. */
+		column: number;
+		/** The y scale. */
+		y: ( value: number ) => number;
+	}
+) => {
 	const width = column * PARTIAL_BAR_SHARE;
 	let base = 0;
 	drawn.forEach( ( s ) => {
@@ -229,12 +281,16 @@ const drawSegments = ( g, { drawn, counts, stacked, x, column, y } ) => {
  * Where the current bucket's bar tops out: its count alone, else the stack
  * of the drawn series' counts, or the tallest while they are overlaid.
  *
- * @param {{count: number, counts?: Object<string, number>}} partial The bucket.
- * @param {Array<{label: string}>}                           drawn   The drawn series.
- * @param {boolean}                                          stacked Whether the series add up.
- * @return {number} The bar's top, in counts.
+ * @param partial The bucket.
+ * @param drawn   The drawn series.
+ * @param stacked Whether the series add up.
+ * @return The bar's top, in counts.
  */
-const partialTop = ( partial, drawn, stacked ) => {
+const partialTop = (
+	partial: Pick< Bucket, 'count' | 'counts' >,
+	drawn: Array< Pick< LegendItem, 'label' > >,
+	stacked: boolean
+) => {
 	if ( ! partial.counts ) {
 		return partial.count;
 	}
@@ -247,7 +303,7 @@ const partialTop = ( partial, drawn, stacked ) => {
 /**
  * The stack glyph: three bands, one on another.
  *
- * @return {import('react').ReactElement} A 12px icon.
+ * @return A 12px icon.
  */
 const StackIcon = () => (
 	<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -260,7 +316,7 @@ const StackIcon = () => (
 /**
  * The expand glyph: a double arrow spanning the chart's height.
  *
- * @return {import('react').ReactElement} A 12px icon.
+ * @return A 12px icon.
  */
 const ExpandIcon = () => (
 	<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -269,25 +325,9 @@ const ExpandIcon = () => (
 );
 
 /**
- * @param {Object}                                                                                  props                 Component props.
- * @param {Array<{label: string, values: Array<{date: Date, value?: ?number}>}>}                    props.series          Every series shares one slot list; a null value is unmeasured and draws as a gap.
- * @param {( peak: number ) => import('../utils/axis-ticks').AxisFormatter}                         props.yFormatFor      Builds a formatter for a peak. Called for the DRAWN peak, which the axis and the series rows read, so a picked series takes its own unit; and, where `totalLabel` is set, once more for the whole list's peak, which the tooltip's total row reads.
- * @param {( label: string, index: number ) => string}                                              props.colorAt         The colour for a series at its place in the full list: area, stroke and legend swatch.
- * @param {string}                                                                                  props.title           Translated heading.
- * @param {number}                                                                                  props.height          Collapsed SVG height in pixels; the expand button doubles it.
- * @param {string}                                                                                  props.storageKey      Stable, untranslated name unique to this chart; see the persistence rule above.
- * @param {string}                                                                                  props.yLabel          Translated Y-axis title naming the quantity; the ticks carry the unit.
- * @param {boolean}                                                                                 [props.stacked]       Stack the series until the reader picks; the corner toggle overrides it.
- * @param {boolean}                                                                                 [props.stackable]     Offer the toggle at all; `false` for bands that must not be summed.
- * @param {string}                                                                                  [props.totalLabel]    Translated label for the tooltip's leading column-total row, printed while the bands are stacked; omitted drops the row.
- * @param {string}                                                                                  [props.className]     Class for the chart element, beside the shared role.
- * @param {import('../hooks/useTimeChart').SlotClick}                                               [props.onSlotClick]   Takes a click's nearest slot, as an index into `series[0].values`, and whether cmd or ctrl made it additive.
- * @param {import('../hooks/useTimeChart').SlotRange}                                               [props.onSlotRange]   Takes a drag's first and last slot, `fromIndex <= toIndex`, as indexes into `series[0].values`, and whether cmd or ctrl held at release made it additive; absent, a drag is a click.
- * @param {ReadonlySet<number>}                                                                     [props.selectedSlots] Indexes into `series[0].values` to shade; absent or empty shades none.
- * @param {{bucket: (string|Date), count: number, counts?: Object<string, number>, label: ?string}} [props.partial]       The current bucket, after the last slot, its count so far, each series' count keyed by its label when given, and its translated label, without which the bar is unlabelled; absent draws no bar.
- * @param {(d: Date) => string}                                                                     [props.formatX]       Words each time tick, drawn level; absent, ticks read day and time, slanted.
- * @param {(d: Date) => string}                                                                     [props.formatSlot]    Titles the tooltip for a slot, the running bucket's included, in the caller's words; absent, the slot's local time.
- * @return {import('react').ReactElement} Rendered chart.
+ * @param props The series and how they draw, the chart's words and storage
+ *              key, and what a click or a drag hands back.
+ * @return The chart: its title, corner buttons, plot, legend and tooltip.
  */
 function AreaTimeChart( {
 	series,
@@ -307,6 +347,75 @@ function AreaTimeChart( {
 	partial,
 	formatX,
 	formatSlot,
+}: {
+	/** Every series shares one slot list. */
+	series: TimeSeries[];
+	/**
+	 * Builds a formatter for a peak. Called for the DRAWN peak, which the
+	 * axis and the series rows read, so a picked series takes its own unit;
+	 * and, where `totalLabel` is set, once more for the whole list's peak,
+	 * which the tooltip's total row reads.
+	 */
+	yFormatFor: ( peak: number ) => AxisFormatter;
+	/**
+	 * The colour for a series at its place in the full list: area, stroke
+	 * and legend swatch.
+	 */
+	colorAt: ( label: string, index: number ) => string;
+	/** Translated heading. */
+	title: string;
+	/** Collapsed SVG height in pixels; the expand button doubles it. */
+	height: number;
+	/**
+	 * Stable, untranslated name unique to this chart; see the persistence
+	 * rule above.
+	 */
+	storageKey: string;
+	/**
+	 * Translated Y-axis title naming the quantity; the ticks carry the unit.
+	 */
+	yLabel: string;
+	/**
+	 * Stack the series until the reader picks; the corner toggle overrides
+	 * it.
+	 */
+	stacked?: boolean;
+	/** Offer the toggle at all; `false` for bands that must not be summed. */
+	stackable?: boolean;
+	/**
+	 * Translated label for the tooltip's leading column-total row, printed
+	 * while the bands are stacked; omitted drops the row.
+	 */
+	totalLabel?: string;
+	/** Class for the chart element, beside the shared role. */
+	className?: string;
+	/**
+	 * Takes a click's nearest slot, as an index into `series[0].values`, and
+	 * whether cmd or ctrl made it additive.
+	 */
+	onSlotClick?: SlotClick;
+	/**
+	 * Takes a drag's first and last slot, `fromIndex <= toIndex`, as indexes
+	 * into `series[0].values`, and whether cmd or ctrl held at release made
+	 * it additive; absent, a drag is a click.
+	 */
+	onSlotRange?: SlotRange;
+	/**
+	 * Indexes into `series[0].values` to shade; absent or empty shades none.
+	 */
+	selectedSlots?: ReadonlySet< number >;
+	/** The current bucket; absent draws no bar. */
+	partial?: Bucket;
+	/**
+	 * Words each time tick, drawn level; absent, ticks read day and time,
+	 * slanted.
+	 */
+	formatX?: ( d: Date ) => string;
+	/**
+	 * Titles the tooltip for a slot, the running bucket's included, in the
+	 * caller's words; absent, the slot's local time.
+	 */
+	formatSlot?: ( d: Date ) => string;
 } ) {
 	if ( ! storageKey ) {
 		throw new TypeError( 'AreaTimeChart: storageKey is required' );
@@ -336,7 +445,7 @@ function AreaTimeChart( {
 	);
 
 	const renderFn = useCallback(
-		( refs ) => {
+		( refs: ChartRefs ) => {
 			if ( ! refs.containerRef.current ) {
 				return;
 			}
@@ -355,7 +464,7 @@ function AreaTimeChart( {
 
 			const dates = drawn[ 0 ].values.map( ( v ) => v.date );
 			// Over the drawn stack, or the whole bucket for the tooltip.
-			const totalAt = ( idx, over ) =>
+			const totalAt = ( idx: number, over: TimeSeries[] ) =>
 				over.reduce( ( sum, s ) => sum + valueAt( s, idx ), 0 );
 
 			// A bare total compares only with a stack of every series.
@@ -407,16 +516,19 @@ function AreaTimeChart( {
 
 			// Stacked bands ride on the running baseline; overlaid ones on 0.
 			const baseline = dates.map( () => 0 );
-			const area =
-				/** @satisfies {d3.Area<{date: Date, y0: number, y1: number, defined: boolean}>} */ (
-					d3.area()
-				)
-					.x( ( d ) => x( d.date ) )
-					.y0( ( d ) => y( d.y0 ) )
-					.y1( ( d ) => y( d.y1 ) )
-					// A null value is a gap: the band splits, never dips to 0.
-					.defined( ( d ) => d.defined )
-					.curve( d3.curveMonotoneX );
+			const area = d3
+				.area< {
+					date: Date;
+					y0: number;
+					y1: number;
+					defined: boolean;
+				} >()
+				.x( ( d ) => x( d.date ) )
+				.y0( ( d ) => y( d.y0 ) )
+				.y1( ( d ) => y( d.y1 ) )
+				// A null value is a gap: the band splits, never dips to 0.
+				.defined( ( d ) => d.defined )
+				.curve( d3.curveMonotoneX );
 
 			// The overlaid mark trades fill for outline, so bands stay apart.
 			drawn.forEach( ( s ) => {
@@ -484,9 +596,9 @@ function AreaTimeChart( {
 			}
 
 			const last = dates.length - 1;
-			const countAt = ( s, idx ) =>
+			const countAt = ( s: TimeSeries, idx: number ) =>
 				idx > last ? split.counts[ s.label ] ?? 0 : valueAt( s, idx );
-			const totalOf = ( idx ) =>
+			const totalOf = ( idx: number ) =>
 				idx > last ? split.count : totalAt( idx, series );
 
 			setupTooltip( g, {

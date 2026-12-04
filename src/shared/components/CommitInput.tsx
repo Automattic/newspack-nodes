@@ -6,31 +6,37 @@
  */
 
 import { useEffect, useId, useRef, useState } from '@wordpress/element';
+import type { InputHTMLAttributes, KeyboardEvent } from 'react';
+
+/** One option the `<datalist>` draws: the text, and a label beside it. */
+interface SuggestionOption {
+	value: string;
+	label?: string;
+}
 
 /**
  * A value the `<datalist>` offers: the text itself, or the text and a label.
- *
- * @typedef {string|{value: string, label?: string}} Suggestion
  */
+type Suggestion = string | SuggestionOption;
 
 /**
  * A suggestion as the option it draws.
  *
- * @param {Suggestion} suggestion The text, or the text and a label.
- * @return {{value: string, label?: string}} The option.
+ * @param suggestion The text, or the text and a label.
+ * @return The option.
  */
-const optionOf = ( suggestion ) =>
+const optionOf = ( suggestion: Suggestion ) =>
 	'string' === typeof suggestion ? { value: suggestion } : suggestion;
 
 /**
  * Whether one keystroke turns one text into the other: a character typed,
  * deleted or typed over.
  *
- * @param {string} before The text ahead of the edit.
- * @param {string} after  The text after it.
- * @return {boolean} Whether the edit is one character.
+ * @param before The text ahead of the edit.
+ * @param after  The text after it.
+ * @return Whether the edit is one character.
  */
-const oneKeystroke = ( before, after ) => {
+const oneKeystroke = ( before: string, after: string ) => {
 	const [ short, long ] =
 		before.length < after.length ? [ before, after ] : [ after, before ];
 	const grown = long.length - short.length;
@@ -50,45 +56,61 @@ const oneKeystroke = ( before, after ) => {
  * one that omits inputType filled it when the text jumped further than a
  * keystroke reaches.
  *
- * @param {Event}        event       The native input event.
- * @param {string}       before      The text ahead of the edit.
- * @param {string}       after       The text after it.
- * @param {Suggestion[]} suggestions The values offered.
- * @return {boolean} Whether the edit is a pick.
+ * @param event       The native input event, which may carry its type.
+ * @param before      The text ahead of the edit.
+ * @param after       The text after it.
+ * @param suggestions The values offered.
+ * @return Whether the edit is a pick.
  */
-const picked = ( event, before, after, suggestions ) => {
+const picked = (
+	event: Event & Partial< Pick< InputEvent, 'inputType' > >,
+	before: string,
+	after: string,
+	suggestions: Suggestion[]
+) => {
 	if ( ! suggestions.some( ( s ) => optionOf( s ).value === after ) ) {
 		return false;
 	}
-	const inputType = /** @type {InputEvent} */ ( event ).inputType;
+	const inputType = event.inputType;
 	return inputType
 		? 'insertReplacementText' === inputType
 		: ! oneKeystroke( before, after );
 };
 
-/**
- * What the field takes beyond the input's own attributes.
- *
- * @typedef  {Object}                                                   CommitInputOptions
- * @property {string}                                                           value               What the owner holds now.
- * @property {(draft: string) => ?string}                                       [validate]          Why a trimmed draft is refused, or null.
- * @property {boolean}                                                          [refuseWhileTyping] Show a refusal as the draft is typed; false waits for a commit.
- * @property {(draft: string) => ?string|void}                                  [onCommit]          Takes a changed draft; returns why it refuses one.
- * @property {boolean}                                                          [commitOnBlur]      Commit on blur as well as Enter.
- * @property {(draft: string) => void}                                          [onChange]          Takes each accepted draft as it is typed.
- * @property {(refusal: ?string) => void}                                       [onRefusal]         Takes what refuses the draft, shown or not, or null.
- * @property {Suggestion[]}                                                     [suggestions]       Values offered, never imposed.
- * @property {string}                                                           [refusalClassName]  Class on the refusal; the shared error status by default.
- * @property {string}                                                           [id]                Input id; one is minted when absent.
- * @property {(event: import('react').KeyboardEvent<HTMLInputElement>) => void} [onKeyDown]         The caller's keys, after the field's own.
- * @property {string}                                                           [aria-describedby]  What else describes the box; a shown refusal joins it.
- */
+/** What the field takes beyond the input's own attributes. */
+interface CommitInputOptions {
+	/** What the owner holds now. */
+	value: string;
+	/** Why a trimmed draft is refused, or null. */
+	validate?: ( draft: string ) => string | null;
+	/** Show a refusal as the draft is typed; false waits for a commit. */
+	refuseWhileTyping?: boolean;
+	/** Takes a changed draft; returns why it refuses one. */
+	onCommit?: ( draft: string ) => string | null | void;
+	/** Commit on blur as well as Enter. */
+	commitOnBlur?: boolean;
+	/** Takes each accepted draft as it is typed. */
+	onChange?: ( draft: string ) => void;
+	/** Takes what refuses the draft, shown or not, or null. */
+	onRefusal?: ( refusal: string | null ) => void;
+	/** Values offered, never imposed. */
+	suggestions?: Suggestion[];
+	/** Class on the refusal; the shared error status by default. */
+	refusalClassName?: string;
+	/** Input id; one is minted when absent. */
+	id?: string;
+	/** The caller's keys, after the field's own. */
+	onKeyDown?: ( event: KeyboardEvent< HTMLInputElement > ) => void;
+	/** What else describes the box; a shown refusal joins it. */
+	'aria-describedby'?: string;
+}
 
-/**
- * The options, plus every input attribute but the four the field owns.
- *
- * @typedef {CommitInputOptions & Omit<import('react').InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur' | 'onKeyDown'>} CommitInputProps
- */
+/** The options, plus every input attribute but the four the field owns. */
+export type CommitInputProps = CommitInputOptions &
+	Omit<
+		InputHTMLAttributes< HTMLInputElement >,
+		'value' | 'onChange' | 'onBlur' | 'onKeyDown'
+	>;
 
 /**
  * The field: a text input, its suggestion list, and the refusal beneath it.
@@ -132,8 +154,8 @@ const picked = ( event, before, after, suggestions ) => {
  * the input. A caller's `onKeyDown` runs after the field's own keys, which is
  * where a token list takes Backspace in an empty box.
  *
- * @param {CommitInputProps} props The options and the input's attributes.
- * @return {import('react').ReactElement} The input, its list and its refusal.
+ * @param props The options and the input's attributes.
+ * @return The input, its list and its refusal.
  */
 export default function CommitInput( {
 	value,
@@ -149,11 +171,11 @@ export default function CommitInput( {
 	onKeyDown,
 	'aria-describedby': describedBy,
 	...inputProps
-} ) {
+}: CommitInputProps ) {
 	const mintedId = useId();
 	const inputId = id ?? mintedId;
-	const [ draft, setDraft ] = useState( null );
-	const [ refusal, setRefusal ] = useState( null );
+	const [ draft, setDraft ] = useState< string | null >( null );
+	const [ refusal, setRefusal ] = useState< string | null >( null );
 	// An inline-arrow caller would otherwise re-run the report every render.
 	const onRefusalRef = useRef( onRefusal );
 	onRefusalRef.current = onRefusal;
@@ -185,11 +207,11 @@ export default function CommitInput( {
 	 * Hand a draft to the owner, or show why it cannot be. A draft the owner
 	 * declines stays in the box beside its reason.
 	 *
-	 * @param {string}  next    The trimmed draft.
-	 * @param {?string} refused What refuses it, or null.
-	 * @return {boolean} Whether it was refused.
+	 * @param next    The trimmed draft.
+	 * @param refused What refuses it, or null.
+	 * @return Whether it was refused.
 	 */
-	const commit = ( next, refused ) => {
+	const commit = ( next: string, refused: string | null ) => {
 		if ( refused ) {
 			setRefusal( refused );
 			return true;
@@ -207,9 +229,9 @@ export default function CommitInput( {
 	 * field with `onCommit`, or stays put while `validate` refuses; Escape drops
 	 * the draft.
 	 *
-	 * @param {import('react').KeyboardEvent<HTMLInputElement>} event The key.
+	 * @param event The key.
 	 */
-	const keyDown = ( event ) => {
+	const keyDown = ( event: KeyboardEvent< HTMLInputElement > ) => {
 		if ( 'Enter' === event.key && pending ) {
 			event.preventDefault();
 			if ( commit( trimmed, invalidDraft ) ) {

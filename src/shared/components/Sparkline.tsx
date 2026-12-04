@@ -20,16 +20,22 @@ const INSET = 3;
 /** The latest value's mark radius in pixels. */
 const MARK_RADIUS = 2.5;
 
+/** A series, oldest first, null where unmeasured. */
+type Values = Array< number | null >;
+
+/** Each value's point in the box. */
+type Points = ReturnType< typeof sparklinePoints >;
+
 /**
  * The measured points as runs between gaps, each run one subpath; a lone
  * point retraces itself, so the round line cap draws it as a dot.
  *
- * @param {Array<?number>}          values The series, oldest first.
- * @param {Array<[number, number]>} points Each value's point.
- * @return {string} The path's `d`.
+ * @param values The series, oldest first.
+ * @param points Each value's point.
+ * @return The path's `d`.
  */
-const gappedPath = ( values, points ) => {
-	const runs = [ [] ];
+const gappedPath = ( values: Values, points: Points ) => {
+	const runs: Points[] = [ [] ];
 	values.forEach( ( value, i ) => {
 		if ( null === value ) {
 			runs.push( [] );
@@ -46,15 +52,27 @@ const gappedPath = ( values, points ) => {
 };
 
 /**
- * @param {Object}           props
- * @param {Array<?number>}   props.values The series, oldest first, null where unmeasured; none measured draws nothing.
- * @param {[number, number]} [props.band] The usual range, low then high, drawn behind the line.
- * @param {number}           props.width  The box's width in pixels.
- * @param {number}           props.height The box's height in pixels.
- * @param {string}           props.label  Translated words naming what the line shows, its accessible name.
- * @return {?import('react').ReactElement} The sparkline.
+ * @param props The series, its band, the box and its accessible name.
+ * @return The sparkline.
  */
-export default function Sparkline( { values, band, width, height, label } ) {
+export default function Sparkline( {
+	values,
+	band,
+	width,
+	height,
+	label,
+}: {
+	/** The series; none measured draws nothing. */
+	values: Values;
+	/** The usual range, low then high, drawn behind the line. */
+	band?: [ number, number ];
+	/** The box's width in pixels. */
+	width: number;
+	/** The box's height in pixels. */
+	height: number;
+	/** Translated words naming what the line shows, its accessible name. */
+	label: string;
+} ) {
 	const measured = values.filter( ( value ) => null !== value );
 	if ( 0 === measured.length ) {
 		return null;

@@ -8,21 +8,33 @@ import { __ } from '@wordpress/i18n';
 
 /**
  * One cadence the picker offers.
- *
- * @typedef {Object} RefreshOption
- * @property {string}        label What the option reads.
- * @property {number|string} value What choosing it hands back.
  */
+interface RefreshOption {
+	/** What the option reads. */
+	label: string;
+	/** What choosing it hands back. */
+	value: number | string;
+}
 
 /**
- * @param {Object}                         props
- * @param {number|string}                  props.value    The chosen option's value.
- * @param {RefreshOption[]}                props.options  The cadences offered.
- * @param {(value: number|string) => void} props.onChange Takes the value picked, in its option's type.
- * @param {string}                         [props.title]  A hover hint, such as a key the page binds.
- * @return {import('react').ReactElement} The select.
+ * @param props The cadences, the one chosen and what takes a pick.
+ * @return The select.
  */
-export default function RefreshPicker( { value, options, onChange, title } ) {
+export default function RefreshPicker( {
+	value,
+	options,
+	onChange,
+	title,
+}: {
+	/** The chosen option's value. */
+	value: RefreshOption[ 'value' ];
+	/** The cadences offered. */
+	options: RefreshOption[];
+	/** Takes the value picked, in its option's type. */
+	onChange: ( value: RefreshOption[ 'value' ] ) => void;
+	/** A hover hint, such as a key the page binds. */
+	title?: string;
+} ) {
 	return (
 		<select
 			className="newspack-nodes-select"

@@ -26,13 +26,18 @@ const DEFAULT_MESSAGE = 'Connection lost. Reconnecting…';
  * its own must not interrupt whatever the reader is on — which `role="alert"`
  * would.
  *
- * @param {Object}  props
- * @param {boolean} props.connectionError Whether the transport is down.
- * @param {string}  [props.message]       Banner text. An empty or absent value
- *                                        falls back to the default.
- * @return {import('react').ReactElement|null} The banner, or null while the connection holds.
+ * @param props The transport's state and the banner's words.
+ * @return The banner, or null while the connection holds.
  */
-export default function ConnectionBanner( { connectionError, message } ) {
+export default function ConnectionBanner( {
+	connectionError,
+	message,
+}: {
+	/** Whether the transport is down. */
+	connectionError: boolean;
+	/** Banner text. An empty or absent value falls back to the default. */
+	message?: string;
+} ) {
 	if ( ! connectionError ) {
 		return null;
 	}

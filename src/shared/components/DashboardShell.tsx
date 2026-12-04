@@ -1,4 +1,5 @@
 import { useState } from '@wordpress/element';
+import type { CSSProperties, ReactNode } from 'react';
 import useAdminMenuWidth from '../hooks/useAdminMenuWidth';
 import { ASK_PAGE_ATTR } from '../hooks/useAskPicker';
 import DebugOverlay from '../../debug-overlay/DebugOverlay';
@@ -65,20 +66,9 @@ export { PAGE_CONTENT_CLASS };
  * caller's choice — it always clips, so anything wider scrolls in its own
  * container.
  *
- * @param {Object}                                        props                 Component props.
- * @param {?string}                                       props.storageKey
- *                                                                              Debug-overlay key; scopes the persisted panel layout to this page, so
- *                                                                              two dashboards may never share one. Null mounts no overlay, for a page
- *                                                                              that has not yet named the surface it shows.
- * @param {boolean}                                       [props.buildRepl]     Whether the overlay builds its REPL; a page owning one of its own passes false.
- * @param {boolean}                                       [props.fullBleed]     Runs the scrolling area edge to edge, without the shared page inset.
- * @param {string}                                        [props.className]     A host's own class on the surface, beside the shared one.
- * @param {string}                                        [props.title]         The page's name, its one `h1`, in place of the wordmark and the subtitle.
- * @param {string}                                        [props.subtitle]      Names this dashboard in the header, beside the one shared wordmark.
- * @param {import('react').CSSProperties['overflowY']}    props.overflowY       Vertical overflow for the scrolling area below the header.
- * @param {(slot: ?Element) => import('react').ReactNode} props.children        Called with the header's controls slot — null until it mounts — and returns the dashboard root(s) to frame.
- * @param {string}                                        [props.askDescriptor] The `?` picker descriptor for the page itself, on the scrolling area the ring traces. A page with no brief of its own passes none and stays unaskable.
- * @return {import('react').ReactElement} Rendered component.
+ * @param props The overlay's key, the header's words, the scrolling area's
+ *              overflow and inset, and the dashboard root(s) to frame.
+ * @return The skinned page box: header, scrolling area and overlay.
  */
 export default function DashboardShell( {
 	storageKey,
@@ -90,10 +80,49 @@ export default function DashboardShell( {
 	fullBleed = false,
 	className = '',
 	children,
+}: {
+	/**
+	 * Debug-overlay key; scopes the persisted panel layout to this page, so
+	 * two dashboards may never share one. Null mounts no overlay, for a page
+	 * that has not yet named the surface it shows.
+	 */
+	storageKey: string | null;
+	/**
+	 * The page's name, its one `h1`, in place of the wordmark and the
+	 * subtitle.
+	 */
+	title?: string;
+	/** Names this dashboard in the header, beside the one shared wordmark. */
+	subtitle?: string;
+	/** Vertical overflow for the scrolling area below the header. */
+	overflowY: CSSProperties[ 'overflowY' ];
+	/**
+	 * The `?` picker descriptor for the page itself, on the scrolling area
+	 * the ring traces. A page with no brief of its own passes none and stays
+	 * unaskable.
+	 */
+	askDescriptor?: string;
+	/**
+	 * Whether the overlay builds its REPL; a page owning one of its own
+	 * passes false.
+	 */
+	buildRepl?: boolean;
+	/**
+	 * Runs the scrolling area edge to edge, without the shared page inset.
+	 */
+	fullBleed?: boolean;
+	/** A host's own class on the surface, beside the shared one. */
+	className?: string;
+	/**
+	 * Called with the header's controls slot — null until it mounts — and
+	 * returns the dashboard root(s) to frame.
+	 */
+	children: ( slot: Element | null ) => ReactNode;
 } ) {
 	const menuWidth = useAdminMenuWidth();
 	// Null until the header's slot div mounts; HeaderSlot withholds until then.
-	const [ headerControlsSlot, setHeaderControlsSlot ] = useState( null );
+	const [ headerControlsSlot, setHeaderControlsSlot ] =
+		useState< Element | null >( null );
 
 	return (
 		<ThemedRoot>
