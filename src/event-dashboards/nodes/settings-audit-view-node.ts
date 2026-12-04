@@ -1,6 +1,7 @@
 import { Node, kindGuard } from '../../runtime/node';
 import { ReactBridge } from '../../runtime/react-bridge';
-import { TIMESTAMP, VALUE } from '../../runtime/message';
+import { TIMESTAMP, VALUE, isRecord } from '../../runtime/message';
+import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
 /**
@@ -101,14 +102,13 @@ export class SettingsAuditViewNode extends ReactBridge( Node ) {
 	 * @param message The 7-field positional message; VALUE is the event record,
 	 *                TIMESTAMP the instant of the change.
 	 */
-	fill( message ) {
+	fill( message: Message ) {
 		// Terminal node (no sink): count here for the overlay's throughput.
 		this.counter += 1;
 
 		const value = message[ VALUE ];
 		if (
-			null === value ||
-			'object' !== typeof value ||
+			! isRecord( value ) ||
 			'string' !== typeof value.option ||
 			'' === value.option
 		) {

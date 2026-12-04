@@ -156,7 +156,7 @@ export function useVaultGraph( {
 	 * while the work runs.
 	 */
 	const pendingVerb = useCallback(
-		( subject ) => {
+		( subject: string | null ) => {
 			if ( add.isPending( subject ) ) {
 				return 'add';
 			}
@@ -176,7 +176,7 @@ export function useVaultGraph( {
 	 * is no enabled flag to send — a spoke is enabled by being in the vault.
 	 */
 	const addServer = useCallback(
-		( fields ) =>
+		( fields: VaultServerFields ) =>
 			runAdd(
 				formatCommandArgs( [ fields.id ], {
 					url: fields.url,
@@ -197,7 +197,7 @@ export function useVaultGraph( {
 	 * out.
 	 */
 	const updateServer = useCallback(
-		( id, fields ) => {
+		( id: string, fields: VaultServerFields ) => {
 			const options: Record< string, string > = {};
 			if ( fields.id !== id ) {
 				options.new_id = fields.id;
@@ -219,13 +219,13 @@ export function useVaultGraph( {
 
 	/** Send `delete`. */
 	const removeServer = useCallback(
-		( id ) => runRemove( formatCommandArgs( [ id ] ) ),
+		( id: string ) => runRemove( formatCommandArgs( [ id ] ) ),
 		[ runRemove ]
 	);
 
 	/** Send `test`: probe the spoke and report whether it answers. */
 	const testServer = useCallback(
-		( id ) => runTest( formatCommandArgs( [ id ] ) ),
+		( id: string ) => runTest( formatCommandArgs( [ id ] ) ),
 		[ runTest ]
 	);
 

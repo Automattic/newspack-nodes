@@ -32,6 +32,7 @@
 import { workerId } from '@newspack-nodes/shared/utils/workerId';
 import { Node } from '../../runtime/node';
 import { remoteOf } from '../../runtime/log-stamp';
+import { isRecord } from '../../runtime/message';
 import { contractTees, substituteTokens } from '../topologyGraph';
 import type { Segment } from '../SegmentBar';
 import type { DeclaredSource } from '../../runtime/broker-sources';
@@ -132,6 +133,24 @@ export interface DumpGraph {
 }
 
 /**
+ * Is a reply's payload a `dump_graph` snapshot? A record whose `graph` is a
+ * record and whose `workers`, `consumers` and `logs` are lists, each where
+ * present. The rows inside are `Workers_CI::cmd_dump_graph()`'s own.
+ *
+ * @param value The reply's payload.
+ * @return True for a snapshot `reconstructWorkers` can join.
+ */
+export function isDumpGraph( value: unknown ): value is DumpGraph {
+	return (
+		isRecord( value ) &&
+		( undefined === value.graph || isRecord( value.graph ) ) &&
+		[ value.workers, value.consumers, value.logs ].every(
+			( list ) => undefined === list || Array.isArray( list )
+		)
+	);
+}
+
+/**
  * One live sample of a log: when its segments were stat'd, and each one's
  * size, the baseline its write rate falls back on when there is no probe.
  * `reconstructWorkers` computes these and hands them back; the transform
@@ -165,9 +184,19 @@ export interface WorkerRow
 	/** Bytes per second; absent on a slot with no reader. */
 	read_rate?: number;
 	inputs: string[];
-	outputs: string[];
 	inputs_status: InputStatus[];
-	outputs_status: InputStatus[];
+}
+
+/** One consumer node, or broker, and the handlers its worker rows attach to. */
+interface ConsumerHandlers {
+	name: string;
+	/** True for a broker, whose readers have no node of their own. */
+	broker?: boolean;
+	/** Its source-log template; `''` for a broker. */
+	sourceTemplate: string;
+	/** Its offsetlog template, which names its reader; `''` for a broker. */
+	readerTemplate: string;
+	handlers: string[];
 }
 
 /** A rate per reader id or per concrete log-partition name. */
@@ -255,13 +284,7 @@ const brokerReads = ( row: ProbeRow, topology: string, broker: string ) => {
  *   attach to. Both templates still carry their `{partition}`/`<topology>`
  *   tokens.
  */
-function consumerHandlers( graphTopo: GraphTopology ): Array< {
-	name: string;
-	broker?: boolean;
-	sourceTemplate: string;
-	readerTemplate: string;
-	handlers: string[];
-} > {
+function consumerHandlers( graphTopo: GraphTopology ): ConsumerHandlers[] {
 	const nodes = Array.isArray( graphTopo?.nodes ) ? graphTopo.nodes : [];
 	const rawEdges = Array.isArray( graphTopo?.edges ) ? graphTopo.edges : [];
 	const kindOf = new Map( nodes.map( ( n ) => [ n.name, n.kind ] ) );
@@ -272,15 +295,14 @@ function consumerHandlers( graphTopo: GraphTopology ): Array< {
 		( name ) => 'tee' === kindOf.get( name )
 	);
 
-	const outAdj = new Map();
+	const outAdj = new Map< string, string[] >();
 	edges.forEach( ( [ a, b ] ) => {
-		if ( ! outAdj.has( a ) ) {
-			outAdj.set( a, [] );
-		}
-		outAdj.get( a ).push( b );
+		const outs = outAdj.get( a ) ?? [];
+		outs.push( b );
+		outAdj.set( a, outs );
 	} );
 
-	const out = [];
+	const out: ConsumerHandlers[] = [];
 	nodes.forEach( ( node ) => {
 		if ( Array.isArray( node.sources ) ) {
 			out.push( {
@@ -376,7 +398,7 @@ function liveRate(
 	segments: readonly Segment[],
 	at: number | undefined
 ): { rate: number; next: LiveSample | undefined } {
-	if ( ! Number.isFinite( at ) ) {
+	if ( undefined === at || ! Number.isFinite( at ) ) {
 		return { rate: 0, next: prev };
 	}
 	const next = {
@@ -534,9 +556,7 @@ export function reconstructWorkers(
 					behind: row.distance,
 					read_rate: byteRates[ row.reader ],
 					inputs: [ concrete ],
-					outputs: [],
 					inputs_status: [ inputsStatus ],
-					outputs_status: [],
 				} );
 			} );
 		} );
@@ -565,9 +585,7 @@ export function reconstructWorkers(
 				cursor_offset: undefined,
 				behind: 0,
 				inputs: [],
-				outputs: [],
 				inputs_status: [],
-				outputs_status: [],
 			} );
 		} );
 	} );

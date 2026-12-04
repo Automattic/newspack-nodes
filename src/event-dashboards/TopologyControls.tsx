@@ -55,7 +55,7 @@ export default function TopologyControls( {
 	editHref,
 }: TopologyControlsProps ) {
 	// Every handler takes the topology name and nothing else; bind it once.
-	const fire = ( fn ) => () => fn( name );
+	const fire = ( fn: TopologyAction ) => () => fn( name );
 
 	return (
 		<span className="nodes-ctl">

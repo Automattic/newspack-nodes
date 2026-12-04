@@ -99,9 +99,7 @@ const DUMP_GRAPH = {
 			started_at: 1000,
 			state: 'live',
 			inputs: [],
-			outputs: [],
 			inputs_status: [],
-			outputs_status: [],
 		},
 	],
 	logs: [

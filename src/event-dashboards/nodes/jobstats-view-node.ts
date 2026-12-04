@@ -4,11 +4,28 @@
  */
 
 import * as Job from '../../runtime/jobstats-record';
+import { isRecord } from '../../runtime/message';
 import { ProbeStreamViewNode, bucketTotals } from './probe-stream-view-node';
 import type { Bucket, ProbeEntry, ProbeRecord } from './probe-stream-view-node';
 
 /** One job identity as `view.handlers` holds it. */
 export type JobstatsSnapshot = ReturnType< JobstatsViewNode[ '_entryView' ] >;
+
+/** The model the view publishes: its job identities. */
+export interface JobstatsModel {
+	handlers: Readonly< Record< string, JobstatsSnapshot > >;
+}
+
+/**
+ * Whether a value is the published model, read off the field it is told
+ * apart by; its identities are this view's own, so their shapes go unchecked.
+ *
+ * @param value What `jobstats:view` publishes.
+ * @return Whether it is the model.
+ */
+export function isJobstatsModel( value: unknown ): value is JobstatsModel {
+	return isRecord( value ) && isRecord( value.handlers );
+}
 
 /** A job identity's entry: its handler and the newest run any worker saw. */
 interface JobstatsEntry extends ProbeEntry {

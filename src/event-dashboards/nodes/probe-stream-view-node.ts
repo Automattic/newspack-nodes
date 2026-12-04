@@ -1,6 +1,7 @@
 import { Node } from '../../runtime/node';
 import { ReactBridge } from '../../runtime/react-bridge';
 import { TIMESTAMP, FROM, VALUE } from '../../runtime/message';
+import type { Message } from '../../runtime/message';
 import { workerOfFrom } from '@newspack-nodes/shared/utils/workerId';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
@@ -302,7 +303,7 @@ export class ProbeStreamViewNode extends ReactBridge( Node ) {
 	 * @param message The 7-field positional message; VALUE is the subclass's
 	 *                positional probe record.
 	 */
-	fill( this: ProbeStreamSubclass, message ) {
+	fill( this: ProbeStreamSubclass, message: Message ) {
 		// Terminal node (no sink): count here for the overlay's throughput.
 		this.counter += 1;
 

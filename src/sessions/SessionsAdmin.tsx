@@ -27,7 +27,9 @@ import { answerStatus } from '@newspack-nodes/shared/utils/answerStatus';
 import './sessions-admin.scss';
 import { HeaderSlot } from '@newspack-nodes/shared/components/HeaderSlot';
 import { useSubjectAnswers } from '@newspack-nodes/shared/hooks/useSubjectAnswers';
+import { closeDialog } from '@newspack-nodes/shared/hooks/useDialog';
 import type { ReactElement } from 'react';
+import type { DialogHandle } from '@newspack-nodes/shared/hooks/useDialog';
 import type { ComposedPageFrameProps } from '@newspack-nodes/shared/composition/page/ComposedPageFrame';
 import type { CommandSession } from '../runtime/command-auth';
 import type { SessionAnswer, SessionFields } from './hooks/useSessionsGraph';
@@ -83,7 +85,7 @@ const DEFAULT_TTL_S = 3600;
  * line the confirmation would have been written on.
  */
 const REVOKE_TEXTS = {
-	failed: ( e ) =>
+	failed: ( e: string ) =>
 		// translators: %s: revocation error message.
 		sprintf( __( 'Revoke failed: %s', 'newspack-nodes' ), e ),
 };
@@ -97,7 +99,7 @@ const REVOKE_TEXTS = {
  */
 const CREATE_TEXTS = {
 	busy: __( 'Issuing…', 'newspack-nodes' ),
-	failed: ( e ) =>
+	failed: ( e: string ) =>
 		// translators: %s: error message.
 		sprintf( __( 'Error: %s', 'newspack-nodes' ), e ),
 };
@@ -162,12 +164,12 @@ function RevokeCell( {
 	warning: string;
 } ) {
 	const [ isConfirmOpen, setIsConfirmOpen ] = useState( false );
-	const confirmModal = useRef( null );
+	const confirmModal = useRef< DialogHandle >( null );
 	const status = answerStatus( answer, REVOKE_TEXTS, busy ).text;
 
 	const confirmRevoke = () => {
 		onRevoke( id );
-		confirmModal.current.close();
+		closeDialog( confirmModal );
 	};
 
 	return (
@@ -194,7 +196,7 @@ function RevokeCell( {
 						<button
 							type="button"
 							className="button"
-							onClick={ () => confirmModal.current.close() }
+							onClick={ () => closeDialog( confirmModal ) }
 						>
 							{ __( 'Cancel', 'newspack-nodes' ) }
 						</button>
@@ -390,7 +392,7 @@ function CreateSessionModal( {
 	const [ ttl, setTtl ] = useState( String( DEFAULT_TTL_S ) );
 	// Local validation only; the answer supplies everything else.
 	const [ invalid, setInvalid ] = useState( '' );
-	const modal = useRef( null );
+	const modal = useRef< DialogHandle >( null );
 
 	const status = invalid
 		? invalid
@@ -495,7 +497,7 @@ function CreateSessionModal( {
 				<button
 					type="button"
 					className="button"
-					onClick={ () => modal.current.close() }
+					onClick={ () => closeDialog( modal ) }
 				>
 					{ __( 'Cancel', 'newspack-nodes' ) }
 				</button>
@@ -533,7 +535,7 @@ function IssuedKeyModal( {
 	/** Dismisses the modal. */
 	onClose: () => void;
 } ) {
-	const modal = useRef( null );
+	const modal = useRef< DialogHandle >( null );
 	return (
 		<Modal onClose={ onClose } handleRef={ modal }>
 			<ModalHeader title={ __( 'Session key', 'newspack-nodes' ) } />
@@ -563,7 +565,7 @@ function IssuedKeyModal( {
 				<button
 					type="button"
 					className={ primaryButtonClass( false ) }
-					onClick={ () => modal.current.close() }
+					onClick={ () => closeDialog( modal ) }
 				>
 					{ __( 'Done', 'newspack-nodes' ) }
 				</button>
@@ -592,7 +594,7 @@ export default function SessionsAdmin( {
 	const [ isCreateOpen, setIsCreateOpen ] = useState( false );
 	// Disclosed once, so the create hands the key over, never publishes it.
 	const [ issued, setIssued ] = useState< IssuedKey | null >( null );
-	const [ submitted, setSubmitted ] = useState( null );
+	const [ submitted, setSubmitted ] = useState< string | null >( null );
 	const { file, answerFor } = useSubjectAnswers< FiledAnswer >();
 	const {
 		sessions,
@@ -605,7 +607,10 @@ export default function SessionsAdmin( {
 		pendingVerb,
 	} = useSessionsGraph( {
 		onAnswer: ( { verb, subject, error: refusal, result } ) => {
-			file( subject, { verb, error: refusal } );
+			// A reply naming no subject is about no row.
+			if ( null !== subject ) {
+				file( subject, { verb, error: refusal } );
+			}
 			// A create's own answer is what discloses the key, once.
 			if ( 'create' === verb && ! refusal ) {
 				if ( isIssuedKey( result ) ) {
@@ -695,7 +700,9 @@ export default function SessionsAdmin( {
 						setSubmitted( fields.label );
 						createSession( fields );
 					} }
-					answer={ answerFor( submitted ) }
+					answer={
+						null === submitted ? null : answerFor( submitted )
+					}
 					busy={ 'create' === pendingVerb( submitted ) }
 					onCancel={ closeCreate }
 					scopes={ scopes }

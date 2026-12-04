@@ -11,11 +11,11 @@
 import { __ } from '@wordpress/i18n';
 import { ComposedPage } from '@newspack-nodes/shared/composition/page';
 import { mountComposedEditor } from '@newspack-nodes/shared/composition/page/mountComposedEditor';
-import { STATION_GROUP, STATION_PAGES, stationContext } from './stationPages';
+import { STATION_GROUP, stationContext } from './stationPages';
 import type { LocalizedComposition } from '@newspack-nodes/shared/composition/page/mountComposedEditor';
 import type { CompositionViews } from '@newspack-nodes/shared/composition/CompositionView';
 
-/** Each station page => the editor's heading. */
+/** Each station page, a `STATION_PAGES` key => the editor's heading. */
 const HEADINGS = {
 	'station-overview': () =>
 		__( 'Edit the Overview layout', 'newspack-nodes' ),
@@ -36,22 +36,29 @@ const EDITOR_PAGE = {
 /**
  * Mount the localized station context's editor.
  *
- * @param  localized What `Composition::editor()` localized.
+ * @param  localized What `Composition::editor()` localized, undefined when the
+ *                   load localized nothing.
  * @param  views     Every block's view.
- * @throws {Error} When the localized context lays out none of the station's pages.
+ * @throws {Error} When the load localized no composition, or its context lays
+ *   out none of the station's pages.
  */
 export function mountStationEditor(
-	localized: LocalizedComposition,
+	localized: LocalizedComposition | undefined,
 	views: CompositionViews
 ) {
-	const page = Object.keys( STATION_PAGES ).find(
-		( one ) => stationContext( one ) === localized.context
-	);
-	if ( ! page ) {
+	if ( ! localized ) {
+		throw new Error(
+			'mountStationEditor: NewspackNodesComposition missing'
+		);
+	}
+	const heading = Object.entries( HEADINGS ).find(
+		( [ page ] ) => stationContext( page ) === localized.context
+	)?.[ 1 ];
+	if ( ! heading ) {
 		throw new Error( `no station page lays out ${ localized.context }` );
 	}
 	mountComposedEditor( localized, views, {
-		heading: HEADINGS[ page ](),
+		heading: heading(),
 		wrap: ( children ) => (
 			<ComposedPage.Provider value={ EDITOR_PAGE }>
 				{ children }

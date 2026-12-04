@@ -92,7 +92,9 @@ const NodeRow = memo( function NodeRow( { entity }: NodeRowProps ) {
 	return (
 		<span className="tree-node-row">
 			{ sorted.map( ( wkr ) => {
-				const rate = wkr.read_rate;
+				const rate = wkr.read_rate ?? 0;
+				// An unmeasured backlog draws none.
+				const behind = wkr.behind ?? 0;
 				return (
 					<span key={ wkr.partition } className="connector-partition">
 						<span
@@ -107,22 +109,22 @@ const NodeRow = memo( function NodeRow( { entity }: NodeRowProps ) {
 						>
 							R { formatByteRate( rate ) }
 						</span>
-						{ wkr.behind > 0 && (
+						{ behind > 0 && (
 							<span
 								className={ `connector-behind ${
-									wkr.behind > 1024 * 1024 ? 'warning' : ''
+									behind > 1024 * 1024 ? 'warning' : ''
 								}` }
 							>
-								{ formatBytes( wkr.behind ) }
+								{ formatBytes( behind ) }
 							</span>
 						) }
-						{ wkr.behind > 0 && (
+						{ behind > 0 && (
 							<span
 								className={ `connector-eta ${
 									! rate || rate <= 0 ? 'stalled' : ''
 								}` }
 							>
-								{ formatEta( wkr.behind, rate ) }
+								{ formatEta( behind, rate ) }
 							</span>
 						) }
 						{ wkr.restart_pending && (
@@ -202,8 +204,8 @@ type BarPlan = Required<
  * @param p         One entry of a log entity's `partitions`.
  * @param hasCursor Whether any reader of the log reported a position.
  * @param leaving   The row's departed segments.
- * @param prevIds   The prior snapshot's ids for the row.
- * @param [base]    What the row drew before this poll; undefined when there
+ * @param [prior]   The prior snapshot's ids for the row, and what the row drew
+ *                  before this poll; undefined, or without `drawn`, when there
  *                  is no baseline.
  * @return The row's bars, and what this render draws.
  */
@@ -211,8 +213,7 @@ function planRow(
 	p: LogEntity[ 'partitions' ][ number ],
 	hasCursor: boolean,
 	leaving: readonly Segment[],
-	prevIds: Set< number > | null,
-	base?: Map< number, DrawnBar >
+	prior?: { ids: Set< number >; drawn?: Map< number, DrawnBar > }
 ): {
 	bars: Array< { segment: Segment; plan: BarPlan } >;
 	next: Map< number, DrawnBar >;
@@ -229,7 +230,7 @@ function planRow(
 			: undefined;
 	const live = [ ...( p.segments || [] ) ].sort( ( a, b ) => a.id - b.id );
 	const tailId = live.length > 0 ? live[ live.length - 1 ].id : null;
-	const next = new Map();
+	const next = new Map< number, DrawnBar >();
 	const planned = live.map( ( segment ) => {
 		const regions = segmentRegions( segment, cursor );
 		const now = {
@@ -237,8 +238,11 @@ function planRow(
 			key: `${ segment.size }:${ regions.read }:${ regions.recorded }`,
 		};
 		next.set( segment.id, now );
-		const before = base?.get( segment.id );
-		const isNew = !! base && ! before && ! prevIds.has( segment.id );
+		const before = prior?.drawn?.get( segment.id );
+		const isNew =
+			undefined !== prior?.drawn &&
+			! before &&
+			! prior.ids.has( segment.id );
 		const snap =
 			segment.id !== tailId &&
 			( isNew || ( !! before && before.size !== now.size ) );
@@ -384,7 +388,7 @@ const LogRows = memo( function LogRows( {
 	removingSegments,
 }: LogRowsProps ) {
 	// A departure offered before this row mounted is not for this row to draw.
-	const [ departures, setDepartures ] = useState( () => ( {
+	const [ departures, setDepartures ] = useState< Departures >( () => ( {
 		held: new Map(),
 		gone: new Set(
 			offeredDepartures( removingSegments, entity.partitions ).keys()
@@ -399,7 +403,7 @@ const LogRows = memo( function LogRows( {
 	}
 	const leaving = [ ...( joined ?? departures ).held.values() ];
 	const slidOut = useCallback(
-		( row, id ) =>
+		( row: string, id: number ) =>
 			setDepartures( ( { held, gone } ) => {
 				const key = departureKey( row, id );
 				const left = new Map( held );
@@ -437,8 +441,7 @@ const LogRows = memo( function LogRows( {
 			leaving
 				.filter( ( d ) => d.row === rateKey )
 				.map( ( d ) => d.segment ),
-			prevIds,
-			prevIds ? base.get( rateKey ) : undefined
+			prevIds && { ids: prevIds, drawn: base.get( rateKey ) }
 		);
 		drawnNow.set( rateKey, next );
 		return (

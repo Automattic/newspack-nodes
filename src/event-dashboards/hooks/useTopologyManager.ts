@@ -224,7 +224,7 @@ function deriveConnected( {
 }
 
 /** A mutation the server refused, as `onError` receives it. */
-interface TopologyRefusal {
+export interface TopologyRefusal {
 	/** The topology the refused command named. */
 	name: string;
 	/** The command's error text. */

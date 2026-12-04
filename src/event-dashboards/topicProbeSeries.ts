@@ -106,33 +106,29 @@ const metricOf = ( metric: string ) =>
 const sumOf = ( f: Bucket[ 'f' ], field: string ) => f[ field ]?.sum ?? 0;
 
 /**
- * One group's bucket as it accumulates: its newest `ts`, and whichever of
- * the rest its `agg` reads.
+ * One group's bucket as each `agg` accumulates it: its newest `ts`, and what
+ * that `agg` reads.
  */
-interface Accumulator {
-	ts: number;
-	value?: number;
-	weight?: number;
-	num?: number;
-	den?: number;
-	/** A level's entries committed so far. */
-	sum?: number;
-	/** A level's current entry, its newest reading and that reading's ts. */
-	entry?: object | null;
-	cur?: number;
-	curTs?: number;
+interface Accumulators {
+	rate: { ts: number; value: number; weight: number };
+	mean: { ts: number; num: number; den: number };
+	last: {
+		ts: number;
+		/** The entries committed so far. */
+		sum: number;
+		/** The current entry, its newest reading and that reading's ts. */
+		entry: object | null;
+		cur: number;
+		curTs: number;
+	};
+	max: { ts: number; value: number };
 }
 
 /** How one `agg` makes, joins and reads its accumulator. */
-interface Aggregate {
-	init: () => Accumulator;
-	add: (
-		acc: Accumulator,
-		f: Bucket[ 'f' ],
-		spec: Metric,
-		c: object
-	) => void;
-	read: ( acc: Accumulator ) => { value: number; weight: number };
+interface Aggregate< A > {
+	init: () => A;
+	add: ( acc: A, f: Bucket[ 'f' ], spec: Metric, c: object ) => void;
+	read: ( acc: A ) => { value: number; weight: number };
 }
 
 /**
@@ -154,7 +150,9 @@ interface Aggregate {
  * entry's newest reading. `topicChartSeries` walks entry by entry, so each
  * accumulator sees all of one entry's rows before the next entry's.
  */
-const AGG: Record< SeriesMode[ 'agg' ], Aggregate > = {
+const AGG: {
+	[ K in SeriesMode[ 'agg' ] ]: Aggregate< Accumulators[ K ] >;
+} = {
 	rate: {
 		init: () => ( { ts: -Infinity, value: 0, weight: 0 } ),
 		add: ( acc, f, { num, den } ) => {
@@ -218,9 +216,9 @@ export const byKey = ( c: { key: string } ) => c.key;
  * Each consumer plots under the partition it reads.
  *
  * @param c A `topicprobe:view` consumer.
- * @return Its source partition.
+ * @return Its source partition, undefined for an entry naming none.
  */
-export const bySource = ( c: { source: string } ) => c.source;
+export const bySource = ( c: { source?: string } ) => c.source;
 
 /**
  * Per-group time series for ONE metric, one point per bucket, its entries'
@@ -250,11 +248,12 @@ export const bySource = ( c: { source: string } ) => c.source;
  * @throws {TypeError} When the caller does not say whether to split by worker.
  */
 export function topicChartSeries< E >(
-	entries: Readonly<
-		Record< string, E & { buckets?: readonly Bucket[] } >
-	> | null,
+	entries:
+		| Readonly< Record< string, E & { buckets?: readonly Bucket[] } > >
+		| null
+		| undefined,
 	metric: string,
-	keyOf: ( entry: E ) => string,
+	keyOf: ( entry: E ) => string | undefined,
 	{
 		byWorker,
 	}: {
@@ -268,8 +267,43 @@ export function topicChartSeries< E >(
 		);
 	}
 	const spec = metricOf( metric );
-	const { init, add, read } = AGG[ spec.mode.agg ];
-	const groups: Record< string, Map< number, Accumulator > > = {};
+	const out: ChartPanel = {};
+	const groups = groupPoints( spec.mode.agg, spec, entries, keyOf, byWorker );
+	for ( const [ key, points ] of Object.entries( groups ) ) {
+		out[ key ] = {
+			points,
+			max: maxOf( points ),
+			mode: spec.mode,
+			step: BUCKET_S,
+		};
+	}
+	return out;
+}
+
+/**
+ * Each group's points under one `agg`, a point per bucket start in order:
+ * `topicChartSeries`' walk, generic in the `agg` so the accumulator its
+ * `init` makes is the one its `add` and `read` take.
+ *
+ * @param agg      The metric's `mode.agg`.
+ * @param spec     The metric.
+ * @param entries  As `topicChartSeries` takes them.
+ * @param keyOf    Group key per entry.
+ * @param byWorker Chart each worker of a key apart.
+ * @return Per group key, its points.
+ */
+function groupPoints< K extends SeriesMode[ 'agg' ], E >(
+	agg: K,
+	spec: Metric,
+	entries:
+		| Readonly< Record< string, E & { buckets?: readonly Bucket[] } > >
+		| null
+		| undefined,
+	keyOf: ( entry: E ) => string | undefined,
+	byWorker: boolean
+) {
+	const { init, add, read }: Aggregate< Accumulators[ K ] > = AGG[ agg ];
+	const groups: Record< string, Map< number, Accumulators[ K ] > > = {};
 	for ( const c of Object.values( entries || {} ) ) {
 		const base = keyOf( c ) || '';
 		if ( '' === base ) {
@@ -282,7 +316,7 @@ export function topicChartSeries< E >(
 			if ( ! t ) {
 				continue;
 			}
-			if ( b.worker !== worker ) {
+			if ( null === byStart || b.worker !== worker ) {
 				worker = b.worker;
 				const key =
 					byWorker && worker ? `${ base } · ${ worker }` : base;
@@ -297,18 +331,12 @@ export function topicChartSeries< E >(
 			acc.ts = Math.max( acc.ts, t.lastTs );
 		}
 	}
-
-	const out: ChartPanel = {};
-	for ( const [ key, byStart ] of Object.entries( groups ) ) {
-		const points = [ ...byStart ]
-			.sort( ( a, b ) => a[ 0 ] - b[ 0 ] )
-			.map( ( [ , acc ] ) => ( { ts: acc.ts, ...read( acc ) } ) );
-		out[ key ] = {
-			points,
-			max: maxOf( points ),
-			mode: spec.mode,
-			step: BUCKET_S,
-		};
-	}
-	return out;
+	return Object.fromEntries(
+		Object.entries( groups ).map( ( [ key, byStart ] ) => [
+			key,
+			[ ...byStart ]
+				.sort( ( a, b ) => a[ 0 ] - b[ 0 ] )
+				.map( ( [ , acc ] ) => ( { ts: acc.ts, ...read( acc ) } ) ),
+		] )
+	);
 }

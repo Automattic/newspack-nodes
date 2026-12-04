@@ -170,9 +170,9 @@ interface TopologyRowProps
 	/** Render the heading only (▸ expand) vs heading + body (▾ collapse). */
 	folded?: boolean;
 	/** Unfold this row (folded chevron). */
-	onExpand?: TopologyAction;
+	onExpand: TopologyAction;
 	/** Fold this row (unfolded chevron). */
-	onCollapseTopology?: TopologyAction;
+	onCollapseTopology: TopologyAction;
 	/** True while this row is the one being pointer-dragged. */
 	isDragging?: boolean;
 	/** Begin a pointer-drag from the grip; omitting it renders no grip. */
@@ -182,9 +182,9 @@ interface TopologyRowProps
 	/** End the pointer-drag (commit); also the cancel handler. */
 	onGripPointerUp?: GripHandler;
 	/** Within-tree node-fold set (unfolded only). */
-	collapsed?: ReadonlySet< string >;
+	collapsed: ReadonlySet< string >;
 	/** Within-tree node-fold toggler. */
-	onToggleFold?: ( key: string ) => void;
+	onToggleFold: ( key: string ) => void;
 }
 
 /**

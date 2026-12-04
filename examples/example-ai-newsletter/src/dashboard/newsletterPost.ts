@@ -31,18 +31,11 @@ const HTML_ENTITIES: Record< string, string > = {
  * Escape the five HTML-significant characters so a title or a source cannot
  * break out of the markup this module builds.
  *
- * The `String()` coercion is load-bearing: `itemLabel` passes an item's own
- * `title` or `source` through whenever it is truthy, so a numeric title hands
- * this a number, which has no `replace()`.
- *
- * @param value Display text from `itemLabel`, not necessarily a string.
+ * @param value Display text from `itemLabel`.
  * @return HTML-safe text.
  */
-function escapeHtml( value: unknown ) {
-	return String( value ).replace(
-		/[&<>"']/g,
-		( char ) => HTML_ENTITIES[ char ]
-	);
+function escapeHtml( value: string ) {
+	return value.replace( /[&<>"']/g, ( char ) => HTML_ENTITIES[ char ] );
 }
 
 /**

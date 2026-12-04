@@ -191,8 +191,6 @@ describe( 'worker-status:transform — reconstructs the rich workers[]', () => {
 		expect( wkr.handler ).toBe( 'firehose-in' );
 		expect( wkr.source ).toBe( 'firehose.p0' );
 		expect( wkr.inputs ).toEqual( [ 'firehose.p0' ] );
-		expect( wkr.outputs ).toEqual( [] );
-		expect( wkr.outputs_status ).toEqual( [] );
 	} );
 
 	test( 'a consumer feeding a logic node gets handler = that logic node', () => {

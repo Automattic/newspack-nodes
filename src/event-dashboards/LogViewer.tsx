@@ -33,7 +33,7 @@ import {
 	useLogStatusSegments,
 } from '@newspack-nodes/shared/hooks/useLogPositions';
 import { LIVE } from '@newspack-nodes/shared/nodes/seekTracker';
-import { isLogViewerViewNode } from './nodes/log-viewer-view-node';
+import { isLogViewerViewNode, namesLog } from './nodes/log-viewer-view-node';
 import type { LogViewerRow, LogViewerView } from './nodes/log-viewer-view-node';
 import type { StationTabProps } from '../station/StationLayout';
 import './styles/log-viewer.scss';
@@ -259,7 +259,7 @@ export default function LogViewer( { headerControlsSlot }: StationTabProps ) {
 	} = view;
 
 	const logKeys = useMemo(
-		() => availableLogs.map( ( l ) => l.key ),
+		() => availableLogs.filter( namesLog ).map( ( l ) => l.key ),
 		[ availableLogs ]
 	);
 	const pickerOptions = useMemo(

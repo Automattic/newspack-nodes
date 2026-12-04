@@ -53,6 +53,17 @@ it( 'stands the editor on a page sending for the station group', () => {
 	expect( screen.getByText( 'station false' ) ).toBeTruthy();
 } );
 
+it( 'refuses a load that localized no composition, naming the global', () => {
+	expect( () => mountStationEditor( undefined, VIEWS ) ).toThrow(
+		/NewspackNodesComposition/
+	);
+	expect( mountComposedEditor ).not.toHaveBeenCalledWith(
+		undefined,
+		VIEWS,
+		expect.anything()
+	);
+} );
+
 it( 'refuses a context no station page lays out', () => {
 	expect( () =>
 		mountStationEditor(

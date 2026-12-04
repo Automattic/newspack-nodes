@@ -49,7 +49,10 @@ registerLazyTabs();
  * @return The station page.
  */
 export default function Station() {
-	const [ activeTabId, setActiveTabId ] = useState( null );
+	// Undefined once the host reports that every tab fails to resolve.
+	const [ activeTabId, setActiveTabId ] = useState<
+		string | null | undefined
+	>( null );
 
 	return (
 		<DashboardShell

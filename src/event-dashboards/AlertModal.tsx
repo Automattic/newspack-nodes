@@ -20,6 +20,8 @@
 import { useId, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import Modal, { ModalHeader } from '@newspack-nodes/shared/components/Modal';
+import { closeDialog } from '@newspack-nodes/shared/hooks/useDialog';
+import type { DialogHandle } from '@newspack-nodes/shared/hooks/useDialog';
 
 /**
  * @param props The dialog's heading, message and close handler.
@@ -43,8 +45,8 @@ export default function AlertModal( {
 	 */
 	onClose: () => void;
 } ) {
-	const okRef = useRef( null );
-	const handle = useRef( null );
+	const okRef = useRef< HTMLButtonElement >( null );
+	const handle = useRef< DialogHandle >( null );
 	const messageId = useId();
 
 	return (
@@ -66,7 +68,7 @@ export default function AlertModal( {
 					type="button"
 					ref={ okRef }
 					className="button"
-					onClick={ () => handle.current.close() }
+					onClick={ () => closeDialog( handle ) }
 				>
 					{ __( 'OK', 'newspack-nodes' ) }
 				</button>

@@ -116,7 +116,7 @@ export function useSessionsGraph( {
 
 	// WHICH verb a row waits on; the outbox knows, so the screen asks.
 	const pendingVerb = useCallback(
-		( subject ) => {
+		( subject: string | null ) => {
 			if ( create.isPending( subject ) ) {
 				return 'create';
 			}
@@ -126,13 +126,13 @@ export function useSessionsGraph( {
 	);
 
 	const createSession = useCallback(
-		( { label, scope, ttl } ) =>
+		( { label, scope, ttl }: SessionFields ) =>
 			runCreate( formatCommandArgs( [ label ], { scope, ttl } ) ),
 		[ runCreate ]
 	);
 
 	const revoke = useCallback(
-		( id ) => runRevoke( formatCommandArgs( [ id ] ) ),
+		( id: string ) => runRevoke( formatCommandArgs( [ id ] ) ),
 		[ runRevoke ]
 	);
 

@@ -43,7 +43,7 @@ export function ProbeTable< Row, Ctx >( {
 	/** The data attribute carrying that identity, e.g. `data-job-key`. */
 	keyAttr: string;
 	/** Handed to every cell beside its row. */
-	context?: Ctx;
+	context: Ctx;
 	/** What reads in place of a table with no rows. */
 	emptyText: string;
 } ) {

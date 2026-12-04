@@ -12,14 +12,12 @@ const w = ( o ) => ( {
 	source: o.source ?? '',
 	partition: o.partition ?? 0,
 	inputs: o.inputs ?? [],
-	outputs: o.outputs ?? [],
 	state: o.state ?? 'live',
 	started_at: o.started_at ?? 1000,
 	heartbeat_age: o.heartbeat_age ?? 1,
 	restart_pending: o.restart_pending ?? false,
 	behind: o.behind ?? 0,
 	inputs_status: o.inputs_status ?? [],
-	outputs_status: o.outputs_status ?? [],
 } );
 const names = ( entities ) => entities.map( ( e ) => e.name );
 // Depth-first search for the first entity (at any depth) matching a predicate.
@@ -639,46 +637,6 @@ it( 'falls back to consuming worker input status when the log catalog is absent'
 	);
 } );
 
-it( 'falls back to producing worker output status without a catalog or a cursor status', () => {
-	const [ section ] = buildTopologySections(
-		{
-			t: {
-				nodes: [
-					gn( 'src', 'logic' ),
-					gn( 'out', 'partition', { writes: 'out.log' } ),
-				],
-				edges: [ [ 'src', 'out' ] ],
-			},
-		},
-		[
-			w( {
-				type: 't',
-				handler: 'src',
-				partition: 2,
-				outputs: [ 'out.log' ],
-				outputs_status: [
-					{
-						name: 'out.log',
-						segments: [ { id: 4 } ],
-						total_size: 400,
-					},
-				],
-			} ),
-		],
-		[]
-	);
-	const log = section.tree[ 0 ].children[ 0 ];
-	expect( log.hasCursor ).toBe( false );
-	expect( log.partitions[ 0 ] ).toEqual(
-		expect.objectContaining( {
-			partition: 0,
-			segments: [ { id: 4 } ],
-			total_size: 400,
-			name: 'out.log',
-		} )
-	);
-} );
-
 it( 'collapses a Log sink to a log entity named by its file basename', () => {
 	const [ section ] = buildTopologySections(
 		{
@@ -1033,8 +991,6 @@ describe( 'collectLogPartitions — per-topology cursor + recorded end merge', (
 				type: 'agg',
 				handler: 'src',
 				source: '',
-				outputs: [ 'firehose.p0' ],
-				outputs_status: [],
 			} ),
 		];
 		const [ section ] = buildTopologySections(

@@ -40,7 +40,11 @@ import {
 	readCollapsed,
 	writeCollapsed,
 } from '../overviewPrefs';
-import type { RefObject } from 'react';
+import type { PointerEvent, RefObject } from 'react';
+import type {
+	TopologyBoardRow,
+	TopologyRefusal,
+} from '../hooks/useTopologyManager';
 import '../styles/overview.scss';
 
 /** Does nothing, as a mutation does while its layout is edited. */
@@ -84,26 +88,29 @@ function activeRowRects( rootRef: RefObject< HTMLElement > ) {
  * @return The rows.
  */
 function View() {
-	const rootRef = useRef( null );
+	const rootRef = useRef< HTMLDivElement >( null );
 	const editing = useEditing();
 	// Drag state (FIRST, to pause all else); float = no React render per move.
-	const [ dragName, setDragName ] = useState( null );
-	const dragNameRef = useRef( null );
+	const [ dragName, setDragName ] = useState< string | null >( null );
+	const dragNameRef = useRef< string | null >( null );
 	// rAF-coalesce pointer moves: store latest Y, apply once per frame.
-	const dragRafRef = useRef( null );
+	const dragRafRef = useRef< number | null >( null );
 	const dragYRef = useRef( 0 );
 	// Drag geometry cached at pointer-down (transforms don't change layout).
 	const dragStartYRef = useRef( 0 );
-	const dragElsRef = useRef( [] );
-	const dragRectsRef = useRef( [] );
-	const dragNamesRef = useRef( [] );
+	const dragElsRef = useRef< HTMLElement[] >( [] );
+	const dragRectsRef = useRef< ReturnType< typeof activeRowRects > >( [] );
+	const dragNamesRef = useRef< string[] >( [] );
 	const dragFromRef = useRef( -1 );
 	const dragging = null !== dragName;
 
 	// A refusal ({name,message}) or an activation's warning raises this alert.
-	const [ alert, setAlert ] = useState( null );
+	const [ alert, setAlert ] = useState<
+		( TopologyRefusal & { warning?: true } ) | null
+	>( null );
 	const onWarning = useCallback(
-		( warning ) => setAlert( { ...warning, warning: true } ),
+		( warning: TopologyRefusal ) =>
+			setAlert( { ...warning, warning: true } ),
 		[]
 	);
 
@@ -143,17 +150,18 @@ function View() {
 	);
 	const orderedActives = displayedNames
 		.map( ( name ) => actives.find( ( t ) => t.name === name ) )
-		.filter( Boolean );
+		.filter( ( t ): t is TopologyBoardRow => !! t );
 
 	// Mirror display order into a ref so stable handlers let memo(Row) skip.
 	const displayedRef = useRef( displayedNames );
 	displayedRef.current = displayedNames;
 
 	const expandTopology = useCallback(
-		( name ) => setExpanded( ( prev ) => new Set( prev ).add( name ) ),
+		( name: string ) =>
+			setExpanded( ( prev ) => new Set( prev ).add( name ) ),
 		[]
 	);
-	const collapseTopology = useCallback( ( name ) => {
+	const collapseTopology = useCallback( ( name: string ) => {
 		setExpanded( ( prev ) => {
 			const next = new Set( prev );
 			next.delete( name );
@@ -163,7 +171,7 @@ function View() {
 	const foldAll = () => setExpanded( new Set() );
 	const unfoldAll = () =>
 		setExpanded( new Set( actives.map( ( t ) => t.name ) ) );
-	const onToggleFold = useCallback( ( key ) => {
+	const onToggleFold = useCallback( ( key: string ) => {
 		setCollapsed( ( prev ) => {
 			const next = new Set( prev );
 			if ( next.has( key ) ) {
@@ -176,31 +184,34 @@ function View() {
 	}, [] );
 
 	// Pointer-drag reorder: grip captures pointer; float commits once on drop.
-	const onGripPointerDown = useCallback( ( name, e ) => {
-		e.preventDefault();
-		// Capture so move/up keep firing off-grip; throw must not abort setup.
-		try {
-			e.currentTarget.setPointerCapture?.( e.pointerId );
-		} catch {
-			// no-op — drag proceeds without capture.
-		}
-		const els = rowElements( rootRef );
-		dragNameRef.current = name;
-		dragStartYRef.current = e.clientY;
-		dragElsRef.current = els;
-		dragRectsRef.current = activeRowRects( rootRef );
-		dragNamesRef.current = displayedRef.current;
-		dragFromRef.current = els.findIndex(
-			( el ) => el.getAttribute( 'data-topology-row' ) === name
-		);
-		// Passed-over rows animate their shift; dragged row tracks cursor 1:1.
-		els.forEach( ( el, i ) => {
-			el.style.transition =
-				i === dragFromRef.current ? '' : 'transform 0.15s ease';
-		} );
-		setDragName( name );
-	}, [] );
-	const onGripPointerMove = useCallback( ( e ) => {
+	const onGripPointerDown = useCallback(
+		( name: string, e: PointerEvent< HTMLSpanElement > ) => {
+			e.preventDefault();
+			// Capture so move/up fire off-grip; a throw must not abort setup.
+			try {
+				e.currentTarget.setPointerCapture?.( e.pointerId );
+			} catch {
+				// no-op — drag proceeds without capture.
+			}
+			const els = rowElements( rootRef );
+			dragNameRef.current = name;
+			dragStartYRef.current = e.clientY;
+			dragElsRef.current = els;
+			dragRectsRef.current = activeRowRects( rootRef );
+			dragNamesRef.current = displayedRef.current;
+			dragFromRef.current = els.findIndex(
+				( el ) => el.getAttribute( 'data-topology-row' ) === name
+			);
+			// Passed-over rows animate; the dragged row tracks the cursor 1:1.
+			els.forEach( ( el, i ) => {
+				el.style.transition =
+					i === dragFromRef.current ? '' : 'transform 0.15s ease';
+			} );
+			setDragName( name );
+		},
+		[]
+	);
+	const onGripPointerMove = useCallback( ( e: PointerEvent ) => {
 		if ( ! dragNameRef.current ) {
 			return;
 		}

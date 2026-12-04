@@ -861,6 +861,26 @@ describe( 'LogViewer', () => {
 			expect( selectLog ).not.toHaveBeenCalledWith( 'errors' );
 		} );
 
+		it( 'keeps the ?log= seed through a catalog naming no log', async () => {
+			window.history.replaceState( {}, '', '/?log=errors' );
+			const node = registerViewFixture( {
+				logs: [ { label: 'broken-6620', available: false } ],
+			} );
+			await renderViewer();
+			await act( async () =>
+				node.setField( 'view', {
+					logs: [
+						{ label: 'broken-6620', available: false },
+						{ key: 'errors', label: 'Errors', available: true },
+					],
+					selected: '',
+					paused: false,
+					connectionError: false,
+				} )
+			);
+			expect( selectLog ).toHaveBeenCalledWith( 'errors' );
+		} );
+
 		it( 'seeds at most once even across re-renders', async () => {
 			window.history.replaceState( {}, '', '/?log=errors' );
 			registerViewFixture( {

@@ -9,7 +9,8 @@ import {
 	newMessage,
 	nullableIs,
 } from '../../runtime/message';
-import { reconstructWorkers } from './reconstructWorkers';
+import type { Message } from '../../runtime/message';
+import { isDumpGraph, reconstructWorkers } from './reconstructWorkers';
 import type {
 	DumpGraph,
 	LiveLog,
@@ -198,18 +199,18 @@ export class WorkerStatusTransformNode extends Node {
 	 * @param message The 7-field positional message; VALUE is `{ name,
 	 *                payload }` where `payload` is the snapshot.
 	 */
-	fill( message ) {
+	fill( message: Message ) {
 		// Base fill() counts; this override never calls it, so count here.
 		this.counter += 1;
 		const value = message[ VALUE ];
-		if ( ! value || 'object' !== typeof value ) {
+		if ( ! isRecord( value ) ) {
 			return;
 		}
 		// Only act on dump_graph replies; the view handles restart/error.
 		if ( 'dump_graph' !== value.name ) {
 			return;
 		}
-		this._emitModel( value.payload || {} );
+		this._emitModel( isDumpGraph( value.payload ) ? value.payload : {} );
 	}
 
 	/**

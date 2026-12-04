@@ -125,8 +125,8 @@ class Insights_CI_Demo_Node extends Service_CI_Node {
 	 *
 	 * A missing or non-numeric score reads as 0.0 through Core::num_float(), so the
 	 * comparison never sees a null and an unscored item still sorts. `source` and `title`
-	 * pass through as the snapshot held them, with `?` and the empty string standing in
-	 * for a missing one.
+	 * are always strings: `?` and the empty string stand in for a missing or non-string
+	 * one, as `shape_sources()` counts it.
 	 *
 	 * @param array<int,array<array-key,mixed>> $items Snapshot items.
 	 * @return array<int,array<string,mixed>> At most TOP_N items, highest score first.
@@ -139,8 +139,8 @@ class Insights_CI_Demo_Node extends Service_CI_Node {
 		$top = [];
 		foreach ( \array_slice( $items, 0, self::TOP_N ) as $item ) {
 			$top[] = [
-				'source' => $item['source'] ?? '?',
-				'title'  => $item['title'] ?? '',
+				'source' => \is_string( $item['source'] ?? null ) ? $item['source'] : '?',
+				'title'  => \is_string( $item['title'] ?? null ) ? $item['title'] : '',
 				'score'  => Core::num_float( $item['score'] ?? null ),
 			];
 		}

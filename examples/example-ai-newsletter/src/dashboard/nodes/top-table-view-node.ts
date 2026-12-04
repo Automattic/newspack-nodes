@@ -2,14 +2,13 @@ import { SliceViewNode } from '@newspack-nodes/shared/nodes/slice-view-node';
 
 /**
  * One ranked item of the `top` slice. `Insights_CI_Demo_Node::shape_top()`
- * writes all three keys and passes `source` and `title` through as the item
- * carried them; every demo producer writes strings, and the table renders
- * them as text, so the type admits strings and numbers. `score` is a float.
- * Each key is optional because `itemLabel()` defaults its item to `{}`.
+ * writes all three keys, `source` and `title` always as strings (`?` and the
+ * empty string for a missing or non-string one). `score` is a float. Each key
+ * is optional because `itemLabel()` defaults its item to `{}`.
  */
 export interface TopItem {
-	source?: string | number;
-	title?: string | number;
+	source?: string;
+	title?: string;
 	score?: number;
 }
 

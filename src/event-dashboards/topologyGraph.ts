@@ -31,7 +31,7 @@ import type {
 } from './nodes/reconstructWorkers';
 
 /** A step: one handler reading one source, with its rows across partitions. */
-type Step = Pick< WorkerRow, 'type' | 'source' | 'inputs' | 'outputs' > & {
+type Step = Pick< WorkerRow, 'type' | 'source' | 'inputs' > & {
 	key: string;
 	handlerName: string;
 	workers: WorkerRow[];
@@ -40,8 +40,6 @@ type Step = Pick< WorkerRow, 'type' | 'source' | 'inputs' | 'outputs' > & {
 /** The worker rows of one topology, indexed the way a log's slots read them. */
 interface StepIndex {
 	stepByKey: Map< string, Step >;
-	/** Each log's producing step keys. */
-	producers: Map< string, string[] >;
 	/** Each log's consuming step keys. */
 	consumers: Map< string, string[] >;
 	/** Each catalog log's canonical partition slots. */
@@ -53,16 +51,14 @@ interface StepIndex {
  * slot a worker reports, with the cursor and recorded end its reader probed.
  */
 type PartitionSlot = LiveSlot &
-	Partial<
-		Pick<
-			InputStatus,
-			| 'total_size'
-			| 'cursor_segment'
-			| 'cursor_offset'
-			| 'end_segment'
-			| 'end_size'
-		>
-	>;
+	Partial< Pick< InputStatus, 'total_size' > > &
+	( ReaderProbe | Partial< Record< keyof ReaderProbe, undefined > > );
+
+/** The cursor and recorded end a reader probed on one partition. */
+type ReaderProbe = Pick<
+	InputStatus,
+	'cursor_segment' | 'cursor_offset' | 'end_segment' | 'end_size'
+>;
 
 /** A `node` entity: one logic vertex, or several convergent ones joined. */
 export interface NodeEntity {
@@ -178,7 +174,7 @@ function concreteLogNames(
 	const lastTokenAt = vertex.lastIndexOf( PARTITION_TOKEN );
 	const pre = vertex.slice( 0, tokenAt );
 	const post = vertex.slice( lastTokenAt + PARTITION_TOKEN.length );
-	const matches = [];
+	const matches: Array< { name: string; partition: number } > = [];
 	catalogNames.forEach( ( name ) => {
 		if (
 			name.length < pre.length + post.length ||
@@ -261,7 +257,7 @@ const concreteLogForPartition = (
  * @return The contracted edge list.
  */
 export function contractTees(
-	rawEdges: GraphTopology[ 'edges' ],
+	rawEdges: NonNullable< GraphTopology[ 'edges' ] >,
 	isTee: ( name: string ) => boolean
 ) {
 	let edges = rawEdges.map( ( e ) => [ e[ 0 ], e[ 1 ] ] );
@@ -310,32 +306,30 @@ const byLower = ( a: string, b: string ) => {
  *
  * The key omits the partition, so every partition of one handler reading one
  * source lands in a single step. `collectLogPartitions` reads a step's rows
- * for the cursor of each partition, and its fallback tiers return the first
+ * for the cursor of each partition, and its fallback tier returns the first
  * step that yields any: keyed per partition, a log would show one partition
- * and drop the rest. A step takes its `inputs` and `outputs` from the first
- * row of its key, which names the same source log as every other row there.
+ * and drop the rest. A step takes its `inputs` from the first row of its key,
+ * which names the same source log as every other row there.
  *
  * @param workers Worker descriptors.
  * @return One step per key, each carrying its worker rows.
  */
 function buildSteps( workers: readonly WorkerRow[] ): Step[] {
-	const byKey = new Map();
+	const byKey = new Map< string, Step >();
 	workers.forEach( ( wk ) => {
 		const handler = wk.handler || wk.type;
 		const source = wk.source || '';
 		const key = `${ wk.type }|${ handler }|${ source }`;
-		if ( ! byKey.has( key ) ) {
-			byKey.set( key, {
-				key,
-				type: wk.type,
-				handlerName: handler,
-				source,
-				inputs: Array.isArray( wk.inputs ) ? wk.inputs : [],
-				outputs: Array.isArray( wk.outputs ) ? wk.outputs : [],
-				workers: [],
-			} );
-		}
-		byKey.get( key ).workers.push( wk );
+		const step = byKey.get( key ) ?? {
+			key,
+			type: wk.type,
+			handlerName: handler,
+			source,
+			inputs: Array.isArray( wk.inputs ) ? wk.inputs : [],
+			workers: [],
+		};
+		step.workers.push( wk );
+		byKey.set( key, step );
 	} );
 	return [ ...byKey.values() ];
 }
@@ -343,12 +337,11 @@ function buildSteps( workers: readonly WorkerRow[] ): Step[] {
 /**
  * Resolve one log's partition slots, and whether a reader's cursor rides along.
  *
- * Three tiers, in order. The canonical catalog slots win, each merged with the
+ * Two tiers, in order. The canonical catalog slots win, each merged with the
  * cursor and recorded end that this topology's own consumer probed. A log with
  * no catalog entry falls back to the consuming workers' `inputs_status`, which
- * is what a partition directory that does not exist yet looks like. An
- * unread log falls back to the producing workers' `outputs_status`, which
- * carries segments but no cursor.
+ * is what a partition directory that does not exist yet looks like. A log in
+ * neither has no slots.
  *
  * Only THIS topology's workers are read, because two topologies reading one
  * log sit at different cursors; merging them would drag both segment bars to
@@ -362,11 +355,11 @@ function collectLogPartitions(
 	logName: string,
 	ctx: StepIndex
 ): { partitions: PartitionSlot[]; hasCursor: boolean } {
-	const { stepByKey, producers, consumers, logSlotsByName } = ctx;
+	const { stepByKey, consumers, logSlotsByName } = ctx;
 	const consumerKeys = consumers.get( logName ) || [];
 
 	// Cursor and probe end per partition, from THIS topology's worker.
-	const probeByPartition = new Map();
+	const probeByPartition = new Map< number, ReaderProbe >();
 	let hasCursor = false;
 	for ( const ckey of consumerKeys ) {
 		const step = stepByKey.get( ckey );
@@ -399,13 +392,12 @@ function collectLogPartitions(
 	}
 
 	// No canonical entry (dir not yet created) — fall back to worker data.
-	const producerKeys = producers.get( logName ) || [];
 	for ( const ckey of consumerKeys ) {
 		const step = stepByKey.get( ckey );
 		if ( ! step ) {
 			continue;
 		}
-		const partitions = [];
+		const partitions: PartitionSlot[] = [];
 		step.workers.forEach( ( wk ) => {
 			const entry = ( wk.inputs_status || [] ).find(
 				( s ) => s && s.name === logName
@@ -424,28 +416,6 @@ function collectLogPartitions(
 		} );
 		if ( partitions.length > 0 ) {
 			return { partitions, hasCursor: true };
-		}
-	}
-	for ( const pkey of producerKeys ) {
-		const step = stepByKey.get( pkey );
-		if ( ! step ) {
-			continue;
-		}
-		const partitions = [];
-		step.workers.forEach( ( wk ) => {
-			const entry = ( wk.outputs_status || [] ).find(
-				( s ) => s && s.name === logName
-			);
-			if ( entry ) {
-				partitions.push( {
-					partition: wk.partition,
-					segments: entry.segments || [],
-					total_size: entry.total_size || 0,
-				} );
-			}
-		} );
-		if ( partitions.length > 0 ) {
-			return { partitions, hasCursor: false };
 		}
 	}
 
@@ -520,7 +490,7 @@ function collapseGraph( graphTopo: GraphTopology ) {
 	};
 	[ ...vertexOf.values() ].forEach( ensure );
 
-	const seenEdge = new Set();
+	const seenEdge = new Set< string >();
 	edges.forEach( ( [ a, b ] ) => {
 		const from = vertexOf.get( a );
 		const to = vertexOf.get( b );
@@ -532,10 +502,9 @@ function collapseGraph( graphTopo: GraphTopology ) {
 			return;
 		}
 		seenEdge.add( sig );
-		ensure( from );
-		ensure( to );
-		outAdj.get( from ).add( to );
-		inDegree.set( to, inDegree.get( to ) + 1 );
+		// Both ends are vertices, so `ensure` has registered each already.
+		outAdj.set( from, ( outAdj.get( from ) ?? new Set() ).add( to ) );
+		inDegree.set( to, ( inDegree.get( to ) ?? 0 ) + 1 );
 	} );
 
 	return { outAdj, inDegree, isLog };
@@ -572,10 +541,9 @@ export function buildTopologySections(
 
 	const byType = new Map< string, WorkerRow[] >();
 	( workers || [] ).forEach( ( wk ) => {
-		if ( ! byType.has( wk.type ) ) {
-			byType.set( wk.type, [] );
-		}
-		byType.get( wk.type ).push( wk );
+		const rows = byType.get( wk.type ) ?? [];
+		rows.push( wk );
+		byType.set( wk.type, rows );
 	} );
 
 	const sections: TreeSection[] = [];
@@ -586,30 +554,21 @@ export function buildTopologySections(
 		// Index the worker rows the way collectLogPartitions reads them.
 		const steps = buildSteps( tWorkers );
 		const stepByKey = new Map( steps.map( ( s ) => [ s.key, s ] ) );
-		const producers: StepIndex[ 'producers' ] = new Map();
 		const consumers: StepIndex[ 'consumers' ] = new Map();
 		steps.forEach( ( s ) => {
-			s.outputs.forEach( ( n ) => {
-				if ( ! producers.has( n ) ) {
-					producers.set( n, [] );
-				}
-				producers.get( n ).push( s.key );
-			} );
 			s.inputs.forEach( ( n ) => {
-				if ( ! consumers.has( n ) ) {
-					consumers.set( n, [] );
-				}
-				consumers.get( n ).push( s.key );
+				const keys = consumers.get( n ) ?? [];
+				keys.push( s.key );
+				consumers.set( n, keys );
 			} );
 		} );
-		const ctx = { stepByKey, producers, consumers, logSlotsByName };
+		const ctx = { stepByKey, consumers, logSlotsByName };
 		const workersByHandler = new Map< string, WorkerRow[] >();
 		tWorkers.forEach( ( wk ) => {
 			const handler = wk.handler || wk.type;
-			if ( ! workersByHandler.has( handler ) ) {
-				workersByHandler.set( handler, [] );
-			}
-			workersByHandler.get( handler ).push( wk );
+			const rows = workersByHandler.get( handler ) ?? [];
+			rows.push( wk );
+			workersByHandler.set( handler, rows );
 		} );
 		/**
 		 * The worker rows this branch's handler owns.
@@ -743,10 +702,9 @@ export function buildTopologySections(
 				const groupKey = `${ isLog.get( vertex ) }|${ signatureOf(
 					vertex
 				) }`;
-				if ( ! groups.has( groupKey ) ) {
-					groups.set( groupKey, [] );
-				}
-				groups.get( groupKey ).push( vertex );
+				const members = groups.get( groupKey ) ?? [];
+				members.push( vertex );
+				groups.set( groupKey, members );
 			} );
 			const entities: TreeEntityModel[] = [];
 			groups.forEach( ( members ) => {

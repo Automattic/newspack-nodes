@@ -19,14 +19,20 @@ import { LIVE_WINDOW_S } from '@newspack-nodes/shared/utils/buildAlignedSeries';
 import type { TopicProbeMap } from './nodes/topic-probe-view-node';
 
 /**
- * The stream head: the newest sample timestamp any reader in the map reports.
+ * The stream head: the newest sample timestamp any entry in the map reports.
  *
- * @param consumers The `topicprobe:view` consumers map; a missing map counts
- *                  as empty.
+ * @param consumers A probe view's map, such as `topicprobe:view`'s consumers
+ *                  or `tablestats:view`'s Tables; a missing map counts as
+ *                  empty.
  * @return Epoch seconds of the newest dated sample; -Infinity without a dated
  *   sample.
  */
-export function streamHead( consumers: TopicProbeMap< 'latest' > | null ) {
+export function streamHead(
+	consumers:
+		| Readonly< Record< string, { latest?: { ts?: number } } > >
+		| null
+		| undefined
+) {
 	let head = -Infinity;
 	for ( const c of Object.values( consumers || {} ) ) {
 		const ts = c.latest?.ts;
@@ -36,6 +42,14 @@ export function streamHead( consumers: TopicProbeMap< 'latest' > | null ) {
 	}
 	return head;
 }
+
+/** A numeric `latest` field a live card sums. */
+export type LiveField =
+	| 'msgRate'
+	| 'backlog'
+	| 'cacheSize'
+	| 'endBytes'
+	| 'diskBytes';
 
 /**
  * Sum one numeric field of every live reader's newest sample.
@@ -57,14 +71,16 @@ export function streamHead( consumers: TopicProbeMap< 'latest' > | null ) {
  *   null, unmeasured, adds nothing.
  */
 export function liveTotal(
-	consumers: TopicProbeMap< 'source' | 'latest' > | null,
+	consumers: TopicProbeMap< 'source' | 'latest' > | null | undefined,
 	headS: number,
-	field: string
+	field: LiveField
 ) {
 	let total = 0;
 	for ( const c of Object.values( consumers || {} ) ) {
-		if ( c.source && isLiveSample( c.latest, headS ) ) {
-			total += c.latest[ field ] || 0;
+		if ( c.source && c.latest && isLiveSample( c.latest, headS ) ) {
+			const latest: Partial< Record< LiveField, number | null > > =
+				c.latest;
+			total += latest[ field ] || 0;
 		}
 	}
 	return total;
@@ -83,7 +99,7 @@ export function liveTotal(
 export function isLiveSample(
 	sample: { ts?: number } | null | undefined,
 	headS: number
-) {
+): boolean {
 	const ts = sample?.ts;
 	return 'number' === typeof ts && headS - ts <= LIVE_WINDOW_S;
 }

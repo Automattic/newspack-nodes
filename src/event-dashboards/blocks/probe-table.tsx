@@ -32,6 +32,9 @@ import type {
 	ControlsProps,
 	ViewProps,
 } from '@newspack-nodes/shared/composition/CompositionView';
+import { isJobstatsModel } from '../nodes/jobstats-view-node';
+import { isTablestatsModel } from '../nodes/tablestats-view-node';
+import type { ReactElement } from 'react';
 import type { JobstatsSnapshot } from '../nodes/jobstats-view-node';
 import type { TablestatsSnapshot } from '../nodes/tablestats-view-node';
 import '../styles/probe-tab.scss';
@@ -180,13 +183,16 @@ const TABLE_COLUMNS: Array<
 	},
 	{
 		label: __( 'Size', 'newspack-nodes' ),
-		cell: ( t, ctx ) =>
-			null !== t.latest.fileBytes && isLiveSample( t.latest, ctx.head )
+		cell: ( { latest: { fileBytes, fileDiskBytes, ...latest } }, ctx ) =>
+			// The record sends both sizes or neither.
+			null !== fileBytes &&
+			null !== fileDiskBytes &&
+			isLiveSample( latest, ctx.head )
 				? sprintf(
 						// translators: 1: bytes the files hold, 2: disk they take.
 						__( '%1$s (%2$s on disk)', 'newspack-nodes' ),
-						formatBytes( t.latest.fileBytes ),
-						formatBytes( t.latest.fileDiskBytes )
+						formatBytes( fileBytes ),
+						formatBytes( fileDiskBytes )
 				  )
 				: '-',
 	},
@@ -216,9 +222,9 @@ const TABLE_COLUMNS: Array<
  * @return The rows.
  */
 const worstFirst = < E extends { windowed: { errors: number } } >(
-	entries: Readonly< Record< string, E > > | null
+	entries: Readonly< Record< string, E > >
 ) =>
-	Object.entries( entries ?? {} )
+	Object.entries( entries )
 		.map( ( [ key, entry ] ) => ( { ...entry, key } ) )
 		.sort(
 			( a, b ) =>
@@ -226,30 +232,89 @@ const worstFirst = < E extends { windowed: { errors: number } } >(
 				a.key.localeCompare( b.key )
 		);
 
+/** One probe source's table: the words naming it, and its rendering. */
+interface ProbeTableEntry {
+	label: string;
+	render: ( view: unknown ) => ReactElement;
+}
+
 /**
- * How each probe source's table is presented: the words the inspector names
- * it by, its columns, rows, the data attribute keying a row, what every cell
- * is handed beside its row, and its empty state. Which probes a block may
- * read is the declared `source` schema's `enum` alone.
+ * A probe source's table from how it is presented: its model's guard and the
+ * model it reads before one publishes, its columns, rows, the data attribute
+ * keying a row, what every cell is handed beside its row, and its empty state.
+ *
+ * @param spec The presentation.
+ * @return The table.
  */
-const TABLES = {
-	'nodes/jobstats': {
+function probeTable< M, Row extends { key: string }, Ctx >( spec: {
+	label: string;
+	holds: ( view: unknown ) => view is M;
+	none: M;
+	columns: ReadonlyArray< ProbeColumn< Row, Ctx > >;
+	rows: ( view: M ) => Row[];
+	keyAttr: string;
+	context: ( view: M ) => Ctx;
+	empty: string;
+} ): ProbeTableEntry {
+	return {
+		label: spec.label,
+		render: ( view ) => {
+			const model = spec.holds( view ) ? view : spec.none;
+			return (
+				<ProbeTable
+					columns={ spec.columns }
+					rows={ spec.rows( model ) }
+					getItemId={ byKey }
+					keyAttr={ spec.keyAttr }
+					context={ spec.context( model ) }
+					emptyText={ spec.empty }
+				/>
+			);
+		},
+	};
+}
+
+/**
+ * Each probe source's table. Which probes a block may read is the declared
+ * `source` schema's `enum` alone.
+ */
+const TABLES: Record< string, ProbeTableEntry > = {
+	'nodes/jobstats': probeTable( {
 		label: __( 'Jobs', 'newspack-nodes' ),
+		holds: isJobstatsModel,
+		none: { handlers: {} },
 		columns: JOB_COLUMNS,
 		rows: ( view ) => worstFirst( view.handlers ),
 		keyAttr: 'data-job-key',
 		context: () => ( { nowSec: Math.floor( Date.now() / 1000 ) } ),
 		empty: __( 'No job activity yet.', 'newspack-nodes' ),
-	},
-	'nodes/tablestats': {
+	} ),
+	'nodes/tablestats': probeTable( {
 		label: __( 'Tables', 'newspack-nodes' ),
+		holds: isTablestatsModel,
+		none: { tables: {} },
 		columns: TABLE_COLUMNS,
 		rows: ( view ) => worstFirst( view.tables ),
 		keyAttr: 'data-table-key',
 		context: ( view ) => ( { head: streamHead( view.tables ) } ),
 		empty: __( 'No Table has reported yet.', 'newspack-nodes' ),
-	},
+	} ),
 };
+
+/**
+ * A probe source's table.
+ *
+ * @param  source The source's name.
+ * @return Its table.
+ * @throws {Error} For a source the block has no table for.
+ */
+function tableFor( source: string ) {
+	const table = TABLES[ source ];
+	if ( ! table ) {
+		throw new Error( `probe-table: no table for ${ source }` );
+	}
+	return table;
+}
 
 /**
  * @param props The block's attributes.
@@ -265,29 +330,11 @@ function View( { attributes }: ViewProps ) {
 	const table = TABLES[ source ];
 	const { model, error } = useSource( source );
 	const view = useDeferredValue( model );
-	const rows = useMemo(
-		() => ( view ? table.rows( view ) : [] ),
-		[ table, view ]
-	);
-	const context = useMemo(
-		() => view && table.context( view ),
-		[ table, view ]
-	);
+	const rendered = useMemo( () => table.render( view ), [ table, view ] );
 	if ( error ) {
 		return <Unread error={ error } />;
 	}
-	return (
-		<div className="nodes-probe-tab">
-			<ProbeTable
-				columns={ table.columns }
-				rows={ rows }
-				getItemId={ byKey }
-				keyAttr={ table.keyAttr }
-				context={ context }
-				emptyText={ table.empty }
-			/>
-		</div>
-	);
+	return <div className="nodes-probe-tab">{ rendered }</div>;
 }
 
 /**
@@ -296,6 +343,10 @@ function View( { attributes }: ViewProps ) {
  * @return The control.
  */
 function Controls( { attributes, setAttributes, schema }: ControlsProps ) {
+	const sources = schema?.source?.enum;
+	if ( ! sources ) {
+		throw new Error( 'probe-table: source enum missing' );
+	}
 	return (
 		<SelectControl
 			__next40pxDefaultSize
@@ -306,9 +357,9 @@ function Controls( { attributes, setAttributes, schema }: ControlsProps ) {
 					? attributes.source
 					: undefined
 			}
-			options={ schema.source.enum.map( ( value ) => ( {
+			options={ sources.map( ( value ) => ( {
 				value,
-				label: TABLES[ value ].label,
+				label: tableFor( value ).label,
 			} ) ) }
 			onChange={ ( next ) => setAttributes( { source: next } ) }
 		/>

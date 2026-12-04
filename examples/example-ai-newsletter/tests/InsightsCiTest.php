@@ -89,6 +89,15 @@ final class InsightsCiTest extends TestCase {
 		$this->assertSame( 24.0, $decoded['top'][0]['score'] ); // highest first
 	}
 
+	/** The top slice answers a string source and title for any snapshot value. */
+	public function test_top_command_answers_a_non_string_source_and_title_as_strings(): void {
+		$ci      = $this->ci_with_snapshot( [
+			[ 'source' => 42, 'title' => [ 'Nested' ], 'summary' => 's', 'score' => 7.25 ],
+		] );
+		$decoded = $ci->dispatch( 'top' );
+		$this->assertSame( [ [ 'source' => '?', 'title' => '', 'score' => 7.25 ] ], $decoded['top'] );
+	}
+
 	public function test_accumulated_command_returns_count_slice_only(): void {
 		$ci      = $this->ci_with_snapshot( self::SEED );
 		$decoded = $ci->dispatch( 'accumulated' );

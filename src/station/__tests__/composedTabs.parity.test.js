@@ -53,9 +53,7 @@ const DUMP_GRAPH = {
 			state: 'live',
 			heartbeat_age: 3,
 			inputs: [],
-			outputs: [],
 			inputs_status: [],
-			outputs_status: [],
 		},
 	],
 	logs: [

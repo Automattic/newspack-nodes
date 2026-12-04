@@ -23,7 +23,7 @@ import type { TopicProbeMap } from './nodes/topic-probe-view-node';
  *   to an integer.
  */
 export function probe24hTotals(
-	consumers: TopicProbeMap< 'source' | 'buckets' > | null
+	consumers: TopicProbeMap< 'source' | 'buckets' > | null | undefined
 ) {
 	let msgs = 0;
 	let bytes = 0;

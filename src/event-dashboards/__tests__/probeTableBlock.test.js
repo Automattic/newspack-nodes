@@ -7,9 +7,26 @@
 
 import { render, screen } from '@testing-library/react';
 import CompositionView from '@newspack-nodes/shared/composition/CompositionView';
+import { useSource } from '@newspack-nodes/shared/sources';
 import probeTable from '../blocks/probe-table';
 
-const { Controls } = probeTable;
+jest.mock( '@newspack-nodes/shared/sources', () => ( {
+	...jest.requireActual( '@newspack-nodes/shared/sources' ),
+	useSource: jest.fn(),
+} ) );
+
+const { View, Controls } = probeTable;
+
+it( 'draws its empty state for a model of another shape', () => {
+	useSource.mockReturnValue( {
+		model: { handlers: 'egret-5506' },
+		error: null,
+	} );
+	render(
+		<View attributes={ { source: 'nodes/jobstats' } } editing={ false } />
+	);
+	expect( screen.getByText( 'No job activity yet.' ) ).toBeTruthy();
+} );
 
 it( 'refuses a source that names no probe table, in its own place', () => {
 	const spy = jest.spyOn( console, 'error' ).mockImplementation( () => {} );
@@ -30,6 +47,22 @@ it( 'refuses a source that names no probe table, in its own place', () => {
 	expect(
 		screen.getByText( 'newspack-nodes/probe-table: attributes missing' )
 	).toBeTruthy();
+} );
+
+it( 'refuses an enumerated probe it has no table for, naming it', () => {
+	const spy = jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+	expect( () =>
+		render(
+			<Controls
+				attributes={ { source: 'nodes/topicprobe' } }
+				setAttributes={ () => {} }
+				schema={ {
+					source: { type: 'string', enum: [ 'nodes/topicprobe' ] },
+				} }
+			/>
+		)
+	).toThrow( 'probe-table: no table for nodes/topicprobe' );
+	spy.mockRestore();
 } );
 
 it( 'offers each probe the declared schema enumerates, by its table’s words', () => {

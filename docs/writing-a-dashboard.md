@@ -252,7 +252,7 @@ class Insights_CI_Node extends Service_CI_Node {
 		return $sources;
 	}
 
-	/** Top-N by score, descending, shaped to { source, title, score }. */
+	/** Top-N by score, descending, shaped to { source, title, score }, both strings. */
 	private static function shape_top( array $items ): array {
 		\usort(
 			$items,
@@ -261,8 +261,8 @@ class Insights_CI_Node extends Service_CI_Node {
 		$top = [];
 		foreach ( \array_slice( $items, 0, self::TOP_N ) as $item ) {
 			$top[] = [
-				'source' => $item['source'] ?? '?',
-				'title'  => $item['title'] ?? '',
+				'source' => \is_string( $item['source'] ?? null ) ? $item['source'] : '?',
+				'title'  => \is_string( $item['title'] ?? null ) ? $item['title'] : '',
 				'score'  => Core::num_float( $item['score'] ?? null ),
 			];
 		}
@@ -658,9 +658,9 @@ export function itemLabel( item = {} ) {
 }
 ```
 
-Three things about those four lines. It **resolves**, it does not coerce: a truthy field passes through as it stands, so an item whose `title` arrives as a number hands the caller a number, and the text is raw — each renderer escapes or formats for its own target. `||` rather than `??` is deliberate on `title`, because §2's `shape_top()` already writes `'title' => $item['title'] ?? ''` and leaves the replacement to the client, which needs `__()`; `??` would let that empty string through and blank the preview, the markdown and the draft post at once. The `'?'` on `source`, in contrast, repeats a literal `shape_top()` also writes, so the same placeholder lives in two languages and the two must stay in step — this arm only catches the empty string or non-string the PHP `??` misses.
+Three things about those four lines. It **resolves** and never coerces, because there is nothing to coerce: §2's `shape_top()` writes `source` and `title` as strings whatever the snapshot held, so the browser reads them as it reads any string and the type says `string`. Normalizing in the producer, where `shape_sources()` already applies the same `\is_string()` rule, keeps every reader free of a guard. The text is raw — each renderer escapes or formats for its own target. `||` rather than `??` is deliberate on `title`, because `shape_top()` writes `''` for a missing or non-string title and leaves the replacement to the client, which needs `__()`; `??` would let that empty string through and blank the preview, the markdown and the draft post at once. The `'?'` on `source`, in contrast, repeats a literal `shape_top()` also writes, so the same placeholder lives in two languages and the two must stay in step — this arm only catches a source that arrives as the empty string.
 
-The three actions are the only consumers. `TopTable`'s own table cells print `item.source` and `item.title` straight off the slice, so an item that `shape_top()` gave an empty title renders a blank cell in the table and `(untitled)` in the preview two inches below it.
+The three actions are the only consumers. `TopTable`'s own table cells print `item.source` and `item.title` as the slice carried them, so an item that `shape_top()` gave an empty title renders a blank cell in the table and `(untitled)` in the preview two inches below it.
 
 `draftNewsletter` then turns the already-ranked `top` into markdown, `src/dashboard/draftNewsletter.ts`:
 
@@ -678,7 +678,7 @@ export function draftNewsletter( items = [] ) {
 }
 ```
 
-Its sibling `src/dashboard/newsletterPost.ts` builds the draft post's `{ title, content }` from the same items, as an HTML list. It escapes the five HTML-significant characters itself rather than leaving that to WordPress: an administrator on a single site holds `unfiltered_html` and is exempt from kses, so an item title carrying markup would be stored as markup. Its `escapeHtml()` opens with `String( value )`, and that coercion is load-bearing rather than habit — `itemLabel` hands back the item's own field whenever it is truthy, and a numeric title has no `.replace()`. `draftNewsletter` escapes nothing, because its destination is the clipboard.
+Its sibling `src/dashboard/newsletterPost.ts` builds the draft post's `{ title, content }` from the same items, as an HTML list. It escapes the five HTML-significant characters itself rather than leaving that to WordPress: an administrator on a single site holds `unfiltered_html` and is exempt from kses, so an item title carrying markup would be stored as markup. Its `escapeHtml()` takes a string and calls `.replace()` on it directly, because `itemLabel` hands back only strings. `draftNewsletter` escapes nothing, because its destination is the clipboard.
 
 `content` is classic HTML — a plain `<ul>` of `<li><strong>title</strong> — source</li>`, with no block delimiters — so the created draft opens in the editor as one Classic block. That is the cheap shape, and it is a choice: running the text through `@wordpress/blocks`' `pasteHandler` and `serialize` stores real core blocks instead. Pick the second when the draft is meant to be edited as blocks.
 

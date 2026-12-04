@@ -5,6 +5,7 @@
  */
 
 import * as Tbl from '../../runtime/tablestats-record';
+import { isRecord } from '../../runtime/message';
 import { ProbeStreamViewNode, bucketTotals } from './probe-stream-view-node';
 import type {
 	Bucket,
@@ -21,14 +22,33 @@ export type TablestatsSnapshot = ReturnType<
 	TablestatsViewNode[ '_entryView' ]
 >;
 
-/** A Table's entry: its backend and the newest levels, as last swept. */
+/** The model the view publishes: its Tables. */
+export interface TablestatsModel {
+	tables: Readonly< Record< string, TablestatsSnapshot > >;
+}
+
+/**
+ * Whether a value is the published model, read off the field it is told
+ * apart by; its Tables are this view's own, so their shapes go unchecked.
+ *
+ * @param value What `tablestats:view` publishes.
+ * @return Whether it is the model.
+ */
+export function isTablestatsModel( value: unknown ): value is TablestatsModel {
+	return isRecord( value ) && isRecord( value.tables );
+}
+
+/**
+ * A Table's entry: its backend and the newest levels, as last swept. Each
+ * level is set by every fold, and the base folds an entry as it makes it.
+ */
 interface TablestatsEntry extends ProbeEntry {
-	ts?: number;
+	ts: number;
 	backend?: string;
-	purgeBehind?: Level;
-	walStalled?: Level;
-	fileBytes?: Level;
-	fileDiskBytes?: Level;
+	purgeBehind: Level;
+	walStalled: Level;
+	fileBytes: Level;
+	fileDiskBytes: Level;
 }
 
 /**

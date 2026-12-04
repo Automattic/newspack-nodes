@@ -32,10 +32,10 @@ export type Segment = Required< LogSegment > & {
  * probe, which lags the live head.
  */
 export type ReaderPosition = Required< ReadPosition > & {
-	/** Segment id of the recorded end. */
-	endSegment: number;
-	/** Offset of that end within `endSegment`. */
-	endSize: number;
+	/** Segment id of the recorded end; null before the reader's first probe. */
+	endSegment: number | null;
+	/** Offset of that end within `endSegment`; null with it. */
+	endSize: number | null;
 };
 
 /**
@@ -97,7 +97,7 @@ interface SegmentBarProps {
  *                 consumer.
  * @return Bytes read, bytes up to the recorded end (never below `read`), and
  *   whether that end lies past the cursor's segment; 0, 0 and false when the
- *   log has no consumer.
+ *   log has no consumer, and `read`, `read` and false before a recorded end.
  */
 export function segmentRegions( segment: Segment, cursor?: ReaderPosition ) {
 	if ( ! cursor ) {
@@ -122,14 +122,15 @@ export function segmentRegions( segment: Segment, cursor?: ReaderPosition ) {
 		return 0;
 	};
 	const read = bytesUpTo( cursor.segment, cursor.offset );
+	const { endSegment, endSize } = cursor;
+	if ( null === endSegment || null === endSize ) {
+		return { read, recorded: read, crossed: false };
+	}
 	// A stale probe end trails the cursor; max() keeps the backlog >= 0.
 	return {
 		read,
-		recorded: Math.max(
-			read,
-			bytesUpTo( cursor.endSegment, cursor.endSize )
-		),
-		crossed: cursor.endSegment > cursor.segment,
+		recorded: Math.max( read, bytesUpTo( endSegment, endSize ) ),
+		crossed: endSegment > cursor.segment,
 	};
 }
 

@@ -30,10 +30,10 @@ import type { RateMap } from './nodes/reconstructWorkers';
  * @return Summed bytes per second; both 0 for empty maps.
  */
 export function globalRates(
-	byteRates: RateMap | null,
-	writeRates: RateMap | null
+	byteRates: RateMap | null | undefined,
+	writeRates: RateMap | null | undefined
 ) {
-	const sum = ( map: RateMap | null ) =>
+	const sum = ( map: RateMap | null | undefined ) =>
 		Object.values( map || {} ).reduce(
 			( acc, v ) => acc + ( Number.isFinite( v ) ? v : 0 ),
 			0

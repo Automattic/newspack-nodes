@@ -16,6 +16,7 @@ import { LogStreamViewNode } from '../../shared/nodes/log-stream-view-node';
 import type { LogStreamView } from '../../shared/nodes/log-stream-view-node';
 import type { StreamControl } from '../../shared/nodes/seekTracker';
 import { kindGuard } from '../../runtime/node';
+import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
 /** One catalog row the log dropdown lists. */
@@ -25,6 +26,17 @@ interface CatalogLog {
 	label: string;
 	available: boolean;
 }
+
+/**
+ * Whether a catalog row names a log. The server leaves `key` out of a row
+ * that names none.
+ *
+ * @param row One catalog row.
+ * @return Whether it names a log.
+ */
+export const namesLog = (
+	row: CatalogLog
+): row is CatalogLog & { key: string } => undefined !== row.key;
 
 /**
  * Longest `content` and `value` a row keeps, past which both are clipped with
@@ -69,7 +81,8 @@ class LogViewerRow {
 
 	declare type: number;
 
-	declare timestamp: number;
+	/** Null where a composer forged a string. */
+	declare timestamp: number | null;
 
 	declare from: string;
 
@@ -91,10 +104,11 @@ class LogViewerRow {
 	/**
 	 * @param message The 7-field positional message, its VALUE non-empty.
 	 */
-	constructor( message ) {
+	constructor( message: Message ) {
 		const value = message[ VALUE ];
 		this.type = message[ TYPE ];
-		this.timestamp = message[ TIMESTAMP ];
+		const stamp = message[ TIMESTAMP ];
+		this.timestamp = 'number' === typeof stamp ? stamp : null;
 		this.from = 'string' === typeof message[ FROM ] ? message[ FROM ] : '';
 		this.to = 'string' === typeof message[ TO ] ? message[ TO ] : '';
 		this.msgId = 'string' === typeof message[ ID ] ? message[ ID ] : '';
@@ -106,7 +120,9 @@ class LogViewerRow {
 		this._raw =
 			null === this._payload
 				? clip(
-						this.struct ? JSON.stringify( value ) : value,
+						'string' === typeof value
+							? value
+							: JSON.stringify( value ),
 						MAX_RAW_LENGTH
 				  )
 				: null;
@@ -202,7 +218,7 @@ export class LogViewerViewNode extends LogStreamViewNode< LogViewerRow > {
 	 * @param message The 7-field positional message.
 	 * @return The row, or null when the VALUE is empty.
 	 */
-	shapeRow( message ): LogViewerRow | null {
+	shapeRow( message: Message ): LogViewerRow | null {
 		const value = message[ VALUE ];
 		if ( value === '' || value === null || value === undefined ) {
 			return null;
@@ -230,10 +246,9 @@ export class LogViewerViewNode extends LogStreamViewNode< LogViewerRow > {
 	 * @param value The control payload; `action` picks the control.
 	 */
 	_control( value: ( StreamControl & { logs?: CatalogLog[] } ) | null ) {
-		const action = value?.action;
-		if ( 'logs' === action ) {
+		if ( 'logs' === value?.action && value.logs ) {
 			this.logs = value.logs;
-			const keyed = value.logs.filter( ( l ) => l.key );
+			const keyed = value.logs.filter( namesLog );
 			if ( ! this.selected && keyed.length > 0 ) {
 				this.selected = (
 					keyed.find( ( l ) => l.available ) ?? keyed[ 0 ]
@@ -241,7 +256,7 @@ export class LogViewerViewNode extends LogStreamViewNode< LogViewerRow > {
 			}
 			return;
 		}
-		if ( 'select' === action ) {
+		if ( 'select' === value?.action && undefined !== value.log ) {
 			this.selected = value.log;
 		}
 		super._control( value );

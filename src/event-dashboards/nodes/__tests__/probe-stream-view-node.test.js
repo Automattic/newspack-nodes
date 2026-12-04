@@ -3,9 +3,13 @@ import {
 	BUCKET_S,
 	RETENTION_S,
 } from '../probe-stream-view-node';
-import { JobstatsViewNode } from '../jobstats-view-node';
+import { JobstatsViewNode, isJobstatsModel } from '../jobstats-view-node';
 import { TopicProbeViewNode } from '../topic-probe-view-node';
-import { TablestatsViewNode, OP_PREFIX } from '../tablestats-view-node';
+import {
+	TablestatsViewNode,
+	OP_PREFIX,
+	isTablestatsModel,
+} from '../tablestats-view-node';
 import {
 	newMessage,
 	TYPE,
@@ -836,6 +840,15 @@ function jobstatsMsg( {
 }
 
 describe( 'JobstatsViewNode', () => {
+	it( 'isJobstatsModel holds the published model, and refuses another shape', () => {
+		const v = new JobstatsViewNode();
+		v.fill( jobstatsMsg( { runs: 3, ts: 200 } ) );
+		expect( isJobstatsModel( v.view ) ).toBe( true );
+		expect( isJobstatsModel( { handlers: 'evtemplate' } ) ).toBe( false );
+		expect( isJobstatsModel( { tables: {} } ) ).toBe( false );
+		expect( isJobstatsModel( null ) ).toBe( false );
+	} );
+
 	it( 'carries each window’s longest run, and the window max across them', () => {
 		const v = new JobstatsViewNode();
 		v.fill( jobstatsMsg( { runs: 3, maxDurationMs: 211, ts: 200 } ) );
@@ -1154,6 +1167,15 @@ function tablestatsMsg( {
 const row = ( ...r ) => r;
 
 describe( 'TablestatsViewNode', () => {
+	it( 'isTablestatsModel holds the published model, and refuses another shape', () => {
+		const v = new TablestatsViewNode();
+		v.fill( tablestatsMsg( { ts: 130 } ) );
+		expect( isTablestatsModel( v.view ) ).toBe( true );
+		expect( isTablestatsModel( { tables: 'lab-7:kea.p3' } ) ).toBe( false );
+		expect( isTablestatsModel( { handlers: {} } ) ).toBe( false );
+		expect( isTablestatsModel( undefined ) ).toBe( false );
+	} );
+
 	it( 'files each record in the bucket of the worker FROM names', () => {
 		const v = new TablestatsViewNode();
 		v.fill(

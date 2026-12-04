@@ -273,6 +273,15 @@ describe( 'SegmentBar — three regions', () => {
 		).toBe( 'Segment 47: 2 KB' );
 	} );
 
+	it( 'a cursor with no recorded end yet owes no backlog and has not crossed', () => {
+		expect(
+			segmentRegions(
+				{ id: 6, size: 900 },
+				{ segment: 6, offset: 340, endSegment: null, endSize: null }
+			)
+		).toEqual( { read: 340, recorded: 340, crossed: false } );
+	} );
+
 	it( 'a fully-read older segment is all green (read past it)', () => {
 		const { container } = render(
 			<Bar

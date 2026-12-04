@@ -55,18 +55,27 @@ const isToggleState = ( control: Control ): control is HTMLInputElement =>
 	'checkbox' === control.type || 'radio' === control.type;
 
 /**
- * Capture one control's current state.
+ * Capture one control's current state, as the function that puts it back.
  *
- * A snapshot carries `checked` or `value` and never both, so its shape is also
- * the discriminator `restore()` branches on.
+ * Capture and restore are one closure, so they cannot disagree about which
+ * field holds the state: `checked` for a checkbox or a radio, `value` for the
+ * rest.
  *
  * @param control Control to snapshot.
- * @return Its captured state.
+ * @return Restores the captured state.
  */
-const snapshot = ( control: Control ) =>
-	isToggleState( control )
-		? { checked: control.checked }
-		: { value: control.value };
+const snapshot = ( control: Control ) => {
+	if ( isToggleState( control ) ) {
+		const { checked } = control;
+		return () => {
+			control.checked = checked;
+		};
+	}
+	const { value } = control;
+	return () => {
+		control.value = value;
+	};
+};
 
 /**
  * Clear a control so the marked field previews the default Save will restore.
@@ -84,25 +93,6 @@ const clear = ( control: Control ) => {
 			'1' === control.getAttribute( 'data-nn-reset-default' );
 	} else {
 		control.value = '';
-	}
-};
-
-/**
- * Put a control back to what `snapshot()` captured.
- *
- * The branch reads the snapshot's shape rather than re-testing the control, so
- * capture and restore cannot disagree about which field holds the state. Only
- * a checkbox or a radio ever produced a `checked` snapshot, which is what the
- * cast states.
- *
- * @param control Control to restore.
- * @param snap    Its snapshot.
- */
-const restore = ( control: Control, snap: ReturnType< typeof snapshot > ) => {
-	if ( 'checked' in snap ) {
-		( control as HTMLInputElement ).checked = snap.checked;
-	} else {
-		control.value = snap.value;
 	}
 };
 
@@ -154,7 +144,8 @@ function wire( wrapper: ResetWrapper ) {
 	toggle.setAttribute( 'aria-pressed', 'false' );
 
 	const controls = controlsOf( wrapper );
-	let snaps = null; // non-null exactly while marked
+	// Non-null exactly while marked.
+	let snaps: Array< () => void > | null = null;
 
 	/**
 	 * Arm the reset: snapshot, clear, paint the toggle, inject the marker.
@@ -176,19 +167,16 @@ function wire( wrapper: ResetWrapper ) {
 	};
 
 	/**
-	 * Disarm the reset, restoring the snapshot only when asked.
+	 * Disarm the reset, running the restorers it is handed.
 	 *
-	 * Toggling off means "never mind", so it restores. An edit means the
-	 * operator is supplying a value, so it keeps what they typed.
+	 * Toggling off means "never mind", so it hands the snapshot. An edit means
+	 * the operator is supplying a value, so it hands none and keeps what they
+	 * typed.
 	 *
-	 * @param withRestore Whether to put the snapshot back.
+	 * @param restorers What `snapshot()` returned, or none.
 	 */
-	const unmark = ( withRestore: boolean ) => {
-		if ( withRestore ) {
-			controls.forEach( ( control, i ) =>
-				restore( control, snaps[ i ] )
-			);
-		}
+	const unmark = ( restorers: ReadonlyArray< () => void > ) => {
+		restorers.forEach( ( put ) => put() );
 		snaps = null;
 		toggle.classList.remove( DANGER_ROLE );
 		toggle.setAttribute( 'aria-pressed', 'false' );
@@ -196,10 +184,10 @@ function wire( wrapper: ResetWrapper ) {
 	};
 
 	toggle.addEventListener( 'click', () =>
-		snaps ? unmark( true ) : mark()
+		snaps ? unmark( snaps ) : mark()
 	);
 	/** Drop the mark on an edit, keeping the value the operator entered. */
-	const dropMarkOnEdit = () => snaps && unmark( false );
+	const dropMarkOnEdit = () => snaps && unmark( [] );
 	controls.forEach( ( control ) => {
 		control.addEventListener( 'input', dropMarkOnEdit );
 		control.addEventListener( 'change', dropMarkOnEdit );

@@ -1,4 +1,5 @@
-import { TYPE, VALUE, TM_ERROR } from '../../runtime/message';
+import { TYPE, VALUE, TM_ERROR, isRecord } from '../../runtime/message';
+import type { Message } from '../../runtime/message';
 import { SliceViewNode } from '@newspack-nodes/shared/nodes/slice-view-node';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
@@ -67,7 +68,7 @@ export class WorkerStatusViewNode extends SliceViewNode {
 	 * @param message The 7-field positional message; VALUE is the transform's
 	 *                `{ action, ... }` struct, or an error payload on TM_ERROR.
 	 */
-	fill( message ) {
+	fill( message: Message ) {
 		// A restart's failure lands on ITS node; a poll's failure lands here.
 		if ( 0 !== ( ( message[ TYPE ] || 0 ) & TM_ERROR ) ) {
 			super.fill( message );
@@ -75,7 +76,7 @@ export class WorkerStatusViewNode extends SliceViewNode {
 		}
 		this.counter += 1;
 		const value = message[ VALUE ];
-		if ( ! value || 'object' !== typeof value ) {
+		if ( ! isRecord( value ) ) {
 			return;
 		}
 

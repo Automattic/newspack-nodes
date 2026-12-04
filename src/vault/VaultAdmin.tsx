@@ -32,6 +32,7 @@ import { answerStatus } from '@newspack-nodes/shared/utils/answerStatus';
 import Modal, { ModalHeader } from '@newspack-nodes/shared/components/Modal';
 import { HeaderSlot } from '@newspack-nodes/shared/components/HeaderSlot';
 import { useSubjectAnswers } from '@newspack-nodes/shared/hooks/useSubjectAnswers';
+import { closeDialog } from '@newspack-nodes/shared/hooks/useDialog';
 import type { MutableRefObject } from 'react';
 import type { DialogHandle } from '@newspack-nodes/shared/hooks/useDialog';
 import type { ComposedPageFrameProps } from '@newspack-nodes/shared/composition/page/ComposedPageFrame';
@@ -60,8 +61,8 @@ function ConfirmRemoveModal( {
 	/** Runs the removal. */
 	onConfirm: () => void;
 } ) {
-	const confirmRef = useRef( null );
-	const modal = useRef( null );
+	const confirmRef = useRef< HTMLButtonElement >( null );
+	const modal = useRef< DialogHandle >( null );
 
 	return (
 		<Modal
@@ -80,7 +81,7 @@ function ConfirmRemoveModal( {
 				<button
 					type="button"
 					className="button"
-					onClick={ () => modal.current.close() }
+					onClick={ () => closeDialog( modal ) }
 				>
 					{ __( 'Cancel', 'newspack-nodes' ) }
 				</button>{ ' ' }
@@ -90,7 +91,7 @@ function ConfirmRemoveModal( {
 					className="button button-link-delete"
 					onClick={ () => {
 						onConfirm();
-						modal.current.close();
+						closeDialog( modal );
 					} }
 				>
 					{ __( 'Remove', 'newspack-nodes' ) }
@@ -123,14 +124,14 @@ const VERB_TEXTS = {
 	update: { busy: __( 'Saving…', 'newspack-nodes' ), failed: errorText },
 	test: {
 		busy: __( 'Testing…', 'newspack-nodes' ),
-		failed: ( e ) =>
+		failed: ( e: string ) =>
 			// translators: %s: connection error message.
 			sprintf( __( 'Failed: %s', 'newspack-nodes' ), e ),
 		ok: __( 'Connected!', 'newspack-nodes' ),
 	},
 	delete: {
 		busy: __( 'Working…', 'newspack-nodes' ),
-		failed: ( e ) =>
+		failed: ( e: string ) =>
 			// translators: %s: removal error message.
 			sprintf( __( 'Remove failed: %s', 'newspack-nodes' ), e ),
 	},
@@ -178,7 +179,7 @@ function ServerRow( {
 	/** This row's last answer, or null. */
 	answer: FiledAnswer | null;
 	/** The verb outstanding about this row, if any. */
-	pending: string | null;
+	pending: FiledAnswer[ 'verb' ] | null;
 	/** Opens the form on this server. */
 	onEdit: ( server: VaultServer ) => void;
 	/** Removes the server. */
@@ -190,11 +191,8 @@ function ServerRow( {
 	const [ isConfirmOpen, setIsConfirmOpen ] = useState( false );
 	const busy = Boolean( pending );
 	// An outstanding verb picks the words; once answered, the answer does.
-	const status = answerStatus(
-		answer,
-		VERB_TEXTS[ pending ?? answer?.verb ] ?? {},
-		busy
-	);
+	const verb = pending ?? answer?.verb;
+	const status = answerStatus( answer, verb ? VERB_TEXTS[ verb ] : {}, busy );
 
 	return (
 		<tr data-server-id={ id }>
@@ -563,7 +561,7 @@ function ServerModal( {
 				<button
 					type="button"
 					className="button"
-					onClick={ () => handleRef.current.close() }
+					onClick={ () => closeDialog( handleRef ) }
 				>
 					{ __( 'Cancel', 'newspack-nodes' ) }
 				</button>
@@ -602,9 +600,12 @@ export default function VaultAdmin( {
 	headerControlsSlot?: ComposedPageFrameProps[ 'headerControlsSlot' ];
 } ) {
 	// The row open in the form; BLANK_SERVER means adding, null means closed.
-	const [ editing, setEditing ] = useState( null );
-	const [ submitted, setSubmitted ] = useState( null );
-	const serverModal = useRef( null );
+	const [ editing, setEditing ] = useState< Omit<
+		VaultServer,
+		'has_credentials'
+	> | null >( null );
+	const [ submitted, setSubmitted ] = useState< string | null >( null );
+	const serverModal = useRef< DialogHandle | null >( null );
 	const { file, answerFor } = useSubjectAnswers< FiledAnswer >();
 	const {
 		servers,
@@ -616,7 +617,10 @@ export default function VaultAdmin( {
 		pendingVerb,
 	} = useVaultGraph( {
 		onAnswer: ( { verb, subject, error: refusal } ) => {
-			file( subject, { verb, error: refusal } );
+			// A reply naming no subject is about no row.
+			if ( null !== subject ) {
+				file( subject, { verb, error: refusal } );
+			}
 			// A successful save closes the modal, on its own answer.
 			if ( ! refusal && ( 'add' === verb || 'update' === verb ) ) {
 				serverModal.current?.close();
@@ -627,15 +631,18 @@ export default function VaultAdmin( {
 	// An entry with no id yet is one being added; everything else is an edit.
 	const verb = editing && '' === editing.id ? 'add' : 'update';
 
-	const saveServer = ( fields ) => {
+	const saveServer = (
+		row: Pick< VaultServer, 'id' >,
+		fields: VaultServerFields
+	) => {
 		if ( 'add' === verb ) {
 			setSubmitted( fields.id );
 			addServer( fields );
 			return;
 		}
 		// Addressed by the id the row HAS — the new one rides as a field.
-		setSubmitted( editing.id );
-		updateServer( editing.id, fields );
+		setSubmitted( row.id );
+		updateServer( row.id, fields );
 	};
 
 	// The Add trigger, which the station header takes when it offers a slot.
@@ -706,8 +713,10 @@ export default function VaultAdmin( {
 			{ editing && (
 				<ServerModal
 					server={ editing }
-					onSave={ saveServer }
-					answer={ answerFor( submitted ) }
+					onSave={ ( fields ) => saveServer( editing, fields ) }
+					answer={
+						null === submitted ? null : answerFor( submitted )
+					}
 					busy={ verb === pendingVerb( submitted ) }
 					handleRef={ serverModal }
 					onClose={ () => {

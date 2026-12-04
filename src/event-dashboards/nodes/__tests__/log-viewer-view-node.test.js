@@ -106,6 +106,14 @@ test( 'rows carry all seven message fields', () => {
 	expect( row.value ).toBe( 'v' );
 } );
 
+test( 'a row lands a forged string timestamp as none', () => {
+	const view = makeView( 'log-viewer:view' );
+	const m = envelopeMsg( { value: 'forged at the composer' } );
+	m[ TIMESTAMP ] = '2026-11-30T08:15:00Z';
+	view.fill( m );
+	expect( view.lines[ 0 ].timestamp ).toBeNull();
+} );
+
 test( 'rows carry the debug fields: msgId, key, struct flag, raw value', () => {
 	const v = makeView( 'log-viewer:view' );
 	const m = envelopeMsg( {

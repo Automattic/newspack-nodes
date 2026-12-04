@@ -52,6 +52,12 @@ export type TopicProbeMap< K extends keyof TopicProbeSnapshot > = Readonly<
 	Record< string, Pick< TopicProbeSnapshot, K > >
 >;
 
+/** The model the view publishes: its readers, and its log directories. */
+export type TopicProbeModel = Record<
+	'consumers' | 'partitions',
+	TopicProbeMap< keyof TopicProbeSnapshot >
+>;
+
 /**
  * `topicprobe:view` — owns the Topic_Probe stream view model.
  *

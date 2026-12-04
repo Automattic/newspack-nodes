@@ -44,9 +44,7 @@ import type {
 import '../styles/aggregator-status.scss';
 
 /** A spoke's last probe answer, as a card holds it. */
-type ProbeAnswer = Pick< CommandAnswer, 'result' | 'error' > & {
-	busy?: boolean;
-};
+type ProbeAnswer = Pick< CommandAnswer, 'result' | 'error' >;
 
 /** The server CI mount owning `summary`, `list_servers` and `probe`. */
 export const AGGREGATOR_CI = 'aggregator';
@@ -364,9 +362,12 @@ function PartitionLine( {
 	const errorMessage = shortError( status.last_error );
 	const rtt = status.last_rtt;
 	const rttFormatted = formatRtt( rtt );
-	const since = idle
-		? formatCountdown( status.scheduled_reconnect_at, now )
-		: formatTime( status.last_connection_attempt, now );
+	// Idle is exactly a disconnected partition with a reopen scheduled.
+	const reopensAt = status.scheduled_reconnect_at;
+	const since =
+		idle && reopensAt
+			? formatCountdown( reopensAt, now )
+			: formatTime( status.last_connection_attempt, now );
 	const heartbeat = formatTime( status.last_sse_heartbeat, now );
 	const responded = formatTime( status.last_response, now );
 	const httpCode = String( status.last_http_code || ABSENT );
@@ -421,7 +422,7 @@ function PartitionLine( {
 				{ errorMessage ? (
 					<span
 						className="newspack-nodes-status-badge aggregator-partition-error small is-error"
-						title={ status.last_error }
+						title={ status.last_error ?? undefined }
 					>
 						{ errorMessage }
 					</span>
@@ -463,13 +464,6 @@ function FleetRollup( {
 	 */
 	answer: ProbeAnswer;
 } ) {
-	if ( answer.busy ) {
-		return (
-			<div className="aggregator-fleet-rollup">
-				{ __( 'Probing…', 'newspack-nodes' ) }
-			</div>
-		);
-	}
 	if ( answer.error ) {
 		return (
 			<div
@@ -681,11 +675,15 @@ function View() {
 		ci: AGGREGATOR_CI,
 		command: 'probe',
 		scope: 'aggregator:probe',
-		onDone: ( { subject, result, error } ) =>
-			file( subject, { result, error } ),
+		onDone: ( { subject, result, error } ) => {
+			// A reply naming no subject is about no spoke.
+			if ( null !== subject ) {
+				file( subject, { result, error } );
+			}
+		},
 	} );
 	const probeServer = useCallback(
-		( vaultId ) => run( formatCommandArgs( [ vaultId ] ) ),
+		( vaultId: string ) => run( formatCommandArgs( [ vaultId ] ) ),
 		[ run ]
 	);
 	const [ , setTick ] = useState( 0 );
@@ -723,7 +721,7 @@ function View() {
 			{ ! loading && ! error && (
 				<div className="aggregator-status-servers">
 					{ list && list.length > 0 ? (
-						list.map( ( server ) => (
+						list.map( ( server: ServerRow ) => (
 							<ServerCard
 								key={ server.id }
 								server={ server }

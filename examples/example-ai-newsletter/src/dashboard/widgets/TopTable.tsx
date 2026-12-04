@@ -99,10 +99,10 @@ export function TopTable( {
 		0
 	);
 
-	const [ draft, setDraft ] = useState( null );
+	const [ draft, setDraft ] = useState< TopItem[] | null >( null );
 	const [ copied, setCopied ] = useState( false );
-	const [ editLink, setEditLink ] = useState( null );
-	const [ draftError, setDraftError ] = useState( null );
+	const [ editLink, setEditLink ] = useState< string | null >( null );
+	const [ draftError, setDraftError ] = useState< string | null >( null );
 	const [ creating, setCreating ] = useState( false );
 
 	/**
