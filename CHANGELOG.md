@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A destructured parameter is documented by its root alone.** In a `.ts` or `.tsx` source, `jsdoc/require-param` and `jsdoc/check-param-names` no longer ask for a `@param` line per member, because the type names each one.
 - **`npm run make-pot` reads TypeScript.** WP-CLI scans no `.ts` or `.tsx`, so `scripts/make-pot.mjs`, synced to each sibling with a `src/` tree, strips the types from every `src/**/*.{ts,tsx}` with each line kept where it was, runs `wp i18n make-pot` in the plugin's container and rewrites each reference to its TypeScript source. It excludes `__tests__/`, so a test fixture's string no longer reaches the `.pot`. The release runbook's translation step is `npm run make-pot` in each plugin declaring it.
 - **Jest runs on half the cores.** `createJestConfig()` sets `maxWorkers: '50%'`, so every plugin on the shared preset starts seven workers on a 14-core host instead of thirteen, and two suites side by side start about as many as one did before. A `--maxWorkers` on the command line still wins.
+- **A force graph line that names no `strength` pulls at d3's own default.** It corrects one over the pulling lines its less joined end holds, tight lines counted, where it corrected all of its error each tick; a node holding many lines pulls each of them gently, as d3's `forceLink` does. Every host takes it: pyrobase's class graph, Intelligence's graph and the topology console's force view. A line naming its own `strength` keeps it.
 
 ### Fixed
 

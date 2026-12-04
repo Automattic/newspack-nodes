@@ -657,6 +657,36 @@ describe( 'a full layout', () => {
 		).toEqual( [ 0.23, 1 ] );
 	} );
 
+	it( 'pulls an unnamed line at one over the lines its less joined end holds', () => {
+		const engine = settled( {
+			nodes: [ node( 'h' ), node( 'a' ), node( 'b' ), node( 'c' ) ],
+			links: [
+				link( 'h', 'a' ),
+				link( 'h', 'b' ),
+				link( 'h', 'c' ),
+				link( 'a', 'b', { tight: true } ),
+				link( 'c', 'a', { strength: 0.23 } ),
+			],
+			groups: [],
+		} );
+		const pulled = ( force ) =>
+			mockSimulation
+				.force( force )
+				.links()
+				.map( ( one ) => [
+					`${ one.source.id }${ one.target.id }`,
+					mockSimulation.force( force ).strength()( one ),
+				] );
+		expect( pulled( 'link' ) ).toEqual( [
+			[ 'ha', 1 / 3 ],
+			[ 'hb', 1 / 2 ],
+			[ 'hc', 1 / 2 ],
+			[ 'ca', 0.23 ],
+		] );
+		expect( pulled( 'tether' ) ).toEqual( [ [ 'ab', 1 / 2 ] ] );
+		expect( engine.model().pulls ).toHaveLength( 5 );
+	} );
+
 	it( 'ends with a pair of its own distance that far apart', () => {
 		const engine = settled( {
 			...small(),

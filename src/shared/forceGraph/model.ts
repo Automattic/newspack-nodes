@@ -104,7 +104,10 @@ export interface GraphLink {
 	distance?: number;
 	/** Pixels between its ends' edges it pulls them to; 60 without one. */
 	gap?: number;
-	/** Share of its error it corrects each tick, per alpha; 1 without one. */
+	/**
+	 * Share of its error it corrects each tick, per alpha; without one, one
+	 * over the pulling lines its less joined end holds, as d3's default.
+	 */
 	strength?: number;
 	/** Whether it pulls nothing, its ends not counted as neighbors. */
 	loose?: boolean;

@@ -354,7 +354,16 @@ export const createEngine = ( {
 		const length = ( { source, target, link } ) =>
 			link.distance ??
 			( link.gap ?? LINK_GAP ) + source.halfW + target.halfW;
-		const strength = ( { link } ) => link.strength ?? 1;
+		// d3's default, counted over pull and tether lines together.
+		const lines = new Map< Leaf, number >();
+		model.pulls.forEach( ( { source, target } ) =>
+			[ source, target ].forEach( ( end ) =>
+				lines.set( end, ( lines.get( end ) ?? 0 ) + 1 )
+			)
+		);
+		const strength = ( { source, target, link }: Link ) =>
+			link.strength ??
+			1 / Math.min( lines.get( source ) ?? 1, lines.get( target ) ?? 1 );
 		const [ tethers, rest ] = [ true, false ].map( ( tight ) =>
 			model.pulls.filter( ( { link } ) => tight === !! link.tight )
 		);
