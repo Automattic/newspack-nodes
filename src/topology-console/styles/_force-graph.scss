@@ -2,7 +2,7 @@
 @use "../../theme/visualizer";
 
 // The force canvas's paint over the shared force graph: every class that
-// utils/forceGraphModel.js hands it, and the three the component adds.
+// utils/forceGraphModel.ts hands it, and the three the component adds.
 
 $graph: ".newspack-nodes-force-graph";
 

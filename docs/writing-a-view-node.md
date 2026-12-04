@@ -12,7 +12,7 @@ is [`@newspack-nodes/shared/nodes/slice-view-node`](../src/shared/nodes/slice-vi
 A view whose whole content is an empty model and a guard-then-map parse is a
 **declaration**, not a class. `registerSliceViews()` builds each declared class
 and enters it in the browser interpreter's name table in one call —
-[`src/topology-console/nodes/register.js`](../src/topology-console/nodes/register.js) is the pattern:
+[`src/topology-console/nodes/register.ts`](../src/topology-console/nodes/register.ts) is the pattern:
 
 ```js
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
@@ -255,7 +255,7 @@ unregistered base is an import and nothing more: a TSL line can never name it.
 | `SliceViewNode` | — | [`src/shared/nodes/slice-view-node.ts`](../src/shared/nodes/slice-view-node.ts) | `ReactBridge( Node )`; the contract above, plus `sliceView()` and `registerSliceViews()` |
 | `CatalogListViewNode` | `CatalogListView` | [`src/shared/nodes/catalog-list-view-node.ts`](../src/shared/nodes/catalog-list-view-node.ts) | A `sliceView()` declaration; a picker's rows, published under `items` for `useLogCatalog` |
 | `LogStreamViewNode` | — | [`src/shared/nodes/log-stream-view-node.ts`](../src/shared/nodes/log-stream-view-node.ts) | `ReactBridge( Node )`; the log-stream base — a newest-first ring capped at `maxLines` (100,000 by default), pause and step, decaying lines/s, seek breadcrumbs, and the `pause` / `step` / `connection` / `browse` / `follow` / `clear` / `filter` / `select` controls. Subclasses implement `shapeRow()` and extend `_control()`, `viewModel()` and `matchesFilter()` |
-| — | `ClassCatalogView`, `TopologyListView` | [`src/topology-console/nodes/register.js`](../src/topology-console/nodes/register.js) | `sliceView()` declarations; the palette's classes and formatters, and the OPEN dialog's topologies |
+| — | `ClassCatalogView`, `TopologyListView` | [`src/topology-console/nodes/register.ts`](../src/topology-console/nodes/register.ts) | `sliceView()` declarations; the palette's classes and formatters, and the OPEN dialog's topologies |
 | — | `AggregatorSummaryView`, `AggregatorServersView` | [`src/event-aggregator/nodes/register.js`](../src/event-aggregator/nodes/register.js) | `sliceView()` declarations; the header strip and the server cards |
 | — | `SessionListView` | [`src/sessions/nodes/register.ts`](../src/sessions/nodes/register.ts) | A `sliceView()` declaration; the issued sessions, the TTL ceiling and the scope ladder in one slice |
 | — | `VaultListView` | [`src/vault/nodes/register.ts`](../src/vault/nodes/register.ts) | A `sliceView()` declaration; the credential table |

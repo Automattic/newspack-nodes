@@ -2357,7 +2357,7 @@
 		// Height comes from inline style (operator-controlled via the
 		// top-edge resize handle, persisted to localStorage). Default
 		// is 20% of the canvas area; min 80px, max = full canvas. See
-		// ReplFooter.js (`defaultHeight()` + `handleResizeStart`).
+		// ReplFooter.tsx (`defaultHeight()` + `handleResizeStart`).
 		// `hidden auto`, not `auto`: with only `overflow-y: auto` the spec forces
 		// `overflow-x` to compute to `auto` too, so a few px of spurious overflow
 		// (the sticky actions corridor / sub-pixel slop) gives Chrome a horizontal

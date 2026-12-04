@@ -35,7 +35,7 @@ const ALLOWED = {
 		"not a command: a record split from a raw block takes its log's breadcrumb",
 	'runtime/shell-node.ts':
 		'REPL and Compose affordance: a forged ID / KEY, empty unless set',
-	'topology-console/hooks/useCompletion.js':
+	'topology-console/hooks/useCompletion.ts':
 		"not a correlation id: KEY='completion' marks the request kind",
 };
 

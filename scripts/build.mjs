@@ -95,7 +95,7 @@ const ENTRIES = [
 		outDir: path.resolve( ROOT, 'build/event-dashboards' ),
 	},
 	{
-		entry: 'src/topology-console/index.js',
+		entry: 'src/topology-console/index.ts',
 		outDir: path.resolve( ROOT, 'build/topology-console' ),
 	},
 	{

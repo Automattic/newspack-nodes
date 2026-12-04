@@ -1103,7 +1103,7 @@ export const views = { ...OWN_CLASSES, ...registerSliceViews( { /* … */ } ) };
 ```
 
 Views declared as slices let `registerSliceViews()` build each class, register the map and
-return it ([`src/topology-console/nodes/register.js`](../src/topology-console/nodes/register.js)):
+return it ([`src/topology-console/nodes/register.ts`](../src/topology-console/nodes/register.ts)):
 
 ```js
 export const views = registerSliceViews( { ClassCatalogView: { empty, parse } } );

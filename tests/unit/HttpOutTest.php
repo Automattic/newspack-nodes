@@ -791,7 +791,7 @@ class HttpOutTest extends TestCase {
 	 * A hub egress needs one declaration per destination the spoke may address —
 	 * `settings-sync` AND `discovery-collector` on a hub running `hub-control`.
 	 * Without `multiple`, the Inspector renders a single checkbox and one field
-	 * (`Inspector.js` branches on `cspec.multiple`), so an operator can only ever
+	 * (`Inspector.tsx` branches on `cspec.multiple`), so an operator can only ever
 	 * declare one, and a round trip through the console drops the rest. The
 	 * allowlist fails closed, so what is dropped is silently dropped.
 	 */

@@ -15,7 +15,7 @@
  * page and this module apply the skin one way.
  *
  * Consumers import this through the `@newspack-nodes/shared/theme` alias. The
- * topology console's `themes.js` re-exports the four entry points it uses and
+ * topology console's `themes.ts` re-exports the four entry points it uses and
  * adds its own console-only collapse-state keys.
  *
  * The `typeof document` and `typeof window` guards are not defensive padding:

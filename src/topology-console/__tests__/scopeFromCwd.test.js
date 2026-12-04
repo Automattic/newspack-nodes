@@ -7,7 +7,7 @@
  * name IS the address).
  */
 
-import { scopeFromCwd } from '../TopologyConsole';
+import { scopeFromCwd } from '../utils/scope';
 
 describe( 'scopeFromCwd', () => {
 	it( 'local graph (empty cwd) → local scope, not a worker', () => {

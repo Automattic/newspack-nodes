@@ -742,7 +742,7 @@ describe( 'canonical appearance ownership', () => {
 		const offenders = [];
 		const schematicCanvas = path.join(
 			NODES_SRC,
-			'topology-console/components/SchematicCanvas.js'
+			'topology-console/components/SchematicCanvas.tsx'
 		);
 		const svgTextClasses = new Set(
 			jsxClassRecords()
@@ -1983,7 +1983,7 @@ describe( 'canonical appearance ownership', () => {
 		// debug-overlay panel can contain a dialog at all. Let the two drift
 		// and the gate permits an anchor the geometry cannot honour.
 		const modalMinW = numericConstant(
-			path.join( NODES_SRC, 'topology-console/components/Modal.js' ),
+			path.join( NODES_SRC, 'topology-console/components/Modal.tsx' ),
 			'MODAL_MIN_W'
 		);
 		expect(
@@ -2034,7 +2034,7 @@ describe( 'canonical appearance ownership', () => {
 		const [ padTop, , padBottom ] = compactHeader.padding.split( ' ' );
 		expect(
 			numericConstant(
-				path.join( NODES_SRC, 'topology-console/components/Modal.js' ),
+				path.join( NODES_SRC, 'topology-console/components/Modal.tsx' ),
 				'MODAL_HEADER_H'
 			)
 		).toBe(

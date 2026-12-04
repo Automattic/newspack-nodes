@@ -63,7 +63,7 @@
   </div>
   <div class="callout">
     <h4>Arguments are SPANS, and quoting changes meaning</h4>
-    <p><span class="mono">serializeDraftArg()</span> emits a span that already tokenizes to itself verbatim, because double quotes interpolate <span class="mono">&lt;name&gt;</span> where single quotes and backticks defer. It quotes only an unbalanced quote and a bare <span class="mono">#</span> or <span class="mono">;</span>. <span class="mono">utils/tslArgs.js</span> writes each blank positional's schema default and trims only trailing empties: PHP counts an empty <span class="mono">string</span> or <span class="mono">bool</span> token as supplied, and dropping an interior blank would shift every later argument.</p>
+    <p><span class="mono">serializeDraftArg()</span> emits a span that already tokenizes to itself verbatim, because double quotes interpolate <span class="mono">&lt;name&gt;</span> where single quotes and backticks defer. It quotes only an unbalanced quote and a bare <span class="mono">#</span> or <span class="mono">;</span>. <span class="mono">utils/tslArgs.ts</span> writes each blank positional's schema default and trims only trailing empties: PHP counts an empty <span class="mono">string</span> or <span class="mono">bool</span> token as supplied, and dropping an interior blank would shift every later argument.</p>
   </div>
 </div>
 </div>

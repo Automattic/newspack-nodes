@@ -358,13 +358,34 @@ export interface MetadataGraphNode {
 }
 
 /**
+ * One edge of a canvas graph: a parsed `dump_metadata` link, or one a draft
+ * or the virtual-edge pass adds.
+ */
+export interface MetadataGraphEdge {
+	/** Source name. */
+	from: string;
+	/** Target name. */
+	to: string;
+	/** Whether the target listens to an event. */
+	registration?: boolean;
+	/** The event. */
+	event?: string;
+	/** Whether a command argument names the target. */
+	virtual?: boolean;
+	/** What wires it; absent on a plain connection. */
+	roles?: string[];
+	/** The `set_*target` slots a config-role edge stands for. */
+	config_slots?: string[];
+}
+
+/**
  * A parsed `dump_metadata` payload, ready for the canvas.
  */
 export interface MetadataGraph {
 	/** Every shown node, the hidden names excluded. */
 	nodes: MetadataGraphNode[];
 	/** `{ from, to }` links, plus `registration`/`event` for listener edges. */
-	edges;
+	edges: MetadataGraphEdge[];
 	/** Canonical reply path from `_header.pwd`. */
 	pwd: string;
 	/** Whether the router is profiling. */

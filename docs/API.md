@@ -1061,7 +1061,7 @@ config command pointed at a `<namespace:key>` token names an edge only the serve
 can resolve. A client parsing a document that carries such a token must treat a
 response without that list as fatal rather than wire an edge to the literal
 token text; the console's document loader throws there, and
-[`augmentWithVirtualEdges()`](../src/topology-console/utils/virtualEdges.js) does not draw any edge at all for a token the server resolved
+[`augmentWithVirtualEdges()`](../src/topology-console/utils/virtualEdges.ts) does not draw any edge at all for a token the server resolved
 to nothing. A node an owner builds for itself, such as a Crawler's
 `{name}:seen` Table, is not in any reply: the schematic never draws one, and it opens
 from the "…" on its owner's card, or by a press of it on the force canvas.
@@ -1135,7 +1135,7 @@ reports true; the add/read/delete round trip that catches it is
 `wp nodes doctor`.
 
 **`layouts` backs one canvas.** The Topology Console is its only caller, one
-layout per topology name. It seeds [`useCanvasLayout`](../src/topology-console/hooks/useCanvasLayout.js)'s position map from
+layout per topology name. It seeds [`useCanvasLayout`](../src/topology-console/hooks/useCanvasLayout.ts)'s position map from
 `layouts get` on load, for an edit-mode canvas or a worker scope whose label
 matches the topology, and writes back only when a person clicks Save Layout —
 dragging autosaves nothing. A layout's `positions` is a node-id map or the

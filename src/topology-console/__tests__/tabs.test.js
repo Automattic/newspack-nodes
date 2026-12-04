@@ -1,5 +1,5 @@
 /**
- * tabs.js registers the Topology Console as a `host: 'station'` tab at
+ * tabs.ts registers the Topology Console as a `host: 'station'` tab at
  * order 15 (after the Topology Manager at order 5, which follows the Overview
  * landing at order 0). Importing the module (for its side effect) must put the
  * tab in the shared registry under host 'station'.

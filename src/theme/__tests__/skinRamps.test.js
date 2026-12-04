@@ -28,7 +28,7 @@ const GRAPH_SCSS = path.join(
 const FORMAT_UTILS = path.join( ROOT, 'src/shared/utils/formatUtils.ts' );
 const NODE_CARD = path.join(
 	ROOT,
-	'src/topology-console/components/NodeCard.js'
+	'src/topology-console/components/NodeCard.tsx'
 );
 const SKINS_SCSS = path.join( ROOT, 'src/theme/_skins.scss' );
 const compiledTheme = sass.compile( THEME_SCSS ).css;

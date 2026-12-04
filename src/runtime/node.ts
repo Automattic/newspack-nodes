@@ -33,7 +33,7 @@ import names from './reserved-node-names.json';
 /**
  * One positional argument a node declares in its `nodeSchema()`.
  */
-interface ArgumentSpec {
+export interface ArgumentSpec {
 	/** Node property the token is assigned to. */
 	name: string;
 	/** `int`, `float`, `bool`; anything else is a string. */
