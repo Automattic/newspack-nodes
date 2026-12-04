@@ -16,7 +16,7 @@ import {
 	TM_COMMAND,
 	TM_ERROR,
 } from '@newspack-nodes/runtime';
-import { CommandResultNode } from '../command-result-node';
+import { CommandResultNode, isReply } from '../command-result-node';
 
 const replyWith = ( node, payload, isError = false ) => {
 	const m = newMessage();
@@ -217,4 +217,40 @@ test( 'result is not a declared node-name registration', () => {
 	expect( CommandResultNode.nodeSchema().registrations ?? [] ).not.toContain(
 		'result'
 	);
+} );
+
+describe( 'isReply', () => {
+	test( 'knows every reply the node publishes', () => {
+		const node = new CommandResultNode();
+		const heard = heardOn( node );
+		replyWith( node, { saved: 'heron-7' } );
+		replyWith( node, 'refused: tern', true );
+		expect( heard ).toHaveLength( 2 );
+		expect( heard.every( isReply ) ).toBe( true );
+	} );
+
+	test( 'publishes only the string tokens a reply echoed', () => {
+		const node = new CommandResultNode();
+		const heard = heardOn( node );
+		replyWithArgs( node, [ 'heron-7', 4096, null, 'tern' ] );
+		expect( heard[ 0 ].args ).toEqual( [ 'heron-7', 'tern' ] );
+		expect( isReply( heard[ 0 ] ) ).toBe( true );
+	} );
+
+	test( 'refuses what is not a reply', () => {
+		expect( isReply( null ) ).toBe( false );
+		expect( isReply( 'kestrel' ) ).toBe( false );
+		expect( isReply( { ok: true, payload: 'plover' } ) ).toBe( false );
+		expect(
+			isReply( {
+				ok: 'yes',
+				args: [],
+				subject: null,
+				payload: null,
+				error: null,
+				errorData: null,
+				undelivered: false,
+			} )
+		).toBe( false );
+	} );
 } );

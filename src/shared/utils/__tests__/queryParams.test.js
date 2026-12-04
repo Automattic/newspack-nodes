@@ -4,6 +4,7 @@ import {
 	getQueryParams,
 	holdPop,
 	openParam,
+	peekParam,
 	setParam,
 	setQueryParam,
 	setQueryParams,
@@ -226,6 +227,33 @@ describe( 'queryParams', () => {
 			setQueryParams( { chip: [ 'a=1', 'b=2' ] } );
 			expect( replaceSpy ).not.toHaveBeenCalled();
 			replaceSpy.mockRestore();
+		} );
+	} );
+
+	describe( 'peekParam', () => {
+		it( 'reads a list param written as one string back as a reload reads it', () => {
+			window.history.replaceState( {}, '', '/?page=perf' );
+			const entry = openParam( 'lanes', {
+				list: true,
+				parse: ( raw ) => raw.map( ( lane ) => lane.toUpperCase() ),
+				format: ( lanes ) => lanes.join( '+' ),
+			} );
+			setParam( entry, [ 'kea', 'wren' ] );
+			expect( getQueryParams( 'lanes' ) ).toEqual( [ 'kea+wren' ] );
+			expect( peekParam( entry, [ 'kea', 'wren' ] ) ).toEqual( [
+				'KEA+WREN',
+			] );
+		} );
+
+		it( 'reads a one-value param written as a list back as its first item', () => {
+			window.history.replaceState( {}, '', '/?page=perf' );
+			const entry = openParam( 'lane', {
+				parse: ( raw ) => `lane:${ raw }`,
+				format: ( lane ) => [ lane, 'tern' ],
+			} );
+			setParam( entry, 'heron' );
+			expect( getQueryParam( 'lane' ) ).toBe( 'heron' );
+			expect( peekParam( entry, 'heron' ) ).toBe( 'lane:heron' );
 		} );
 	} );
 

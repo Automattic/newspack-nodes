@@ -14,6 +14,7 @@ const emptyModel = () => ( {
 	logs: [],
 	byteRates: {},
 	writeRates: {},
+	logPartitions: 0,
 	segmentSize: 64 * 1024 * 1024,
 	currentTime: Math.floor( Date.now() / 1000 ),
 	heartbeatIntervalS: 10,

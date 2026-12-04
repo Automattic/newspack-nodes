@@ -223,7 +223,7 @@ class Aggregator_CI_Node extends Service_CI_Node {
 	 * rows cover every readable one, and each failure comes back beside them,
 	 * by name, for the summary to report.
 	 *
-	 * @return array{0: array<string,array{id:string,topology:string,vault_id:string,url:string,partitions:array<int,array<array-key,mixed>>}>, 1: array<string,\Throwable>} The rows, then what each unreadable topology threw.
+	 * @return array{0: array<string,array{id:string,topology:string,vault_id:string,url:string,partitions:array<int,array<array-key,mixed>>}>, 1: array<array-key,\Throwable>} The rows, then what each unreadable topology threw.
 	 */
 	private static function build_snapshot(): array {
 		$registry = Vault::fresh();

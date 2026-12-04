@@ -1,8 +1,11 @@
-import { CommandInterpreterNode } from '@newspack-nodes/runtime';
+import {
+	CommandInterpreterNode,
+	FetcherNode,
+	TeeNode,
+} from '@newspack-nodes/runtime';
 import { CurrentNode } from '../nodes/current-node';
 
 import type { Node, NodeClassOrName } from '../../runtime/node';
-import type { FetcherNode } from '../../runtime/fetcher-node';
 
 CommandInterpreterNode.registerNodeClasses( { Current: CurrentNode } );
 
@@ -64,7 +67,7 @@ interface SliceTransform {
  * @return The receiver Tee name.
  */
 export function addSliceFetcher(
-	interpreter,
+	interpreter: CommandInterpreterNode,
 	{
 		fetcher,
 		receiver,
@@ -90,7 +93,10 @@ export function addSliceFetcher(
 	}
 ): string {
 	// Fetcher: turns the tick into ONE command (FROM=receiver) at the egress.
-	const f = interpreter.makeNode( 'Fetcher', fetcher, [ receiver, command ] );
+	const f = interpreter.makeNode( FetcherNode, fetcher, [
+		receiver,
+		command,
+	] );
 	// A getter makes the Fetcher emit live args each tick, else static (empty).
 	if ( argsFn ) {
 		f.command_args = argsFn;
@@ -99,13 +105,13 @@ export function addSliceFetcher(
 	tee.connectNode( fetcher );
 
 	// Receiver Tee: reply routes back here, then fans to view (or transform).
-	const recv = interpreter.makeNode( 'Tee', receiver );
+	const recv = interpreter.makeNode( TeeNode, receiver );
 	const gate = `${ receiver }:current`;
 	interpreter
 		.makeNode( CurrentNode, gate, [ fetcher, view ] )
 		.connectNode( transform?.name ?? view );
 	if ( transform ) {
-		const t = interpreter.makeNode(
+		const t: Node & { controlFrom?: string } = interpreter.makeNode(
 			transform.nodeClass,
 			transform.name,
 			transform.args || []
@@ -119,7 +125,10 @@ export function addSliceFetcher(
 	for ( const next of [ gate, fetcher ] ) {
 		recv.connectNode( next );
 	}
-	const v = interpreter.makeNode( viewClass, view );
+	const v: Node & { controlFrom?: string } = interpreter.makeNode(
+		viewClass,
+		view
+	);
 	if ( undefined !== controlFrom ) {
 		v.controlFrom = controlFrom;
 	}

@@ -124,17 +124,17 @@ export const placeNodes = ( model: Model, { width, height }: Size ): void => {
 		( body: { type?: Body[ 'type' ]; children?: Body[] } ) =>
 			body.children?.length ? body.children : null
 	).sum( ( body ) => ( 'leaf' === body.type ? 1 : 0 ) );
-	pack< Packed >()
+	const packed = pack< Packed >()
 		.radius( ( { data } ) =>
 			'leaf' === data.type ? Math.sqrt( data.halfW * data.halfH ) : 0
 		)
 		.padding( HULL_PADDING )( root );
 
 	const aspect = Math.sqrt( width / height );
-	for ( const { data: leaf, x, y } of root.leaves() ) {
+	for ( const { data: leaf, x, y } of packed.leaves() ) {
 		if ( 'leaf' === leaf.type ) {
-			leaf.x = width / 2 + ( x - root.x ) * aspect;
-			leaf.y = height / 2 + ( y - root.y ) / aspect;
+			leaf.x = width / 2 + ( x - packed.x ) * aspect;
+			leaf.y = height / 2 + ( y - packed.y ) / aspect;
 			leaf.vx = 0;
 			leaf.vy = 0;
 		}
@@ -163,9 +163,14 @@ export const forceCohesion = (
 	);
 	return ( alpha ) => {
 		for ( const leaf of model.leaves ) {
-			for ( const body of leaf.ancestors ) {
-				const ancestor = body;
-				const strength = alpha * share.get( ancestor );
+			for ( const ancestor of leaf.ancestors ) {
+				const pull = share.get( ancestor );
+				if ( undefined === pull ) {
+					throw new Error(
+						`forceCohesion: ${ ancestor.id } unmodelled`
+					);
+				}
+				const strength = alpha * pull;
 				leaf.vx += ( ancestor.massX - leaf.x ) * strength;
 				leaf.vy += ( ancestor.massY - leaf.y ) * strength;
 			}
@@ -181,17 +186,24 @@ export const forceCohesion = (
  */
 const joined = ( model: Model ): Leaf[][] => {
 	const root = new Map( model.leaves.map( ( leaf ) => [ leaf, leaf ] ) );
-	const find = ( leaf ) => {
-		while ( root.get( leaf ) !== leaf ) {
-			root.set( leaf, root.get( root.get( leaf ) ) );
-			leaf = root.get( leaf );
+	const up = ( leaf: Leaf ): Leaf => {
+		const parent = root.get( leaf );
+		if ( ! parent ) {
+			throw new Error( `joined: ${ leaf.id } is not in the model` );
+		}
+		return parent;
+	};
+	const find = ( leaf: Leaf ): Leaf => {
+		while ( up( leaf ) !== leaf ) {
+			root.set( leaf, up( up( leaf ) ) );
+			leaf = up( leaf );
 		}
 		return leaf;
 	};
 	for ( const { source, target } of model.pulls ) {
 		root.set( find( source ), find( target ) );
 	}
-	const groups = new Map();
+	const groups = new Map< Leaf, Leaf[] >();
 	for ( const leaf of model.leaves ) {
 		const top = find( leaf );
 		groups.set( top, [ ...( groups.get( top ) ?? [] ), leaf ] );

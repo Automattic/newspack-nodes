@@ -26,9 +26,11 @@ import { useMemo } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { AxisFormatter } from '../utils/axis-ticks';
+import { isRecord, isStringList } from '../../runtime/message';
 import { usePageState } from '../composition/page/pageState';
 import type {
 	AttributeSchema,
+	BlockAttributes,
 	CompositionBlockView,
 	ControlsProps,
 	ViewProps,
@@ -44,6 +46,22 @@ import Unread from '../components/Unread';
  * row list, or none yet.
  */
 type Model = Readonly< Record< string, unknown > > | readonly unknown[] | null;
+
+/**
+ * @param value What a source answered.
+ * @return Whether it is a model a block reads.
+ */
+function isModel( value: unknown ): value is Model {
+	return null === value || isRecord( value );
+}
+
+/**
+ * @param model A model.
+ * @return Whether it is a `rows` source's row list.
+ */
+function isRows( model: Model ): model is readonly unknown[] {
+	return Array.isArray( model );
+}
 
 /**
  * A field's formatter: a chart field's prints axis ticks, any other field's
@@ -71,17 +89,17 @@ export interface BlockField< K extends FieldKind = FieldKind > {
 	/** A chart field's axis title. */
 	axis?: string;
 	/** Derives the field from the model. */
-	value?: ( model ) => unknown;
+	value?: ( model: Model ) => unknown;
 	/** Names a tile's `nodes-card--<modifier>`. */
-	modifier?: ( value ) => string;
+	modifier?: ( value: unknown ) => string;
 	/** A figure's dashicon slug, before its label. */
 	icon?: string;
 	/** A figure's muted line, beneath its label. */
 	description?: string;
 	/** False leaves the figure out. */
-	shown?: ( value ) => boolean;
+	shown?: ( value: unknown ) => boolean;
 	/** A log column's whole cell. */
-	cell?: ( row ) => ReactNode;
+	cell?: ( row: unknown ) => ReactNode;
 	/** A log column's grid track. */
 	width?: string;
 	/** A log column's header hover text. */
@@ -101,9 +119,9 @@ interface BlockShape< K extends FieldKind > {
 /** What a source block's `Render` is handed. */
 export interface BlockRenderProps< K extends FieldKind = FieldKind > {
 	/** The block's attributes. */
-	attributes;
+	attributes: BlockAttributes;
 	/** The source's model. */
-	model;
+	model: Model;
 	/** The fields it names, as the source declares them. */
 	fields: BlockField< K >[];
 	/** A stream's view and controls. */
@@ -111,7 +129,7 @@ export interface BlockRenderProps< K extends FieldKind = FieldKind > {
 }
 
 /** The words each setting a block's inspector edits is labelled with. */
-const SETTING_LABELS = {
+const SETTING_LABELS: Partial< Record< string, string > > = {
 	title: __( 'Title', 'newspack-nodes' ),
 	description: __( 'Description', 'newspack-nodes' ),
 	columns: __( 'Tiles per row', 'newspack-nodes' ),
@@ -121,7 +139,9 @@ const SETTING_LABELS = {
 };
 
 /** The words each choice of a setting with a fixed set of values reads as. */
-const SETTING_CHOICES = {
+const SETTING_CHOICES: Partial<
+	Record< string, Partial< Record< string, string > > >
+> = {
 	toolbar: {
 		inline: __( 'In the block', 'newspack-nodes' ),
 		header: __( 'In the page header', 'newspack-nodes' ),
@@ -147,6 +167,73 @@ const namesOf = ( named: string | string[] ): string[] => {
 	}
 	return named ? [ named ] : [];
 };
+
+/**
+ * The source a block reads and the fields it names, from its attributes.
+ *
+ * @param  attributes The block's attributes.
+ * @param  list       The attribute naming its fields.
+ * @return The source, '' for none, and the field names.
+ * @throws {TypeError} When `source` is not text or `list` names no fields.
+ */
+function sourceOf(
+	attributes: BlockAttributes,
+	list: string
+): { source: string; names: string[] } {
+	const { source } = attributes;
+	const named = attributes[ list ];
+	if (
+		'string' !== typeof source ||
+		! ( 'string' === typeof named || isStringList( named ) )
+	) {
+		throw new TypeError( `sourceBlock: source or ${ list } missing` );
+	}
+	return { source, names: namesOf( named ) };
+}
+
+/**
+ * A setting's value, of the type its schema declares, or none.
+ *
+ * @param  attributes The block's attributes.
+ * @param  name       The setting.
+ * @param  type       The type its schema declares.
+ * @return Its value.
+ * @throws {TypeError} When it holds another type.
+ */
+function settingOf(
+	attributes: BlockAttributes,
+	name: string,
+	type: 'boolean'
+): boolean | undefined;
+function settingOf(
+	attributes: BlockAttributes,
+	name: string,
+	type: 'string'
+): string | undefined;
+function settingOf(
+	attributes: BlockAttributes,
+	name: string,
+	type: 'number'
+): number | undefined;
+function settingOf(
+	attributes: BlockAttributes,
+	name: string,
+	type: 'boolean' | 'string' | 'number'
+): boolean | string | number | undefined {
+	const value = attributes[ name ];
+	if ( undefined === value ) {
+		return undefined;
+	}
+	if (
+		type === typeof value &&
+		( 'boolean' === typeof value ||
+			'string' === typeof value ||
+			'number' === typeof value )
+	) {
+		return value;
+	}
+	throw new TypeError( `sourceBlock: ${ name } missing` );
+}
 
 /**
  * The fields a block names, in its order, each as the source declares it;
@@ -218,17 +305,18 @@ const derived = new WeakMap< object, Map< Function, unknown > >();
  * @param model The source's model.
  * @return The value.
  */
-export function fieldValue( field: BlockField, model ) {
+export function fieldValue( field: BlockField, model: Model ) {
 	if ( ! model ) {
 		return undefined;
 	}
 	if ( ! field.value ) {
-		return model[ field.key ];
+		return isRows( model ) ? undefined : model[ field.key ];
 	}
-	if ( ! derived.has( model ) ) {
-		derived.set( model, new Map() );
+	let values = derived.get( model );
+	if ( ! values ) {
+		values = new Map();
+		derived.set( model, values );
 	}
-	const values = derived.get( model );
 	if ( ! values.has( field.value ) ) {
 		values.set( field.value, field.value( model ) );
 	}
@@ -242,8 +330,10 @@ export function fieldValue( field: BlockField, model ) {
  * @param value The value.
  * @return What the block shows.
  */
-export const display = ( field: BlockField, value: unknown ) =>
-	field.format ? field.format( value ) : String( value ?? '' );
+export const display = (
+	field: BlockField< 'value' | 'rows' >,
+	value: unknown
+) => ( field.format ? field.format( value ) : String( value ?? '' ) );
 
 /**
  * The params a source is read with: each page-state key it declares, by its
@@ -254,7 +344,7 @@ export const display = ( field: BlockField, value: unknown ) =>
  * @return Key => value.
  */
 function usePageParams( keys: string[] ): Record< string, unknown > {
-	const params = {};
+	const params: Record< string, unknown > = {};
 	for ( const key of keys ) {
 		// eslint-disable-next-line react-hooks/rules-of-hooks -- keys fixed per mount
 		params[ key ] = usePageState( key )[ 0 ];
@@ -309,7 +399,7 @@ export function SettingControls( {
 					key={ name }
 					__nextHasNoMarginBottom
 					label={ label }
-					checked={ attributes[ name ] }
+					checked={ settingOf( attributes, name, 'boolean' ) }
 					onChange={ ( next ) => setAttributes( { [ name ]: next } ) }
 				/>
 			);
@@ -320,7 +410,7 @@ export function SettingControls( {
 					key={ name }
 					{ ...CONTROL }
 					label={ label }
-					value={ attributes[ name ] }
+					value={ settingOf( attributes, name, 'string' ) }
 					options={ declared.enum.map( ( value ) => ( {
 						label: SETTING_CHOICES[ name ]?.[ value ] ?? value,
 						value,
@@ -336,7 +426,7 @@ export function SettingControls( {
 					{ ...CONTROL }
 					type="number"
 					label={ label }
-					value={ attributes[ name ] }
+					value={ settingOf( attributes, name, 'number' ) ?? '' }
 					min={ declared.minimum }
 					max={ declared.maximum }
 					onChange={ ( typed ) => {
@@ -353,7 +443,7 @@ export function SettingControls( {
 				key={ name }
 				{ ...CONTROL }
 				label={ label }
-				value={ attributes[ name ] }
+				value={ settingOf( attributes, name, 'string' ) ?? '' }
 				onChange={ ( next ) => setAttributes( { [ name ]: next } ) }
 			/>
 		);
@@ -389,16 +479,18 @@ export function sourceBlock< K extends FieldKind >(
 	 * @return The block.
 	 */
 	function Read( { attributes }: Pick< ViewProps, 'attributes' > ) {
-		const names = namesOf( attributes[ list ] );
-		const { params = [] } = sourceDeclaration( attributes.source );
-		const { model, error, loading, stream } = useSource(
-			attributes.source,
-			usePageParams( params )
-		);
+		const { source, names } = sourceOf( attributes, list );
+		const { params = [] } = sourceDeclaration( source );
+		const answer = useSource( source, usePageParams( params ) );
+		const { error, loading, stream } = answer;
+		if ( ! isModel( answer.model ) ) {
+			throw new TypeError( `sourceBlock: ${ source } model missing` );
+		}
+		const { model } = answer;
 		const fields = useMemo(
-			() => namedFields( attributes.source, names, kind, model ),
+			() => namedFields( source, names, kind, model ),
 			// eslint-disable-next-line react-hooks/exhaustive-deps -- the joined names key the list
-			[ attributes.source, names.join( ',' ), kind, model ]
+			[ source, names.join( ',' ), kind, model ]
 		);
 		if ( error ) {
 			return <Unread error={ error } />;
@@ -421,7 +513,8 @@ export function sourceBlock< K extends FieldKind >(
 	 * @return The block, read afresh for a new source.
 	 */
 	function View( { attributes }: ViewProps ): ReactElement {
-		if ( ! attributes.source ) {
+		const { source } = sourceOf( attributes, list );
+		if ( ! source ) {
 			return (
 				<p className="newspack-nodes-empty-state">
 					{ __(
@@ -431,7 +524,7 @@ export function sourceBlock< K extends FieldKind >(
 				</p>
 			);
 		}
-		return <Read key={ attributes.source } attributes={ attributes } />;
+		return <Read key={ source } attributes={ attributes } />;
 	}
 
 	/**
@@ -446,7 +539,8 @@ export function sourceBlock< K extends FieldKind >(
 		const sources = declaredSources().filter(
 			( [ , decl ] ) => fieldsOfKind( decl, kind ).length
 		);
-		const decl = new Map( sources ).get( attributes.source );
+		const { source: picked, names } = sourceOf( attributes, list );
+		const decl = new Map( sources ).get( picked );
 		const offered = decl ? fieldsOfKind( decl, kind ) : [];
 		const labels = Object.fromEntries(
 			offered.map( ( [ key, field ] ) => [ key, field.label ] )
@@ -460,7 +554,7 @@ export function sourceBlock< K extends FieldKind >(
 				<SelectControl
 					{ ...CONTROL }
 					label={ __( 'Source', 'newspack-nodes' ) }
-					value={ attributes.source }
+					value={ picked }
 					options={ [
 						{
 							label: __( 'Choose a source', 'newspack-nodes' ),
@@ -479,9 +573,7 @@ export function sourceBlock< K extends FieldKind >(
 					<FormTokenField
 						{ ...CONTROL }
 						label={ __( 'Fields', 'newspack-nodes' ) }
-						value={ attributes[ list ].map(
-							( key ) => labels[ key ] ?? key
-						) }
+						value={ names.map( ( key ) => labels[ key ] ?? key ) }
 						suggestions={ Object.keys( keys ) }
 						__experimentalExpandOnFocus
 						__experimentalValidateInput={ ( label ) =>
@@ -504,7 +596,7 @@ export function sourceBlock< K extends FieldKind >(
 					<SelectControl
 						{ ...CONTROL }
 						label={ __( 'Field', 'newspack-nodes' ) }
-						value={ attributes[ list ] }
+						value={ names[ 0 ] ?? '' }
 						options={ [
 							{
 								label: sprintf(

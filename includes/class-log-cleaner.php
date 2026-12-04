@@ -204,7 +204,7 @@ class Log_Cleaner {
 	 * unreadable topology and refused producer raises, combined, because each
 	 * leaves live dirs out of it.
 	 *
-	 * @return array{logs: array<string,int>|null, offsets: array<string,int>|null, tables: array<string,int>, unreadable: array<string,\Throwable>, refused: array<string,\RuntimeException>}
+	 * @return array{logs: array<string,int>|null, offsets: array<string,int>|null, tables: array<string,int>, unreadable: array<array-key,\Throwable>, refused: array<string,\RuntimeException>}
 	 * @throws \Throwable When the config or the topology catalog will not load, an active topology will not read, or a producer template declares no dir.
 	 */
 	private static function sweep_set(): array {
@@ -225,7 +225,7 @@ class Log_Cleaner {
 	 * its own, coming back beside the map for `dump_graph` to name. A degraded
 	 * declared set yields `[]`.
 	 *
-	 * @param array<string,array<array-key,mixed>> $readable The readable active topologies, `Bootstrap::active_topologies()[0]`.
+	 * @param array<array-key,array<array-key,mixed>> $readable The readable active topologies, `Bootstrap::active_topologies()[0]`.
 	 * @return array{0: array<string,int>, 1: array<string,\RuntimeException>} The map, then producer template => refusal.
 	 * @throws \RuntimeException When the config will not load.
 	 */
@@ -264,9 +264,9 @@ class Log_Cleaner {
 	 * same way, with this install's command-session store's whatever
 	 * `sessions_backend` reads, and is never null.
 	 *
-	 * @param array<string,array<array-key,mixed>> $readable   Readable active topology => its entry.
-	 * @param array<string,\Throwable>             $unreadable Active topology => what it threw.
-	 * @return array{logs: array<string,int>|null, offsets: array<string,int>|null, tables: array<string,int>, unreadable: array<string,\Throwable>, refused: array<string,\RuntimeException>}
+	 * @param array<array-key,array<array-key,mixed>> $readable   Readable active topology => its entry.
+	 * @param array<array-key,\Throwable>             $unreadable Active topology => what it threw.
+	 * @return array{logs: array<string,int>|null, offsets: array<string,int>|null, tables: array<string,int>, unreadable: array<array-key,\Throwable>, refused: array<string,\RuntimeException>}
 	 * @throws \RuntimeException When `Config::value()` rejects a key, or the
 	 *                           install cannot be identified.
 	 */

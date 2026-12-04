@@ -226,6 +226,14 @@ describe( 'useSegmentBrowse', () => {
 		expect( rail.itemMeta( SEGMENTS[ 0 ] ) ).toBe( '2 KB' );
 	} );
 
+	it( 'leaves off the rail a segment the catalog names no id or size for', () => {
+		const drawn = { id: 53, size: 4096 };
+		const { result } = browse( {
+			source: { segments: [ { size: 917 }, drawn, { id: 59 } ] },
+		} );
+		expect( result.current.sidebar.props.items ).toEqual( [ drawn ] );
+	} );
+
 	it( 'highlights the received segment over the clicked one', () => {
 		const { result } = browse( { lastReceivedSegment: 77 } );
 		expect( result.current.sidebar.props.mode ).toBe( 'replay' );
@@ -378,6 +386,34 @@ describe( 'useLogStatusSegments', () => {
 		expect( asked[ TO ] ).toBe( 'raw-logs' );
 		expect( asked[ VALUE ].arguments ).toEqual( [ DIR ] );
 		expect( Core.node( 'quartz:shell' ).counter ).toBe( 1 );
+	} );
+
+	it( 'leaves out a segment whose id or size is not a number', async () => {
+		installFakeCommandWire( ( m ) =>
+			'dump_log' === m[ VALUE ]?.name
+				? {
+						segments: [
+							{ id: 41, size: 2048 },
+							{ id: '43', size: 512 },
+							{ id: 47, size: null },
+							{ id: 53, size: 1024 },
+						],
+				  }
+				: null
+		);
+		const { result } = renderHook( ( p ) => useLogStatusSegments( p ), {
+			initialProps: {
+				sub: DIR,
+				scope: 'quartz-segments',
+				graph: { group: 'quartz' },
+			},
+		} );
+		await waitFor( () =>
+			expect( result.current.source.segments ).toEqual( [
+				{ id: 41, size: 2048 },
+				{ id: 53, size: 1024 },
+			] )
+		);
 	} );
 
 	it( 'carries a file source as its one segment, the inode at its size', async () => {

@@ -29,17 +29,22 @@
  * REPL lines pass `_shell` instead.
  */
 
-import { useCallback } from '@wordpress/element';
+import { useCallback, useState } from '@wordpress/element';
 import { useCatalogSlice } from '@newspack-nodes/shared/hooks/useBatchedPoll';
 import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
+import { Core } from '../../runtime/core';
+import { isRecord, isStringList, optionalIs } from '../../runtime/message';
+import { isMetadataGraphEdge } from '../../runtime/metadata-node';
+import { isExpandedNode } from '../../runtime/draft-interpreter-node';
 import { views } from '../nodes/register';
+import { isIncludeNode } from '../components/IncludeTree';
 // The vault dropdown reads the Vault screen's own slice, so it shares its view.
 import { views as vaultViews } from '../../vault/nodes/register';
 import type { VaultListModel } from '../../vault/nodes/register';
 import type { ArgumentSpec, CommandSpec } from '../../runtime/node';
 import type { CatalogEntry } from '../../runtime/draft-interpreter-node';
-import type { TopologyListEntry } from '../nodes/topology-catalog-node';
+import type { TopologyListing } from '@newspack-nodes/shared/utils/topologyDump';
 import type { MetadataGraphEdge } from '../../runtime/metadata-node';
 import type { Expansion } from './useExpandedIncludes';
 
@@ -94,20 +99,81 @@ export interface ClassCatalog {
 	error: string | null;
 }
 
-/** `topologies get`'s answer: one file, and the graph its includes compose. */
+/**
+ * `topologies get`'s answer: one file, and the graph its includes compose.
+ * The server sends every field; each reader copes with any but the name and
+ * the TSL missing, so the type says only what a reader may count on.
+ */
 interface TopologyReply {
 	/** The topology's name. */
 	name: string;
 	/** `user` or `stock`. */
-	source: string;
+	source?: string;
 	/** The file's TSL source. */
 	tsl: string;
 	/** The includes the file declares itself. */
-	includes: string[];
+	includes?: string[];
 	/** What those includes compose. */
-	expanded: Expansion;
+	expanded?: Partial< Expansion >;
 	/** The whole topology's resolved `<ns:key>` config edges. */
-	resolved_config_edges: MetadataGraphEdge[];
+	resolved_config_edges?: MetadataGraphEdge[];
+}
+
+/**
+ * @param value What `topologies get` answered.
+ * @return Whether it is a `TopologyReply`.
+ */
+function isTopologyReply( value: unknown ): value is TopologyReply {
+	if ( ! isRecord( value ) ) {
+		return false;
+	}
+	const { source, includes, expanded } = value;
+	const edges = value.resolved_config_edges;
+	return (
+		'string' === typeof value.name &&
+		'string' === typeof value.tsl &&
+		optionalIs( source, 'string' ) &&
+		( undefined === includes || isStringList( includes ) ) &&
+		( undefined === expanded || isExpansionReply( expanded ) ) &&
+		( undefined === edges ||
+			( Array.isArray( edges ) && edges.every( isMetadataGraphEdge ) ) )
+	);
+}
+
+/**
+ * Whether a value is an expansion `shape()` can complete: each list it holds
+ * is well formed, and any it lacks reads as empty.
+ *
+ * @param value What `topologies expand` or `topologies get` answered.
+ * @return Whether it is a partial `Expansion`.
+ */
+export function isExpansionReply(
+	value: unknown
+): value is Partial< Expansion > {
+	if ( ! isRecord( value ) || Array.isArray( value ) ) {
+		return false;
+	}
+	const { nodes, edges, tree, hulls } = value;
+	return (
+		( undefined === nodes ||
+			( Array.isArray( nodes ) && nodes.every( isExpandedNode ) ) ) &&
+		( undefined === edges ||
+			( Array.isArray( edges ) &&
+				edges.every( isMetadataGraphEdge ) ) ) &&
+		( undefined === tree || isIncludeNode( tree ) ) &&
+		( undefined === hulls || isHulls( hulls ) )
+	);
+}
+
+/**
+ * @param value An expansion's `hulls`.
+ * @return Whether it maps each include to its node names.
+ */
+function isHulls( value: unknown ): value is Expansion[ 'hulls' ] {
+	if ( Array.isArray( value ) ) {
+		return 0 === value.length;
+	}
+	return isRecord( value ) && Object.values( value ).every( isStringList );
 }
 
 /** A polled catalog's options. */
@@ -161,7 +227,7 @@ export function useClassCatalog( {
  */
 export function useTopologyList( { enabled = false }: CatalogOptions = {} ) {
 	const model = useCatalogSlice< {
-		topologies: TopologyListEntry[];
+		topologies: TopologyListing[];
 		userDir: string;
 	} >( {
 		group: TOPOLOGIES_CI,
@@ -242,15 +308,26 @@ export function useTopology( {
 	/** False asks for the expansion with each Vault_Group as written, none of its members. */
 	groupChildren?: boolean;
 } ) {
-	const { run, result, error, pending } = useCommandOnce( {
+	const [ reply, setReply ] = useState< TopologyReply | null >( null );
+	const { run, error, pending } = useCommandOnce( {
 		group: TOPOLOGIES_CI,
 		ci: TOPOLOGIES_CI,
 		command: 'get',
 		scope: `${ scope }-topology`,
 		retry: true,
+		onDone: ( { result: answer } ) => {
+			if ( isTopologyReply( answer ) ) {
+				setReply( answer );
+				return;
+			}
+			if ( null !== answer ) {
+				Core.printLessOften(
+					'ERROR: useTopology: get answered no topology'
+				);
+			}
+			setReply( null );
+		},
 	} );
-
-	const reply: TopologyReply | null = pending ? null : result;
 	const open = useCallback(
 		( name: string ) => {
 			if ( enabled && name ) {
@@ -268,7 +345,7 @@ export function useTopology( {
 	return {
 		open,
 		// While a newer ask is outstanding the previous answer is not "mine".
-		topology: reply,
+		topology: pending ? null : reply,
 		loading: pending,
 		error,
 	};

@@ -5,8 +5,10 @@ import {
 	TO,
 	VALUE,
 	TM_ERROR,
+	isRecord,
 } from '@newspack-nodes/runtime';
 import { isFetcherNode } from '../../runtime/node-kinds';
+import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
 /**
@@ -37,15 +39,16 @@ export class CurrentNode extends SchemaReflection( TeeNode ) {
 	 *
 	 * @param message A reply.
 	 */
-	fill( message ): void {
-		const echoes = Array.isArray( message[ VALUE ]?.arguments );
+	fill( message: Message ): void {
+		const value = message[ VALUE ];
+		const echoes = isRecord( value ) && Array.isArray( value.arguments );
 		const fetcher = this.registry.node( this.fetcher );
 		const current = isFetcherNode( fetcher ) && fetcher.answers( message );
 		if ( 0 !== ( message[ TYPE ] & TM_ERROR ) && ( ! echoes || current ) ) {
 			this.counter++;
 			const to = message[ TO ];
 			message[ TO ] = to ? `${ this.view }/${ to }` : this.view;
-			this.sink.fill( message );
+			this.sink?.fill( message );
 			return;
 		}
 		if ( ! current ) {

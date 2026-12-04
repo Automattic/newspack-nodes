@@ -303,7 +303,7 @@ class Worker_CLI_Command {
 			$rows[] = $row;
 		}
 		// Catalog topologies that aren't active: visible, clearly parked.
-		foreach ( \array_keys( Topology_Registry::describe() ) as $name ) {
+		foreach ( Topology_Registry::list() as $name ) {
 			if ( ! isset( $active[ $name ] ) ) {
 				$rows[] = [
 					'Worker'    => $name,
@@ -412,7 +412,7 @@ class Worker_CLI_Command {
 	 *
 	 * The headless counterpart to the station's active toggle (the Overview and
 	 * Topologies tabs share one TopologyControls cluster). Validates
-	 * the name against the catalog (`Topology_Registry::describe()`), then delegates
+	 * the name against the catalog (`Topology_Registry::list()`), then delegates
 	 * the option-write + cache-invalidate + immediate spawn to the shared
 	 * `Topology_Registry::activate()` (the same primitive the REST/UI command calls).
 	 * Idempotent — an already-active topology re-spawns without a duplicate entry.
@@ -481,7 +481,7 @@ class Worker_CLI_Command {
 
 	/**
 	 * Validate the positional `<topology>` arg against the catalog
-	 * (`Topology_Registry::describe()`) — shared by `activate` and `deactivate`.
+	 * (`Topology_Registry::list()`) — shared by `activate` and `deactivate`.
 	 * `WP_CLI::error`s (which exits) on a missing or unknown-to-catalog name,
 	 * listing the available catalog names so the operator can pick a real one.
 	 *
@@ -495,7 +495,7 @@ class Worker_CLI_Command {
 			\WP_CLI::error( "Topology required. Use: wp nodes {$verb} <topology>" );
 		}
 
-		$catalog = \array_keys( Topology_Registry::describe() );
+		$catalog = Topology_Registry::list();
 		if ( ! \in_array( $name, $catalog, true ) ) {
 			\WP_CLI::error(
 				\sprintf(

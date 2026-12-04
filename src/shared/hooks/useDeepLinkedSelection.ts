@@ -33,7 +33,7 @@ import type { ParamCodec } from '../utils/queryParams';
  */
 const PICK: ParamCodec = {
 	parse: ( raw ) => raw || null,
-	format: ( key ) => key,
+	format: ( key ) => ( 'string' === typeof key ? key : null ),
 	push: true,
 };
 
@@ -63,15 +63,16 @@ export default function useDeepLinkedSelection( {
 	select: ( key: string ) => void;
 } ): ( key: string ) => void {
 	const entry = openParam( param, PICK );
-	const linked = useSyncExternalStore(
+	const held = useSyncExternalStore(
 		useCallback(
 			( listener: () => void ) => subscribeParam( entry, listener ),
 			[ entry ]
 		),
 		() => entry.value
 	);
+	const linked = 'string' === typeof held ? held : null;
 	// The bar's key last acted on; undefined until a catalog has loaded.
-	const actedRef = useRef( undefined );
+	const actedRef = useRef< string | null | undefined >( undefined );
 
 	useEffect( () => {
 		if ( 0 === keys.length || linked === actedRef.current ) {

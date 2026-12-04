@@ -190,7 +190,7 @@ class Topology_Registry {
 
 		$configured                = \Newspack_Nodes\Bootstrap::get_topologies();
 		[ $readable, $unreadable ] = \Newspack_Nodes\Bootstrap::split_readable( $configured );
-		$next                      = \array_values( \array_unique( \array_merge( \array_keys( $configured ), [ $name ] ) ) );
+		$next                      = \array_values( \array_unique( \array_merge( \array_map( 'strval', \array_keys( $configured ) ), [ $name ] ) ) );
 		$unchecked                 = \array_values( \array_diff( \array_map( 'strval', \array_keys( $unreadable ) ), [ $name ] ) );
 		$conflicts                 = Topology_Analyzer::find_conflicts( \array_merge( \array_keys( $readable ), [ $name ] ) );
 		if ( ! empty( $conflicts ) ) {
@@ -404,7 +404,7 @@ class Topology_Registry {
 	 * @throws \Throwable When a live worker's reload flag will not land, after the drain; the deactivation stands.
 	 */
 	public static function deactivate( string $name ): array {
-		$active = \array_values( \array_diff( \array_keys( \Newspack_Nodes\Bootstrap::get_topologies() ), [ $name ] ) );
+		$active = \array_values( \array_diff( \array_map( 'strval', \array_keys( \Newspack_Nodes\Bootstrap::get_topologies() ) ), [ $name ] ) );
 		\update_option( 'newspack_nodes_topologies', $active );
 		self::invalidate_config_cache();
 
@@ -460,20 +460,21 @@ class Topology_Registry {
 	}
 
 	/**
-	 * Every topology name across the user dir and every stock dir, deduplicated.
+	 * Every topology name across the user dir and every stock dir, deduplicated,
+	 * each a string, `7319` included.
 	 *
-	 * @return array<int,string>
+	 * @return list<string>
 	 * @throws \RuntimeException When a registered dir will not list.
 	 */
 	public static function list(): array {
-		return \array_keys( self::scan_dirs() );
+		return \array_map( 'strval', \array_keys( self::scan_dirs() ) );
 	}
 
 	/**
 	 * Per-name source breakdown across the user dir and every stock dir; powers
 	 * the REST list `source` field.
 	 *
-	 * @return array<string,array{user:?string,stock:array<int,string>}>
+	 * @return array<array-key,array{user:?string,stock:array<int,string>}>
 	 * @throws \RuntimeException As `list()`.
 	 */
 	public static function describe(): array {
@@ -489,7 +490,7 @@ class Topology_Registry {
 	 * reports where a topology comes from, and `resolve()` alone decides which
 	 * copy wins.
 	 *
-	 * @return array<string,array{user:?string,stock:array<int,string>}>
+	 * @return array<array-key,array{user:?string,stock:array<int,string>}>
 	 * @throws \RuntimeException As `listing()`.
 	 */
 	private static function scan_dirs(): array {
@@ -512,10 +513,11 @@ class Topology_Registry {
 	 * is sorted, so a bare file lands first and its guarded twin finds the
 	 * name taken. A dotfile is not a topology, as a `*` glob would not match
 	 * it. The stat is the one `is_file()` took, answered from the stat cache.
+	 * PHP holds a digit-only name, as `7319`, as an int key.
 	 *
 	 * @param string                                                   $dir     Absolute directory path, or '' for none.
 	 * @param array{mtime: int, ino: int, names: array<array-key,true>}|null $listing Its listing, when the caller already read it.
-	 * @return array<string,array{0: string, 1: array<array-key,int>}>
+	 * @return array<array-key,array{0: string, 1: array<array-key,int>}>
 	 * @throws \RuntimeException As `listing()`.
 	 */
 	private static function scan_dir( string $dir, ?array $listing = null ): array {

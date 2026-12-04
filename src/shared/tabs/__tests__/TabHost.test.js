@@ -1,5 +1,5 @@
 /* global PopStateEvent */
-import { useEffect } from '@wordpress/element';
+import { forwardRef, memo, useEffect } from '@wordpress/element';
 import { render, fireEvent, act } from '@testing-library/react';
 import TabHost from '../TabHost';
 import { registerTab, resetTabs } from '../tabRegistry';
@@ -37,6 +37,39 @@ describe( 'TabHost', () => {
 		);
 		expect( queryByRole( 'tablist' ) ).toBeNull();
 		expect( getByTestId( 'tab' ).textContent ).toBe( 'station:X' );
+	} );
+
+	it( 'refuses to mount a tab whose component is not one', () => {
+		registerTab( {
+			id: 'kelp-7962',
+			label: 'Kelp 7962',
+			host: 'station',
+			component: 'marquee',
+		} );
+		const spy = jest
+			.spyOn( console, 'error' )
+			.mockImplementation( () => {} );
+		expect( () => render( <TabHost host="station" /> ) ).toThrow(
+			'TabHost: kelp-7962 component missing'
+		);
+		spy.mockRestore();
+	} );
+
+	it( 'mounts a tab whose component is wrapped in memo or forwardRef', () => {
+		registerTab( {
+			id: 'tui-8010',
+			label: 'Tui 8010',
+			host: 'station',
+			component: memo(
+				forwardRef( ( { host }, ref ) => (
+					<div ref={ ref } data-testid="tui">
+						{ host }
+					</div>
+				) )
+			),
+		} );
+		const { getByTestId } = render( <TabHost host="station" /> );
+		expect( getByTestId( 'tui' ).textContent ).toBe( 'station' );
 	} );
 
 	it( 'shows a tab whose bundle registers AFTER the host first rendered', () => {

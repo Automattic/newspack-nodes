@@ -608,6 +608,21 @@ class CliWorkerCommandTest extends TestCase {
 		$this->assertStringContainsString( "vole-unregistered: unknown topology 'vole-unregistered'", self::warnings() );
 	}
 
+	/** An active-set entry that is not a string is reported, never dropped in silence. */
+	public function test_status_warns_of_an_active_set_entry_that_is_not_a_string(): void {
+		\mkdir( "{$this->tmp}/tsl", 0755, true );
+		\file_put_contents( "{$this->tmp}/tsl/kea-7324.tsl", "make_node Echo a\n" );
+		\file_put_contents( "{$this->tmp}/tsl/7319.tsl", "make_node Echo b\n" );
+		Topology_Registry::register_builtin_dir( "{$this->tmp}/tsl" );
+		$GLOBALS['_wp_options']['newspack_nodes_topologies'] = [ 'kea-7324', 7319 ];
+		\Newspack_Nodes\Config::reset();
+
+		( new Worker_CLI_Command() )->status( [], [] );
+
+		$this->assertStringContainsString( '7319: active topology entry 7319 is not a string, so it is not active', self::warnings() );
+		$this->assertStringNotContainsString( 'kea-7324:', self::warnings() );
+	}
+
 	// -------------------------------------------------------------------------
 	// status
 	// -------------------------------------------------------------------------
@@ -718,6 +733,21 @@ class CliWorkerCommandTest extends TestCase {
 		$haystack = \implode( "\n", $GLOBALS['_test_wp_cli_logs'] );
 		$this->assertStringContainsString( 'parked', $haystack );
 		$this->assertStringContainsString( 'inactive', $haystack );
+	}
+
+	/** PHP keys the catalog by name, so `7319` would print as a number. */
+	public function test_status_names_an_inactive_digit_named_topology_as_a_string(): void {
+		\mkdir( "{$this->tmp}/tsl", 0755, true );
+		\file_put_contents( "{$this->tmp}/tsl/7319.tsl", "# no nodes\n" );
+		Topology_Registry::register_builtin_dir( "{$this->tmp}/tsl" );
+		require_once \dirname( __DIR__ ) . '/Helpers/WPCLIUtilsStub.php';
+		$GLOBALS['_test_wp_cli_tables'] = [];
+
+		( new Worker_CLI_Command() )->status( [], [ 'format' => 'json' ] );
+
+		$fleet = $GLOBALS['_test_wp_cli_tables'][0];
+		$this->assertSame( 'json', $fleet['format'] );
+		$this->assertSame( [ '7319' ], \array_column( $fleet['items'], 'Worker' ) );
 	}
 
 	public function test_status_renders_a_row_per_active_consumer(): void {

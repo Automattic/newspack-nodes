@@ -48,7 +48,7 @@ describe( 'useExpandedIncludes', () => {
 
 	it( 'fetches topologies expand for the include set', async () => {
 		send.mockReturnValue( {
-			nodes: [ { name: 'shared-tee' } ],
+			nodes: [ { name: 'shared-tee', class: 'Tee' } ],
 			edges: [],
 			tree: {},
 		} );
@@ -60,7 +60,7 @@ describe( 'useExpandedIncludes', () => {
 		} );
 		expect( args() ).toEqual( [ [ 'performance', 'job-router' ] ] );
 		expect( result.current.expansion.nodes ).toEqual( [
-			{ name: 'shared-tee' },
+			{ name: 'shared-tee', class: 'Tee' },
 		] );
 		// Its group is the CI it sends to, whose Tap stands while it is mounted.
 		expect( Core.node( 'topologies:expand:fetch' ).target ).toBe(
@@ -69,14 +69,43 @@ describe( 'useExpandedIncludes', () => {
 		expect( Core.node( 'topologies:shell' ).counter ).toBe( 1 );
 	}, 15000 );
 
+	it( 'reads an expand answering no expansion as empty, and logs it', async () => {
+		const logged = jest
+			.spyOn( Core, 'printLessOften' )
+			.mockImplementation( () => {} );
+		send.mockReturnValue( {
+			nodes: [
+				{ name: 'kaka-tee', class: 'Tee' },
+				{ name: 'kaka-echo' },
+			],
+			edges: [],
+		} );
+		const { result } = renderHook( () =>
+			useExpandedIncludes( [ 'kaka-base' ] )
+		);
+		await waitFor( () => expect( result.current.loading ).toBe( false ), {
+			timeout: 4000,
+		} );
+		expect( result.current.expansion ).toEqual( {
+			nodes: [],
+			edges: [],
+			tree: {},
+			hulls: {},
+		} );
+		expect( logged ).toHaveBeenCalledWith(
+			'ERROR: useExpandedIncludes: expand answered no expansion'
+		);
+		logged.mockRestore();
+	}, 15000 );
+
 	it( 'asks for the groups as written, and caches that form apart', async () => {
 		primeExpandedIncludes( [ 'pull-base' ], {
-			nodes: [ { name: 'herons:tw0' } ],
+			nodes: [ { name: 'herons:tw0', class: 'Echo' } ],
 			edges: [],
 			tree: { 'pull-base': {} },
 		} );
 		send.mockReturnValue( {
-			nodes: [ { name: 'herons' } ],
+			nodes: [ { name: 'herons', class: 'Vault_Group' } ],
 			edges: [],
 			tree: { 'pull-base': {} },
 		} );
@@ -90,7 +119,7 @@ describe( 'useExpandedIncludes', () => {
 			[ 'pull-base', '--group_children=false' ],
 		] );
 		expect( result.current.expansion.nodes ).toEqual( [
-			{ name: 'herons' },
+			{ name: 'herons', class: 'Vault_Group' },
 		] );
 	}, 15000 );
 
@@ -123,7 +152,7 @@ describe( 'useExpandedIncludes', () => {
 	// its node names.)
 	it( 'costs no round trip for a set an open already primed', async () => {
 		const primed = {
-			nodes: [ { name: 'primed-node' } ],
+			nodes: [ { name: 'primed-node', class: 'Echo' } ],
 			edges: [],
 			tree: { 'cache-source': {} },
 			hulls: {},
@@ -149,7 +178,12 @@ describe( 'useExpandedIncludes', () => {
 	// document the operator already left.
 	it( 'supersedes an outstanding ask when the include set changes', async () => {
 		send.mockImplementation( ( m ) => ( {
-			nodes: [ { name: `node-for-${ m[ VALUE ].arguments[ 0 ] }` } ],
+			nodes: [
+				{
+					name: `node-for-${ m[ VALUE ].arguments[ 0 ] }`,
+					class: 'Echo',
+				},
+			],
 			edges: [],
 			tree: { [ m[ VALUE ].arguments[ 0 ] ]: {} },
 		} ) );
@@ -163,7 +197,7 @@ describe( 'useExpandedIncludes', () => {
 			timeout: 6000,
 		} );
 		expect( result.current.expansion.nodes ).toEqual( [
-			{ name: 'node-for-second-source' },
+			{ name: 'node-for-second-source', class: 'Echo' },
 		] );
 		expect( args().map( ( a ) => a[ 0 ] ) ).not.toContain( 'first-source' );
 	}, 20000 );
@@ -174,7 +208,7 @@ describe( 'useExpandedIncludes', () => {
 		// would paint the pre-save expansion — stale borrowed nodes, and a save
 		// that writes deltas against a baseline the server no longer agrees with.
 		send.mockReturnValue( {
-			nodes: [ { name: 'stale-tee' } ],
+			nodes: [ { name: 'stale-tee', class: 'Tee' } ],
 			edges: [],
 			tree: {},
 		} );
@@ -206,7 +240,7 @@ describe( 'useExpandedIncludes', () => {
 	it( 'reaches a mounted hook whose include set never changes', async () => {
 		let answer = 'before-save-tee';
 		send.mockImplementation( () => ( {
-			nodes: [ { name: answer } ],
+			nodes: [ { name: answer, class: 'Tee' } ],
 			edges: [],
 			tree: { 'saved-include': {} },
 		} ) );
@@ -217,7 +251,7 @@ describe( 'useExpandedIncludes', () => {
 			timeout: 4000,
 		} );
 		expect( result.current.expansion.nodes ).toEqual( [
-			{ name: 'before-save-tee' },
+			{ name: 'before-save-tee', class: 'Tee' },
 		] );
 
 		answer = 'after-save-tee';
@@ -226,7 +260,7 @@ describe( 'useExpandedIncludes', () => {
 		await waitFor(
 			() =>
 				expect( result.current.expansion.nodes ).toEqual( [
-					{ name: 'after-save-tee' },
+					{ name: 'after-save-tee', class: 'Tee' },
 				] ),
 			{ timeout: 6000 }
 		);
@@ -250,7 +284,7 @@ describe( 'useExpandedIncludes', () => {
 			release = resolve;
 		} );
 		const expansionOf = ( name ) => ( {
-			nodes: [ { name } ],
+			nodes: [ { name, class: 'Tee' } ],
 			edges: [],
 			tree: { [ include ]: {} },
 		} );
@@ -279,7 +313,7 @@ describe( 'useExpandedIncludes', () => {
 		await waitFor(
 			() =>
 				expect( result.current.expansion.nodes ).toEqual( [
-					{ name: 'after-save-tee' },
+					{ name: 'after-save-tee', class: 'Tee' },
 				] ),
 			{ timeout: 6000 }
 		);
@@ -311,7 +345,7 @@ describe( 'useExpandedIncludes', () => {
 		await waitFor(
 			() =>
 				expect( result.current.expansion.nodes ).toEqual( [
-					{ name: 'after-save-tee' },
+					{ name: 'after-save-tee', class: 'Tee' },
 				] ),
 			{ timeout: 6000 }
 		);
@@ -339,7 +373,7 @@ describe( 'useExpandedIncludes', () => {
 		await waitFor(
 			() =>
 				expect( result.current.expansion.nodes ).toEqual( [
-					{ name: 'after-save-tee' },
+					{ name: 'after-save-tee', class: 'Tee' },
 				] ),
 			{ timeout: 6000 }
 		);

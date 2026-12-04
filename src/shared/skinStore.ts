@@ -52,7 +52,7 @@ export const THEME_SLUGS = [
  * @param slug Candidate skin slug.
  * @return Whether the slug matches a registered skin.
  */
-export function isValidTheme( slug: string ): boolean {
+export function isValidTheme( slug: unknown ): slug is string {
 	return typeof slug === 'string' && THEME_SLUGS.includes( slug );
 }
 
@@ -159,7 +159,7 @@ export function paintSkinGutters( host: Element | null ): () => void {
 	if ( ! host ) {
 		return () => {};
 	}
-	let previous = null;
+	let previous: string | null = null;
 	/**
 	 * Paint `document.body` with the skin's `--paper-3`, resolved by a
 	 * throwaway probe span parented INSIDE the themed wrapper — the token

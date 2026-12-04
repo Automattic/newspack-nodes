@@ -96,19 +96,20 @@ const PROVIDED = new WeakMap< View, View >();
  * @return The View, provided.
  */
 function provided( View: View ): View {
-	if ( ! PROVIDED.has( View ) ) {
+	let Provided = PROVIDED.get( View );
+	if ( ! Provided ) {
 		/**
 		 * @param props The View's props.
 		 * @return The block.
 		 */
-		const Provided = ( props: ViewProps ): ReactElement => (
+		Provided = ( props: ViewProps ): ReactElement => (
 			<Editing.Provider value={ props.editing }>
 				<View { ...props } />
 			</Editing.Provider>
 		);
 		PROVIDED.set( View, Provided );
 	}
-	return PROVIDED.get( View );
+	return Provided;
 }
 
 /**

@@ -143,8 +143,8 @@ class Workers_CI_Node extends Service_CI_Node {
 	 * poll walks the catalog and splits it once, and classifies no lock dir
 	 * outside its slots.
 	 *
-	 * @param array<string,mixed>                                                             $topologies The active set, `Bootstrap::get_topologies()`.
-	 * @param array{0: array<string,array<array-key,mixed>>, 1: array<string,\Throwable>} $active     Its readable split, `Bootstrap::split_readable( $topologies )`.
+	 * @param array<array-key,mixed>                                                                $topologies The active set, `Bootstrap::get_topologies()`.
+	 * @param array{0: array<array-key,array<array-key,mixed>>, 1: array<array-key,\Throwable>} $active     Its readable split, `Bootstrap::split_readable( $topologies )`.
 	 * @return array<string,mixed> Envelope ready for wp_json_encode.
 	 * @throws \RuntimeException When the runtime base directory will not resolve,
 	 *                           or a log dir it reads will not list.
@@ -159,8 +159,8 @@ class Workers_CI_Node extends Service_CI_Node {
 	 * joined those onto the partition dirs, and `cmd_dump_graph()` joins them
 	 * onto the Log sinks, so the windows never ride the envelope itself.
 	 *
-	 * @param array<string,mixed>                                                             $topologies The active set, `Bootstrap::get_topologies()`.
-	 * @param array{0: array<string,array<array-key,mixed>>, 1: array<string,\Throwable>} $active     Its readable split, `Bootstrap::split_readable( $topologies )`.
+	 * @param array<array-key,mixed>                                                                $topologies The active set, `Bootstrap::get_topologies()`.
+	 * @param array{0: array<array-key,array<array-key,mixed>>, 1: array<array-key,\Throwable>} $active     Its readable split, `Bootstrap::split_readable( $topologies )`.
 	 * @return array{0: array<string,mixed>, 1: array<string,array{grown:int,elapsed_ms:int}>} The envelope, and the growth windows.
 	 * @throws \RuntimeException When the runtime base directory will not resolve.
 	 */
@@ -321,7 +321,7 @@ class Workers_CI_Node extends Service_CI_Node {
 	 * is looked up that way.
 	 *
 	 * @param array<array-key,mixed>                                        $logs   Existing catalog (each entry `{name,partitions,segment_size}`).
-	 * @param array<string,array{nodes: list<array<string,int|string|list<string>|list<array{source:string,target:string}>>>}> $graphs `collect_topology_graphs()`.
+	 * @param array<array-key,array{nodes: list<array<string,int|string|list<string>|list<array{source:string,target:string}>>>}> $graphs `collect_topology_graphs()`.
 	 * @param array<string,array{grown:int,elapsed_ms:int}>                $probed Record SOURCE => its growth window.
 	 * @return array<array-key,mixed> $logs plus one entry per Log sink.
 	 */
@@ -364,8 +364,8 @@ class Workers_CI_Node extends Service_CI_Node {
 	 * node structure next to worker status; one that will not read is the
 	 * envelope's `unreadable` row instead.
 	 *
-	 * @param array<string,array<array-key,mixed>> $readable The readable active topologies.
-	 * @return array<string,array{nodes: list<array<string,int|string|list<string>|list<array{source:string,target:string}>>>,edges: list<array{0:string,1:string}>}>
+	 * @param array<array-key,array<array-key,mixed>> $readable The readable active topologies.
+	 * @return array<array-key,array{nodes: list<array<string,int|string|list<string>|list<array{source:string,target:string}>>>,edges: list<array{0:string,1:string}>}>
 	 */
 	private static function collect_topology_graphs( array $readable ): array {
 		$names = \array_keys( $readable );
@@ -445,7 +445,7 @@ class Workers_CI_Node extends Service_CI_Node {
 	 * topology (last write wins on a dir collision), then let the partitions
 	 * built in PHP fill the gaps through the filter.
 	 *
-	 * @param array<string,array<array-key,mixed>> $readable Readable active topology name => entry.
+	 * @param array<array-key,array<array-key,mixed>> $readable Readable active topology name => entry.
 	 * @return array<string,int> Concrete first-level log dir, or the filter's bare basename, => bytes.
 	 */
 	private static function collect_segment_size_overrides( array $readable ): array {

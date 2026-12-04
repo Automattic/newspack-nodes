@@ -200,6 +200,26 @@ export function newMessage(): Message {
 }
 
 /**
+ * Whether a value is a message: seven slots, each typed as `Message` declares,
+ * and LOCAL only as `true`.
+ *
+ * @param value A value read off the wire, such as a reply's record.
+ * @return True for a message.
+ */
+export function isMessage( value: unknown ): value is Message {
+	return (
+		Array.isArray( value ) &&
+		( 7 === value.length ||
+			( 8 === value.length && true === value[ LOCAL ] ) ) &&
+		'number' === typeof value[ TYPE ] &&
+		[ 'number', 'string' ].includes( typeof value[ TIMESTAMP ] ) &&
+		[ FROM, TO, ID, KEY ].every(
+			( slot ) => 'string' === typeof value[ slot ]
+		)
+	);
+}
+
+/**
  * Serialize a message for the wire as a JSON array of the canonical 7 fields.
  *
  * The `LOCAL` provenance taint lives past VALUE and never leaves this process,
@@ -282,6 +302,48 @@ function isFrame( d: unknown ): d is Message {
  */
 export function isRecord( value: unknown ): value is Record< string, unknown > {
 	return null !== value && 'object' === typeof value;
+}
+
+/**
+ * @param value A field of a wire value.
+ * @return Whether it is a list of strings.
+ */
+export function isStringList( value: unknown ): value is string[] {
+	return (
+		Array.isArray( value ) &&
+		value.every( ( one ) => 'string' === typeof one )
+	);
+}
+
+/**
+ * @param value An optional field of a wire value.
+ * @param type  The `typeof` it holds when present.
+ * @return Whether it is absent or holds that type.
+ */
+export function optionalIs(
+	value: unknown,
+	type: 'string' | 'number' | 'boolean'
+): boolean {
+	return undefined === value || type === typeof value;
+}
+
+/** Each `typeof` name `nullableIs()` takes, by the type it names. */
+interface TypeOfName {
+	string: string;
+	number: number;
+	boolean: boolean;
+}
+
+/**
+ * @param value A nullable field of a wire value.
+ * @param type  The `typeof` it holds when not null.
+ * @return Whether it is null or holds that type.
+ */
+export function nullableIs< K extends keyof TypeOfName >(
+	value: unknown,
+	type: K
+): value is TypeOfName[ K ] | null {
+	return null === value || type === typeof value;
 }
 
 /**

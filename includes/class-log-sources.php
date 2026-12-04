@@ -443,7 +443,7 @@ class Log_Sources {
 	 * The registry over every readable family, and what each active topology
 	 * that could not be read threw instead, keyed by topology name.
 	 *
-	 * @return array{0: array<string,array{path: string,mode: string}>, 1: array<string,\Throwable>}
+	 * @return array{0: array<string,array{path: string,mode: string}>, 1: array<array-key,\Throwable>}
 	 */
 	private static function readable_registry(): array {
 		[ $topology_entries, $unreadable ] = self::topology_entries();
@@ -469,7 +469,7 @@ class Log_Sources {
 	 * an unresolvable `<ns:key>` token — is returned beside the entries, keyed by
 	 * the topology that threw it.
 	 *
-	 * @return array{0: array<string,array{path: string,mode: string}>, 1: array<string,\Throwable>}
+	 * @return array{0: array<string,array{path: string,mode: string}>, 1: array<array-key,\Throwable>}
 	 */
 	private static function topology_entries(): array {
 		[ $readable, $unreadable ] = Bootstrap::active_topologies();

@@ -37,7 +37,7 @@ export function useDismissable(
 	onDismissRef.current = onDismiss;
 
 	useEffect( () => {
-		const onKey = ( e ) => {
+		const onKey = ( e: KeyboardEvent ) => {
 			if ( 'Escape' !== e.key || e.defaultPrevented ) {
 				return;
 			}
@@ -45,9 +45,12 @@ export function useDismissable(
 				e.preventDefault();
 			}
 		};
-		const onDown = ( e ) => {
+		const onDown = ( { target }: MouseEvent ) => {
 			const el = ref?.current;
-			if ( el && ! el.contains( e.target ) ) {
+			if (
+				el &&
+				! ( target instanceof window.Node && el.contains( target ) )
+			) {
 				onDismissRef.current();
 			}
 		};

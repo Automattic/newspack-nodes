@@ -151,16 +151,25 @@ export function setQueryParams(
  * How one param reads and writes. `parse` reads an absent param too, as null
  * or, for a list, [], and `format` says what the bar omits.
  */
-export interface ParamCodec {
-	/** One `?name=` per item. */
-	list?: boolean;
-	/** The value of the param. */
-	parse: ( raw: BarValue ) => unknown;
+export type ParamCodec = {
 	/** The bar's value for a value; null or '' omits it. */
-	format: ( value ) => string | Array< string | null > | null;
+	format: ( value: unknown ) => string | Array< string | null > | null;
 	/** Whether a change is a Back entry. */
 	push?: boolean;
-}
+} & (
+	| {
+			/** One `?name=value`. */
+			list?: false;
+			/** The value of the param. */
+			parse: ( raw: string | null ) => unknown;
+	  }
+	| {
+			/** One `?name=` per item. */
+			list: true;
+			/** The value of the param. */
+			parse: ( raw: string[] ) => unknown;
+	  }
+);
 
 /** One param a reader opened. */
 export interface OpenParam {
@@ -168,8 +177,8 @@ export interface OpenParam {
 	name: string;
 	/** The codec of the reader that last opened it. */
 	codec: ParamCodec;
-	/** What the bar holds, read through the codec; untyped until Phase C. */
-	value;
+	/** What the bar holds, read through the codec; a reader narrows it. */
+	value: unknown;
 	/** The bar's param as last read, as JSON. */
 	raw: string | null;
 	/** Whether the bar names it; false holds it off. */
@@ -226,13 +235,24 @@ interface BarRecord {
 	guards: Record< string, Function >;
 }
 
+/** `window`, carrying the page's pop record once a copy creates it. */
+type BarWindow = Window & { [ GLOBAL_KEY ]?: BarRecord };
+
+/**
+ * The window, typed with the pop record every copy shares.
+ *
+ * @return `window`.
+ */
+const barWindow = (): BarWindow => window as BarWindow;
+
 /**
  * Read the page's pop record, creating it on first touch.
  *
  * @return The record.
  */
 function bar(): BarRecord {
-	window[ GLOBAL_KEY ] ??= {
+	const host = barWindow();
+	host[ GLOBAL_KEY ] ??= {
 		// randomUUID is secure-context only; a plain-HTTP admin lacks it.
 		doc: `${ Date.now() }-${ Math.random().toString( 36 ).slice( 2 ) }`,
 		shownUrl: '',
@@ -243,7 +263,7 @@ function bar(): BarRecord {
 		listener: null,
 		guards: {},
 	};
-	return window[ GLOBAL_KEY ];
+	return host[ GLOBAL_KEY ];
 }
 
 /**
@@ -255,10 +275,16 @@ function bar(): BarRecord {
  */
 function indexOf( state: unknown ): number | null {
 	const stamp =
-		null !== state && 'object' === typeof state
+		null !== state && 'object' === typeof state && BAR_INDEX in state
 			? state[ BAR_INDEX ]
 			: undefined;
-	return stamp?.doc === bar().doc && Number.isInteger( stamp.at )
+	return null !== stamp &&
+		'object' === typeof stamp &&
+		'doc' in stamp &&
+		'at' in stamp &&
+		stamp.doc === bar().doc &&
+		'number' === typeof stamp.at &&
+		Number.isInteger( stamp.at )
 		? stamp.at
 		: null;
 }
@@ -283,7 +309,7 @@ function stampLanding(): void {
 	if ( 'undefined' === typeof window ) {
 		return;
 	}
-	const fresh = ! window[ GLOBAL_KEY ];
+	const fresh = ! barWindow()[ GLOBAL_KEY ];
 	const record = bar();
 	const { state } = window.history;
 	if (
@@ -301,14 +327,19 @@ function stampLanding(): void {
 stampLanding();
 
 /**
- * What a codec reads a param's bar value as.
+ * What a codec reads a param's bar value as: what a reload reads off the bar
+ * it writes, so a list reads one string as one item, and a param of one value
+ * reads a list as its first item.
  *
  * @param codec The param's codec.
  * @param raw   What the bar holds, or would.
  * @return The value.
  */
 function valueOf( codec: ParamCodec, raw: BarValue ): unknown {
-	return codec.parse( null === raw && codec.list ? [] : raw );
+	if ( true === codec.list ) {
+		return codec.parse( null === raw ? [] : [ raw ].flat() );
+	}
+	return codec.parse( Array.isArray( raw ) ? raw[ 0 ] ?? null : raw );
 }
 
 /**
@@ -375,7 +406,7 @@ function barFor( codec: ParamCodec, value: unknown ): BarValue {
 	const formatted = codec.format( value );
 	if ( Array.isArray( formatted ) ) {
 		return formatted.filter(
-			( item ) => 'string' === typeof item && '' !== item
+			( item ): item is string => 'string' === typeof item && '' !== item
 		);
 	}
 	return '' === formatted || undefined === formatted ? null : formatted;
@@ -464,7 +495,7 @@ function armPopstate( record: BarRecord ): void {
 		record.shownIndex = indexOf( window.history.state );
 		record.listener = restoreOnPop;
 		window.addEventListener( 'popstate', restoreOnPop );
-	} else {
+	} else if ( record.listener ) {
 		window.removeEventListener( 'popstate', record.listener );
 		record.listener = null;
 	}

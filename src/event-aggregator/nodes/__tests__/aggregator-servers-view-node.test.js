@@ -16,7 +16,7 @@ import {
 	newMessage,
 	Core,
 } from '@newspack-nodes/runtime';
-import { views } from '../register';
+import { isAggregatorServers, views } from '../register';
 
 beforeEach( () => Core.reset() );
 
@@ -45,9 +45,15 @@ const SAMPLE = [
 	{
 		id: 'server1',
 		url: 'https://a.example.test',
+		vault_id: 'server1-vault',
 		partitions: { 0: { connected: true } },
 	},
-	{ id: 'server2', url: 'https://b.example.test', partitions: {} },
+	{
+		id: 'server2',
+		url: 'https://b.example.test',
+		vault_id: 'server2-vault',
+		partitions: {},
+	},
 ];
 
 describe( 'AggregatorServersViewNode', () => {
@@ -100,7 +106,8 @@ describe( 'AggregatorServersViewNode', () => {
 // A payload that is not an array parses to null, so the prior slice stands.
 test( 'a string payload keeps the slice it already published', () => {
 	const v = makeView();
-	v.fill( reply( [ { id: 'a' } ] ) );
+	const a = { id: 'a', url: 'https://a', vault_id: 'a-vault' };
+	v.fill( reply( [ a ] ) );
 
 	const broken = newMessage();
 	broken[ TYPE ] = TM_COMMAND | TM_RESPONSE;
@@ -110,6 +117,60 @@ test( 'a string payload keeps the slice it already published', () => {
 	};
 	v.fill( broken );
 
-	expect( v.view.servers ).toEqual( [ { id: 'a' } ] );
+	expect( v.view.servers ).toEqual( [ a ] );
 	expect( v.view.loading ).toBe( false );
+} );
+
+test( 'a reply holding a row that is not a server keeps the slice on screen', () => {
+	const v = makeView();
+	const tern = { id: 'tern-8815', url: 'https://tern', vault_id: 'v-8815' };
+	v.fill( reply( [ tern ] ) );
+	v.fill( reply( [ tern, { id: 8816 } ] ) );
+	expect( v.view.servers ).toEqual( [ tern ] );
+
+	v.fill(
+		reply( [
+			{
+				...tern,
+				partitions: [ { connected: 'yes' } ],
+			},
+		] )
+	);
+	expect( v.view.servers ).toEqual( [ tern ] );
+} );
+
+test( 'isAggregatorServers holds the slice the view publishes, and no other', () => {
+	const v = makeView();
+	expect( isAggregatorServers( v.view ) ).toBe( true );
+	v.fill(
+		reply( [
+			{
+				id: 'tern-8814',
+				url: 'https://tern',
+				vault_id: 'v-8814',
+				partitions: [ {}, { connected: true, last_rtt: 12 } ],
+				readers: [
+					{
+						stamp: 's',
+						partition: 0,
+						cursor: '1:2',
+						distance: null,
+					},
+				],
+			},
+		] )
+	);
+	expect( v.view.servers ).toHaveLength( 1 );
+	expect( isAggregatorServers( v.view ) ).toBe( true );
+	expect( isAggregatorServers( { ...v.view, servers: 'tern-8814' } ) ).toBe(
+		false
+	);
+	expect( isAggregatorServers( null ) ).toBe( false );
+} );
+
+test( 'isAggregatorServers leaves the rows to the parse that took them', () => {
+	const v = makeView();
+	expect(
+		isAggregatorServers( { ...v.view, servers: [ { id: 'skua-8006' } ] } )
+	).toBe( true );
 } );

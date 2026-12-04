@@ -3,10 +3,13 @@ import {
 	TYPE,
 	VALUE,
 	TM_ERROR,
+	isRecord,
+	nullableIs,
 	payloadOf,
 } from '@newspack-nodes/runtime';
 import { replySubject } from '../../runtime/reply-subject';
 import { errorMessage } from '../errorMessage';
+import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
 /** One reply as `CommandResultNode` publishes it on `result`. */
@@ -25,6 +28,25 @@ export interface Reply {
 	subject: string | null;
 	/** Whether the transport, not the server, refused it. */
 	undelivered: boolean;
+}
+
+/**
+ * Whether a value is a reply this node publishes on `result`.
+ *
+ * @param value What a `result` listener heard.
+ * @return True for a reply.
+ */
+export function isReply( value: unknown ): value is Reply {
+	return (
+		isRecord( value ) &&
+		'boolean' === typeof value.ok &&
+		'boolean' === typeof value.undelivered &&
+		Array.isArray( value.args ) &&
+		nullableIs( value.error, 'string' ) &&
+		nullableIs( value.subject, 'string' ) &&
+		'payload' in value &&
+		'errorData' in value
+	);
 }
 
 /**
@@ -52,13 +74,18 @@ export class CommandResultNode extends Node {
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		// Terminal node (no sink): count here for the overlay's throughput.
 		this.counter += 1;
 		const value = message[ VALUE ];
 		const payload = payloadOf( value );
 		// Both interpreters echo the verb and arguments they answered.
-		const args = Array.isArray( value?.arguments ) ? value.arguments : [];
+		const args =
+			isRecord( value ) && Array.isArray( value.arguments )
+				? value.arguments.filter(
+						( arg ): arg is string => 'string' === typeof arg
+				  )
+				: [];
 		// @longform What is LEFT of the reply's address after the Router
 		// peeled this node off it: the subject the command was about. The
 		// sender appended it to FROM, the server echoed TO = FROM, and the
@@ -76,7 +103,7 @@ export class CommandResultNode extends Node {
 				errorData:
 					payload && 'object' === typeof payload ? payload : null,
 				// The transport's word, not the server's; see `refusalReply`.
-				undelivered: true === value?.undelivered,
+				undelivered: isRecord( value ) && true === value.undelivered,
 			};
 			this.notify( 'result', refused );
 			return;

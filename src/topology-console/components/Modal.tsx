@@ -160,7 +160,9 @@ export function ModalShell( {
 	children: ReactNode;
 } ) {
 	// The panel: a `<form>` given `onSubmit`, else a `<div>`.
-	const ref = useRef< HTMLElement >( null );
+	const formRef = useRef< HTMLFormElement >( null );
+	const divRef = useRef< HTMLDivElement >( null );
+	const ref = onSubmit ? formRef : divRef;
 	const backdropRef = useRef< HTMLDivElement >( null );
 	// Sentinel at the render site: a dialog's panel is the one it is nested in.
 	const anchorRef = useRef< HTMLSpanElement >( null );
@@ -222,7 +224,7 @@ export function ModalShell( {
 		} );
 		observer.observe( el, { box: 'border-box' } );
 		return () => observer.disconnect();
-	}, [ wide ] );
+	}, [ ref, wide ] );
 
 	const modalStyle = panelRect
 		? ( {
@@ -252,7 +254,8 @@ export function ModalShell( {
 				role="presentation"
 			>
 				<ModalBox
-					boxRef={ ref }
+					formRef={ formRef }
+					divRef={ divRef }
 					closing={ closing }
 					close={ close }
 					className={ classes(

@@ -245,7 +245,7 @@ const drawSegments = (
 		/** The drawn series. */
 		drawn: LegendItem[];
 		/** Each series' count, keyed by its label. */
-		counts: Bucket[ 'counts' ];
+		counts: NonNullable< Bucket[ 'counts' ] >;
 		/** Whether the series add up. */
 		stacked: boolean;
 		/** The bucket's x. */
@@ -291,10 +291,11 @@ const partialTop = (
 	drawn: Array< Pick< LegendItem, 'label' > >,
 	stacked: boolean
 ) => {
-	if ( ! partial.counts ) {
+	const { counts: byLabel } = partial;
+	if ( ! byLabel ) {
 		return partial.count;
 	}
-	const counts = drawn.map( ( s ) => partial.counts[ s.label ] ?? 0 );
+	const counts = drawn.map( ( s ) => byLabel[ s.label ] ?? 0 );
 	return stacked
 		? counts.reduce( ( sum, n ) => sum + n, 0 )
 		: Math.max( 0, ...counts );
@@ -474,12 +475,14 @@ function AreaTimeChart( {
 					( stacked && drawn.length === series.length ) )
 					? partial
 					: null;
-			const partialDate = shown && new Date( shown.bucket );
+			const partialDate = shown ? new Date( shown.bucket ) : null;
+			// No slot at all spans NaN, as d3 reads a missing end.
+			const [ from = NaN, to = NaN ] = d3.extent(
+				partialDate ? [ ...dates, partialDate ] : dates
+			);
 			const x = d3
 				.scaleTime()
-				.domain(
-					d3.extent( shown ? [ ...dates, partialDate ] : dates )
-				)
+				.domain( [ from, to ] )
 				.range( [ 0, innerW ] );
 
 			// The axis and its unit follow what is drawn.
@@ -503,7 +506,8 @@ function AreaTimeChart( {
 			} );
 			// A bucket with per-series counts is one more tooltip slot.
 			const split = shown?.counts ? shown : null;
-			const slots = split ? [ ...dates, partialDate ] : dates;
+			const slots =
+				split && partialDate ? [ ...dates, partialDate ] : dates;
 			if ( selectedSlots ) {
 				shadeSlots( g, {
 					innerW,
@@ -572,7 +576,7 @@ function AreaTimeChart( {
 				} );
 			} );
 
-			if ( shown ) {
+			if ( shown && partialDate ) {
 				const column = innerW / ( dates.length + 1 );
 				if ( shown.counts ) {
 					drawSegments( g, {
@@ -597,9 +601,11 @@ function AreaTimeChart( {
 
 			const last = dates.length - 1;
 			const countAt = ( s: TimeSeries, idx: number ) =>
-				idx > last ? split.counts[ s.label ] ?? 0 : valueAt( s, idx );
+				split?.counts && idx > last
+					? split.counts[ s.label ] ?? 0
+					: valueAt( s, idx );
 			const totalOf = ( idx: number ) =>
-				idx > last ? split.count : totalAt( idx, series );
+				split && idx > last ? split.count : totalAt( idx, series );
 
 			setupTooltip( g, {
 				innerW,
@@ -616,7 +622,7 @@ function AreaTimeChart( {
 						.filter( ( e ) => e.raw > 0 )
 						.sort( ( a, b ) => b.raw - a.raw )
 						.slice( 0, TOOLTIP_ROWS );
-					return totalRow
+					return totalFormat
 						? [
 								{
 									label: totalLabel,
@@ -643,7 +649,6 @@ function AreaTimeChart( {
 			drawn,
 			yFormatFor,
 			totalFormat,
-			totalRow,
 			height,
 			yLabel,
 			stacked,

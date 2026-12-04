@@ -5,17 +5,39 @@ import {
 	TYPE,
 	VALUE,
 	TM_ERROR,
+	isRecord,
 	kindGuard,
 	payloadOf,
 } from '@newspack-nodes/runtime';
 import { errorMessage } from '../errorMessage';
 import { isControl } from '../helpers/controlMsg';
+import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
+
+/** A control a slice view applies: `action` picks it, `error` says why. */
+interface SliceControl {
+	action?: string;
+	error?: string;
+}
+
+/**
+ * Whether a value is a control `SliceViewNode._control()` applies.
+ *
+ * @param value A control message's VALUE.
+ * @return True when it is a record whose `action` and `error`, where present, are strings.
+ */
+export function isSliceControl( value: unknown ): value is SliceControl {
+	return (
+		isRecord( value ) &&
+		( undefined === value.action || 'string' === typeof value.action ) &&
+		( undefined === value.error || 'string' === typeof value.error )
+	);
+}
 
 /** A slice view's declaration: its empty model, and how a reply maps onto it. */
 interface SliceViewDeclaration {
 	empty: object;
-	parse?: ( payload ) => object | null;
+	parse?: ( payload: unknown ) => object | null;
 	description?: string;
 }
 
@@ -108,13 +130,13 @@ export class SliceViewNode extends ReactBridge( Node ) {
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		// Terminal node (no sink): count here for the overlay's throughput.
 		this.counter += 1;
 		const value = message[ VALUE ];
 		// ORIGIN first: only the declared driver can send a control.
 		if ( isControl( this, message ) ) {
-			this._control( value );
+			this._control( isSliceControl( value ) ? value : null );
 			return;
 		}
 		// TM_ERROR FIRST: may arrive as a bare STRING VALUE, not an object.
@@ -128,7 +150,7 @@ export class SliceViewNode extends ReactBridge( Node ) {
 			return;
 		}
 		// Non-error: only an object VALUE carries a parseable slice.
-		if ( ! value || 'object' !== typeof value ) {
+		if ( ! isRecord( value ) ) {
 			return;
 		}
 		const slice = this._parse( value.payload );
@@ -148,8 +170,11 @@ export class SliceViewNode extends ReactBridge( Node ) {
 	 *
 	 * @param value The control payload: `action` picks the control, `error` carries the caller's message. An unrecognised or absent action is a no-op.
 	 */
-	_control( value: { action?: string; error?: string } | null ): void {
-		const action = value?.action;
+	_control( value: SliceControl | null ): void {
+		if ( ! value ) {
+			return;
+		}
+		const { action } = value;
 		if ( 'loading' === action ) {
 			this.setField( 'view', {
 				...this.view,

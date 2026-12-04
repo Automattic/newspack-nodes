@@ -47,7 +47,7 @@ export const onward = (
  * @return The four points of the part before the cut.
  */
 const firstHalf = ( points: Point[], t: number ): Point[] => {
-	const mix = ( a, b ) => ( {
+	const mix = ( a: Point, b: Point ): Point => ( {
 		x: a.x + ( b.x - a.x ) * t,
 		y: a.y + ( b.y - a.y ) * t,
 	} );
@@ -79,7 +79,7 @@ const control = ( before: Point, from: Point, to: Point ): Point => {
 	}
 	// Each span's square root, which keeps the curve from looping.
 	const [ a, b ] = [ Math.sqrt( behind ), Math.sqrt( ahead ) ];
-	const mix = ( axis ) =>
+	const mix = ( axis: keyof Point ) =>
 		( behind * to[ axis ] -
 			ahead * before[ axis ] +
 			( 2 * behind + 3 * a * b + ahead ) * from[ axis ] ) /

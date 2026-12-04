@@ -23,13 +23,14 @@
  * @param payload The reply's payload, in any shape.
  * @return The readable message, or 'Operation failed'.
  */
-export function errorMessage( payload ): string {
+export function errorMessage( payload: unknown ): string {
 	if ( 'string' === typeof payload && payload.length > 0 ) {
 		return payload;
 	}
 	if (
 		payload &&
 		'object' === typeof payload &&
+		'message' in payload &&
 		'string' === typeof payload.message &&
 		payload.message.length > 0
 	) {

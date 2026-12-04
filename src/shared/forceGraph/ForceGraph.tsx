@@ -31,7 +31,7 @@ import type { Engine } from './engine';
 import type { GraphLink, HostGraph, Size } from './model';
 
 /** A graph's groups when its host has none. */
-const NO_GROUPS = [];
+const NO_GROUPS: HostGraph[ 'groups' ] = [];
 
 export interface ForceGraphProps
 	extends Pick< HostGraph, 'nodes' | 'links' >,
@@ -139,10 +139,10 @@ export function ForceGraph( props: ForceGraphProps ): ReactElement {
 		bottomInset = 0,
 		svgRef: hostSvgRef,
 	} = props;
-	const svgRef = useRef< SVGSVGElement >( null );
+	const svgRef = useRef< SVGSVGElement | null >( null );
 	// The svg's own ref, mirrored into the host's when it passes one.
 	const attachSvg = useCallback(
-		( el ) => {
+		( el: SVGSVGElement | null ) => {
 			svgRef.current = el;
 			if ( hostSvgRef ) {
 				hostSvgRef.current = el;
@@ -150,7 +150,15 @@ export function ForceGraph( props: ForceGraphProps ): ReactElement {
 		},
 		[ hostSvgRef ]
 	);
-	const stageRef = useRef< Stage >( null );
+	const stageRef = useRef< Stage | null >( null );
+	// Every effect and event that reads the stage runs after the first sets it.
+	const staged = useCallback( (): Stage => {
+		const stage = stageRef.current;
+		if ( ! stage ) {
+			throw new Error( 'ForceGraph: stage missing' );
+		}
+		return stage;
+	}, [] );
 	const [ { isBusy, isBlank }, setWait ] = useState( {
 		isBusy: false,
 		isBlank: false,
@@ -158,10 +166,14 @@ export function ForceGraph( props: ForceGraphProps ): ReactElement {
 	const hostRef = useRef( props );
 	hostRef.current = props;
 	const arrowId = `${ BLOCK }-arrow-${ useId() }`;
-	const gestures = useGestures( svgRef, stageRef, hostRef );
+	const gestures = useGestures( svgRef, staged, hostRef );
 
 	useEffect( () => {
-		const drawing = createDrawing( svgRef.current, arrowId );
+		const svg = svgRef.current;
+		if ( ! svg ) {
+			throw new Error( 'ForceGraph: svg missing' );
+		}
+		const drawing = createDrawing( svg, arrowId );
 		// Whether the model holds what the drawing lacks.
 		let behind = false;
 		// The engine's ticks at the last paint.
@@ -170,13 +182,13 @@ export function ForceGraph( props: ForceGraphProps ): ReactElement {
 		const place = () => {
 			painted = engine.ticks();
 			drawing.place();
-			gestures.current.follow();
+			gestures().follow();
 		};
 		const draw = () => {
 			behind = false;
 			drawing.join( engine.model(), hostRef.current );
 			place();
-			gestures.current.prune();
+			gestures().prune();
 		};
 		const paint = () => ( behind ? draw : place )();
 
@@ -191,7 +203,7 @@ export function ForceGraph( props: ForceGraphProps ): ReactElement {
 				} ),
 			reducedMotion: prefersReducedMotion(),
 		} );
-		const stage = {
+		const stage: Stage = {
 			engine,
 			drawing,
 			size: { width: 0, height: 0 },
@@ -224,7 +236,7 @@ export function ForceGraph( props: ForceGraphProps ): ReactElement {
 			return;
 		}
 		const { clientWidth: width, clientHeight: height } = el;
-		const stage = stageRef.current;
+		const stage = staged();
 		const shown = width > 0 && height > 0;
 		const gained = shown && ! stage.shown;
 		stage.shown = shown;
@@ -235,62 +247,63 @@ export function ForceGraph( props: ForceGraphProps ): ReactElement {
 		}
 		if ( gained ) {
 			stage.show();
-			gestures.current.refit();
+			gestures().refit();
 		} else {
-			gestures.current.follow();
+			gestures().follow();
 		}
 	};
-	useEffect( measure, [ gestures ] );
+	useEffect( measure, [ staged, gestures ] );
 
 	useEffect( () => {
-		stageRef.current.inset = bottomInset;
-		gestures.current.follow();
-	}, [ gestures, bottomInset ] );
+		staged().inset = bottomInset;
+		gestures().follow();
+	}, [ staged, gestures, bottomInset ] );
 	useContainerRefit( svgRef, measure, [], 0 );
 
 	useEffect( () => {
-		stageRef.current.engine.setLive( live );
+		staged().engine.setLive( live );
 		if ( ! live ) {
-			gestures.current.resume();
+			gestures().resume();
 		}
-	}, [ gestures, live ] );
+	}, [ staged, gestures, live ] );
 
 	useEffect( () => {
-		stageRef.current.engine.setKeepWarm( keepWarm );
-	}, [ keepWarm ] );
+		staged().engine.setKeepWarm( keepWarm );
+	}, [ staged, keepWarm ] );
 
 	useEffect( () => {
-		const { engine, show } = stageRef.current;
+		const { engine, show } = staged();
 		engine.setGraph( { nodes, links, groups }, layoutKey );
 		show();
-		gestures.current.prune();
-	}, [ gestures, nodes, links, groups, layoutKey ] );
+		gestures().prune();
+	}, [ staged, gestures, nodes, links, groups, layoutKey ] );
 
 	useEffect( () => {
-		const stage = stageRef.current;
+		const stage = staged();
 		if ( live && pollKey !== stage.polled ) {
 			stage.polled = pollKey;
 			stage.engine.setRates(
 				new Map(
-					hostRef.current.nodes.flatMap( ( { id, rate } ) =>
-						rate > 0 ? [ [ id, rate ] ] : []
+					hostRef.current.nodes.flatMap(
+						( { id, rate = 0 } ): [ string, number ][] =>
+							rate > 0 ? [ [ id, rate ] ] : []
 					)
 				)
 			);
 		}
-	}, [ live, pollKey ] );
+	}, [ staged, live, pollKey ] );
 
 	const nodesPress = !! onSelect;
 	useEffect( () => {
-		stageRef.current.drawing.dressNodes( hostRef.current );
-	}, [ selectedId, hoveredId, nodesPress ] );
+		staged().drawing.dressNodes( hostRef.current );
+	}, [ staged, selectedId, hoveredId, nodesPress ] );
 	const linksPress = !! onSelectLink;
 	useEffect( () => {
-		stageRef.current.drawing.dressLinks( hostRef.current );
-	}, [ selectedLink, linksPress ] );
+		staged().drawing.dressLinks( hostRef.current );
+	}, [ staged, selectedLink, linksPress ] );
 	useEffect( () => {
-		stageRef.current.drawing.dressHulls( hostRef.current );
-	}, [ selectedGroup ] );
+		staged().drawing.dressHulls( hostRef.current );
+	}, [ staged, selectedGroup ] );
 
 	return (
 		<svg

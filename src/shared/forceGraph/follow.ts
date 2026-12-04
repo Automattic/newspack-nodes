@@ -12,7 +12,7 @@
 
 import { boxLeaves, updateBoxes } from './forces';
 import { docks, solid } from './model';
-import type { Leaf, Link, Model, Point, Size } from './model';
+import type { Branch, Leaf, Link, Model, Point, Size } from './model';
 
 /**
  * Links by their ends, their distance, their strength and whether they are
@@ -49,6 +49,23 @@ const byEnds = ( links: Link[] ): Map< string, Link > => {
  */
 const byId = < T extends { id: string } >( bodies: T[] ): Map< string, T > =>
 	new Map( bodies.map( ( body ) => [ body.id, body ] ) );
+
+/**
+ * What a map holds under a key the caller knows it holds, as a model of the
+ * same shape holds every body of the other.
+ *
+ * @param map    The map.
+ * @param key    The key.
+ * @param reader Who reads, named in the error.
+ * @return The value.
+ */
+const held = < T >( map: Map< string, T >, key: string, reader: string ): T => {
+	const value = map.get( key );
+	if ( undefined === value ) {
+		throw new Error( `${ reader }: no ${ key }` );
+	}
+	return value;
+};
 
 /**
  * Whether two maps have the same keys.
@@ -92,7 +109,7 @@ const sameHulls = (
 ): boolean => {
 	const before = byId( was.branches );
 	const after = byId( next.branches );
-	const under = ( branch, others ) =>
+	const under = ( branch: Branch, others: Map< string, Branch > ) =>
 		JSON.stringify(
 			[ ...branch.ancestors ].flatMap( ( { id } ) =>
 				others.has( id ) ? [ id ] : []
@@ -122,7 +139,7 @@ export const compare = (
 	const survivors = byId(
 		next.leaves.filter( ( { id } ) => before.has( id ) )
 	);
-	const among = ( { links } ) =>
+	const among = ( { links }: Model ) =>
 		byEnds(
 			links.filter(
 				( { source, target } ) =>
@@ -132,7 +149,7 @@ export const compare = (
 
 	const sameSurvivors =
 		[ ...survivors.values() ].every( ( leaf ) => {
-			const old = before.get( leaf.id );
+			const old = held( before, leaf.id, 'compare' );
 			return (
 				old.parent?.id === leaf.parent?.id &&
 				!! old.node.center === !! leaf.node.center &&
@@ -164,19 +181,23 @@ export const compare = (
 export const refresh = ( model: Model, next: Model ): Leaf[] => {
 	const nodes = byId( next.leaves );
 	const grown = model.leaves.filter( ( leaf ) =>
-		resized( leaf, nodes.get( leaf.id ) )
+		resized( leaf, held( nodes, leaf.id, 'refresh' ) )
 	);
 	for ( const leaf of model.leaves ) {
-		const { node, halfW, halfH, radius } = nodes.get( leaf.id );
+		const { node, halfW, halfH, radius } = held(
+			nodes,
+			leaf.id,
+			'refresh'
+		);
 		Object.assign( leaf, { node, halfW, halfH, radius } );
 	}
 	const branches = byId( next.branches );
 	for ( const branch of model.branches ) {
-		branch.group = branches.get( branch.id ).group;
+		branch.group = held( branches, branch.id, 'refresh' ).group;
 	}
 	const links = byEnds( next.links );
 	for ( const [ key, link ] of byEnds( model.links ) ) {
-		link.link = links.get( key ).link;
+		link.link = held( links, key, 'refresh' ).link;
 	}
 	return grown;
 };
@@ -201,7 +222,7 @@ const placeFresh = (
 	const branches = byId( was.branches );
 	const placed = next.leaves.filter( ( leaf ) => ! fresh.has( leaf ) );
 
-	const put = ( leaf, x, y ) => {
+	const put = ( leaf: Leaf, x: number, y: number ) => {
 		Object.assign( leaf, { x, y } );
 		fresh.delete( leaf );
 		placed.push( leaf );
@@ -213,7 +234,7 @@ const placeFresh = (
 			const around = [ ...leaf.ancestors ].find( ( { id } ) =>
 				branches.has( id )
 			);
-			const centre = branches.get( around?.id );
+			const centre = around && branches.get( around.id );
 			put( leaf, centre?.x ?? width / 2, centre?.y ?? height / 2 );
 		}
 		for ( const leaf of placed[ i ].neighbors ) {
@@ -221,6 +242,9 @@ const placeFresh = (
 				const beside = leaf.neighbors.find(
 					( other ) => ! fresh.has( other )
 				);
+				if ( ! beside ) {
+					throw new Error( `placeFresh: ${ leaf.id } lost its link` );
+				}
 				put( leaf, beside.x + beside.halfW + leaf.halfW, beside.y );
 			}
 		}
@@ -250,7 +274,7 @@ export const carry = (
 	}
 
 	const fresh = new Set< Leaf >();
-	const unsettled = [];
+	const unsettled: Leaf[] = [];
 	for ( const leaf of next.leaves ) {
 		const old = before.get( leaf.id );
 		if ( ! seen.has( leaf.id ) ) {

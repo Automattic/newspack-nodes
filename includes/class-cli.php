@@ -217,8 +217,8 @@ class CLI {
 	 * Whether a reader id belongs to an active topology: it opens with the
 	 * topology name and a dot, as `<topology>.<log>.p<N>` spells it.
 	 *
-	 * @param string              $reader Reader id.
-	 * @param array<string,mixed> $active The active set, `Bootstrap::get_topologies()`.
+	 * @param string                 $reader Reader id.
+	 * @param array<array-key,mixed> $active The active set, `Bootstrap::get_topologies()`.
 	 * @return bool
 	 */
 	private static function reader_of_active( string $reader, array $active ): bool {
@@ -377,7 +377,7 @@ class CLI {
 	 * Every slot the active set declares, one per partition of each topology,
 	 * keyed by worker id: the slots `worker_states()` classifies.
 	 *
-	 * @param array<string,mixed> $topologies The active set, `Bootstrap::get_topologies()`.
+	 * @param array<array-key,mixed> $topologies The active set, `Bootstrap::get_topologies()`.
 	 * @return array<string,array{0:string,1:int}> Worker id => type and partition.
 	 */
 	public static function slot_ids( array $topologies ): array {
@@ -422,9 +422,9 @@ class CLI {
 	 * `wp nodes status` lists a worker winding down; without it a lock dir
 	 * outside `$worker_ids` is never read.
 	 *
-	 * @param list<string>        $worker_ids The slots the caller expects, as `worker_id()` spells them.
-	 * @param array<string,mixed> $topologies The active set, `Bootstrap::get_topologies()`.
-	 * @param bool                $leftovers  Whether every other lock dir follows the slots.
+	 * @param list<string>           $worker_ids The slots the caller expects, as `worker_id()` spells them.
+	 * @param array<array-key,mixed> $topologies The active set, `Bootstrap::get_topologies()`.
+	 * @param bool                   $leftovers  Whether every other lock dir follows the slots.
 	 * @return array<string,array{lock:array{id:string,type:string,partition:int,heartbeat_at:int,started_at:int,stale:bool}|null,state:string}> Each expected slot in order, then any leftover lock dir, keyed by worker id; the state is one of `WORKER_STATES`.
 	 */
 	public function worker_states( array $worker_ids, array $topologies, bool $leftovers ): array {
@@ -478,8 +478,8 @@ class CLI {
 	 * status lists exactly the set the fleet reconciles, and one `time()`
 	 * judges every worker against the same clock.
 	 *
-	 * @param array<string,mixed>  $topologies The active set, `Bootstrap::get_topologies()`.
-	 * @param array<string,mixed>|null $only   Worker ids to read, as keys; null reads every lock dir.
+	 * @param array<array-key,mixed>   $topologies The active set, `Bootstrap::get_topologies()`.
+	 * @param array<string,mixed>|null $only       Worker ids to read, as keys; null reads every lock dir.
 	 * @return list<array{id:string,type:string,partition:int,heartbeat_at:int,started_at:int,stale:bool}>
 	 */
 	private function lock_rows( array $topologies, ?array $only = null ): array {

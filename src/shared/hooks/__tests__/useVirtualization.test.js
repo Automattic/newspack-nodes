@@ -112,6 +112,21 @@ describe( 'useVirtualization', () => {
 		expect( result.current.endIndex ).toBe( 20 );
 	} );
 
+	it( 'container mode: names the selector no ancestor of the list matches', () => {
+		const el = document.createElement( 'div' );
+		document.body.appendChild( el );
+		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+
+		expect( () =>
+			renderHook( () => {
+				const ref = useRef( el );
+				return useVirtualization( ref, ROW, 37, '.kestrel-pane' );
+			} )
+		).toThrow( 'useVirtualization: no .kestrel-pane holds the list' );
+		console.error.mockRestore();
+		el.remove();
+	} );
+
 	it( 'updates on window resize event', () => {
 		const el = document.createElement( 'div' );
 		el.getBoundingClientRect = () => ( {

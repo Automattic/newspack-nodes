@@ -73,7 +73,7 @@ class Layouts_CI_Node extends Service_CI_Node {
 	 *
 	 * @param array<array-key,mixed> $args Bound command arguments: name.
 	 *
-	 * @return array<string,mixed> `{name, positions}`, positions a map or AUTO.
+	 * @return array{name: string, positions: \stdClass|string} `{name, positions}`, positions a map or AUTO.
 	 * @throws \RuntimeException When the name is not file-name safe.
 	 */
 	public static function cmd_get( array $args ): array {
@@ -85,9 +85,9 @@ class Layouts_CI_Node extends Service_CI_Node {
 			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_get_contents,WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown -- Path is always a local .layout file under base_directory.
 			$body = @\file_get_contents( $path );
 			if ( false !== $body ) {
-				$parsed = \json_decode( $body, true );
-				$saved = \is_array( $parsed ) ? ( $parsed['positions'] ?? null ) : null;
-				if ( self::is_map( $saved ) && [] !== $saved ) {
+				$parsed = \json_decode( $body );
+				$saved  = $parsed instanceof \stdClass ? ( $parsed->positions ?? null ) : null;
+				if ( self::is_map( $saved ) && [] !== \get_object_vars( $saved ) ) {
 					$positions = $saved;
 				}
 			}
@@ -114,7 +114,7 @@ class Layouts_CI_Node extends Service_CI_Node {
 	 * @param array<array-key,mixed>  $args     Bound command arguments: name, and positions as one JSON token.
 	 * @param array<int|string,mixed> $envelope The inbound TM_COMMAND message, or [] for an inline dispatch.
 	 *
-	 * @return array<string,mixed> `{name, path, positions}`, positions being AUTO, the file at `path` removed, or what survived sanitizing.
+	 * @return array{name: string, path: string, positions: \stdClass|string} `{name, path, positions}`, positions being AUTO, the file at `path` removed, or what survived sanitizing.
 	 * @throws \RuntimeException When the envelope exceeds the cap, the name is
 	 *                           invalid, the positions are neither an object nor
 	 *                           AUTO, the directory cannot be created, or the
@@ -127,12 +127,12 @@ class Layouts_CI_Node extends Service_CI_Node {
 			);
 		}
 		$name      = self::require_valid_name( Core::as_string( $args['name'] ) );
-		$positions = \json_decode( Core::as_string( $args['positions'] ), true );
+		$positions = \json_decode( Core::as_string( $args['positions'] ) );
 		if ( self::AUTO !== $positions && ! self::is_map( $positions ) ) {
 			throw new \RuntimeException( 'invalid arguments: positions must be an object or "auto"' );
 		}
 
-		$clean = self::is_map( $positions ) ? self::sanitize_positions( $positions ) : [];
+		$clean = self::is_map( $positions ) ? self::sanitize_positions( \get_object_vars( $positions ) ) : [];
 		$path  = self::layout_path( $name );
 		if ( [] === $clean ) {
 			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_unlink
@@ -157,7 +157,9 @@ class Layouts_CI_Node extends Service_CI_Node {
 			}
 		}
 
-		$json  = (string) \wp_json_encode( [ 'positions' => $clean ] );
+		// An object, or ids 0..n-1 would encode as a list the reader refuses.
+		$map   = (object) $clean;
+		$json  = (string) \wp_json_encode( [ 'positions' => $map ] );
 		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents
 		$bytes = @\file_put_contents( $path, $json );
 		if ( false === $bytes ) {
@@ -169,22 +171,22 @@ class Layouts_CI_Node extends Service_CI_Node {
 		return [
 			'name'      => $name,
 			'path'      => $path,
-			'positions' => $clean,
+			'positions' => $map,
 		];
 	}
 
 	/**
-	 * Whether a decoded `positions` value is a map. A non-empty JSON list
-	 * decodes to an array too, so the list shape is refused; `{}` decodes to
-	 * `[]`, which stands as the empty map.
+	 * Whether a `positions` value, decoded with objects kept, is a map. Only a
+	 * JSON object decodes to one; a list decodes to an array, whatever node ids
+	 * an object's keys spell, `"0"` included.
 	 *
 	 * @param mixed $positions The decoded `positions` value.
 	 *
-	 * @phpstan-assert-if-true array<mixed,mixed> $positions
+	 * @phpstan-assert-if-true \stdClass $positions
 	 * @return bool True for a map.
 	 */
 	private static function is_map( mixed $positions ): bool {
-		return \is_array( $positions ) && ( [] === $positions || ! \array_is_list( $positions ) );
+		return $positions instanceof \stdClass;
 	}
 
 	/**
@@ -215,26 +217,26 @@ class Layouts_CI_Node extends Service_CI_Node {
 	/**
 	 * Keep the entries that describe a node position and drop the rest.
 	 *
-	 * An entry survives when its key is a string matching ID_PATTERN and its
-	 * value is an array of at least two members whose first two are scalar or
-	 * null and cast to finite floats. Dropped, therefore: an integer key (PHP
-	 * turns the decoded JSON key "42" into one), a punctuated id, a value that
-	 * is not an array, a single coordinate, and `1e500` overflowing to INF.
+	 * An entry survives when its id matches ID_PATTERN and its value is an
+	 * array of at least two members whose first two are scalar or null and
+	 * cast to finite floats. Dropped, therefore: a punctuated id, a value that
+	 * is not an array, a single coordinate, and `1e500` overflowing to INF. A
+	 * digit-only id is kept: PHP holds it as an integer key, as `7319`.
 	 *
 	 * The cast normalizes what JSON decoding produced — an int for a whole
 	 * number, a string for `"12"` — so every stored coordinate is a float.
 	 *
-	 * @param array<mixed,mixed> $positions Raw positions blob from the args.
+	 * @param array<array-key,mixed> $positions Node id => raw position, from the args.
 	 *
-	 * @return array<string,array{0:float,1:float}> Node id => [x, y].
+	 * @return array<array-key,array{0:float,1:float}> Node id => [x, y].
 	 */
 	private static function sanitize_positions( array $positions ): array {
 		$clean = [];
 		foreach ( $positions as $id => $pos ) {
-			if ( ! \is_string( $id ) || ! \is_array( $pos ) || \count( $pos ) < 2 ) {
+			if ( ! \is_array( $pos ) || \count( $pos ) < 2 ) {
 				continue;
 			}
-			if ( ! \preg_match( self::ID_PATTERN, $id ) ) {
+			if ( ! \preg_match( self::ID_PATTERN, (string) $id ) ) {
 				continue;
 			}
 			$raw_x = $pos[0];

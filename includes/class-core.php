@@ -168,7 +168,7 @@ class Core {
 	 */
 	public static ?\Memcached $memd = null;
 
-	/** @var array<string,Node> Registered nodes keyed by name; every entry is a Node ($this from Node::name()). */
+	/** @var array<array-key,Node> Registered nodes keyed by name, a digit-only name an int key; every entry is a Node. */
 	public static array $nodes_by_name = [];
 
 	/**

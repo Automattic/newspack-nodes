@@ -365,6 +365,24 @@ test( 'with onSubmit the dialog box is a noValidate form whose submit acts', () 
 	expect( onSubmit ).toHaveBeenCalledTimes( 1 );
 } );
 
+test( 'a default action arriving once open moves focus into the form box', () => {
+	const { rerender } = render(
+		<Modal ariaLabel="x" onClose={ () => {} }>
+			<input aria-label="field-7966" />
+		</Modal>
+	);
+	expect( screen.getByRole( 'dialog' ).tagName ).toBe( 'DIV' );
+
+	rerender(
+		<Modal ariaLabel="x" onClose={ () => {} } onSubmit={ () => {} }>
+			<input aria-label="field-7966" />
+		</Modal>
+	);
+	const dialog = screen.getByRole( 'dialog' );
+	expect( dialog.tagName ).toBe( 'FORM' );
+	expect( dialog.contains( document.activeElement ) ).toBe( true );
+} );
+
 test( 'without onSubmit the dialog box stays a div', () => {
 	render(
 		<Modal ariaLabel="x" onClose={ () => {} }>

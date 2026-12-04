@@ -109,6 +109,17 @@ class CliActivateCommandTest extends TestCase {
 		( new Worker_CLI_Command() )->activate( [], [] );
 	}
 
+	/** The catalog the gate checks lists `7319.tsl` under the name an operator types. */
+	public function test_activate_and_deactivate_take_a_digit_named_topology(): void {
+		\file_put_contents( "{$this->stock}/7319.tsl", "make_node Echo a\n" );
+
+		( new Worker_CLI_Command() )->activate( [ '7319' ], [] );
+		$this->assertSame( [ '7319' ], \get_option( 'newspack_nodes_topologies' ) );
+
+		( new Worker_CLI_Command() )->deactivate( [ '7319' ], [] );
+		$this->assertSame( [], \get_option( 'newspack_nodes_topologies' ) );
+	}
+
 	public function test_activate_errors_on_unknown_topology_listing_catalog(): void {
 		\file_put_contents( "{$this->stock}/alpha.tsl", "make_node Echo a\n" );
 		\file_put_contents( "{$this->stock}/beta.tsl", "make_node Echo b\n" );

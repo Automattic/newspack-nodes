@@ -59,7 +59,10 @@ import {
 import { __ } from '@wordpress/i18n';
 import {
 	CommandInterpreterNode,
+	Core,
 	TeeNode,
+	isMessage,
+	isRecord,
 	mountExospine,
 	useNodeField,
 } from '@newspack-nodes/runtime';
@@ -73,6 +76,7 @@ import { holdsSlice, isSliceViewNode } from '../nodes/slice-view-node';
 import { isLogStreamViewNode } from '../nodes/log-stream-view-node';
 import {
 	RAW_LOGS_CI,
+	groupOf,
 	stepPosition,
 	useLogStatusSegments,
 	useSegmentBrowse,
@@ -81,8 +85,10 @@ import { controlMsg } from '../helpers/controlMsg';
 import { LIVE, browseControl } from '../nodes/seekTracker';
 import type { StreamControl } from '../nodes/seekTracker';
 import type { ExospineBuild } from '../../runtime/exospine';
-import type { PositionSeed } from '../../runtime/log-position';
+import type { PositionSeed, ReadPosition } from '../../runtime/log-position';
+import type { Message } from '../../runtime/message';
 import type { Node, NodeClass } from '../../runtime/node';
+import type { LogStreamViewNode } from '../nodes/log-stream-view-node';
 import type { RemoteLinkNode } from '../../runtime/remote-link-node';
 
 /** A control payload; `action` picks the control. */
@@ -93,6 +99,16 @@ type ControlValue = Parameters< typeof controlMsg >[ 1 ];
  * and the replay boundary.
  */
 export type SourceRow = Pick< StreamControl, 'segments' >;
+
+/** A `list_logs` row a picker offers: the log it names, and its label. */
+interface CatalogRow {
+	key: string;
+	label: string;
+}
+
+/** The view-model node a graph drives, and where a paused one resumes. */
+export type StreamView = Node &
+	Partial< Pick< LogStreamViewNode, 'resumeAt' > >;
 
 /** One dashboard's stream declaration. */
 export interface StreamGraphOptions {
@@ -124,6 +140,12 @@ export interface StreamGraphOptions {
 	clearOnOpen?: boolean;
 }
 
+/** Where the next ride opens: its subscriptions, and any seek it states. */
+interface RideTarget {
+	subscribe: string[];
+	positions?: PositionSeed | null;
+}
+
 /** The handle `useStreamGraph` answers. */
 export type StreamGraph = ReturnType< typeof useStreamGraph >;
 
@@ -131,7 +153,7 @@ export type StreamGraph = ReturnType< typeof useStreamGraph >;
 const CATALOG_POLL_MS = 10000;
 
 /** One array, so an empty catalog keeps its identity across renders. */
-const NO_ROWS = [];
+const NO_ROWS: unknown[] = [];
 
 /**
  * Attach this graph to the link on each subscription, all or none: every one
@@ -184,7 +206,7 @@ export function useStreamGraph( {
 	// The view this graph attaches on the page link, which names it there.
 	const tee = `${ prefix }:stream`;
 	const linkRef = useRef< RemoteLinkNode | null >( null );
-	const viewRef = useRef( null );
+	const viewRef = useRef< StreamView | null >( null );
 	const [ buildGen, bumpBuild ] = useState( 0 );
 
 	const isPageVisible = usePageVisibility();
@@ -201,20 +223,20 @@ export function useStreamGraph( {
 	);
 
 	// The intended {subscribe, positions}: the source every ride reads.
-	const targetRef = useRef( null );
+	const targetRef = useRef< RideTarget | null >( null );
 	// The subscriptions this graph last attached to, kept through a pause.
 	const ridingRef = useRef< string[] | null >( null );
 
 	// Read the latest declaration inside the once-only build and the effect.
-	const declRef =
-		useRef< Omit< StreamGraphOptions, 'prefix' | 'group' > >( null );
-	declRef.current = {
+	const declared = {
 		subscribe,
 		viewClass,
 		maxEntries,
 		openAt,
 		clearOnOpen,
 	};
+	const declRef = useRef( declared );
+	declRef.current = declared;
 
 	// The ONE control minter: everything the dashboard drives goes through it.
 	const control = useCallback( ( value: ControlValue ) => {
@@ -442,14 +464,24 @@ export function useSteppedRead( {
 		graph;
 
 	const { run } = useCommandOnce( {
-		group: graph.group,
+		group: groupOf( graph, 'useSteppedRead' ),
 		ci,
 		command,
 		scope: scope ?? `${ graph.prefix }-step`,
 		// The reply names the dir it read; the pending target may have moved.
 		onDone: ( { result, subject } ) => {
+			if ( null === result ) {
+				return;
+			}
+			if ( ! isReadReply( result ) ) {
+				Core.printLessOften(
+					`ERROR: useSteppedRead: ${ command } answered no read`
+				);
+				return;
+			}
+			// A subject too long to address was refused, and logged, at send.
 			if (
-				! result?.cursor ||
+				null === subject ||
 				! viewRef.current ||
 				! isPausedRef.current
 			) {
@@ -460,8 +492,9 @@ export function useSteppedRead( {
 				control( { action: 'step', frames: 1 } );
 				viewRef.current.fill( result.message );
 			} else if (
-				at?.segment === result.cursor.segment &&
-				at?.offset === result.cursor.offset
+				'object' === typeof at &&
+				at.segment === result.cursor.segment &&
+				at.offset === result.cursor.offset
 			) {
 				return;
 			}
@@ -485,6 +518,28 @@ export function useSteppedRead( {
 	}, [ linkRef, isPausedRef, targetRef, run ] );
 }
 
+/** What `read_message` answers: the record read, and the cursor after it. */
+interface ReadReply {
+	message?: Message | null;
+	cursor: Required< ReadPosition >;
+}
+
+/**
+ * @param value A stepped read's answer.
+ * @return Whether it is a `read_message` answer.
+ */
+function isReadReply( value: unknown ): value is ReadReply {
+	if ( ! isRecord( value ) || ! isRecord( value.cursor ) ) {
+		return false;
+	}
+	const { message, cursor } = value;
+	return (
+		'number' === typeof cursor.segment &&
+		'number' === typeof cursor.offset &&
+		( undefined === message || null === message || isMessage( message ) )
+	);
+}
+
 /**
  * The catalog a stream's subscription is chosen from, POLLED as a batched-poll
  * slice. A refusal at mount, a session that expired while the tab slept, a dir
@@ -499,7 +554,6 @@ export function useLogCatalog( {
 	graph,
 	ci,
 	command,
-	keep,
 }: {
 	/**
 	 * The `useStreamGraph` handle choosing from it: its prefix names the
@@ -511,17 +565,15 @@ export function useLogCatalog( {
 	ci: string;
 	/** The catalog verb. */
 	command: string;
-	/**
-	 * Which of the catalog's rows this dashboard offers. Declare it once: it
-	 * is a memo dependency, so a fresh arrow each render hands back a fresh
-	 * array each render.
-	 */
-	keep?: ( row: object ) => boolean;
-} ) {
+} ): unknown[] {
 	const { prefix } = graph;
 	// Read live inside the once-only poll build.
-	const declRef = useRef< { command: string; target: string } >( null );
-	declRef.current = { command, target: egressPath( graph.group, ci ) };
+	const declared = {
+		command,
+		target: egressPath( groupOf( graph, 'useLogCatalog' ), ci ),
+	};
+	const declRef = useRef( declared );
+	declRef.current = declared;
 
 	useBatchedPoll( {
 		build: ( { interpreter, tee } ) =>
@@ -546,13 +598,10 @@ export function useLogCatalog( {
 		isSliceViewNode,
 		'view'
 	);
-	const rows = holdsSlice< { items: object[] } >( catalog, 'items' )
+	const items = holdsSlice< { items: unknown } >( catalog, 'items' )
 		? catalog.items
-		: NO_ROWS;
-	return useMemo(
-		() => ( keep ? rows.filter( keep ) : rows ),
-		[ rows, keep ]
-	);
+		: undefined;
+	return Array.isArray( items ) ? items : NO_ROWS;
 }
 
 /**
@@ -604,17 +653,22 @@ export function useGlobBrowse( {
 		'view'
 	);
 
-	const inGlob = useCallback(
-		( row ) =>
-			'string' === typeof row?.key && row.key.startsWith( globPrefix ),
-		[ globPrefix ]
-	);
-	const partitions = useLogCatalog( {
+	const catalog = useLogCatalog( {
 		graph,
 		ci: RAW_LOGS_CI,
 		command: 'list_logs',
-		keep: inGlob,
 	} );
+	const partitions = useMemo(
+		() =>
+			catalog.filter(
+				( row ): row is CatalogRow =>
+					isRecord( row ) &&
+					'string' === typeof row.key &&
+					'string' === typeof row.label &&
+					row.key.startsWith( globPrefix )
+			),
+		[ catalog, globPrefix ]
+	);
 
 	const { source, refresh } = useLogStatusSegments( {
 		sub: selectedPartition,

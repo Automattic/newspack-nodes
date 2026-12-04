@@ -28,7 +28,8 @@ type Extent = Pick< Box, 'w' | 'h' >;
  */
 const contentBox = ( el: Element ): Extent => {
 	const style = window.getComputedStyle( el );
-	const trim = ( a, b ) =>
+	type Side = 'paddingLeft' | 'paddingRight' | 'paddingTop' | 'paddingBottom';
+	const trim = ( a: Side, b: Side ) =>
 		( parseFloat( style[ a ] ) || 0 ) + ( parseFloat( style[ b ] ) || 0 );
 	return {
 		w: Math.max(
@@ -107,7 +108,7 @@ export function useContainerRefit(
 		if ( ! el || typeof window === 'undefined' ) {
 			return undefined;
 		}
-		let timer = null;
+		let timer: ReturnType< typeof setTimeout > | null = null;
 		const run = () => cb.current();
 		const refit = () => {
 			// A measurement wants the frame it was observed in.

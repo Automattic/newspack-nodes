@@ -16,7 +16,7 @@ import {
 	newMessage,
 	Core,
 } from '@newspack-nodes/runtime';
-import { views } from '../register';
+import { isAggregatorSummary, views } from '../register';
 
 beforeEach( () => Core.reset() );
 
@@ -116,4 +116,24 @@ test( 'a string payload keeps the slice it already published', () => {
 
 	expect( v.view.connected ).toBe( 3 );
 	expect( v.view.total ).toBe( 4 );
+} );
+
+test( 'a summary whose counts are not numbers keeps the slice on screen', () => {
+	const v = makeView();
+	v.fill( reply( { connected: 3, idle: 1, total: 4 } ) );
+	v.fill( reply( { connected: '8812', idle: 0, total: 8812 } ) );
+
+	expect( v.view.connected ).toBe( 3 );
+	expect( v.view.total ).toBe( 4 );
+} );
+
+test( 'isAggregatorSummary holds the slice the view publishes, and no other', () => {
+	const v = makeView();
+	expect( isAggregatorSummary( v.view ) ).toBe( true );
+	v.fill( reply( { connected: 3, total: 4, server_now: 8813 } ) );
+	expect( isAggregatorSummary( v.view ) ).toBe( true );
+	v.fill( errorReply( 'gull 8813' ) );
+	expect( isAggregatorSummary( v.view ) ).toBe( true );
+	expect( isAggregatorSummary( { ...v.view, idle: '1' } ) ).toBe( false );
+	expect( isAggregatorSummary( null ) ).toBe( false );
 } );

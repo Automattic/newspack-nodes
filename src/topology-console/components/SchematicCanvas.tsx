@@ -1469,6 +1469,9 @@ export default function SchematicCanvas( {
 				);
 				return;
 			}
+			if ( ! dir ) {
+				throw new Error( 'SchematicCanvas: arrow missing' );
+			}
 			if ( selected ) {
 				const boxes = cardBoxes();
 				const from = boxes.find( ( b ) => b.id === selected.id );

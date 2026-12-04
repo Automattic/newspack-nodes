@@ -150,7 +150,7 @@ export function formatCount( n: number ): string {
  * @return The grouped count, or an em dash.
  */
 export function formatGroupedCount( n: number | null ): string {
-	return Number.isFinite( n ) ? n.toLocaleString() : '—';
+	return null !== n && Number.isFinite( n ) ? n.toLocaleString() : '—';
 }
 
 /**
@@ -188,11 +188,15 @@ export function formatAge( startedAt: number, now: number ): string {
  * there's lag but no read progress (stalled). The numeric core behind formatEta
  * and the health rollup's "behind" threshold.
  *
- * @param bytesBehind Bytes remaining to process.
- * @param readRate    Current read rate in bytes per second.
+ * @param bytesBehind Bytes remaining to process; missing reads as none.
+ * @param readRate    Current read rate in bytes per second; missing reads as
+ *                    none.
  * @return Seconds (0 / Infinity / ceil(behind/rate)).
  */
-export function etaSeconds( bytesBehind: number, readRate: number ): number {
+export function etaSeconds(
+	bytesBehind: number | null | undefined,
+	readRate: number | null | undefined
+): number {
 	if ( ! bytesBehind || bytesBehind <= 0 ) {
 		return 0;
 	}
@@ -237,10 +241,14 @@ export function formatEtaSeconds( seconds: number ): string {
  * "2m". Composes `etaSeconds` with `formatEtaSeconds` for a caller that wants
  * only the string.
  *
- * @param bytesBehind Bytes remaining to process.
- * @param readRate    Current read rate in bytes per second.
+ * @param bytesBehind Bytes remaining to process; missing reads as none.
+ * @param readRate    Current read rate in bytes per second; missing reads as
+ *                    none.
  * @return Formatted ETA, or empty when not behind.
  */
-export function formatEta( bytesBehind: number, readRate: number ): string {
+export function formatEta(
+	bytesBehind: number | null | undefined,
+	readRate: number | null | undefined
+): string {
 	return formatEtaSeconds( etaSeconds( bytesBehind, readRate ) );
 }

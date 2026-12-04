@@ -29,7 +29,7 @@ import { useStreamGraph } from './useStreamGraph';
 import type { StreamGraph, StreamGraphOptions } from './useStreamGraph';
 import { SEEK_START } from '../../runtime/sse-in-node';
 import type { PositionSeed } from '../../runtime/log-position';
-import type { SourceDeclaration } from '../sources/registry';
+import type { StreamSource } from '../sources/registry';
 
 /**
  * The seek a declared tail first opens at, by its `mode`: 'history' asks for
@@ -85,7 +85,7 @@ export function useLogTailStream( {
 	 * 'history' (retention replay) or 'follow' (tail, the default). Any other
 	 * value throws.
 	 */
-	mode?: SourceDeclaration[ 'mode' ];
+	mode?: StreamSource[ 'mode' ];
 } ): StreamGraph {
 	return useStreamGraph( {
 		prefix: name,

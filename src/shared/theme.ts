@@ -47,7 +47,7 @@ export {
 };
 
 /** Each skin's name in the picker, by slug. */
-const LABELS = {
+const LABELS: Record< string, string > = {
 	newspack: __( 'Newspack', 'newspack-nodes' ),
 	'newspack-brand': __( 'Newspack Brand', 'newspack-nodes' ),
 	current: __( 'Drafting Plotter', 'newspack-nodes' ),

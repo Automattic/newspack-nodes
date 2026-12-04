@@ -16,7 +16,7 @@
 import { createContext, useContext, useMemo } from '@wordpress/element';
 import type { ReactNode } from 'react';
 import type { VaultEntry } from './components/CtorField';
-import type { TopologyListEntry } from './nodes/topology-catalog-node';
+import type { TopologyListing } from '@newspack-nodes/shared/utils/topologyDump';
 import type { ClassEntry } from './hooks/useCatalogs';
 
 /** The six catalogs a provider publishes. */
@@ -32,7 +32,7 @@ interface Catalogs {
 	/** Vault catalog, behind the `vault_id` and `vault_group` pickers. */
 	vaults: readonly VaultEntry[];
 	/** `topologies dump` entries, the palette's topology tiles. */
-	topologies: readonly TopologyListEntry[];
+	topologies: readonly TopologyListing[];
 	/**
 	 * The Compose modal's "To" list. A mount that supplies none leaves it
 	 * undefined, so the inspector falls back to the ids of the graph on

@@ -29,15 +29,15 @@ export const MODAL_EXIT_MS = 240;
  * @param onClose Runs once the exit has played; the latest one wins.
  * @return `closing` is true while the exit plays, from the close until it has run.
  */
-export function useModalExit( onClose: ( () => void ) | null ) {
+export function useModalExit( onClose?: ( () => void ) | null ) {
 	// Inline-arrow callers change identity each render; read the latest.
 	const onCloseRef = useRef( onClose );
 	onCloseRef.current = onClose;
 
 	const [ closing, setClosing ] = useState( false );
 	const latched = useRef( false );
-	const timer = useRef( null );
-	const pending = useRef( null );
+	const timer = useRef< ReturnType< typeof setTimeout > >();
+	const pending = useRef< ( () => void ) | null >( null );
 
 	// An unmount during the exit flushes the close rather than dropping it.
 	useEffect(

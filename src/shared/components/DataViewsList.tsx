@@ -21,7 +21,14 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import type { DataViewRenderFieldProps, Field } from '@wordpress/dataviews';
+import type {
+	ActionButton,
+	ActionModal,
+	DataViewRenderFieldProps,
+	Field,
+	SupportedLayouts,
+	View,
+} from '@wordpress/dataviews';
 import type {
 	ComponentType,
 	MutableRefObject,
@@ -34,69 +41,143 @@ import useNarrow from '../hooks/useNarrow';
 /** The one field every layout draws an item by. */
 const ROW = 'row';
 
-/** What the one cell draws each row with, set by the list around it. */
-const RowContext = createContext<
-	| ( Pick<
-			DataViewsListProps,
-			| 'rowProps'
-			| 'selectLabel'
-			| 'getItemId'
-			| 'selection'
-			| 'onChangeSelection'
-	  > & { Row: DataViewsListProps[ 'render' ] } )
-	| null
->( null );
+/** What one list's cells draw each row with, set by the list around them. */
+type RowDrawing< Item > = Pick<
+	DataViewsListProps< Item >,
+	'rowProps' | 'selectLabel' | 'selection' | 'onChangeSelection'
+> & {
+	/** The row. */
+	Row: DataViewsListProps< Item >[ 'render' ];
+	/** An item's key. */
+	getItemId: ( item: Item ) => string;
+};
+
+/** A field's render, or the cell wrapping one. */
+type Cell< Item > = ComponentType< DataViewRenderFieldProps< Item > >;
+
+/**
+ * A DataViews action as a list takes it: a button's callback needs only the
+ * items, since the list's own toolbar hands it nothing else.
+ */
+type ListAction< Item > =
+	| ActionModal< Item >
+	| ( Omit< ActionButton< Item >, 'callback' > & {
+			callback: ( items: Item[] ) => unknown;
+	  } );
+
+/** The props a list hands `DataViews` over its `Item`s, each keyed by it. */
+interface KeyedViewProps< Item > {
+	data: Item[];
+	getItemId: ( item: Item ) => string;
+	view: View;
+	onChangeView: ( view: View ) => void;
+	fields: Field< Item >[];
+	defaultLayouts: SupportedLayouts;
+	actions: ListAction< Item >[];
+	paginationInfo: DataViewsListProps[ 'paginationInfo' ];
+	empty: ReactNode;
+	selection?: string[];
+	onChangeSelection?: ( selection: string[] ) => void;
+	children: ReactNode;
+	/** Any other DataViews prop, passed through. */
+	[ prop: string ]: unknown;
+}
+
+/**
+ * The cells one list of `Item`s draws through, each reading the drawing its
+ * list sets: the row's cell, and each column's, the same component for the
+ * same render, so a render of the list keeps every cell mounted.
+ *
+ * @return The context the list sets, the row's cell, and a column's.
+ */
+function makeCells< Item >() {
+	const Drawing = createContext< RowDrawing< Item > | null >( null );
+
+	/**
+	 * @return What the list around a cell draws each row with.
+	 */
+	function useRowDrawing() {
+		const drawing = useContext( Drawing );
+		if ( ! drawing ) {
+			throw new Error( 'DataViewsList: cell rendered outside its list' );
+		}
+		return drawing;
+	}
+
+	/**
+	 * One item's row, as the list names it, after its checkbox where the list
+	 * checks rows. A component of its own, so every render keeps the row.
+	 *
+	 * @param props What DataViews hands the cell.
+	 * @return The row.
+	 */
+	function RowCell( {
+		item,
+	}: {
+		/** The item. */
+		item: Item;
+	} ) {
+		const {
+			Row,
+			rowProps,
+			selectLabel,
+			getItemId,
+			selection,
+			onChangeSelection,
+		} = useRowDrawing();
+		const row = <Row item={ item } { ...rowProps } />;
+		if ( ! selectLabel || ! selection || ! onChangeSelection ) {
+			return row;
+		}
+		const id = getItemId( item );
+		const checked = selection.includes( id );
+		return (
+			<div className="newspack-nodes-dataviews__checkable">
+				<CheckboxControl
+					aria-label={ selectLabel( item ) }
+					checked={ checked }
+					onChange={ () =>
+						onChangeSelection(
+							checked
+								? selection.filter( ( one ) => id !== one )
+								: [ ...selection, id ]
+						)
+					}
+				/>
+				{ row }
+			</div>
+		);
+	}
+
+	const columnCells = new WeakMap< Cell< Item >, Cell< Item > >();
+
+	/**
+	 * A column's render, taking the row props beside DataViews' own props, as
+	 * the row takes them.
+	 *
+	 * @param Render The field's render.
+	 * @return The cell.
+	 */
+	function columnCell( Render: Cell< Item > ): Cell< Item > {
+		let cell = columnCells.get( Render );
+		if ( ! cell ) {
+			cell = function ColumnCell( props ) {
+				const { rowProps } = useRowDrawing();
+				return <Render { ...rowProps } { ...props } />;
+			};
+			columnCells.set( Render, cell );
+		}
+		return cell;
+	}
+
+	return { Drawing, RowCell, columnCell };
+}
 
 /** The selection DataViews holds in a list its caller picks no row of: none. */
 const NO_SELECTION: string[] = [];
 
 /** What DataViews may change that selection through: nothing. */
 const keepRun = () => {};
-
-/**
- * One item's row, as the list names it, after its checkbox where the list
- * checks rows. A component of its own, so every render keeps the row.
- *
- * @param props What DataViews hands the cell.
- * @return The row.
- */
-function RowCell( {
-	item,
-}: {
-	/** The item. */
-	item: unknown;
-} ) {
-	const {
-		Row,
-		rowProps,
-		selectLabel,
-		getItemId,
-		selection,
-		onChangeSelection,
-	} = useContext( RowContext );
-	const row = <Row item={ item } { ...rowProps } />;
-	if ( ! selectLabel ) {
-		return row;
-	}
-	const id = getItemId( item );
-	const checked = selection.includes( id );
-	return (
-		<div className="newspack-nodes-dataviews__checkable">
-			<CheckboxControl
-				aria-label={ selectLabel( item ) }
-				checked={ checked }
-				onChange={ () =>
-					onChangeSelection(
-						checked
-							? selection.filter( ( one ) => id !== one )
-							: [ ...selection, id ]
-					)
-				}
-			/>
-			{ row }
-		</div>
-	);
-}
 
 /**
  * "Page %1$d of %2$d" with Previous and Next, drawn past one page or on a view
@@ -159,7 +240,7 @@ function Pager( {
  * @param item   The item.
  * @return Whether it fits.
  */
-const fits = ( action, item: unknown ): boolean =>
+const fits = < Item, >( action: ListAction< Item >, item: Item ): boolean =>
 	! action.isEligible || action.isEligible( item );
 
 /**
@@ -260,9 +341,14 @@ function RunToolbar< Item >( {
 	const checked = page.filter( ( item ) => run.has( getItemId( item ) ) );
 	const whole = 0 < page.length && checked.length === page.length;
 	const elsewhere = selection.filter( ( id ) => ! here.has( id ) );
-	const act = async ( action ) => {
+	const act = async ( action: ListAction< Item > ) => {
 		setBusy( action.id );
 		try {
+			if ( ! ( 'callback' in action ) ) {
+				throw new Error(
+					`DataViewsList: bulk action '${ action.id }' has no callback`
+				);
+			}
 			await action.callback( checked );
 		} finally {
 			setBusy( null );
@@ -368,7 +454,7 @@ type Focused = Element &
  */
 interface HeldFocus {
 	element: Focused;
-	selection: number[] | null;
+	selection: [ number, number | null ] | null;
 	scroller: Element;
 	top: number;
 	left: number;
@@ -381,19 +467,24 @@ interface HeldFocus {
  * @param layout The layout's wrapper.
  * @return The focus to restore.
  */
-function heldFocus( layout: Element | null ) {
-	const element: Focused | undefined = layout?.ownerDocument.activeElement;
+function heldFocus( layout: Element | null ): HeldFocus | null {
+	const element: Focused | null | undefined =
+		layout?.ownerDocument.activeElement;
 	if (
+		! layout ||
 		! element ||
 		element === element.ownerDocument.body ||
 		layout.contains( element )
 	) {
 		return null;
 	}
-	let selection: number[] | null = null;
+	let selection: HeldFocus[ 'selection' ] = null;
 	try {
 		if ( 'number' === typeof element.selectionStart ) {
-			selection = [ element.selectionStart, element.selectionEnd ];
+			selection = [
+				element.selectionStart,
+				element.selectionEnd ?? null,
+			];
 		}
 	} catch ( _err ) {
 		// An input type with no selection API throws on the read.
@@ -418,6 +509,7 @@ function scrollerOf( element: Element ) {
 	const view = element.ownerDocument.defaultView;
 	for ( let node = element.parentElement; node; node = node.parentElement ) {
 		if (
+			view &&
 			/auto|scroll|overlay/.test(
 				view.getComputedStyle( node ).overflowY
 			)
@@ -470,6 +562,7 @@ function giveFocusBack( layout: Element | null, was: HeldFocus | null ) {
 	const now = layout?.ownerDocument.activeElement;
 	if (
 		! was ||
+		! layout ||
 		! now ||
 		! layout.contains( now ) ||
 		! now.matches( '.dataviews-view-list__item' ) ||
@@ -477,26 +570,37 @@ function giveFocusBack( layout: Element | null, was: HeldFocus | null ) {
 	) {
 		return;
 	}
-	was.element.focus( { preventScroll: true } );
-	const [ start, end ] = was.selection ?? [];
-	if (
-		undefined !== start &&
-		( was.element.selectionStart !== start ||
-			was.element.selectionEnd !== end )
-	) {
-		was.element.setSelectionRange( start, end );
+	was.element.focus?.( { preventScroll: true } );
+	if ( was.selection ) {
+		const [ start, end ] = was.selection;
+		if (
+			was.element.selectionStart !== start ||
+			was.element.selectionEnd !== end
+		) {
+			was.element.setSelectionRange?.( start, end );
+		}
 	}
 	was.scroller.scrollTop = was.top;
 	was.scroller.scrollLeft = was.left;
 }
 
 /**
- * An item's key as DataViews reads it when the caller names none.
+ * An item's key when the caller names none.
  *
- * @param item The item.
+ * @param  item The item.
  * @return Its `id`.
+ * @throws {Error} For an item with no string or number `id`.
  */
-const itemId = ( item ): string => item.id;
+function itemId( item: unknown ): string {
+	const id =
+		null !== item && 'object' === typeof item && 'id' in item
+			? item.id
+			: undefined;
+	if ( 'string' !== typeof id && 'number' !== typeof id ) {
+		throw new Error( 'DataViewsList: an item has no id; name getItemId' );
+	}
+	return String( id );
+}
 
 /**
  * The view DataViews draws: in a table drawn by its columns, the first in the
@@ -506,11 +610,8 @@ const itemId = ( item ): string => item.id;
  * @param columns The table's columns, or null.
  * @return The view drawn.
  */
-function shownView(
-	view: DataViewsListProps[ 'view' ],
-	columns: string[] | null
-) {
-	if ( ! columns ) {
+function shownView( view: View, columns: string[] | null ): View {
+	if ( ! columns || 'table' !== view.type ) {
 		return { ...view, titleField: ROW };
 	}
 	const [ title, ...others ] = columns;
@@ -531,62 +632,47 @@ function shownView(
  * @param view The caller's view.
  * @return The caller's view, moved.
  */
-function heldView( next, view: DataViewsListProps[ 'view' ] ) {
-	const held = { ...next, layout: { ...next.layout } };
-	for ( const key of [ 'titleField', 'fields' ] ) {
-		if ( key in view ) {
-			held[ key ] = view[ key ];
-		} else {
-			delete held[ key ];
-		}
+function heldView( next: View, view: View ): View {
+	const layout: NonNullable< View[ 'layout' ] > & {
+		enableMoving?: boolean;
+	} = { ...next.layout };
+	const held = { ...next };
+	held.layout = layout;
+	if ( 'titleField' in view ) {
+		held.titleField = view.titleField;
+	} else {
+		delete held.titleField;
 	}
-	const own = view.layout ?? {};
-	delete held.layout.enableMoving;
+	if ( 'fields' in view ) {
+		held.fields = view.fields;
+	} else {
+		delete held.fields;
+	}
+	const own: NonNullable< View[ 'layout' ] > = view.layout ?? {};
+	delete layout.enableMoving;
 	if ( 'enableMoving' in own ) {
-		held.layout.enableMoving = own.enableMoving;
+		layout.enableMoving = own.enableMoving;
 	}
-	if ( ! ( 'layout' in view ) && 0 === Object.keys( held.layout ).length ) {
+	if ( ! ( 'layout' in view ) && 0 === Object.keys( layout ).length ) {
 		delete held.layout;
 	}
 	return held;
-}
-
-/** A field's render, or the cell wrapping one. */
-type Cell = ComponentType< DataViewRenderFieldProps< unknown > >;
-
-/** Each column's render, wrapped once to take the row props. */
-const COLUMN_CELLS = new WeakMap< Cell, Cell >();
-
-/**
- * A column's render, taking the row props beside DataViews' own props, as
- * the row takes them; the same component for the same render, so a render
- * of the list keeps every cell mounted.
- *
- * @param Render The field's render.
- * @return The cell.
- */
-function columnCell( Render: Cell ) {
-	if ( ! COLUMN_CELLS.has( Render ) ) {
-		COLUMN_CELLS.set( Render, function ColumnCell( props ) {
-			const { rowProps } = useContext( RowContext );
-			return <Render { ...rowProps } { ...props } />;
-		} );
-	}
-	return COLUMN_CELLS.get( Render );
 }
 
 /**
  * The fields DataViews is handed: each one `columns` names drawn through
  * `columnCell()`, every other as given.
  *
- * @param fields  The caller's fields.
- * @param columns The table's columns, or none.
+ * @param fields     The caller's fields.
+ * @param columns    The table's columns, or none.
+ * @param columnCell The list's column cells.
  * @return The fields.
  */
 const columnFields = < Item, >(
 	fields: Field< Item >[],
-	columns: DataViewsListProps[ 'columns' ] | null
-) =>
+	columns: string[] | undefined,
+	columnCell: ( Render: Cell< Item > ) => Cell< Item >
+): Field< Item >[] =>
 	fields.map( ( field ) =>
 		columns?.includes( field.id ) && field.render
 			? { ...field, render: columnCell( field.render ) }
@@ -604,9 +690,9 @@ export interface DataViewsListProps< Item = unknown > {
 	 * The DataViews view: `type`, `page`, `perPage`, and any `sort`,
 	 * `search`, `filters` or `groupBy`.
 	 */
-	view;
+	view: View;
 	/** Takes the view moved. */
-	onChangeView: ( view ) => void;
+	onChangeView: ( view: View ) => void;
 	/**
 	 * `list`, `activity`, `table` or `grid`, or several, the first the
 	 * default.
@@ -630,7 +716,7 @@ export interface DataViewsListProps< Item = unknown > {
 	 */
 	columns?: string[];
 	/** DataViews actions. */
-	actions?;
+	actions?: ListAction< Item >[];
 	/** Controls above the list. */
 	header?: ReactNode;
 	/** An item's key, its `id` unless named. */
@@ -724,7 +810,7 @@ export default function DataViewsList< Item >( {
 			'DataViewsList: selectLabel checks rows into selection, so it needs selection and onChangeSelection'
 		);
 	}
-	const layouts = [].concat( layout );
+	const layouts = [ layout ].flat();
 	if (
 		( ! selection || ! onChangeSelection ) &&
 		actions.some( ( action ) => action.supportsBulk ) &&
@@ -736,6 +822,9 @@ export default function DataViewsList< Item >( {
 	}
 	const columned = columns && 'table' === view.type;
 	const picks = ! selectLabel && !! selection && !! onChangeSelection;
+	const [ { Drawing, RowCell, columnCell } ] = useState( makeCells< Item > );
+	// DataViews keys getItemId on `Item extends ItemWithId`, unresolved here.
+	const KeyedDataViews = DataViews as ComponentType< KeyedViewProps< Item > >;
 	const layoutRef = useRef< HTMLDivElement >( null );
 	const held = useRef< HeldFocus | null >( null );
 	const ids = useMemo(
@@ -756,8 +845,12 @@ export default function DataViewsList< Item >( {
 		// third-party attribute with no prop to turn it off, and mounts rows in
 		// renders of its own; a list that picks nothing is not a toggle, so a
 		// watch on its layout strips the attribute wherever it lands.
+		const wrapper = layoutRef.current;
+		if ( ! wrapper ) {
+			throw new Error( 'DataViewsList: layout wrapper missing' );
+		}
 		const strip = () => {
-			for ( const row of layoutRef.current.querySelectorAll(
+			for ( const row of wrapper.querySelectorAll(
 				'.dataviews-view-list__item[aria-pressed]'
 			) ) {
 				row.removeAttribute( 'aria-pressed' );
@@ -765,15 +858,42 @@ export default function DataViewsList< Item >( {
 		};
 		strip();
 		const watch = new window.MutationObserver( strip );
-		watch.observe( layoutRef.current, {
+		watch.observe( wrapper, {
 			subtree: true,
 			childList: true,
 			attributeFilter: [ 'aria-pressed' ],
 		} );
 		return () => watch.disconnect();
 	}, [ picks ] );
+	const shown = {
+		data: items,
+		getItemId,
+		view: shownView( view, columned ? columns : null ),
+		onChangeView: columned
+			? ( next: View ) => onChangeView( heldView( next, view ) )
+			: onChangeView,
+		fields: [
+			{
+				id: ROW,
+				label,
+				enableHiding: false,
+				enableSorting: false,
+				render: RowCell,
+			},
+			...columnFields( fields, columns, columnCell ),
+		],
+		defaultLayouts: Object.fromEntries(
+			layouts.map( ( type ) => [ type, {} ] )
+		),
+		actions,
+		paginationInfo,
+		empty,
+		selection: picks ? selection : NO_SELECTION,
+		onChangeSelection: picks ? onChangeSelection : keepRun,
+		...rest,
+	};
 	return (
-		<RowContext.Provider
+		<Drawing.Provider
 			value={ {
 				Row,
 				rowProps,
@@ -784,37 +904,9 @@ export default function DataViewsList< Item >( {
 			} }
 		>
 			<div className="newspack-nodes-dataviews">
-				<DataViews
-					data={ items }
-					getItemId={ getItemId }
-					view={ shownView( view, columned ? columns : null ) }
-					onChangeView={
-						columned
-							? ( next ) => onChangeView( heldView( next, view ) )
-							: onChangeView
-					}
-					fields={ [
-						{
-							id: ROW,
-							label,
-							enableHiding: false,
-							enableSorting: false,
-							render: RowCell,
-						},
-						...columnFields( fields, columns ),
-					] }
-					defaultLayouts={ Object.fromEntries(
-						layouts.map( ( type ) => [ type, {} ] )
-					) }
-					actions={ actions }
-					paginationInfo={ paginationInfo }
-					empty={ empty }
-					selection={ picks ? selection : NO_SELECTION }
-					onChangeSelection={ picks ? onChangeSelection : keepRun }
-					{ ...rest }
-				>
+				<KeyedDataViews { ...shown }>
 					{ header }
-					{ selectLabel && (
+					{ selectLabel && selection && onChangeSelection && (
 						<RunToolbar
 							items={ items }
 							actions={ actions }
@@ -848,8 +940,8 @@ export default function DataViewsList< Item >( {
 						onChangeView={ onChangeView }
 						totalPages={ paginationInfo.totalPages }
 					/>
-				</DataViews>
+				</KeyedDataViews>
 			</div>
-		</RowContext.Provider>
+		</Drawing.Provider>
 	);
 }

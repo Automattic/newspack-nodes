@@ -6,8 +6,14 @@ import {
 	useRef,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import type { CSSProperties, ReactNode, Ref } from 'react';
-import { useDialog } from '../hooks/useDialog';
+import type {
+	CSSProperties,
+	HTMLAttributes,
+	ReactNode,
+	Ref,
+	RefObject,
+} from 'react';
+import { closeDialog, useDialog } from '../hooks/useDialog';
 import type { DialogHandle, DialogOptions } from '../hooks/useDialog';
 import { primaryButtonClass } from '../utils/buttonClass';
 import { submitProps } from '../utils/submitProps';
@@ -187,9 +193,9 @@ interface BoxProps {
  * backdrop wears `is-closing`, and `onClose` runs once the animation has had
  * its time, the box `inert` meanwhile, so an exiting dialog takes no click
  * and no focus.
- * A caller closes the same way through `handleRef.current.close()`, or through
- * `closeWith( run )` to run `run` in place of `onClose`; only the first close
- * counts. Without `onClose` nothing dismisses it. The backdrop covers the
+ * A caller closes the same way through `closeDialog( handleRef )`, or through
+ * `closeDialog( handleRef, run )` to run `run` in place of `onClose`; only the
+ * first close counts. Without `onClose` nothing dismisses it. The backdrop covers the
  * viewport and stays `role="presentation"`: its mousedown is a pointer
  * shortcut for the ESC the keyboard already has, which `useDialog` listens
  * for rather than a handler on the element.
@@ -248,14 +254,19 @@ export default function Modal( {
 		/** Dialog body. */
 		children: ReactNode;
 	} ) {
-	const dialogRef = useRef< HTMLElement >( null );
+	const formRef = useRef< HTMLFormElement >( null );
+	const divRef = useRef< HTMLDivElement >( null );
 	const backdropRef = useRef< HTMLDivElement >( null );
-	const { closing, close } = useDialog( dialogRef, onClose, {
-		handleRef,
-		returnFocus,
-		backdropRef,
-		initialFocus,
-	} );
+	const { closing, close } = useDialog(
+		onSubmit ? formRef : divRef,
+		onClose,
+		{
+			handleRef,
+			returnFocus,
+			backdropRef,
+			initialFocus,
+		}
+	);
 
 	return (
 		<BodyPortal>
@@ -269,7 +280,8 @@ export default function Modal( {
 				role="presentation"
 			>
 				<ModalBox
-					boxRef={ dialogRef }
+					formRef={ formRef }
+					divRef={ divRef }
 					closing={ closing }
 					close={ onClose ? close : null }
 					className={ classes(
@@ -300,7 +312,8 @@ export default function Modal( {
  * @return The box.
  */
 export function ModalBox( {
-	boxRef,
+	formRef,
+	divRef,
 	closing,
 	close,
 	className,
@@ -311,8 +324,10 @@ export function ModalBox( {
 	style,
 	children,
 }: BoxProps & {
-	/** Takes the box, a `div` or a `form`, as `useDialog`'s `ref`. */
-	boxRef;
+	/** Takes the box while it is a `form`, as `useDialog`'s `ref` then. */
+	formRef: RefObject< HTMLFormElement >;
+	/** Takes the box while it is a `div`, as `useDialog`'s `ref` then. */
+	divRef: RefObject< HTMLDivElement >;
 	/** `useDialog`'s `closing`. */
 	closing: boolean;
 	/**
@@ -328,28 +343,33 @@ export function ModalBox( {
 	children: ReactNode;
 } ) {
 	const titleId = useId();
-	const Box = onSubmit ? 'form' : 'div';
-	return (
-		<Box
-			ref={ boxRef }
-			className={ className }
-			role={ role }
-			tabIndex={ -1 }
-			// React 18 writes an unknown attribute as its string.
-			inert={ closing ? '' : undefined }
-			aria-modal="true"
-			aria-label={ ariaLabel }
-			aria-labelledby={ ariaLabel ? undefined : titleId }
-			aria-describedby={ ariaDescribedby }
-			style={ style }
-			{ ...( onSubmit && submitProps( onSubmit ) ) }
-		>
-			<ModalTitleId.Provider value={ titleId }>
-				<ModalClose.Provider value={ close }>
-					{ children }
-				</ModalClose.Provider>
-			</ModalTitleId.Provider>
-		</Box>
+	const box: HTMLAttributes< HTMLElement > = {
+		className,
+		role,
+		tabIndex: -1,
+		// React 18 writes an unknown attribute as its string.
+		inert: closing ? '' : undefined,
+		'aria-modal': 'true',
+		'aria-label': ariaLabel,
+		'aria-labelledby': ariaLabel ? undefined : titleId,
+		'aria-describedby': ariaDescribedby,
+		style,
+	};
+	const inner = (
+		<ModalTitleId.Provider value={ titleId }>
+			<ModalClose.Provider value={ close }>
+				{ children }
+			</ModalClose.Provider>
+		</ModalTitleId.Provider>
+	);
+	return onSubmit ? (
+		<form ref={ formRef } { ...box } { ...submitProps( onSubmit ) }>
+			{ inner }
+		</form>
+	) : (
+		<div ref={ divRef } { ...box }>
+			{ inner }
+		</div>
 	);
 }
 
@@ -399,14 +419,14 @@ export function Confirm( {
 					type="button"
 					ref={ noRef }
 					className="button"
-					onClick={ () => handle.current.close() }
+					onClick={ () => closeDialog( handle ) }
 				>
 					{ no }
 				</button>
 				<button
 					type="button"
 					className={ primaryButtonClass( false, 'is-danger' ) }
-					onClick={ () => handle.current.closeWith( onYes ) }
+					onClick={ () => closeDialog( handle, onYes ) }
 				>
 					{ yes }
 				</button>

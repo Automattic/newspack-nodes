@@ -10,7 +10,7 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { Core, ID, KEY, VALUE } from '@newspack-nodes/runtime';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
-import { useSaveTopology } from '../useSaveTopology';
+import { isSaveAnswer, useSaveTopology } from '../useSaveTopology';
 
 // Distinct from every default so a wrong-field read fails rather than coincides.
 const SAVED = { name: 'demo', path: '/user/demo.tsl' };
@@ -23,6 +23,23 @@ beforeEach( () => {
 	window.NewspackNodesData = { restUrl: '/wp-json/', nonce: 'NONCE' };
 	replyFor = jest.fn( () => SAVED );
 	installFakeCommandWire( ( m ) => replyFor( m ) );
+} );
+
+describe( 'isSaveAnswer', () => {
+	it( 'knows a save, with or without the fleets it restarted', () => {
+		expect( isSaveAnswer( SAVED ) ).toBe( true );
+		expect(
+			isSaveAnswer( { ...SAVED, restarted_fleets: [ 'takahe-hub' ] } )
+		).toBe( true );
+	} );
+
+	it.each( [
+		[ 'no name', { path: '/user/demo.tsl' } ],
+		[ 'a fleet that is not a name', { ...SAVED, restarted_fleets: [ 2 ] } ],
+		[ 'a string', 'demo' ],
+	] )( 'refuses %s', ( _what, value ) => {
+		expect( isSaveAnswer( value ) ).toBe( false );
+	} );
 } );
 
 it( 'sends save on the tick, once, with no ID and no KEY', async () => {

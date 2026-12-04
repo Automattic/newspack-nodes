@@ -10,7 +10,7 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { Core, VALUE } from '@newspack-nodes/runtime';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
-import { useLayout } from '../useLayout';
+import { isLayoutAnswer, useLayout } from '../useLayout';
 import { LAYOUT_AUTO } from '../useCanvasLayout';
 
 // Distinct from every default so a wrong-field read fails rather than coincides.
@@ -24,6 +24,27 @@ beforeEach( () => {
 	window.NewspackNodesData = { restUrl: '/wp-json/', nonce: 'NONCE' };
 	replyFor = jest.fn( () => FETCHED );
 	installFakeCommandWire( ( m ) => replyFor( m ) );
+} );
+
+describe( 'isLayoutAnswer', () => {
+	it( 'knows a placed layout and an untouched one', () => {
+		expect( isLayoutAnswer( FETCHED ) ).toBe( true );
+		expect(
+			isLayoutAnswer( { name: 'demo', positions: LAYOUT_AUTO } )
+		).toBe( true );
+	} );
+
+	it.each( [
+		[ 'no name', { positions: POSITIONS } ],
+		[ 'a list of positions', { name: 'demo', positions: [ [ 4, 9 ] ] } ],
+		[
+			'a point holding a string',
+			{ name: 'demo', positions: { g: [ '4' ] } },
+		],
+		[ 'a marker other than auto', { name: 'demo', positions: 'manual' } ],
+	] )( 'refuses %s', ( _what, value ) => {
+		expect( isLayoutAnswer( value ) ).toBe( false );
+	} );
 } );
 
 it( 'asks for a topology layout and hands the answer to onFetched', async () => {

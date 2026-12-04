@@ -33,7 +33,7 @@ const PINCH_GAIN = 10;
  * Zoom keys and the factor each applies; `+` and `_` are the shifted spellings
  * of `=` and `-` on the keyboards where they share a key.
  */
-export const KEY_ZOOM = {
+export const KEY_ZOOM: Partial< Record< string, number > > = {
 	'=': 1 / ZOOM_STEP,
 	'+': 1 / ZOOM_STEP,
 	'-': ZOOM_STEP,
@@ -91,7 +91,7 @@ const isSwipe = ( e: WheelEvent ): boolean => {
 		return true;
 	}
 	// Non-standard, so the DOM types do not declare it.
-	const legacy = ( e as WheelEvent & { wheelDeltaY?: number } ).wheelDeltaY;
+	const legacy = 'wheelDeltaY' in e ? e.wheelDeltaY : undefined;
 	return (
 		'number' === typeof legacy && 0 !== e.deltaY && legacy === -3 * e.deltaY
 	);

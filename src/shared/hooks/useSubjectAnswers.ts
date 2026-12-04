@@ -9,20 +9,20 @@
 import { useCallback, useState } from '@wordpress/element';
 
 /**
- * Hold each subject's last answer.
+ * Hold each subject's last answer, an `A`.
  *
  * @return `file` keeps what a row shows of one reply, which holds no secret
  *   the command answered; `answerFor` reads a subject's last, null for none.
  */
-export function useSubjectAnswers() {
-	const [ answers, setAnswers ] = useState( {} );
+export function useSubjectAnswers< A >() {
+	const [ answers, setAnswers ] = useState< Record< string, A > >( {} );
 	const file = useCallback(
-		( subject: string, answer ) =>
+		( subject: string, answer: A ) =>
 			setAnswers( ( prior ) => ( { ...prior, [ subject ]: answer } ) ),
 		[]
 	);
 	const answerFor = useCallback(
-		( subject: string ) =>
+		( subject: string ): A | null =>
 			Object.hasOwn( answers, subject ) ? answers[ subject ] : null,
 		[ answers ]
 	);

@@ -13,6 +13,35 @@
 
 import { Component } from '@wordpress/element';
 import type { ComponentType, ReactNode } from 'react';
+import { isRecord } from '../../runtime/message';
+
+/**
+ * A block's attributes by name. Each block's schema decides their values, so
+ * a reader narrows each one it reads.
+ */
+export type BlockAttributes = Readonly< Record< string, unknown > >;
+
+/**
+ * A block's attributes as one reader narrows them. A View that reads them
+ * through this throws inside its node's boundary, which shows the refusal in
+ * the block's place.
+ *
+ * @param  block      The block name the refusal names.
+ * @param  attributes The block's attributes.
+ * @param  guard      Whether they hold what the reader reads, beside it.
+ * @return The attributes, narrowed.
+ * @throws {TypeError} When they do not.
+ */
+export function attributesOf< A extends BlockAttributes >(
+	block: string,
+	attributes: BlockAttributes,
+	guard: ( value: BlockAttributes ) => value is A
+): A {
+	if ( ! guard( attributes ) ) {
+		throw new TypeError( `${ block }: attributes missing` );
+	}
+	return attributes;
+}
 
 /** One node of the tree `compositions get` answers. */
 export interface CompositionNode {
@@ -24,10 +53,24 @@ export interface CompositionNode {
 	inner: CompositionNode[];
 }
 
+/**
+ * @param value A node of an answered tree.
+ * @return Whether it, and every node under it, is a `CompositionNode`.
+ */
+export function isCompositionNode( value: unknown ): value is CompositionNode {
+	return (
+		isRecord( value ) &&
+		'string' === typeof value.name &&
+		isRecord( value.attributes ) &&
+		Array.isArray( value.inner ) &&
+		value.inner.every( isCompositionNode )
+	);
+}
+
 /** What a block's View is handed. */
 export interface ViewProps {
-	/** The block's attributes. */
-	attributes;
+	/** The block's attributes, as its View narrows them. */
+	attributes: BlockAttributes;
 	/** Whether its layout is being edited. */
 	editing: boolean;
 	/** A container's children, rendered. */
@@ -53,11 +96,11 @@ export type AttributeSchemas = Record< string, AttributeSchema >;
 /** What a block's inspector Controls are handed. */
 export interface ControlsProps {
 	/** The block's attributes. */
-	attributes;
+	attributes: BlockAttributes;
 	/** Writes attributes. */
-	setAttributes: ( next ) => void;
+	setAttributes: ( next: Record< string, unknown > ) => void;
 	/** Each attribute's declared schema. */
-	schema?: AttributeSchemas;
+	schema: AttributeSchemas;
 }
 
 /**

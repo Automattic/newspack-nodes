@@ -39,10 +39,13 @@ const spread = (
 	axis: 'x' | 'y',
 	half: 'halfW' | 'halfH'
 ): [ number, number ] => {
-	const start =
-		min( leaves, ( leaf ) => leaf[ axis ] - leaf[ half ] ) - FIT_PADDING;
-	const end =
-		max( leaves, ( leaf ) => leaf[ axis ] + leaf[ half ] ) + FIT_PADDING;
+	const low = min( leaves, ( leaf ) => leaf[ axis ] - leaf[ half ] );
+	const high = max( leaves, ( leaf ) => leaf[ axis ] + leaf[ half ] );
+	if ( undefined === low || undefined === high ) {
+		throw new Error( 'spread: no leaves to spread' );
+	}
+	const start = low - FIT_PADDING;
+	const end = high + FIT_PADDING;
 	const held = leaves.filter( ( leaf ) => leaf.node?.center );
 	if ( ! held.length ) {
 		return [ start, end ];

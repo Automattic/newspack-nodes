@@ -28,7 +28,78 @@ import {
 	valueSize,
 	byteLength,
 	infoPairs,
+	isMessage,
+	isStringList,
+	nullableIs,
+	optionalIs,
 } from '../message';
+
+describe( 'optionalIs', () => {
+	it( 'passes a field that is absent or of the type', () => {
+		expect( optionalIs( undefined, 'number' ) ).toBe( true );
+		expect( optionalIs( 41, 'number' ) ).toBe( true );
+		expect( optionalIs( false, 'boolean' ) ).toBe( true );
+	} );
+
+	it( 'refuses a field of another type, null included', () => {
+		expect( optionalIs( '41', 'number' ) ).toBe( false );
+		expect( optionalIs( null, 'string' ) ).toBe( false );
+	} );
+} );
+
+describe( 'nullableIs', () => {
+	it( 'passes a field that is null or of the type', () => {
+		expect( nullableIs( null, 'string' ) ).toBe( true );
+		expect( nullableIs( 'kea-8004', 'string' ) ).toBe( true );
+		expect( nullableIs( 8004, 'number' ) ).toBe( true );
+		expect( nullableIs( true, 'boolean' ) ).toBe( true );
+	} );
+
+	it( 'refuses a field of another type, undefined included', () => {
+		expect( nullableIs( '8004', 'number' ) ).toBe( false );
+		expect( nullableIs( undefined, 'string' ) ).toBe( false );
+	} );
+} );
+
+describe( 'isStringList', () => {
+	it( 'knows a list of strings, an empty one included', () => {
+		expect( isStringList( [ 'ruru', '' ] ) ).toBe( true );
+		expect( isStringList( [] ) ).toBe( true );
+	} );
+
+	it.each( [
+		[ 'a list holding a number', [ 'ruru', 4 ] ],
+		[ 'a string', 'ruru' ],
+		[ 'a map', { 0: 'ruru' } ],
+		[ 'undefined', undefined ],
+	] )( 'refuses %s', ( _what, value ) => {
+		expect( isStringList( value ) ).toBe( false );
+	} );
+} );
+
+describe( 'isMessage', () => {
+	test( 'knows a minted message and one read off the wire', () => {
+		const minted = newMessage();
+		minted[ FROM ] = 'heron:view';
+		minted[ VALUE ] = { tern: 61 };
+		expect( isMessage( minted ) ).toBe( true );
+		expect(
+			isMessage( [ TM_STRUCT, '1733300000.25', 'a', 'b', 'c', 'd', 7 ] )
+		).toBe( true );
+	} );
+
+	test( 'refuses what is not seven typed slots', () => {
+		expect( isMessage( null ) ).toBe( false );
+		expect( isMessage( { 0: 1 } ) ).toBe( false );
+		expect( isMessage( [ TM_STRUCT, 0, 'a', 'b', 'c', 'd' ] ) ).toBe(
+			false
+		);
+		expect( isMessage( [ '1', 0, 'a', 'b', 'c', 'd', null ] ) ).toBe(
+			false
+		);
+		expect( isMessage( [ 1, 0, 'a', 7, 'c', 'd', null ] ) ).toBe( false );
+	} );
+} );
 
 test( 'byteLength counts UTF-8 bytes and treats nullish as zero', () => {
 	expect( byteLength( 'abc' ) ).toBe( 3 );

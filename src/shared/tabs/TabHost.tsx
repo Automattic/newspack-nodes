@@ -49,7 +49,12 @@ import {
 import { __ } from '@wordpress/i18n';
 import type { ReactNode } from 'react';
 import { getTabs, subscribeTabs, getTabsVersion } from './tabRegistry';
-import type { TabDescriptor } from './tabRegistry';
+import type {
+	RegisteredTab,
+	TabDescriptor,
+	TabPanelProps,
+} from './tabRegistry';
+import { isComponent } from '../utils/isComponent';
 import TabBar, { useTabPanelProps } from './TabBar';
 import {
 	getQueryParam,
@@ -117,7 +122,6 @@ export default function TabHost( {
 		return tabs[ 0 ]?.id;
 	} );
 	const active = tabs.find( ( t ) => t.id === activeId ) || tabs[ 0 ];
-	const Active = active?.component;
 
 	// Capture the initial ?tab= slug once so a late tab is still honored.
 	const initialSlugRef = useRef( syncUrl ? getQueryParam( 'tab' ) : null );
@@ -158,7 +162,7 @@ export default function TabHost( {
 	}, [ syncUrl, resolvedSlug, host, deepLinkPending ] );
 
 	// The active tab, for a guard asked about a Back.
-	const shownRef = useRef( null );
+	const shownRef = useRef< RegisteredTab | null >( null );
 	shownRef.current = active;
 
 	// Back or Forward shows the landed tab unless the shown one declines.
@@ -166,7 +170,7 @@ export default function TabHost( {
 		if ( ! syncUrl ) {
 			return;
 		}
-		const landedOn = ( slug ) => {
+		const landedOn = ( slug: string | null ) => {
 			const hosted = getTabs( host );
 			return hosted.find( ( t ) => t.slug === slug ) || hosted[ 0 ];
 		};
@@ -203,8 +207,12 @@ export default function TabHost( {
 	const hasBar = tabs.length > 1;
 	const panelProps = useTabPanelProps( host, active?.id, hasBar );
 
-	if ( ! Active ) {
+	if ( ! active ) {
 		return emptyState;
+	}
+	const Active = active.component;
+	if ( ! isComponent< TabPanelProps >( Active ) ) {
+		throw new TypeError( `TabHost: ${ active.id } component missing` );
 	}
 
 	/**
@@ -284,7 +292,7 @@ function tabPane( tab: TabDescriptor ): string {
  */
 const TAB_PARAM: ParamCodec = {
 	parse: ( raw ) => raw ?? '',
-	format: ( slug ) => slug,
+	format: ( slug ) => ( 'string' === typeof slug ? slug : null ),
 	push: true,
 };
 
@@ -298,8 +306,8 @@ const TAB_PARAM: ParamCodec = {
  * @return Whether to switch now.
  */
 function allowsLeave(
-	from: TabDescriptor,
-	to: TabDescriptor,
+	from: RegisteredTab,
+	to: RegisteredTab,
 	leave: () => void
 ): boolean {
 	if ( ! from.beforeLeave ) {

@@ -27,6 +27,10 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { Core, formatCommandArgs } from '@newspack-nodes/runtime';
 import { useCommandOnce } from './useCommandOnce';
+import type { CommandAnswer } from './useCommandOnce';
+
+/** What a command answered: its reply's payload. */
+type Answer = CommandAnswer[ 'result' ];
 
 /** Every send here is about nothing narrower than its verb. */
 const NO_SUBJECT = () => null;
@@ -41,7 +45,7 @@ const CACHE_MAX = 64;
  */
 interface Group {
 	/** Its answers. */
-	answers: Map< string, { answer; at: number } >;
+	answers: Map< string, { answer: Answer; at: number } >;
 	/** Its re-asks. */
 	reads: Set< ( dirtied: ( key: string ) => boolean ) => void >;
 }
@@ -59,14 +63,17 @@ const registries = new WeakMap< object, Map< string, Group > >();
  * @return What it keeps.
  */
 function groupOf( group: string ): Group {
-	if ( ! registries.has( Core.registry ) ) {
-		registries.set( Core.registry, new Map() );
+	let groups = registries.get( Core.registry );
+	if ( ! groups ) {
+		groups = new Map();
+		registries.set( Core.registry, groups );
 	}
-	const groups = registries.get( Core.registry );
-	if ( ! groups.has( group ) ) {
-		groups.set( group, { answers: new Map(), reads: new Set() } );
+	let kept = groups.get( group );
+	if ( ! kept ) {
+		kept = { answers: new Map(), reads: new Set() };
+		groups.set( group, kept );
 	}
-	return groups.get( group );
+	return kept;
 }
 
 /**
@@ -121,12 +128,13 @@ function touch( group: string, key: string ): void {
  * @param key    The cache key.
  * @param answer The answer.
  */
-function remember( group: string, key: string, answer ): void {
+function remember( group: string, key: string, answer: Answer ): void {
 	const memory = groupOf( group ).answers;
 	memory.delete( key );
 	memory.set( key, { answer, at: Core.now() } );
-	if ( CACHE_MAX < memory.size ) {
-		memory.delete( memory.keys().next().value );
+	const oldest = memory.keys().next();
+	if ( CACHE_MAX < memory.size && ! oldest.done ) {
+		memory.delete( oldest.value );
 	}
 }
 
@@ -200,10 +208,10 @@ export function useCommandRead( {
 	const keyRef = useRef( key );
 	keyRef.current = key;
 	// The question whose last answer is fresh, and when it landed.
-	const freshRef = useRef( null );
-	const freshAtRef = useRef( null );
+	const freshRef = useRef< string | null >( null );
+	const freshAtRef = useRef< number | null >( null );
 	// The question a write dirtied while it was asked, its answer still shown.
-	const heldRef = useRef( null );
+	const heldRef = useRef< string | null >( null );
 	const [ , bump ] = useState( 0 );
 	const { run, abandon, result, error, answeredArgs } = useCommandOnce( {
 		group,
@@ -309,8 +317,8 @@ export function commandArgs(
 	options: Record< string, string | number | string[] | null >
 ): string[] {
 	return Object.entries( options ).flatMap( ( [ name, value ] ) =>
-		[]
-			.concat( value )
+		[ value ]
+			.flat()
 			.filter(
 				( one ) => '' !== one && null !== one && undefined !== one
 			)
@@ -364,7 +372,7 @@ export function useCommandWrite(
 		 */
 		scope?: string;
 		/** Runs once a send lands, given its answer and the tokens it echoes. */
-		refresh?: ( answer, tokens: string[] ) => void;
+		refresh?: ( answer: Answer, tokens: string[] ) => void;
 		/** Runs once a send is refused. */
 		onRefused?: ( tokens: string[], error: string ) => void;
 		/**

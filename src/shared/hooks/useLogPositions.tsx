@@ -39,17 +39,13 @@ import { formatBytes } from '../utils/formatters';
 import parseOffsetJump from '../utils/parseOffsetJump';
 import { formatPosition } from '../../runtime/log-position';
 import type { PositionSeed, ReadPosition } from '../../runtime/log-position';
+import { isRecord } from '../../runtime/message';
 import type { RemoteLinkNode } from '../../runtime/remote-link-node';
+import { isSegment } from '../nodes/seekTracker';
 import type { Segment } from '../nodes/seekTracker';
 import useRouterTick from './useRouterTick';
 import { useCommandOnce } from './useCommandOnce';
 import type { SourceRow, StreamGraph } from './useStreamGraph';
-
-/**
- * Where one subscription resumes: an exact record boundary, or a token the
- * server resolves for itself ('start').
- */
-type SeekPosition = Required< ReadPosition > | string;
 
 /**
  * The one thing `stepPosition` asks of a RemoteLink — where its stream has
@@ -125,19 +121,20 @@ export function replayPositions( sub: string ): Record< string, string > {
  * @param link      The RemoteLink, for the cursor its stream has reached.
  * @param sub       The subscription being stepped.
  * @param positions The pending target's positions, if any.
- * @return The position argument, or null when there is no cursor.
+ * @return The position argument, or null when there is no cursor, or a seek
+ *   sentinel stands pending.
  */
 export function stepPosition(
 	link: CursorSource,
 	sub: string,
-	positions: Record< string, SeekPosition > | null
+	positions?: PositionSeed | null
 ): string | null {
 	const cursor = positions?.[ sub ] ?? link.cursor( sub );
 	if ( 'string' === typeof cursor ) {
 		return cursor;
 	}
 	if ( cursor && 'object' === typeof cursor ) {
-		return formatPosition( cursor.segment, cursor.offset, null );
+		return formatPosition( cursor.segment ?? null, cursor.offset, null );
 	}
 	return null;
 }
@@ -214,14 +211,19 @@ export function useLogStatusSegments( {
 	subRef.current = sub;
 
 	const { run } = useCommandOnce( {
-		group: graph.group,
+		group: groupOf( graph, 'useLogStatusSegments' ),
 		ci: RAW_LOGS_CI,
 		command: 'dump_log',
 		scope,
 		retry: true,
 		onDone: ( { result, subject } ) => {
 			if ( subRef.current === subject ) {
-				setFootprint( { segments: result?.segments ?? NO_SEGMENTS } );
+				setFootprint( {
+					segments:
+						isRecord( result ) && Array.isArray( result.segments )
+							? result.segments.filter( isSegment )
+							: NO_SEGMENTS,
+				} );
 			}
 		},
 	} );
@@ -241,6 +243,34 @@ export function useLogStatusSegments( {
 	}, [ sub, refresh ] );
 
 	return { source: footprint, refresh };
+}
+
+/**
+ * Whether the catalog names a segment's id and size, which the rail draws and
+ * seeks by; one it does not is left off the rail.
+ *
+ * @param s A cataloged segment.
+ * @return Whether the rail can draw it.
+ */
+const isDrawn = ( s: Segment ): s is Required< Segment > =>
+	'number' === typeof s.id && 'number' === typeof s.size;
+
+/**
+ * The group a graph's own reads pass, which a plain tail may leave unnamed.
+ *
+ * @param  graph  The graph read through.
+ * @param  reader The hook reading, for the refusal.
+ * @return The group.
+ * @throws {Error} When the graph names no group.
+ */
+export function groupOf(
+	graph: Pick< StreamGraph, 'group' >,
+	reader: string
+): string {
+	if ( ! graph.group ) {
+		throw new Error( `${ reader }: the graph names no group` );
+	}
+	return graph.group;
 }
 
 /**
@@ -284,14 +314,19 @@ export function useSegmentBrowse( {
 	mode: 'live' | 'replay';
 	/** Segment the last record arrived from. */
 	lastReceivedSegment: number | null;
-	/** `( sub, positions, source? ) => void`, as `StreamGraph[ 'seek' ]`. */
-	seek: Function;
+	/** Moves the stream, and tells the view. */
+	seek: StreamGraph[ 'seek' ];
 	/** Pause the stream for time travel. */
 	setPaused: ( paused: boolean ) => void;
 	/** Deliver one record while paused. */
 	step: () => void;
 } ): { jump: ( text: string ) => string | null; sidebar: ReactElement } {
 	const segments = source.segments ?? NO_SEGMENTS;
+	const rail = useMemo(
+		() =>
+			segments.every( isDrawn ) ? segments : segments.filter( isDrawn ),
+		[ segments ]
+	);
 	const { segmentId, follow, browseSegment, replay } = useLogPositions( sub );
 
 	useRouterTick( {
@@ -302,7 +337,7 @@ export function useSegmentBrowse( {
 	} );
 
 	// An unknown segment means rotation; re-catalog once, never in a loop.
-	const staleSegmentRef = useRef( null );
+	const staleSegmentRef = useRef< number | null >( null );
 	useEffect( () => {
 		if (
 			! refresh ||
@@ -326,7 +361,7 @@ export function useSegmentBrowse( {
 
 	// Time-travel: a past segment pauses; Step walks it, Play streams.
 	const handleBrowseSegment = useCallback(
-		( segment ) => {
+		( segment: Required< Segment > ) => {
 			if ( ! sub ) {
 				return;
 			}
@@ -338,7 +373,7 @@ export function useSegmentBrowse( {
 
 	// A full ID or a bare offset pauses and steps that one message.
 	const jump = useCallback(
-		( text ) => {
+		( text: string ) => {
 			if ( ! sub ) {
 				return __( 'Pick a source to jump within.', 'newspack-nodes' );
 			}
@@ -378,7 +413,7 @@ export function useSegmentBrowse( {
 				mode={ mode }
 				onFollow={ () => seekWithin( follow() ) }
 				onReplay={ () => seekWithin( replay(), source ) }
-				items={ segments }
+				items={ rail }
 				selectedKey={ segmentId }
 				activeKey={ lastReceivedSegment }
 				onSelectItem={ handleBrowseSegment }
@@ -401,7 +436,7 @@ export function useSegmentBrowse( {
 			follow,
 			replay,
 			source,
-			segments,
+			rail,
 			segmentId,
 			lastReceivedSegment,
 			handleBrowseSegment,

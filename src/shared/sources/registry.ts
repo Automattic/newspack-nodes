@@ -18,6 +18,8 @@
 
 import { Core } from '@newspack-nodes/runtime';
 import type { NodeClass, NodeClassOrName } from '../../runtime/node';
+import type { NodeRegistry } from '../../runtime/node-registry';
+import { announce } from '../utils/queryParams';
 import type { SourceState } from './useSource';
 
 /** What a source is read with: equal params share one read. */
@@ -26,6 +28,11 @@ export type SourceParams = object;
 /** Window key holding each page graph's count of live sources made. */
 const ORDINALS_KEY = '__newspackNodesSourceOrdinals';
 
+/** `window`, carrying the counts once a bundle makes a source. */
+type OrdinalsWindow = Window & {
+	[ ORDINALS_KEY ]?: WeakMap< NodeRegistry, number >;
+};
+
 /** One field a source's model shows; `registerSource()` names its parts. */
 interface SourceField {
 	kind: FieldKind;
@@ -33,36 +40,83 @@ interface SourceField {
 	[ part: string ]: unknown;
 }
 
-/** What a source name declares; `registerSource()` describes each kind. */
-export interface SourceDeclaration {
-	kind: string;
+/** What every kind of source may declare. */
+interface SourceBase {
 	label?: string;
 	fields?: Record< string, SourceField >;
 	params?: string[];
-	scope?: ( params ) => string;
+	scope?: ( params: SourceParams ) => string;
 	group?: string;
-	ci?: string;
-	command?: string;
-	args?: ( params ) => string[] | null;
-	transform?: ( answer, params ) => unknown;
+	caption?: ( model: unknown ) => string;
+	rowKey?: string;
+}
+
+/** A source asked on an interval through its own Fetcher. */
+export interface PollSource extends SourceBase {
+	kind: 'poll';
+	group: string;
+	ci: string;
+	command: string;
+	args?: ( params: SourceParams ) => string[] | null;
+	transform?: ( answer: unknown, params: SourceParams ) => unknown;
 	viewClass?: NodeClass;
 	transformClass?: NodeClassOrName;
-	intervalMs?: number;
+	intervalMs: number;
 	cadence?: string;
 	retry?: boolean;
-	subscribe?: ( params ) => string;
-	mode?: 'history' | 'follow';
+}
+
+/** A source asked once, and again only when its answer went missing. */
+export interface CommandSource extends SourceBase {
+	kind: 'command';
+	group: string;
+	ci: string;
+	command: string;
+	args: ( params: SourceParams ) => string[] | null;
+	retry?: boolean;
+}
+
+/** A log tail riding the page's stream link. */
+export interface StreamSource extends SourceBase {
+	kind: 'stream';
+	subscribe: ( params: SourceParams ) => string;
+	viewClass: NodeClass;
+	mode: 'history' | 'follow';
 	browse?: boolean;
+	cadence?: string;
 	clearOnOpen?: boolean;
-	count?: ( stats ) => string;
+	count?: ( stats: unknown ) => string;
 	rate?: ( lps: number ) => string;
 	placeholder?: string;
 	empty?: string;
 	columnsKey?: string;
-	from?: string[];
-	derive?: ( models, params ) => unknown;
-	caption?: ( model ) => string;
-	rowKey?: string;
+}
+
+/** A model made from the models of other sources. */
+export interface DerivedSource extends SourceBase {
+	kind: 'derived';
+	from: string[];
+	/** Takes the `from` sources' models, in `from` order; each narrows them. */
+	derive: ( models: unknown[], params: SourceParams ) => unknown;
+}
+
+/** What a source name declares; `registerSource()` describes each kind. */
+export type SourceDeclaration =
+	| PollSource
+	| CommandSource
+	| StreamSource
+	| DerivedSource;
+
+/**
+ * @param decl A declaration.
+ * @param kind A kind.
+ * @return Whether it declares that kind.
+ */
+export function isKind< K extends SourceDeclaration[ 'kind' ] >(
+	decl: SourceDeclaration,
+	kind: K
+): decl is Extract< SourceDeclaration, { kind: K } > {
+	return kind === decl.kind;
 }
 
 /** This bundle's declarations, by name. */
@@ -97,8 +151,11 @@ export interface Sources {
 	 * starts or ends.
 	 */
 	version: number;
-	/** Each group's holds, keeping its sources alone still. */
-	groupHolds: Map< string, number >;
+	/**
+	 * Each group's holds, keeping its sources alone still; an ungrouped
+	 * source looks up `undefined`, which every hold leaves unset.
+	 */
+	groupHolds: Map< string | undefined, number >;
 	/** The holds keeping every source still, as a row drag does. */
 	holds: number;
 }
@@ -163,9 +220,11 @@ function sameDeclaration(
 	a: SourceDeclaration,
 	b: SourceDeclaration
 ): boolean {
-	const keys = Object.keys( a );
+	const ours: Record< string, unknown > = { ...a };
+	const theirs: Record< string, unknown > = { ...b };
+	const keys = Object.keys( ours );
 	return (
-		keys.length === Object.keys( b ).length &&
+		keys.length === Object.keys( theirs ).length &&
 		keys.every( ( key ) => {
 			if ( 'params' === key ) {
 				return stableJson( a.params ) === stableJson( b.params );
@@ -173,7 +232,7 @@ function sameDeclaration(
 			if ( 'fields' === key ) {
 				return sameFields( a.fields, b.fields );
 			}
-			return a[ key ] === b[ key ];
+			return ours[ key ] === theirs[ key ];
 		} )
 	);
 }
@@ -303,11 +362,14 @@ export function stableJson( value: unknown ): string {
 		return `[${ value.map( stableJson ).join( ',' ) }]`;
 	}
 	if ( value && 'object' === typeof value ) {
-		return `{${ Object.keys( value )
+		const record: Record< string, unknown > = { ...value };
+		return `{${ Object.keys( record )
 			.sort()
 			.map(
 				( key ) =>
-					`${ JSON.stringify( key ) }:${ stableJson( value[ key ] ) }`
+					`${ JSON.stringify( key ) }:${ stableJson(
+						record[ key ]
+					) }`
 			)
 			.join( ',' ) }}`;
 	}
@@ -332,8 +394,9 @@ export const sourceKey = ( name: string, params: SourceParams ): string =>
  * @return `<name>:<n>`, each `/` read as `:`.
  */
 function nextPrefix( name: string ): string {
-	window[ ORDINALS_KEY ] ??= new WeakMap();
-	const ordinals = window[ ORDINALS_KEY ];
+	const host = window as OrdinalsWindow;
+	host[ ORDINALS_KEY ] ??= new WeakMap();
+	const ordinals = host[ ORDINALS_KEY ];
 	const made = ( ordinals.get( Core.registry ) ?? 0 ) + 1;
 	ordinals.set( Core.registry, made );
 	return `${ name.replaceAll( '/', ':' ) }:${ made }`;
@@ -351,14 +414,6 @@ export const createSources = (): Sources => ( {
 	holds: 0,
 	groupHolds: new Map(),
 } );
-
-/**
- * Tell every listener the provider's sources moved.
- *
- * @param sources The provider's sources.
- */
-const announce = ( sources: Sources ): void =>
-	sources.listeners.forEach( ( listener ) => listener() );
 
 /**
  * Mark which sources hold a reader as moved, and say so.

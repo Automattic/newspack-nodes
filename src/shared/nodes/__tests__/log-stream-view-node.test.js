@@ -6,7 +6,7 @@
  * shared controls. Subclasses supply `shapeRow()` + extra controls.
  */
 
-import { LogStreamViewNode } from '../log-stream-view-node';
+import { LogStreamViewNode, isStreamState } from '../log-stream-view-node';
 import { browseControl } from '../seekTracker';
 import {
 	newMessage,
@@ -332,6 +332,18 @@ describe( 'field bridge', () => {
 		expect( dump ).not.toHaveProperty( 'ring' );
 		expect( dump ).toHaveProperty( 'registrations' );
 		expect( dump ).toHaveProperty( 'setStateCache' );
+	} );
+
+	test( 'isStreamState holds the view a view node publishes, or none yet', () => {
+		const v = makeView();
+		v.fill( controlMsg( { action: 'pause', paused: true } ) );
+
+		expect( isStreamState( v.view ) ).toBe( true );
+		expect( isStreamState( null ) ).toBe( true );
+		expect(
+			isStreamState( { paused: 'yes', connectionError: false } )
+		).toBe( false );
+		expect( isStreamState( [ 6203 ] ) ).toBe( false );
 	} );
 } );
 

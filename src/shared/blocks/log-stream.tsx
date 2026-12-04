@@ -21,6 +21,7 @@
 import {
 	Fragment,
 	memo,
+	useCallback,
 	useContext,
 	useMemo,
 	useState,
@@ -36,10 +37,16 @@ import {
 	useWriteControl,
 } from '../composition/page/pageContext';
 import type { CSSProperties, ReactElement } from 'react';
-import type { RenderRow } from '../components/LogRowList';
+import type { LogRowSource, RenderRow } from '../components/LogRowList';
+import type { StreamView } from '../hooks/useStreamGraph';
+import { isStreamState } from '../nodes/log-stream-view-node';
 import type { LogRow as ViewRow } from '../nodes/log-stream-view-node';
+import { optionalIs } from '../../runtime/message';
+import { attributesOf } from '../composition/CompositionView';
+import type { BlockAttributes } from '../composition/CompositionView';
 import { sourceDeclaration } from '../sources';
-import type { SourceDeclaration } from '../sources/registry';
+import { isKind } from '../sources/registry';
+import type { StreamSource } from '../sources/registry';
 import type { StreamControls } from '../sources/useSource';
 import { display, namedFields, sourceBlock } from './sourceBlock';
 import type { BlockField, BlockRenderProps } from './sourceBlock';
@@ -59,7 +66,7 @@ type Row = Readonly< Record< string, unknown > >;
  * @param row   The row.
  * @return The cell.
  */
-const cellOf = ( field: BlockField, row: Row ): ReactElement =>
+const cellOf = ( field: BlockField< 'rows' >, row: Row ): ReactElement =>
 	field.cell ? (
 		<Fragment key={ field.key }>{ field.cell( row ) }</Fragment>
 	) : (
@@ -86,7 +93,7 @@ const LogRow = memo(
 		style,
 	}: {
 		row: Row;
-		fields: BlockField[];
+		fields: BlockField< 'rows' >[];
 		style: CSSProperties;
 	} ): ReactElement {
 		return (
@@ -110,7 +117,9 @@ const LogRow = memo(
  * @param fields The columns.
  * @return The renderer.
  */
-export const logRow = ( fields: BlockField[] ): RenderRow< ViewRow > => {
+export const logRow = (
+	fields: BlockField< 'rows' >[]
+): RenderRow< ViewRow > => {
 	const style = { gridTemplateColumns: tracks( fields ) };
 	return ( row ) => (
 		<LogRow key={ row.id } row={ row } fields={ fields } style={ style } />
@@ -145,11 +154,30 @@ function LogStream( {
 	fields,
 	stream,
 }: BlockRenderProps< 'rows' > ): ReactElement {
-	const { source, title } = attributes;
+	const { source, title, toolbar } = attributesOf(
+		'newspack-nodes/log-stream',
+		attributes,
+		(
+			a
+		): a is BlockAttributes & {
+			source: string;
+			title?: string;
+			toolbar?: string;
+		} =>
+			'string' === typeof a.source &&
+			optionalIs( a.title, 'string' ) &&
+			optionalIs( a.toolbar, 'string' )
+	);
 	if ( ! stream ) {
 		throw new Error( `${ source } is not a stream source` );
 	}
+	if ( ! isStreamState( model ) ) {
+		throw new TypeError( `log-stream: ${ source } view missing` );
+	}
 	const decl = sourceDeclaration( source );
+	if ( ! isKind( decl, 'stream' ) ) {
+		throw new Error( `${ source } is not a stream source` );
+	}
 	const declared = useMemo(
 		() => namedFields( source, [], 'rows' ),
 		[ source ]
@@ -210,11 +238,12 @@ function LogStream( {
 		stream.setPaused( ! model?.paused )
 	).onClick;
 	const clear = useWriteControl( stream.clear ).onClick;
-	const { browse } = stream;
+	const { browse, node } = stream;
+	const ring = useCallback( () => ringOf( node() ), [ node ] );
 	return (
 		<LogStreamViewer
 			headerControlsSlot={
-				'header' === attributes.toolbar ? page?.headerSlot : undefined
+				'header' === toolbar ? page?.headerSlot : undefined
 			}
 			className="newspack-nodes-log-stream-block"
 			ariaLabel={ title || decl.label || source }
@@ -230,7 +259,7 @@ function LogStream( {
 			onJump={ browse?.jump }
 			onClear={ clear }
 			onFilter={ filterOf( decl, editing, stream ) }
-			getViewNode={ stream.node }
+			getViewNode={ ring }
 			sidebar={ browse?.sidebar ?? null }
 			renderRow={ renderRow }
 			rowHeight={ ROW_HEIGHT }
@@ -271,6 +300,34 @@ function LogStream( {
 	);
 }
 
+/**
+ * A stream's view as the ring the viewer reads its rows from. Read by shape,
+ * not class, since every bundle inlines its own `LogStreamViewNode`.
+ *
+ * @param  view The view built, or null before the build.
+ * @return The ring, or null before the build.
+ * @throws {Error} When the declared view holds no ring.
+ */
+function ringOf( view: StreamView | null ): LogRowSource< ViewRow > | null {
+	if ( ! view ) {
+		return null;
+	}
+	if ( ! isRing( view ) ) {
+		throw new Error( `log-stream: view ${ view.name } holds no ring` );
+	}
+	return view;
+}
+
+/**
+ * @param view A stream's view.
+ * @return Whether it reads rows newest first, as a ring does.
+ */
+function isRing(
+	view: StreamView
+): view is StreamView & LogRowSource< ViewRow > {
+	return 'lineAt' in view && 'function' === typeof view.lineAt;
+}
+
 /** Does nothing, as the filter does on a layout being edited. */
 const NOTHING = () => {};
 
@@ -284,7 +341,7 @@ const NOTHING = () => {};
  * @return The filter's sender.
  */
 function filterOf(
-	decl: SourceDeclaration,
+	decl: StreamSource,
 	editing: boolean,
 	stream: StreamControls
 ): ( ( term: string ) => void ) | undefined {

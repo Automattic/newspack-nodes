@@ -12,7 +12,13 @@
 
 import { createElement } from '@wordpress/element';
 import type { CSSProperties, ReactElement } from 'react';
-import type { CompositionViews, ViewProps } from '../CompositionView';
+import { isRecord, optionalIs } from '../../../runtime/message';
+import { attributesOf } from '../CompositionView';
+import type {
+	BlockAttributes,
+	CompositionViews,
+	ViewProps,
+} from '../CompositionView';
 
 /** A flex layout's `justifyContent` as CSS. */
 const JUSTIFY = {
@@ -33,7 +39,7 @@ const ALIGN = {
 };
 
 /** A layout type whose class core spells otherwise. */
-const LAYOUT_CLASS = { default: 'flow' };
+const LAYOUT_CLASS: Partial< Record< string, string > > = { default: 'flow' };
 
 /** Core's column width for a grid that names no column count. */
 const GRID_MINIMUM = '12rem';
@@ -46,7 +52,45 @@ interface Layout {
 	justifyContent?: keyof typeof JUSTIFY;
 	verticalAlignment?: keyof typeof ALIGN;
 	orientation?: string;
-	flexWrap?: CSSProperties[ 'flexWrap' ];
+	flexWrap?: 'wrap' | 'nowrap';
+}
+
+/**
+ * @param table A lookup table.
+ * @param value A value naming one of its keys, or not.
+ * @return Whether it names one.
+ */
+function keyIn< T extends object >(
+	table: T,
+	value: unknown
+): value is keyof T {
+	return 'string' === typeof value && Object.hasOwn( table, value );
+}
+
+/**
+ * @param value A container's `layout` attribute.
+ * @return Whether it is absent or a `Layout`.
+ */
+function isLayout( value: unknown ): value is Layout | undefined {
+	if ( undefined === value ) {
+		return true;
+	}
+	if ( ! isRecord( value ) ) {
+		return false;
+	}
+	const { justifyContent, verticalAlignment, flexWrap } = value;
+	return (
+		optionalIs( value.type, 'string' ) &&
+		optionalIs( value.columnCount, 'number' ) &&
+		optionalIs( value.minimumColumnWidth, 'string' ) &&
+		( undefined === justifyContent || keyIn( JUSTIFY, justifyContent ) ) &&
+		( undefined === verticalAlignment ||
+			keyIn( ALIGN, verticalAlignment ) ) &&
+		optionalIs( value.orientation, 'string' ) &&
+		( undefined === flexWrap ||
+			'wrap' === flexWrap ||
+			'nowrap' === flexWrap )
+	);
 }
 
 /**
@@ -57,7 +101,7 @@ interface Layout {
  * @param layout The group's `layout` attribute.
  * @return The style, or none for a stacked group.
  */
-function layoutStyle( layout: Layout ): CSSProperties | undefined {
+function layoutStyle( layout: Layout | undefined ): CSSProperties | undefined {
 	if ( 'grid' === layout?.type ) {
 		return {
 			display: 'grid',
@@ -71,8 +115,12 @@ function layoutStyle( layout: Layout ): CSSProperties | undefined {
 	if ( 'flex' !== layout?.type ) {
 		return undefined;
 	}
-	const justify = JUSTIFY[ layout.justifyContent ];
-	const align = ALIGN[ layout.verticalAlignment ];
+	const justify = layout.justifyContent
+		? JUSTIFY[ layout.justifyContent ]
+		: undefined;
+	const align = layout.verticalAlignment
+		? ALIGN[ layout.verticalAlignment ]
+		: undefined;
 	return 'vertical' === layout.orientation
 		? {
 				display: 'flex',
@@ -119,67 +167,81 @@ function Text( {
  * @param props The block's props.
  * @return The heading.
  */
-const Heading = ( {
-	attributes,
-}: {
-	attributes: { level: number; content: string };
-} ): ReactElement => (
-	<Text
-		tag={ `h${ attributes.level }` }
-		className="wp-block-heading"
-		content={ attributes.content }
-	/>
-);
+const Heading = ( { attributes }: ViewProps ): ReactElement => {
+	const { level, content } = attributesOf(
+		'core/heading',
+		attributes,
+		( a ): a is BlockAttributes & { level: number; content: string } =>
+			'number' === typeof a.level && 'string' === typeof a.content
+	);
+	return (
+		<Text
+			tag={ `h${ level }` }
+			className="wp-block-heading"
+			content={ content }
+		/>
+	);
+};
 
 /**
  * @param props The block's props.
  * @return The paragraph.
  */
-const Paragraph = ( {
-	attributes,
-}: {
-	attributes: { direction?: string; content: string };
-} ): ReactElement => (
-	<Text tag="p" dir={ attributes.direction } content={ attributes.content } />
-);
+const Paragraph = ( { attributes }: ViewProps ): ReactElement => {
+	const { direction, content } = attributesOf(
+		'core/paragraph',
+		attributes,
+		( a ): a is BlockAttributes & { direction?: string; content: string } =>
+			optionalIs( a.direction, 'string' ) && 'string' === typeof a.content
+	);
+	return <Text tag="p" dir={ direction } content={ content } />;
+};
 
 /**
  * @param props The block's props.
  * @return The item.
  */
-const ListItem = ( {
-	attributes,
-}: {
-	attributes: { content: string };
-} ): ReactElement => <Text tag="li" content={ attributes.content } />;
+const ListItem = ( { attributes }: ViewProps ): ReactElement => {
+	const { content } = attributesOf(
+		'core/list-item',
+		attributes,
+		( a ): a is BlockAttributes & { content: string } =>
+			'string' === typeof a.content
+	);
+	return <Text tag="li" content={ content } />;
+};
 
 /**
  * @param props                 The block's props.
  * @param props.attributes.type Its numbering style.
  * @return The list.
  */
-function List( {
-	attributes,
-	children,
-}: Pick< ViewProps, 'children' > & {
-	attributes: {
-		ordered: boolean;
-		reversed: boolean;
-		start?: number;
-		type?: string;
-	};
-} ): ReactElement {
-	if ( ! attributes.ordered ) {
+function List( { attributes, children }: ViewProps ): ReactElement {
+	const { ordered, reversed, start, type } = attributesOf(
+		'core/list',
+		attributes,
+		(
+			a
+		): a is BlockAttributes & {
+			ordered?: boolean;
+			reversed?: boolean;
+			start?: number;
+			type?: string;
+		} =>
+			optionalIs( a.ordered, 'boolean' ) &&
+			optionalIs( a.reversed, 'boolean' ) &&
+			optionalIs( a.start, 'number' ) &&
+			optionalIs( a.type, 'string' )
+	);
+	if ( ! ordered ) {
 		return <ul className="wp-block-list">{ children }</ul>;
 	}
 	return (
 		<ol
 			className="wp-block-list"
-			start={ attributes.start }
-			reversed={ attributes.reversed || undefined }
-			style={
-				attributes.type ? { listStyleType: attributes.type } : undefined
-			}
+			start={ start }
+			reversed={ reversed || undefined }
+			style={ type ? { listStyleType: type } : undefined }
 		>
 			{ children }
 		</ol>
@@ -196,9 +258,9 @@ function List( {
  */
 function laidOut(
 	block: string,
-	layout: Layout
+	layout: Layout | undefined
 ): { className: string; style: CSSProperties | undefined } {
-	const type = LAYOUT_CLASS[ layout?.type ] ?? layout?.type;
+	const type = layout?.type && ( LAYOUT_CLASS[ layout.type ] ?? layout.type );
 	return {
 		className: type
 			? `${ block } is-layout-${ type } ${ block }-is-layout-${ type }`
@@ -211,15 +273,16 @@ function laidOut(
  * @param props The block's props.
  * @return The group.
  */
-function Group( {
-	attributes,
-	children,
-}: Pick< ViewProps, 'children' > & {
-	attributes: { tagName: string; layout?: Layout };
-} ): ReactElement {
+function Group( { attributes, children }: ViewProps ): ReactElement {
+	const { tagName, layout } = attributesOf(
+		'core/group',
+		attributes,
+		( a ): a is BlockAttributes & { tagName: string; layout?: Layout } =>
+			'string' === typeof a.tagName && isLayout( a.layout )
+	);
 	return createElement(
-		attributes.tagName,
-		laidOut( 'wp-block-group', attributes.layout ),
+		tagName,
+		laidOut( 'wp-block-group', layout ),
 		children
 	);
 }
@@ -228,19 +291,24 @@ function Group( {
  * @param props The block's props.
  * @return The columns.
  */
-function Columns( {
-	attributes,
-	children,
-}: Pick< ViewProps, 'children' > & {
-	attributes: { isStackedOnMobile: boolean; verticalAlignment?: string };
-} ): ReactElement {
+function Columns( { attributes, children }: ViewProps ): ReactElement {
+	const { isStackedOnMobile, verticalAlignment } = attributesOf(
+		'core/columns',
+		attributes,
+		(
+			a
+		): a is BlockAttributes & {
+			isStackedOnMobile?: boolean;
+			verticalAlignment?: string;
+		} =>
+			optionalIs( a.isStackedOnMobile, 'boolean' ) &&
+			optionalIs( a.verticalAlignment, 'string' )
+	);
 	const classes = [ 'wp-block-columns' ];
-	if ( attributes.verticalAlignment ) {
-		classes.push(
-			`are-vertically-aligned-${ attributes.verticalAlignment }`
-		);
+	if ( verticalAlignment ) {
+		classes.push( `are-vertically-aligned-${ verticalAlignment }` );
 	}
-	if ( false === attributes.isStackedOnMobile ) {
+	if ( false === isStackedOnMobile ) {
 		classes.push( 'is-not-stacked-on-mobile' );
 	}
 	return <div className={ classes.join( ' ' ) }>{ children }</div>;
@@ -250,28 +318,30 @@ function Columns( {
  * @param props The block's props.
  * @return The column.
  */
-function Column( {
-	attributes,
-	children,
-}: Pick< ViewProps, 'children' > & {
-	attributes: { verticalAlignment?: string; width?: string; layout?: Layout };
-} ): ReactElement {
-	const { className, style } = laidOut(
-		'wp-block-column',
-		attributes.layout
+function Column( { attributes, children }: ViewProps ): ReactElement {
+	const { verticalAlignment, width, layout } = attributesOf(
+		'core/column',
+		attributes,
+		(
+			a
+		): a is BlockAttributes & {
+			verticalAlignment?: string;
+			width?: string;
+			layout?: Layout;
+		} =>
+			optionalIs( a.verticalAlignment, 'string' ) &&
+			optionalIs( a.width, 'string' ) &&
+			isLayout( a.layout )
 	);
+	const { className, style } = laidOut( 'wp-block-column', layout );
 	return (
 		<div
 			className={
-				attributes.verticalAlignment
-					? `${ className } is-vertically-aligned-${ attributes.verticalAlignment }`
+				verticalAlignment
+					? `${ className } is-vertically-aligned-${ verticalAlignment }`
 					: className
 			}
-			style={
-				attributes.width
-					? { ...style, flexBasis: attributes.width }
-					: style
-			}
+			style={ width ? { ...style, flexBasis: width } : style }
 		>
 			{ children }
 		</div>
@@ -282,14 +352,17 @@ function Column( {
  * @param props The block's props.
  * @return The separator.
  */
-const Separator = ( {
-	attributes,
-}: {
-	attributes: { tagName: string };
-} ): ReactElement =>
-	createElement( attributes.tagName, {
+const Separator = ( { attributes }: ViewProps ): ReactElement => {
+	const { tagName } = attributesOf(
+		'core/separator',
+		attributes,
+		( a ): a is BlockAttributes & { tagName: string } =>
+			'string' === typeof a.tagName
+	);
+	return createElement( tagName, {
 		className: 'wp-block-separator has-alpha-channel-opacity',
 	} );
+};
 
 /**
  * A spacer's size, and in a flex group its size along the group's axis: a
@@ -299,16 +372,22 @@ const Separator = ( {
  * @param props The block's props.
  * @return The spacer.
  */
-const Spacer = ( {
-	attributes,
-}: {
-	attributes: {
-		height: string;
-		width?: string;
-		style?: { layout?: { flexSize?: string; selfStretch?: string } };
-	};
-} ): ReactElement => {
-	const { flexSize, selfStretch } = attributes.style?.layout ?? {};
+const Spacer = ( { attributes }: ViewProps ): ReactElement => {
+	const { height, width, style } = attributesOf(
+		'core/spacer',
+		attributes,
+		(
+			a
+		): a is BlockAttributes & {
+			height: string;
+			width?: string;
+			style?: { layout?: { flexSize?: string; selfStretch?: string } };
+		} =>
+			'string' === typeof a.height &&
+			optionalIs( a.width, 'string' ) &&
+			isSpacerStyle( a.style )
+	);
+	const { flexSize, selfStretch } = style?.layout ?? {};
 	return (
 		<div
 			className="wp-block-spacer"
@@ -317,14 +396,34 @@ const Spacer = ( {
 				height:
 					'fill' === selfStretch || 'fit' === selfStretch
 						? undefined
-						: attributes.height,
-				width: attributes.width,
+						: height,
+				width,
 				flexBasis: 'fixed' === selfStretch ? flexSize : undefined,
 				flexGrow: 'fill' === selfStretch ? 1 : undefined,
 			} }
 		/>
 	);
 };
+
+/**
+ * @param value A spacer's `style` attribute.
+ * @return Whether it is absent, or holds a layout of string sizes.
+ */
+function isSpacerStyle( value: unknown ): boolean {
+	if ( undefined === value ) {
+		return true;
+	}
+	if ( ! isRecord( value ) ) {
+		return false;
+	}
+	const { layout } = value;
+	return (
+		undefined === layout ||
+		( isRecord( layout ) &&
+			optionalIs( layout.flexSize, 'string' ) &&
+			optionalIs( layout.selfStretch, 'string' ) )
+	);
+}
 
 /** Core block name => its reader's view. */
 export const CORE_VIEWS = {

@@ -38,12 +38,15 @@ import { __ } from '@wordpress/i18n';
 import type { ReactElement } from 'react';
 import { chartColor } from '../hooks/useTimeChart';
 import AreaTimeChart from '../components/AreaTimeChart';
-import { buildAlignedSeries } from '../utils/buildAlignedSeries';
+import { buildAlignedSeries, isChartPanel } from '../utils/buildAlignedSeries';
 import type { ChartPanel } from '../utils/buildAlignedSeries';
 import type { AxisFormatter } from '../utils/axis-ticks';
 import { formatGroupedCount } from '../utils/formatters';
+import { optionalIs } from '../../runtime/message';
+import { attributesOf } from '../composition/CompositionView';
+import type { BlockAttributes } from '../composition/CompositionView';
 import { fieldValue, sourceBlock } from './sourceBlock';
-import type { BlockRenderProps } from './sourceBlock';
+import type { BlockField, BlockRenderProps } from './sourceBlock';
 import './time-chart.scss';
 
 /**
@@ -66,7 +69,7 @@ interface TimeChartProps {
 	 * Formats a value for the Y-axis ticks and the tooltip rows, whatever the
 	 * peak; a `tickValues` property on it ticks the axis in its own unit.
 	 */
-	formatValue?: AxisFormatter;
+	formatValue: AxisFormatter;
 	/** Builds that formatter from the peak drawn, in place of `formatValue`. */
 	formatFor?: ( peak: number ) => AxisFormatter;
 	/**
@@ -154,8 +157,8 @@ export const TimeChart = memo(
 /**
  * A tab's panels, one `TimeChart` per declaration.
  *
- * A declaration is `{ title, storageKey, yLabel, series, formatValue |
- * formatFor, stacked? }`, keyed by its `storageKey`, since a
+ * A declaration is `{ title, storageKey, yLabel, series, formatValue,
+ * formatFor?, stacked? }`, keyed by its `storageKey`, since a
  * translated title can repeat. The array may be rebuilt per render, but each
  * `series` must stay a memoized object, and a `formatFor` a module-level
  * function, or the chart's memo redraws.
@@ -195,7 +198,20 @@ function TimeChartBlock( {
 	model: live,
 	fields,
 }: BlockRenderProps< 'series' > ): ReactElement {
-	const { source, stacked, title } = attributes;
+	const { source, stacked, title } = attributesOf(
+		'newspack-nodes/time-chart',
+		attributes,
+		(
+			a
+		): a is BlockAttributes & {
+			source: string;
+			stacked?: boolean;
+			title?: string;
+		} =>
+			'string' === typeof a.source &&
+			optionalIs( a.stacked, 'boolean' ) &&
+			optionalIs( a.title, 'string' )
+	);
 	const model = useDeferredValue( live );
 	// One metric's map passes as held, so a moving model redraws nothing.
 	const drawn =
@@ -203,11 +219,11 @@ function TimeChartBlock( {
 	const series = useMemo(
 		() =>
 			1 === fields.length
-				? drawn ?? {}
+				? panelOf( fields[ 0 ], drawn )
 				: Object.fromEntries(
 						fields.flatMap( ( field ) =>
 							Object.entries(
-								fieldValue( field, model ) ?? {}
+								panelOf( field, fieldValue( field, model ) )
 							).map( ( [ label, one ] ) => [
 								`${ field.label }: ${ label }`,
 								one,
@@ -232,6 +248,20 @@ function TimeChartBlock( {
 			stacked={ stacked }
 		/>
 	);
+}
+
+/**
+ * @param  field The metric.
+ * @param  value Its value in the model.
+ * @return Its series map, empty while the model holds none.
+ * @throws {TypeError} When the value is not a series map.
+ */
+function panelOf( field: BlockField< 'series' >, value: unknown ): ChartPanel {
+	const panel = value ?? {};
+	if ( ! isChartPanel( panel ) ) {
+		throw new TypeError( `time-chart: ${ field.key } series missing` );
+	}
+	return panel;
 }
 
 export default sourceBlock( TimeChartBlock, {

@@ -177,7 +177,7 @@ export const createEngine = ( {
 	let holdMs = MIN_HOLD_MS;
 	let holdEnds = 0;
 	// When the layout was held, null while it is not, and for how long so far.
-	let heldAt = null;
+	let heldAt: number | null = null;
 	let heldMs = 0;
 
 	let paused = false;
@@ -320,7 +320,7 @@ export const createEngine = ( {
 	};
 
 	/** The leaves the host centers, read as the model is engaged. */
-	let hubs = [];
+	let hubs: Leaf[] = [];
 	const centered = () => hubs;
 
 	/**
@@ -351,7 +351,7 @@ export const createEngine = ( {
 	/** Build the model's forces, the boxes fitted before what reads them. */
 	const engage = () => {
 		hubs = model.leaves.filter( ( { node } ) => node.center );
-		const length = ( { source, target, link } ) =>
+		const length = ( { source, target, link }: Link ) =>
 			link.distance ??
 			( link.gap ?? LINK_GAP ) + source.halfW + target.halfW;
 		// d3's default, counted over pull and tether lines together.

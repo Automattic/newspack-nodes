@@ -11,16 +11,26 @@ import { TopologyCatalogNode } from '../topology-catalog-node';
 
 const reply = ( topologies ) => {
 	const m = newMessage();
-	m[ VALUE ] = { name: 'dump', payload: { topologies } };
+	m[ VALUE ] = { name: 'dump', payload: { topologies, user_dir: '' } };
 	return m;
 };
 
-// Distinct from the 1 fallback AND from each other, so a dropped or defaulted
-// num_partitions is visible rather than coincidental.
-const LIST = [
-	{ name: 'firehose', num_partitions: 4, active: true },
-	{ name: 'combined', num_partitions: 7, active: false },
-];
+/**
+ * @param {string}  name       The topology.
+ * @param {number}  partitions Its partition count.
+ * @param {boolean} active     Whether the fleet spawns it.
+ * @return {Object} One row as `topologies dump` lists it.
+ */
+const row = ( name, partitions, active ) => ( {
+	name,
+	source: 'stock',
+	active,
+	num_partitions: partitions,
+	includes: [],
+} );
+
+// Distinct from each other, so a dropped num_partitions is visible.
+const LIST = [ row( 'firehose', 4, true ), row( 'combined', 7, false ) ];
 
 describe( 'TopologyCatalogNode', () => {
 	let node;
@@ -30,7 +40,6 @@ describe( 'TopologyCatalogNode', () => {
 		window.NewspackNodesData = {
 			topologyWorkers: { seeded: 2 },
 			activeTopologies: [ 'seeded' ],
-			configNumPartitions: 3,
 		};
 		node = new TopologyCatalogNode();
 		node.name = 'topology-catalog:fetch';
@@ -53,9 +62,11 @@ describe( 'TopologyCatalogNode', () => {
 		} );
 	} );
 
-	it( 'falls back to configNumPartitions when an entry omits num_partitions', () => {
-		node.fill( reply( [ { name: 'bare', active: false } ] ) );
-		expect( node.catalog.partitions ).toEqual( { bare: 3 } );
+	it( 'keeps the last-good catalog when a row is not a listing', () => {
+		node.fill( reply( LIST ) );
+		const good = node.catalog;
+		node.fill( reply( [ { name: 'bare-8009', active: false } ] ) );
+		expect( node.catalog ).toBe( good );
 	} );
 
 	it( 'keeps the last-good catalog when a reply is malformed', () => {
@@ -94,7 +105,6 @@ describe( 'TopologyCatalogNode', () => {
 		window.NewspackNodesData = {
 			topologyWorkers: {},
 			activeTopologies: [],
-			configNumPartitions: 3,
 		};
 		const seeded = new TopologyCatalogNode();
 		seeded.name = 'topology-catalog:seeded';
@@ -108,14 +118,13 @@ describe( 'TopologyCatalogNode', () => {
 
 	// A later footer localize replaces the shared global after the console's
 	// recipe went in; the catalog reads the tab's own entry, not the global.
-	it( 'seeds and defaults from the lazy-tab entry once the global is replaced', () => {
+	it( 'seeds from the lazy-tab entry once the global is replaced', () => {
 		window.NewspackNodesLazyTabs = {
 			'newspack-nodes-topology-console': {
 				src: 'http://x/console/index.js?ver=8b',
 				data: {
 					topologyWorkers: { 'zephyr-fleet': 6 },
 					activeTopologies: [ 'zephyr-fleet' ],
-					configNumPartitions: 9,
 				},
 			},
 		};
@@ -128,8 +137,6 @@ describe( 'TopologyCatalogNode', () => {
 				active: [ 'zephyr-fleet' ],
 				entries: [],
 			} );
-			lazy.fill( reply( [ { name: 'bare', active: false } ] ) );
-			expect( lazy.catalog.partitions ).toEqual( { bare: 9 } );
 		} finally {
 			delete window.NewspackNodesLazyTabs;
 		}

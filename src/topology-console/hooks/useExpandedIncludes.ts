@@ -19,7 +19,8 @@ import { useEffect, useState } from '@wordpress/element';
 import type { Dispatch, SetStateAction } from 'react';
 import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
-import { TOPOLOGIES_CI } from './useCatalogs';
+import { Core } from '../../runtime/core';
+import { TOPOLOGIES_CI, isExpansionReply } from './useCatalogs';
 import type { TopologyExpansion } from '../../runtime/draft-interpreter-node';
 import type { IncludeNode } from '../components/IncludeTree';
 
@@ -184,8 +185,13 @@ export function useExpandedIncludes(
 			}
 			if ( refusal ) {
 				setError( refusal );
-			} else {
+			} else if ( isExpansionReply( result ) ) {
 				cache.set( args.join( ' ' ), shape( result ) );
+			} else {
+				Core.printLessOften(
+					'ERROR: useExpandedIncludes: expand answered no expansion'
+				);
+				cache.set( args.join( ' ' ), EMPTY );
 			}
 			bump( ( n ) => n + 1 );
 		},

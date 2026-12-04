@@ -12,7 +12,9 @@
  */
 
 import { CommandInterpreterNode } from '../../runtime/command-interpreter-node';
+import { isRecord } from '../../runtime/message';
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
+import { topologyDumpOf } from '@newspack-nodes/shared/utils/topologyDump';
 import { ForceRowsNode } from './force-rows-node';
 
 CommandInterpreterNode.registerNodeClasses( { ForceRows: ForceRowsNode } );
@@ -29,7 +31,9 @@ export const views = registerSliceViews( {
 	ClassCatalogView: {
 		empty: { classes: null, formatters: [], error: null },
 		parse: ( body ) =>
-			Array.isArray( body?.classes ) && Array.isArray( body?.formatters )
+			isRecord( body ) &&
+			Array.isArray( body.classes ) &&
+			Array.isArray( body.formatters )
 				? {
 						classes: body.classes,
 						formatters: body.formatters,
@@ -41,13 +45,9 @@ export const views = registerSliceViews( {
 	// The rows or nothing; an empty user_dir means no writable directory.
 	TopologyListView: {
 		empty: { topologies: null, userDir: '', error: null },
-		parse: ( body ) =>
-			Array.isArray( body?.topologies )
-				? {
-						topologies: body.topologies,
-						userDir: body.user_dir || '',
-						error: null,
-				  }
-				: null,
+		parse: ( body ) => {
+			const dump = topologyDumpOf( body );
+			return dump && { ...dump, error: null };
+		},
 	},
 } );

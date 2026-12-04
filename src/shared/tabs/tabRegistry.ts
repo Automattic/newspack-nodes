@@ -23,9 +23,10 @@ export interface TabDescriptor {
 	host: string;
 	/**
 	 * Panel body, a component mounted with the host's `tabProps` plus `host`;
-	 * each host hands its own props, so none is declared here.
+	 * each host hands its own props, so a host reads it through
+	 * `isComponent`.
 	 */
-	component;
+	component: unknown;
 	/** Sort weight, ties broken alphabetically by label. */
 	order?: number;
 	/** Deep-link slug (`?tab=<slug>`); defaults to the id. */
@@ -57,6 +58,11 @@ export interface TabDescriptor {
 	beforeLeave?: ( next: TabLeave ) => boolean;
 }
 
+/** What a host hands the tab it mounts: its own props, and `host`. */
+export type TabPanelProps = Readonly< Record< string, unknown > > & {
+	host: 'overlay' | 'station';
+};
+
 /** The switch a tab's `beforeLeave` is asked about. */
 export interface TabLeave {
 	/** The tab asked for. */
@@ -68,7 +74,7 @@ export interface TabLeave {
 }
 
 /** A descriptor as registered, its order, slug and params filled. */
-type RegisteredTab = TabDescriptor &
+export type RegisteredTab = TabDescriptor &
 	Required< Pick< TabDescriptor, 'order' | 'slug' | 'params' > >;
 
 /** The registry itself. */
@@ -92,6 +98,9 @@ interface TabStore {
  */
 const GLOBAL_KEY = '__newspackNodesTabs';
 
+/** `window`, carrying the registry once a copy creates it. */
+type TabWindow = Window & { [ GLOBAL_KEY ]?: TabStore };
+
 /**
  * Read the shared registry, creating it on first touch.
  *
@@ -99,15 +108,16 @@ const GLOBAL_KEY = '__newspackNodesTabs';
  */
 function store(): TabStore {
 	// These bundles only run in the browser (jest provides window too).
-	if ( ! window[ GLOBAL_KEY ] ) {
-		window[ GLOBAL_KEY ] = {
+	const host = window as TabWindow;
+	if ( ! host[ GLOBAL_KEY ] ) {
+		host[ GLOBAL_KEY ] = {
 			tabs: new Map(),
 			sorted: null,
 			version: 0,
 			listeners: new Set(),
 		};
 	}
-	return window[ GLOBAL_KEY ];
+	return host[ GLOBAL_KEY ];
 }
 
 /**
@@ -147,7 +157,8 @@ export function registerTab( descriptor: TabDescriptor ): void {
 		);
 	}
 	// Normalize order to a finite number so the comparator never sees NaN.
-	const order = Number.isFinite( descriptor.order ) ? descriptor.order : 0;
+	const { order: asked = 0 } = descriptor;
+	const order = Number.isFinite( asked ) ? asked : 0;
 	// Slug defaults to the id (normalize-at-write) so reads never fall back.
 	const slug = descriptor.slug || id;
 	if ( 'param' in descriptor ) {

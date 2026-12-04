@@ -12,7 +12,7 @@
  * overlap. While any of them lasts the layout and the fit are held.
  */
 
-import { useEffect, useRef } from '@wordpress/element';
+import { useCallback, useEffect, useRef } from '@wordpress/element';
 import { drag, pointer, select, zoom, zoomTransform } from 'd3';
 import {
 	ZOOM_STEP,
@@ -22,7 +22,8 @@ import {
 import { BLOCK } from './drawing';
 import { NEAR_ZOOM, TEXT_ZOOM, ZOOM_RANGE, fitOf } from './fit';
 import { bindKeys, hasSelection } from './keys';
-import type { MutableRefObject } from 'react';
+import type { ZoomTransform } from 'd3';
+import type { MutableRefObject, RefObject } from 'react';
 import type { ForceGraphProps, Stage } from './ForceGraph';
 import type { Body, Link } from './model';
 
@@ -55,6 +56,30 @@ interface Gestures {
 /** What may hold the layout and the fit. */
 type Holder = 'drag' | 'zoom' | 'steps';
 
+/** What a drag takes hold of, as d3 hands it each event. */
+interface Subject {
+	/** The body pressed. */
+	body: Body;
+	/** Where the press began. */
+	x: number;
+	/** Where the press began. */
+	y: number;
+}
+
+/** A body a press has hold of. */
+interface Grab {
+	/** The body. */
+	body: Body;
+	/** Where the press began, on the canvas. */
+	start: [ number, number ];
+	/** Where it is now, in the graph's own units. */
+	at: [ number, number ];
+	/** Whether it has gone past the slack a press allows. */
+	moved: boolean;
+	/** The element a touch goes to while it lasts; null for a mouse. */
+	touched: Element | null;
+}
+
 /**
  * The part of the graph an event landed on.
  *
@@ -62,10 +87,15 @@ type Holder = 'drag' | 'zoom' | 'steps';
  * @param parts  The parts to look for.
  * @return The part's element, or null.
  */
-const partAt = ( target: EventTarget, ...parts: string[] ): Element | null =>
-	( target as Element ).closest(
-		parts.map( ( part ) => `.${ BLOCK }__${ part }` ).join()
-	);
+const partAt = (
+	target: EventTarget | null,
+	...parts: string[]
+): Element | null =>
+	target instanceof Element
+		? target.closest(
+				parts.map( ( part ) => `.${ BLOCK }__${ part }` ).join()
+		  )
+		: null;
 
 /**
  * The element a touch event goes to for as long as the touch lasts. The
@@ -75,7 +105,7 @@ const partAt = ( target: EventTarget, ...parts: string[] ): Element | null =>
  * @return The element, or null for a mouse.
  */
 const touchedBy = ( { type, target }: Event ): Element | null =>
-	type.startsWith( 'touch' ) ? ( target as Element ) : null;
+	type.startsWith( 'touch' ) && target instanceof Element ? target : null;
 
 /**
  * The id of the node a body is.
@@ -98,14 +128,14 @@ const groupOf = ( body: Body | null ): string | null =>
 /**
  * Listen on an svg. Nothing here reads the stage before an event does.
  *
- * @param svg      The svg.
- * @param stageRef The stage the svg shows.
- * @param hostRef  The host's latest props.
+ * @param svg     The svg.
+ * @param stage   The stage the svg shows.
+ * @param hostRef The host's latest props.
  * @return The gestures.
  */
 const bindGestures = (
 	svg: SVGSVGElement,
-	stageRef: MutableRefObject< Stage >,
+	stage: () => Stage,
 	hostRef: MutableRefObject< ForceGraphProps >
 ): Gestures => {
 	const root = select( svg );
@@ -118,17 +148,17 @@ const bindGestures = (
 	// The element under each finger the zoom has had, until it lifts.
 	const fingers = new Map< number, Element >();
 	// The view the first of them began at.
-	let from = null;
+	let from: ZoomTransform | null = null;
 	// The pause that ends a run of steps.
-	let gap;
+	let gap: ReturnType< typeof setTimeout > | undefined;
 	// What the pointer is over, and what it has hold of.
 	let over = false;
 	let hovered: Body | null = null;
-	let grab = null;
+	let grab: Grab | null = null;
 	// The scale of a pinch by gesture event, at its last step.
 	let pinched = 1;
 
-	const modelOf = () => stageRef.current.engine.model();
+	const modelOf = () => stage().engine.model();
 
 	/**
 	 * The model's body for one painted or pressed.
@@ -148,7 +178,7 @@ const bindGestures = (
 	 * @param target What the event landed on.
 	 * @return The body, or null off any in the model.
 	 */
-	const bodyAt = ( target: EventTarget ): Body | null => {
+	const bodyAt = ( target: EventTarget | null ): Body | null => {
 		const el = partAt( target, 'node', 'hull' );
 		return (
 			( el && bodyOf( select< Element, Body >( el ).datum() ) ) ?? null
@@ -156,7 +186,7 @@ const bindGestures = (
 	};
 
 	const follow = () => {
-		const { size, inset, unpainted } = stageRef.current;
+		const { size, inset, unpainted } = stage();
 		const { leaves } = modelOf();
 		if ( fitting && ! from && leaves.length && ! unpainted() ) {
 			root.call( zooming.transform, fitOf( leaves, size, inset ) );
@@ -171,7 +201,7 @@ const bindGestures = (
 	const hold = ( who: Holder ): void => {
 		if ( ! holders.size ) {
 			from = zoomTransform( svg );
-			stageRef.current.engine.setHeld( true );
+			stage().engine.setHeld( true );
 		}
 		holders.add( who );
 	};
@@ -185,7 +215,7 @@ const bindGestures = (
 		holders.delete( who );
 		if ( ! holders.size ) {
 			from = null;
-			stageRef.current.engine.setHeld( false );
+			stage().engine.setHeld( false );
 			follow();
 		}
 	};
@@ -195,7 +225,7 @@ const bindGestures = (
 		letGo( 'steps' );
 	};
 
-	const step = ( move ) => {
+	const step = ( move: () => void ) => {
 		clearTimeout( gap );
 		hold( 'steps' );
 		move();
@@ -205,7 +235,7 @@ const bindGestures = (
 	const zooming = zoom< SVGSVGElement, unknown >()
 		.scaleExtent( ZOOM_RANGE )
 		.extent( () => {
-			const { width, height } = stageRef.current.size;
+			const { width, height } = stage().size;
 			return [
 				[ 0, 0 ],
 				[ width, height ],
@@ -215,14 +245,14 @@ const bindGestures = (
 		.clickDistance( PRESS_SLACK )
 		.on( 'start', ( { sourceEvent } ) => sourceEvent && hold( 'zoom' ) )
 		.on( 'zoom', ( { transform: to } ) => {
-			stageRef.current.drawing.view
-				.attr( 'transform', to )
+			stage()
+				.drawing.view.attr( 'transform', to )
 				.classed( 'is-far', to.k < TEXT_ZOOM )
 				.classed( 'is-near', to.k >= NEAR_ZOOM );
-			stageRef.current.drawing.setZoom( to.k );
+			stage().drawing.setZoom( to.k );
 			if (
 				from &&
-				! stageRef.current.drawing.isEmpty() &&
+				! stage().drawing.isEmpty() &&
 				( to.k !== from.k ||
 					Math.hypot( to.x - from.x, to.y - from.y ) >= FIT_SLACK )
 			) {
@@ -231,7 +261,7 @@ const bindGestures = (
 		} )
 		.on( 'end', ( { sourceEvent } ) => sourceEvent && letGo( 'zoom' ) );
 
-	const pan = ( dx, dy ) =>
+	const pan = ( dx: number, dy: number ) =>
 		step( () => {
 			const { k } = zoomTransform( svg );
 			zooming.translateBy( root, dx / k, dy / k );
@@ -264,7 +294,7 @@ const bindGestures = (
 		}
 	};
 
-	const press = ( body ) =>
+	const press = ( body: Body ) =>
 		'leaf' === body.type
 			? hostRef.current.onSelect?.( body.id )
 			: hostRef.current.onSelectGroup?.( body.group.id );
@@ -275,7 +305,7 @@ const bindGestures = (
 	 * @return Places by node id; empty when it is not.
 	 */
 	const painted = (): Map< string, number[] > => {
-		const { drawing, unpainted } = stageRef.current;
+		const { drawing, unpainted } = stage();
 		return new Map(
 			( unpainted() ? drawing.boxes() : [] ).map(
 				( { id, x, y, w, h } ) => [ id, [ x + w / 2, y + h / 2 ] ]
@@ -292,20 +322,24 @@ const bindGestures = (
 	 */
 	const shift = ( body: Body, dx: number, dy: number ): void => {
 		const places = painted();
-		for ( const leaf of bodyOf( body ).leafNodes ) {
+		const held = bodyOf( body );
+		if ( ! held ) {
+			throw new Error( `shift: ${ body.id } is not in the model` );
+		}
+		for ( const leaf of held.leafNodes ) {
 			const [ x, y ] = places.get( leaf.id ) ?? [ leaf.x, leaf.y ];
-			stageRef.current.engine.drag( leaf.id, x + dx, y + dy );
+			stage().engine.drag( leaf.id, x + dx, y + dy );
 		}
 	};
 
 	/** Let go of the body, so the layout parts what its move crowded. */
 	const release = () => {
 		grab = null;
-		stageRef.current.engine.drop();
+		stage().engine.drop();
 		letGo( 'drag' );
 	};
 
-	const dragging = drag()
+	const dragging = drag< SVGSVGElement, unknown, Subject | null >()
 		.container( svg )
 		.subject( ( { sourceEvent, x, y } ) => {
 			const body = grab ? null : bodyAt( sourceEvent.target );
@@ -331,7 +365,7 @@ const bindGestures = (
 				const { body, at } = grab;
 				grab.at = zoomTransform( svg ).invert( [ x, y ] );
 				shift( body, grab.at[ 0 ] - at[ 0 ], grab.at[ 1 ] - at[ 1 ] );
-				stageRef.current.paint();
+				stage().paint();
 			}
 		} )
 		.on( 'end', ( { sourceEvent } ) => {
@@ -360,13 +394,15 @@ const bindGestures = (
 		}
 	};
 
-	const onTouchStart = ( { changedTouches } ) => {
+	const onTouchStart = ( { changedTouches }: TouchEvent ) => {
 		for ( const { identifier, target } of changedTouches ) {
-			fingers.set( identifier, target );
+			if ( target instanceof Element ) {
+				fingers.set( identifier, target );
+			}
 		}
 	};
 
-	const onTouchEnd = ( { changedTouches } ) => {
+	const onTouchEnd = ( { changedTouches }: TouchEvent ) => {
 		for ( const { identifier } of changedTouches ) {
 			fingers.delete( identifier );
 		}
@@ -386,7 +422,7 @@ const bindGestures = (
 		}
 	};
 
-	const onWheel = ( e ) => {
+	const onWheel = ( e: WheelEvent ) => {
 		e.preventDefault();
 		if ( 'pan' === verdict( e ) ) {
 			pan( -e.deltaX, -e.deltaY );
@@ -406,11 +442,11 @@ const bindGestures = (
 			return null;
 		}
 		const at = zoomTransform( svg ).invert( pointer( e, svg ) );
-		const hull = stageRef.current.drawing.hullAt( at );
+		const hull = stage().drawing.hullAt( at );
 		return ( hull && bodyOf( hull ) ) ?? null;
 	};
 
-	const onClick = ( e ) => {
+	const onClick = ( e: MouseEvent ) => {
 		const { target } = e;
 		if ( partAt( target, 'node', 'hull' ) ) {
 			return;
@@ -431,16 +467,20 @@ const bindGestures = (
 			return;
 		}
 		const { id } = select< Element, Link >( el ).datum().link;
-		const links = modelOf().links.map( ( { link } ) => link );
-		const link = links.find( ( one ) => id === one.id );
+		const link = modelOf().links.find( ( one ) => id === one.link.id )
+			?.link;
 		if ( link ) {
 			onSelectLink( link );
 		}
 	};
 
 	// Desktop Safari pinches by gesture event; d3 reads a screen's touches.
-	const onPinch = ( e ) => {
-		if ( window.navigator.maxTouchPoints ) {
+	const onPinch = ( e: Event ) => {
+		if (
+			window.navigator.maxTouchPoints ||
+			! ( 'scale' in e ) ||
+			'number' !== typeof e.scale
+		) {
 			return;
 		}
 		e.preventDefault();
@@ -450,15 +490,15 @@ const bindGestures = (
 		pinched = e.scale;
 	};
 
-	const pause = ( next ) => {
+	const pause = ( next: boolean ) => {
 		paused = next;
-		stageRef.current.engine.setPaused( paused );
+		stage().engine.setPaused( paused );
 		if ( paused ) {
-			stageRef.current.show();
+			stage().show();
 		}
 	};
 
-	const unbindKeys = bindKeys( svg, stageRef, hostRef, {
+	const unbindKeys = bindKeys( svg, stage, hostRef, {
 		pan,
 		zoomBy,
 		refit,
@@ -513,21 +553,31 @@ const bindGestures = (
 /**
  * Bind the gestures of a force graph's svg.
  *
- * @param svgRef   The svg.
- * @param stageRef The stage the svg shows.
- * @param hostRef  The host's latest props.
- * @return The gestures.
+ * @param svgRef  The svg.
+ * @param stage   The stage the svg shows.
+ * @param hostRef The host's latest props.
+ * @return The gestures, bound once the svg is mounted.
  */
 export function useGestures(
-	svgRef: MutableRefObject< SVGSVGElement >,
-	stageRef: MutableRefObject< Stage >,
+	svgRef: RefObject< SVGSVGElement >,
+	stage: () => Stage,
 	hostRef: MutableRefObject< ForceGraphProps >
-): MutableRefObject< Gestures > {
-	const gesturesRef = useRef< Gestures >( null );
+): () => Gestures {
+	const gesturesRef = useRef< Gestures | null >( null );
 	useEffect( () => {
-		const gestures = bindGestures( svgRef.current, stageRef, hostRef );
+		const svg = svgRef.current;
+		if ( ! svg ) {
+			throw new Error( 'useGestures: svg missing' );
+		}
+		const gestures = bindGestures( svg, stage, hostRef );
 		gesturesRef.current = gestures;
 		return gestures.unbind;
-	}, [ svgRef, stageRef, hostRef ] );
-	return gesturesRef;
+	}, [ svgRef, stage, hostRef ] );
+	return useCallback( () => {
+		const gestures = gesturesRef.current;
+		if ( ! gestures ) {
+			throw new Error( 'useGestures: gestures not yet bound' );
+		}
+		return gestures;
+	}, [] );
 }

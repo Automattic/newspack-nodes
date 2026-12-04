@@ -5,12 +5,31 @@
  */
 
 import { render, screen, fireEvent } from '@testing-library/react';
-import IncludeTree from '../IncludeTree';
+import IncludeTree, { isIncludeNode } from '../IncludeTree';
 
 const tree = {
 	performance: { 'request-builder': {}, 'flame-builder': {} },
 	'job-router': { 'job-intake': {} },
 };
+
+describe( 'isIncludeNode', () => {
+	it( 'knows a tree, nested or empty in either spelling', () => {
+		expect( isIncludeNode( [] ) ).toBe( true );
+		expect( isIncludeNode( {} ) ).toBe( true );
+		expect(
+			isIncludeNode( { 'moa-base': { 'moa-leaf': [] }, 'moa-two': {} } )
+		).toBe( true );
+	} );
+
+	it.each( [
+		[ 'a list holding names', [ 'moa-base' ] ],
+		[ 'a leaf that is a string', { 'moa-base': 'moa-leaf' } ],
+		[ 'a deep leaf that is a number', { 'moa-base': { 'moa-leaf': 3 } } ],
+		[ 'null', null ],
+	] )( 'refuses %s', ( _what, value ) => {
+		expect( isIncludeNode( value ) ).toBe( false );
+	} );
+} );
 
 describe( 'IncludeTree', () => {
 	it( 'renders the full tree with an x on each top-level include when nothing is selected', () => {

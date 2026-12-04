@@ -17,7 +17,7 @@ interface Wp {
 		addFilter: (
 			hook: string,
 			namespace: string,
-			callback: ( settings, name: string ) => unknown
+			callback: ( settings: BlockSettings, name: string ) => unknown
 		) => void;
 	};
 	/** Runs a callback once the page's scripts have run. */
@@ -43,6 +43,13 @@ interface Supports {
 	/** Its layout support. */
 	layout?: { allowSizingOnChildren?: boolean };
 	[ support: string ]: unknown;
+}
+
+/** A block type's settings, as `blocks.registerBlockType` filters them. */
+interface BlockSettings {
+	/** Its supports. */
+	supports?: Supports;
+	[ setting: string ]: unknown;
 }
 
 /** No preset of an origin-mapped setting, from any origin. */

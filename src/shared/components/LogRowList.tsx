@@ -190,7 +190,7 @@ export default function LogRowList< R extends RingRow >( {
 	const offsetRef = useRef( 0 );
 	// Scroll owed to the reader, applied on the commit that shifts the rows.
 	const scrollOwedRef = useRef( 0 );
-	const rafRef = useRef< number | null >( null );
+	const rafRef = useRef( 0 );
 	// Hysteresis state: whether new rows glide (true) or anchor scrollTop.
 	const glidingRef = useRef( true );
 	// Newest row id already glided for. Ids climb even when the ring is full.
@@ -319,7 +319,7 @@ export default function LogRowList< R extends RingRow >( {
 				) {
 					const debugRows: R[] = [];
 					for ( let i = 0; i < end; i++ ) {
-						const row = node.lineAt( i );
+						const row = node?.lineAt( i );
 						if ( row ) {
 							debugRows.push( row );
 						}
@@ -424,7 +424,7 @@ export default function LogRowList< R extends RingRow >( {
 			) {
 				const rows: R[] = [];
 				for ( let i = start; i < end; i++ ) {
-					const row = node.lineAt( i );
+					const row = node?.lineAt( i );
 					if ( row ) {
 						rows.push( row );
 					}

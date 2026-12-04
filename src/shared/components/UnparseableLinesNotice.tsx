@@ -69,7 +69,7 @@ export default function UnparseableLinesNotice( {
 				.filter( ( [ stamp ] ) => anyCarries( subscribe, stamp ) )
 				.reduce( ( sum, [ , n ] ) => sum + n, 0 )
 		: count;
-	if ( ! ( skipped > 0 ) ) {
+	if ( ! skipped || ! ( skipped > 0 ) ) {
 		return null;
 	}
 	return (

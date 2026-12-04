@@ -17,6 +17,7 @@
  */
 
 import { __ } from '@wordpress/i18n';
+import { isRecord } from '../../runtime/message';
 
 /**
  * An include tree: each included topology's name, to what it includes. An
@@ -30,6 +31,17 @@ interface IncludeMap {
 
 /** A tree or a subtree, `[]` when it includes nothing. */
 export type IncludeNode = IncludeMap | never[];
+
+/**
+ * @param value A tree an answer carries.
+ * @return Whether it, and every subtree under it, is an `IncludeNode`.
+ */
+export function isIncludeNode( value: unknown ): value is IncludeNode {
+	if ( Array.isArray( value ) ) {
+		return 0 === value.length;
+	}
+	return isRecord( value ) && Object.values( value ).every( isIncludeNode );
+}
 
 /**
  * One include row, and beneath it the includes that row brings in.

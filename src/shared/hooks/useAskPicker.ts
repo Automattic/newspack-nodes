@@ -48,18 +48,18 @@ const ASK_TABINDEX_ATTR = 'data-ask-tabindex';
 export const ASK_PAGE_ATTR = 'data-ask-page';
 
 /**
- * Collect every `[data-ask]` descriptor from `el` outward, innermost first and
- * each one once. DOM nesting already expresses containment — a span sits
+ * Collect every `[data-ask]` descriptor from `target` outward, innermost first
+ * and each one once. DOM nesting already expresses containment — a span sits
  * inside its request, a row inside its URL — so the chain is what makes the
  * small descriptor vocabulary self-sufficient without a second attribute for
  * scope.
  *
- * @param el The clicked element.
+ * @param target The click's target; one that is not an element has none.
  * @return Descriptors, target first.
  */
-function chainFrom( el: Element ): string[] {
-	const chain = [];
-	let node = el.closest?.( `[${ ASK_ATTR }]` ) ?? null;
+function chainFrom( target: EventTarget | null ): string[] {
+	const chain: string[] = [];
+	let node = nearest( target, `[${ ASK_ATTR }]` );
 	while ( node ) {
 		const descriptor = node.getAttribute( ASK_ATTR );
 		if ( descriptor && ! chain.includes( descriptor ) ) {
@@ -69,6 +69,19 @@ function chainFrom( el: Element ): string[] {
 	}
 	return chain;
 }
+
+/**
+ * The element an event landed on or its nearest ancestor that matches.
+ *
+ * @param target   The event's target; one that is not an element has none.
+ * @param selector What to match.
+ * @return The element, or null.
+ */
+const nearest = (
+	target: EventTarget | null,
+	selector: string
+): Element | null =>
+	target instanceof window.Element ? target.closest( selector ) : null;
 
 /**
  * Bring one element in line with the mode: an askable is focusable while
@@ -89,7 +102,8 @@ function paintOne( el: Element, armed: boolean, picked: Set< string > ): void {
 		el.removeAttribute( 'tabindex' );
 		el.removeAttribute( ASK_TABINDEX_ATTR );
 	}
-	const mark = askable && picked.has( el.getAttribute( ASK_ATTR ) );
+	const descriptor = el.getAttribute( ASK_ATTR );
+	const mark = askable && null !== descriptor && picked.has( descriptor );
 	if ( mark !== el.hasAttribute( ASK_PICKED_ATTR ) ) {
 		el.toggleAttribute( ASK_PICKED_ATTR, mark );
 	}
@@ -136,7 +150,9 @@ function paintChanged(
 ): void {
 	for ( const record of records ) {
 		if ( 'attributes' === record.type ) {
-			paintOne( record.target as Element, true, picked );
+			if ( record.target instanceof window.Element ) {
+				paintOne( record.target, true, picked );
+			}
 			continue;
 		}
 		for ( const node of record.addedNodes ) {
@@ -204,7 +220,7 @@ export function useAskPicker( {
 	const activeRef = useRef( false );
 	const modifierRef = useRef( false );
 	const pickedRef = useRef( new Set< string >() );
-	const observerRef = useRef( null );
+	const observerRef = useRef< MutationObserver | null >( null );
 	const onPickRef = useRef( onPick );
 	onPickRef.current = onPick;
 	const onUnpickRef = useRef( onUnpick );
@@ -212,7 +228,7 @@ export function useAskPicker( {
 	const onAbandonRef = useRef( onAbandon );
 	onAbandonRef.current = onAbandon;
 
-	const setPicking = useCallback( ( on ) => {
+	const setPicking = useCallback( ( on: boolean ) => {
 		activeRef.current = on;
 		pickedRef.current.clear();
 		setActive( on );
@@ -222,14 +238,15 @@ export function useAskPicker( {
 		observerRef.current = null;
 		if ( on ) {
 			// A surface re-rendering while armed must not strand its paint.
-			observerRef.current = new window.MutationObserver( ( records ) =>
+			const observer = new window.MutationObserver( ( records ) =>
 				paintChanged( records, pickedRef.current )
 			);
-			observerRef.current.observe( document.body, {
+			observer.observe( document.body, {
 				subtree: true,
 				childList: true,
 				attributeFilter: [ ASK_ATTR ],
 			} );
+			observerRef.current = observer;
 		}
 	}, [] );
 
@@ -237,7 +254,7 @@ export function useAskPicker( {
 	const cancel = useCallback( () => setPicking( false ), [ setPicking ] );
 
 	const ask = useCallback(
-		( target, additive ) => {
+		( target: EventTarget | null, additive: boolean ) => {
 			const chain = chainFrom( target );
 			if ( 0 === chain.length ) {
 				// Disarming would hand the next click to what is under it.
@@ -268,27 +285,31 @@ export function useAskPicker( {
 	);
 
 	useEffect( () => {
-		const onMouseDown = ( e ) => {
+		const onMouseDown = ( e: MouseEvent ) => {
 			modifierRef.current = e.metaKey || e.ctrlKey;
 			if (
 				activeRef.current &&
 				modifierRef.current &&
-				! e.target?.closest?.( `[${ ASK_TRIGGER_ATTR }]` )
+				! nearest( e.target, `[${ ASK_TRIGGER_ATTR }]` )
 			) {
 				// Firefox's accel-press selects table cells; this press picks.
 				e.preventDefault();
 				// A cancelled press moves no focus; Enter must reach the pick.
-				e.target
-					.closest?.( `[${ ASK_ATTR }]` )
-					?.focus( { preventScroll: true } );
+				const carrier = nearest( e.target, `[${ ASK_ATTR }]` );
+				if (
+					carrier instanceof window.HTMLElement ||
+					carrier instanceof window.SVGElement
+				) {
+					carrier.focus( { preventScroll: true } );
+				}
 			}
 		};
-		const onClick = ( e ) => {
+		const onClick = ( e: MouseEvent ) => {
 			if ( ! activeRef.current ) {
 				return;
 			}
 			// The picker's own controls act normally while it is armed.
-			if ( e.target?.closest?.( `[${ ASK_TRIGGER_ATTR }]` ) ) {
+			if ( nearest( e.target, `[${ ASK_TRIGGER_ATTR }]` ) ) {
 				return;
 			}
 			// Capture phase: the row's own handler must not also fire.
@@ -297,7 +318,7 @@ export function useAskPicker( {
 			ask( e.target, modifierRef.current );
 			modifierRef.current = false;
 		};
-		const onKeyDown = ( e ) => {
+		const onKeyDown = ( e: KeyboardEvent ) => {
 			if ( ! activeRef.current ) {
 				return;
 			}
@@ -309,7 +330,7 @@ export function useAskPicker( {
 				return;
 			}
 			// The picker's own controls act normally while armed.
-			if ( e.target?.closest?.( `[${ ASK_TRIGGER_ATTR }]` ) ) {
+			if ( nearest( e.target, `[${ ASK_TRIGGER_ATTR }]` ) ) {
 				return;
 			}
 			if ( 'Enter' === e.key || ' ' === e.key ) {

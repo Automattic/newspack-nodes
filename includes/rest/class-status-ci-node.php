@@ -68,7 +68,7 @@ class Status_CI_Node extends Service_CI_Node {
 			'runtime_version' => \defined( 'NEWSPACK_NODES_VERSION' ) ? \NEWSPACK_NODES_VERSION : 'unknown',
 			// The ONE clamped accessor; the raw option may be out of range.
 			'num_partitions'  => Bootstrap::global_num_partitions(),
-			'topologies'      => \array_keys( Bootstrap::get_topologies() ),
+			'topologies'      => \array_map( 'strval', \array_keys( Bootstrap::get_topologies() ) ),
 			'cache_available' => $cache_available,
 			'timestamp'       => \time(),
 		];

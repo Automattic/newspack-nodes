@@ -4,6 +4,7 @@
  * nothing until the editor's bundle has registered one.
  */
 
+import { Suspense, lazy } from '@wordpress/element';
 import { act, render, screen } from '@testing-library/react';
 import CompositionEditSlot from '../CompositionEditSlot';
 import { registerCompositionEditor } from '../editorRegistry';
@@ -37,6 +38,38 @@ describe( 'CompositionEditSlot', () => {
 		expect( editor.textContent ).toBe( 'Edit the pier board' );
 		editor.click();
 		expect( onDone ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'renders an editor registered lazily', async () => {
+		registerCompositionEditor(
+			'acme-desk/jetty',
+			lazy( () => Promise.resolve( { default: PierEditor } ) )
+		);
+		render(
+			<Suspense fallback={ null }>
+				<CompositionEditSlot
+					context="acme-desk/jetty"
+					heading="Jetty 8011"
+				/>
+			</Suspense>
+		);
+		expect(
+			( await screen.findByTestId( 'pier-editor' ) ).textContent
+		).toBe( 'Jetty 8011' );
+	} );
+
+	it( 'refuses to render a registration that is not a component', () => {
+		registerCompositionEditor( 'acme-desk/wharf', 'osprey-7993' );
+		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+		expect( () =>
+			render(
+				<CompositionEditSlot
+					context="acme-desk/wharf"
+					heading="Wharf"
+				/>
+			)
+		).toThrow( 'CompositionEditSlot: acme-desk/wharf editor missing' );
+		console.error.mockRestore();
 	} );
 
 	it( 'renders only its own context’s editor', () => {

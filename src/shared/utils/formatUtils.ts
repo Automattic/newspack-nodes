@@ -35,6 +35,16 @@ type ColorConfigWindow = Window & {
 };
 
 /**
+ * The one read of the color config's globals.
+ *
+ * @return `window`, typed with them.
+ */
+const colorConfig = (): ColorConfigWindow => window as ColorConfigWindow;
+
+/** One compiled category pattern and the color it paints. */
+type CompiledPattern = { regex: RegExp; color: string };
+
+/**
  * The fixed colors, keyed by the base name `getStateColor` reduces an event to.
  *
  * Two keys carry a fallback role: `hook` colors a hook outside every category
@@ -61,6 +71,15 @@ const SYSTEM_COLORS = {
 	default: '#9e9e9e',
 };
 
+/**
+ * Whether `SYSTEM_COLORS` holds a color for a base name.
+ *
+ * @param name The base name.
+ * @return Whether it is one of the table's keys.
+ */
+const isSystemName = ( name: string ): name is keyof typeof SYSTEM_COLORS =>
+	Object.hasOwn( SYSTEM_COLORS, name );
+
 /** The word a command-interpreter command span's base ends in. */
 const COMMAND_SUFFIX = ' command';
 
@@ -76,7 +95,7 @@ const DARK_INK = '#1e1e1e';
  * PHP inlines the categories on `window` before any bundle runs, so one build
  * per page load is correct and a later mutation of the global is not picked up.
  */
-let compiledPatternsCache = null;
+let compiledPatternsCache: CompiledPattern[] | null = null;
 
 /**
  * The compiled hook-category patterns, compiling them on first use.
@@ -89,14 +108,13 @@ let compiledPatternsCache = null;
  * @return Each category's patterns in declaration order, paired with that
  *         category's color.
  */
-const getCompiledPatterns = (): Array< { regex: RegExp; color: string } > => {
+const getCompiledPatterns = (): CompiledPattern[] => {
 	if ( compiledPatternsCache ) {
 		return compiledPatternsCache;
 	}
 
 	compiledPatternsCache = [];
-	const categories = ( window as ColorConfigWindow )
-		.eventLoggerHookCategories;
+	const categories = colorConfig().eventLoggerHookCategories;
 	if ( ! categories || ! categories._patterns || ! categories._colors ) {
 		return compiledPatternsCache;
 	}
@@ -131,7 +149,7 @@ const getCompiledPatterns = (): Array< { regex: RegExp; color: string } > => {
  * category, and rerunning every pattern against it on each row is the cost
  * worth avoiding.
  */
-const hookColorCache = {};
+const hookColorCache: Record< string, string | null > = {};
 
 /**
  * The category color for a hook name, matched against the compiled patterns.
@@ -300,13 +318,12 @@ export const getStateColor = ( name: string | null ): string => {
 	}
 
 	// Check custom event colors from config.
-	const customColors =
-		( window as ColorConfigWindow ).eventLoggerCustomColors || {};
+	const customColors = colorConfig().eventLoggerCustomColors || {};
 	if ( Object.hasOwn( customColors, baseName ) && customColors[ baseName ] ) {
 		return customColors[ baseName ];
 	}
 
-	return Object.hasOwn( SYSTEM_COLORS, baseName )
+	return isSystemName( baseName )
 		? SYSTEM_COLORS[ baseName ]
 		: SYSTEM_COLORS.default;
 };
@@ -504,7 +521,9 @@ export const getStatusClass = ( status: number ): string =>
  * @return Formatted string, or an em dash when ts is missing or not a finite
  *         number.
  */
-export const formatLocalDateTime = ( ts: number | null ): string => {
+export const formatLocalDateTime = (
+	ts: number | null | undefined
+): string => {
 	if ( 'number' !== typeof ts || ! Number.isFinite( ts ) ) {
 		return '—';
 	}
@@ -527,7 +546,7 @@ export const formatLocalDateTime = ( ts: number | null ): string => {
  * @param ms Milliseconds; null or undefined reads as `-`.
  * @return Formatted string.
  */
-export const formatDuration = ( ms: number | null ): string => {
+export const formatDuration = ( ms: number | null | undefined ): string => {
 	if ( ms === null || ms === undefined ) {
 		return '-';
 	}

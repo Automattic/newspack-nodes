@@ -48,7 +48,16 @@ import { messageOf } from './failures';
 import { parseStatements, serializeDraftArg, tokenize } from './shell-node';
 import type { Statement } from './shell-node';
 import type { MetadataGraphEdge } from './metadata-node';
-import { newMessage, TYPE, VALUE, TM_COMMAND, TM_NOREPLY } from './message';
+import {
+	isRecord,
+	isStringList,
+	optionalIs,
+	newMessage,
+	TYPE,
+	VALUE,
+	TM_COMMAND,
+	TM_NOREPLY,
+} from './message';
 import names from './reserved-node-names.json';
 
 /**
@@ -91,6 +100,40 @@ interface ExpandedNode {
 	fans_out?: boolean;
 	/** The `command_node` invocations its include carries. */
 	commands?: Array< { verb: string; args?: string[]; viaConfig?: boolean } >;
+}
+
+/**
+ * @param value A node a `topologies expand` answer carries.
+ * @return Whether it is an `ExpandedNode`.
+ */
+export function isExpandedNode( value: unknown ): value is ExpandedNode {
+	if ( ! isRecord( value ) ) {
+		return false;
+	}
+	const { args, origin, via, commands } = value;
+	return (
+		'string' === typeof value.name &&
+		'string' === typeof value.class &&
+		( undefined === args || isStringList( args ) ) &&
+		( undefined === origin || isStringList( origin ) ) &&
+		( undefined === via || isStringList( via ) ) &&
+		optionalIs( value.fans_out, 'boolean' ) &&
+		( undefined === commands ||
+			( Array.isArray( commands ) && commands.every( isInvocation ) ) )
+	);
+}
+
+/**
+ * @param value One of an expanded node's `commands`.
+ * @return Whether it is a `command_node` invocation.
+ */
+function isInvocation( value: unknown ): boolean {
+	return (
+		isRecord( value ) &&
+		'string' === typeof value.verb &&
+		( undefined === value.args || isStringList( value.args ) ) &&
+		optionalIs( value.viaConfig, 'boolean' )
+	);
 }
 
 /** A `topologies expand` result: what a file's includes supply. */

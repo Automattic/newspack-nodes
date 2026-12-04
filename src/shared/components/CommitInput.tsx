@@ -216,7 +216,7 @@ export default function CommitInput( {
 			setRefusal( refused );
 			return true;
 		}
-		const declined = onCommit( next ) || null;
+		const declined = onCommit?.( next ) || null;
 		if ( null === declined ) {
 			setDraft( null );
 		}

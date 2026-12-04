@@ -60,7 +60,7 @@ export interface ComposedEditorOptions< S extends SlotProps = SlotProps > {
 	/** The consumer's providers, a `ComposedPage` among them unless the page provides one, handed the slot's props. */
 	wrap?: ( children: ReactElement, props: S ) => ReactElement;
 	/** What the blocks preview with, a component under `wrap` handed the slot's props. */
-	preview?: SlotPreview< S >;
+	preview?: SlotPreview< S > | null;
 }
 
 /**

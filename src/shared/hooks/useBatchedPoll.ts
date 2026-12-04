@@ -164,7 +164,7 @@ function isFirstLoadPending( timer: TimerNode ) {
 function syncTimer(
 	timer: TimerNode,
 	isPageVisible: boolean,
-	paused: boolean,
+	paused: boolean | undefined,
 	intervalMs: number,
 	enabled = true
 ): void {
@@ -214,10 +214,10 @@ export function useBatchedPoll( opts: BatchedPollOptions ): {
 
 	// Interpreter and Timer, captured in build so the sync effect reaches them.
 	const interpreterRef = useRef< CommandInterpreterNode | null >( null );
-	const timerRef = useRef( null );
+	const timerRef = useRef< TimerNode | null >( null );
 
 	// Runs ONE batched tick; captured during build like the two refs above.
-	const fireTickRef = useRef( null );
+	const fireTickRef = useRef< ( () => void ) | null >( null );
 
 	// Pause polling while the tab is hidden.
 	const isPageVisible = usePageVisibility();

@@ -40,6 +40,7 @@ import { primaryButtonClass } from '../utils/buttonClass';
 import { CANVAS_FEATURES, sweepFormats } from './confineCanvas';
 import { useComposition } from './useComposition';
 import './CompositionEditor.scss';
+import type { Block } from '@wordpress/blocks';
 import type { ReactElement, ReactNode } from 'react';
 import type { CanvasSelection } from '../components/BlockCanvas';
 import type { WpWindow } from './confineCanvas';
@@ -132,7 +133,7 @@ export function serializeLayout(
  * @param node One node.
  * @return Its block.
  */
-function toBlock( { name, attributes, inner }: CompositionNode ): EditorBlock {
+function toBlock( { name, attributes, inner }: CompositionNode ): Block {
 	return createBlock( name, attributes, inner.map( toBlock ) );
 }
 
@@ -257,7 +258,7 @@ export default function CompositionEditor( {
 			onDone( written, verb );
 		}
 	);
-	const [ blocks, setBlocks ] = useState( null );
+	const [ blocks, setBlocks ] = useState< EditorBlock[] | null >( null );
 	const [ selection, setSelection ] = useState< CanvasSelection | null >(
 		null
 	);
@@ -268,7 +269,7 @@ export default function CompositionEditor( {
 	const blocksRef = useRef( blocks );
 	blocksRef.current = blocks;
 	// The layout as read, serialized; dirty means the canvas writes otherwise.
-	const stored = useRef( null );
+	const stored = useRef< string | null >( null );
 
 	useEffect( () => {
 		// A format a script registered after dom-ready is swept here.
@@ -288,7 +289,7 @@ export default function CompositionEditor( {
 		const current = blocksRef.current;
 		const clientId =
 			null !== named && current ? firstNamed( current, named ) : null;
-		if ( null !== clientId ) {
+		if ( null !== clientId && current ) {
 			setSelection( {
 				selectionStart: { clientId },
 				selectionEnd: { clientId },
@@ -305,10 +306,10 @@ export default function CompositionEditor( {
 		} ),
 		[ schemas ]
 	);
-	const edit = ( next ) => {
+	const edit = ( next: EditorBlock[] ) => {
 		if ( indentsAListItem( next ) ) {
 			// A fresh list resets the provider to the layout as it stood.
-			setBlocks( [ ...blocksRef.current ] );
+			setBlocks( blocksRef.current && [ ...blocksRef.current ] );
 			return;
 		}
 		setBlocks( next );
@@ -320,12 +321,15 @@ export default function CompositionEditor( {
 		onDone( answer, null );
 	};
 	const cancel = () => ( dirty ? setAsking( { then: null } ) : leave() );
-	const start = ( pattern ) => {
+	const start = ( pattern: CompositionPattern ) => {
 		setAsking( null );
 		edit( pattern.blocks.map( toBlock ) );
 	};
-	const choose = ( name ) => {
+	const choose = ( name: string ) => {
 		const pattern = patterns.find( ( one ) => name === one.name );
+		if ( ! pattern ) {
+			throw new Error( `CompositionEditor: no pattern ${ name }` );
+		}
 		if ( dirty ) {
 			setAsking( { then: pattern } );
 		} else {
@@ -333,7 +337,7 @@ export default function CompositionEditor( {
 		}
 	};
 
-	let body = null;
+	let body: ReactElement | null = null;
 	if ( narrow ) {
 		body = (
 			<div className="newspack-nodes-composition-editor__narrow">
@@ -428,7 +432,9 @@ export default function CompositionEditor( {
 					type="button"
 					className={ primaryButtonClass( ! blocks || writing ) }
 					disabled={ ! blocks || writing }
-					onClick={ () => save( serializeLayout( blocks, schemas ) ) }
+					onClick={ () =>
+						blocks && save( serializeLayout( blocks, schemas ) )
+					}
 				>
 					{ __( 'Save layout', 'newspack-nodes' ) }
 				</button>

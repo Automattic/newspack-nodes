@@ -184,7 +184,7 @@ class Restart_Planner {
 	 * topology is never signalled.
 	 *
 	 * @param array<int,string>|string $restart [] | 'all' | node-type tokens or Node class-strings.
-	 * @return array<string,mixed> Active topology name => entry.
+	 * @return array<array-key,mixed> Active topology name => entry.
 	 * @throws \Throwable Every active topology whose graph would not read.
 	 */
 	public static function topologies_for( array|string $restart ): array {
@@ -200,7 +200,7 @@ class Restart_Planner {
 	 * so it signals every configured topology and raises nothing.
 	 *
 	 * @param array<int,string>|string $restart [] | 'all' | node-type tokens or Node class-strings.
-	 * @return array{0: array<string,mixed>, 1: array<string,\Throwable>} Classified name => entry, then the failures.
+	 * @return array{0: array<array-key,mixed>, 1: array<array-key,\Throwable>} Classified name => entry, then the failures.
 	 */
 	private static function classify( array|string $restart ): array {
 		if ( [] === $restart ) {

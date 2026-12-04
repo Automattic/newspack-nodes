@@ -35,7 +35,7 @@
  */
 
 import { useEffect, useRef, useState } from '@wordpress/element';
-import { Core } from '@newspack-nodes/runtime';
+import { Core, TimerNode } from '@newspack-nodes/runtime';
 
 import { armTimer } from '../helpers/armTimer';
 import { isInterpreterNode } from '../../runtime/node-kinds';
@@ -78,12 +78,12 @@ export default function useRouterTick( {
 	const onTickRef = useRef( onTick );
 	onTickRef.current = onTick;
 
-	const timerRef = useRef( null );
+	const timerRef = useRef< TimerNode | null >( null );
 	// @longform
 	// The Timer whose every arm is a resume, firing at once: one armed since
 	// it was made, one a rebuild handed the role to, or one disabled, which
 	// the mount load does not cover.
-	const resumingRef = useRef( null );
+	const resumingRef = useRef< TimerNode | null >( null );
 	const isPageVisible = usePageVisibility();
 
 	// @longform
@@ -109,7 +109,7 @@ export default function useRouterTick( {
 			return undefined;
 		}
 
-		const timer = interpreter.makeNode( 'Timer', name );
+		const timer = interpreter.makeNode( TimerNode, name );
 		// @longform
 		// Two contracts in one callback. It returns NOTHING: notify() deletes
 		// any listener returning false, which is how useBatchedPoll's
@@ -122,8 +122,12 @@ export default function useRouterTick( {
 			try {
 				onTickRef.current();
 			} catch ( e ) {
+				const said =
+					e && 'object' === typeof e && 'message' in e
+						? e.message
+						: null;
 				Core.printLessOften(
-					`ERROR: useRouterTick(${ name }): ${ e?.message || e }`
+					`ERROR: useRouterTick(${ name }): ${ said || e }`
 				);
 			}
 		} );

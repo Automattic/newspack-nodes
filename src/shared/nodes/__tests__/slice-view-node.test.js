@@ -16,7 +16,28 @@ import {
 	Core,
 	FROM,
 } from '@newspack-nodes/runtime';
-import { SliceViewNode, sliceView } from '../slice-view-node';
+import { SliceViewNode, isSliceControl, sliceView } from '../slice-view-node';
+
+describe( 'isSliceControl', () => {
+	test( 'knows a control naming an action and an error', () => {
+		expect( isSliceControl( { action: 'loading' } ) ).toBe( true );
+		expect(
+			isSliceControl( { action: 'error', error: 'egret refused' } )
+		).toBe( true );
+		expect( isSliceControl( { action: 'model', model: { n: 61 } } ) ).toBe(
+			true
+		);
+	} );
+
+	test( 'refuses a value whose fields are not a control', () => {
+		expect( isSliceControl( null ) ).toBe( false );
+		expect( isSliceControl( 'clear' ) ).toBe( false );
+		expect( isSliceControl( { action: 61 } ) ).toBe( false );
+		expect( isSliceControl( { action: 'error', error: 404 } ) ).toBe(
+			false
+		);
+	} );
+} );
 
 beforeEach( () => Core.reset() );
 

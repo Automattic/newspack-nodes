@@ -114,7 +114,7 @@ class Topologies_CI_Node extends Service_CI_Node {
 		$out     = [];
 		foreach ( Topology_Registry::describe() as $name => $sources ) {
 			$out[] = [
-				'name'           => $name,
+				'name'           => (string) $name,
 				'source'         => self::source_of( $sources ),
 				'active'         => isset( $active[ $name ] ),
 				'num_partitions' => Bootstrap::num_partitions_for( $name, $catalog ),
@@ -352,10 +352,10 @@ class Topologies_CI_Node extends Service_CI_Node {
 		$stock_resolves = null !== Topology_Registry::resolve( $name );
 		$pruned         = false;
 		if ( ! $stock_resolves ) {
-			$active = \array_values( \array_filter( (array) \get_option( 'newspack_nodes_topologies', [] ), '\is_string' ) );
+			$active = (array) \get_option( 'newspack_nodes_topologies', [] );
 			$pruned = \in_array( $name, $active, true );
 			if ( $pruned ) {
-				\update_option( 'newspack_nodes_topologies', \array_values( \array_diff( $active, [ $name ] ) ) );
+				\update_option( 'newspack_nodes_topologies', \array_values( \array_filter( $active, static fn ( mixed $one ): bool => $name !== $one ) ) );
 				Topology_Registry::invalidate_config_cache();
 			}
 		}
@@ -606,7 +606,7 @@ class Topologies_CI_Node extends Service_CI_Node {
 				[
 					'name'        => 'dump',
 					'capability'  => Capabilities::READ,
-					'description' => 'Dump every topology with its frontmatter, includes, source (user/stock/both) and active state.',
+					'description' => 'Dump every topology with its frontmatter, includes, source (user or stock) and active state.',
 					'args'        => [],
 					'handler'     => static fn ( Command_Interpreter_Node $self, array $args, array $envelope = [] ): array => self::cmd_dump(),
 				],

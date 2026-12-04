@@ -114,7 +114,7 @@ export function useCanonicalNodes(
 		// Seeded: a file's own edges may name a borrowed node.
 		const parsed = graphFromTsl(
 			loaded.tsl,
-			loaded.expanded,
+			loaded.expanded ?? null,
 			catalog.classes
 		);
 		// A borrowed node is canonical: declared, just in another file.

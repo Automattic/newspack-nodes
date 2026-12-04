@@ -177,13 +177,13 @@ export interface Leaf extends BodyBase {
 	/** Where the layout holds it. */
 	fy?: number;
 	/** The rect `boxLeaves` boxes it by, as siblings meet it. */
-	boxMinX?: number;
+	boxMinX: number;
 	/** The rect `boxLeaves` boxes it by. */
-	boxMaxX?: number;
+	boxMaxX: number;
 	/** The rect `boxLeaves` boxes it by. */
-	boxMinY?: number;
+	boxMinY: number;
 	/** The rect `boxLeaves` boxes it by. */
-	boxMaxY?: number;
+	boxMaxY: number;
 }
 
 export interface Branch extends BodyBase {
@@ -204,9 +204,9 @@ export interface Branch extends BodyBase {
 	/** Hull box. */
 	boxMaxY: number;
 	/** The mass centre `updateBoxes` fits. */
-	massX?: number;
+	massX: number;
 	/** The mass centre `updateBoxes` fits. */
-	massY?: number;
+	massY: number;
 }
 
 export type Body = Leaf | Branch;
@@ -260,8 +260,12 @@ export const detailRadius = ( detail: string ): number =>
  * @param node A node with a size.
  * @return Radius in pixels.
  */
-export const circleRadius = ( { size, detail = '' }: GraphNode ): number =>
-	Math.max( size, detailRadius( detail ) );
+export const circleRadius = ( { size, detail = '' }: GraphNode ): number => {
+	if ( undefined === size ) {
+		throw new Error( 'circleRadius: the node has no size' );
+	}
+	return Math.max( size, detailRadius( detail ) );
+};
 
 /**
  * Whether a leaf lies within a body.
@@ -270,8 +274,8 @@ export const circleRadius = ( { size, detail = '' }: GraphNode ): number =>
  * @param leaf Leaf to place.
  * @return True when the leaf is the body or one of its descendants.
  */
-const holds = ( body, leaf: Leaf ): boolean =>
-	body === leaf || leaf.ancestors.has( body );
+const holds = ( body: Body, leaf: Leaf ): boolean =>
+	'leaf' === body.type ? body === leaf : leaf.ancestors.has( body );
 
 /**
  * Whether the layout docks a node: one asking to, neither centred nor grouped.
@@ -321,6 +325,10 @@ const makeLeaf = ( node: GraphNode ): Leaf => {
 		y: 0,
 		vx: 0,
 		vy: 0,
+		boxMinX: -halfW,
+		boxMaxX: halfW,
+		boxMinY: -halfH,
+		boxMaxY: halfH,
 	};
 };
 
@@ -348,6 +356,8 @@ const makeBranch = ( group: GraphGroup ): Branch => ( {
 	boxMaxX: 0,
 	boxMinY: 0,
 	boxMaxY: 0,
+	massX: 0,
+	massY: 0,
 } );
 
 /**
@@ -356,7 +366,9 @@ const makeBranch = ( group: GraphGroup ): Branch => ( {
  * @param group Host group.
  * @return False for a null or absent parent.
  */
-const hasParent = ( group: GraphGroup ): boolean =>
+const hasParent = (
+	group: GraphGroup
+): group is GraphGroup & { parent: string } =>
 	null !== group.parent && undefined !== group.parent;
 
 /**
@@ -419,11 +431,11 @@ const branchGroups = (
 	groups: GraphGroup[],
 	groupById: Map< string, GraphGroup >
 ): GraphGroup[] => {
-	const held = new Set( nodes.map( ( node ) => node.group ) );
+	const held = new Set( nodes.flatMap( ( node ) => node.group ?? [] ) );
 	const populated = new Set();
 	for ( const id of held ) {
 		for (
-			let group = groupById.get( id );
+			let group: GraphGroup | null | undefined = groupById.get( id );
 			group && ! populated.has( group.id );
 			group = hasParent( group ) ? groupById.get( group.parent ) : null
 		) {
@@ -456,16 +468,20 @@ const nest = (
 	leaves: Leaf[],
 	branches: Branch[],
 	groupById: Map< string, GraphGroup >,
-	branchOf: Map< string, Branch >
+	branchOf: Map< string | null | undefined, Branch >
 ): void => {
-	const enclosing = ( group ) => {
+	const enclosing = ( group: GraphGroup ): Branch | null => {
 		let id = group.parent;
 		while ( null !== id && undefined !== id ) {
 			const found = branchOf.get( id );
 			if ( found ) {
 				return found;
 			}
-			id = groupById.get( id ).parent;
+			const outer = groupById.get( id );
+			if ( ! outer ) {
+				throw new Error( `nest: no group ${ id }` );
+			}
+			id = outer.parent;
 		}
 		return null;
 	};
@@ -474,7 +490,7 @@ const nest = (
 		branch.parent = enclosing( branch.group );
 	}
 
-	const place = ( body ) => {
+	const place = ( body: Body ) => {
 		for ( let p = body.parent; p; p = p.parent ) {
 			body.ancestors.add( p );
 		}
@@ -554,7 +570,10 @@ export const buildModel = ( { nodes, links, groups }: HostGraph ): Model => {
 		nodeIds.add( id );
 	}
 	const branches = branchGroups( nodes, groups, groupById ).map( makeBranch );
-	const branchOf = new Map( branches.map( ( b ) => [ b.group.id, b ] ) );
+	// Keyed loosely, so a node without a group finds no branch.
+	const branchOf = new Map< string | null | undefined, Branch >(
+		branches.map( ( b ) => [ b.group.id, b ] )
+	);
 	const byId = new Map( leaves.map( ( leaf ) => [ leaf.id, leaf ] ) );
 
 	for ( const leaf of leaves ) {

@@ -398,7 +398,7 @@ class Spawn_Coordinator {
 	 * @param array<array-key,array<array-key,mixed>> $workers    Descriptors to spawn.
 	 * @param string                                  $label      Failure-report verb.
 	 * @param float                                   $now        Pass clock.
-	 * @param array<string,\Throwable>                $unreadable What resolving the readers threw, by topology.
+	 * @param array<array-key,\Throwable>             $unreadable What resolving the readers threw, by topology.
 	 * @return int Spawn POSTs fired.
 	 * @throws \Throwable The spawn loop's failure and $unreadable, combined.
 	 */
@@ -691,7 +691,7 @@ class Spawn_Coordinator {
 	 *
 	 * @param array<array-key,array<array-key,mixed>> $workers Descriptors to spawn (fleet or wake-map shape).
 	 * @param float                                   $now     Pass clock.
-	 * @return array{0: int, 1: array<string,\Throwable>, 2: array<string,string>} Spawn POSTs sent, each configured topology that will not read, and each refused spawn's message by worker id.
+	 * @return array{0: int, 1: array<array-key,\Throwable>, 2: array<string,string>} Spawn POSTs sent, each configured topology that will not read, and each refused spawn's message by worker id.
 	 */
 	private function post_due( array $workers, float $now ): array {
 		$due = [];

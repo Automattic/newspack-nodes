@@ -449,14 +449,14 @@ export class CommandInterpreterNode extends Node {
 	): InstanceType< C >;
 
 	/**
-	 * Build a node from the class registered under a shell name.
+	 * Build a node from a class or a shell name, for a caller handed either.
 	 *
-	 * @param type Shell class name, as `make_node` spells it.
+	 * @param type Shell class name, or the class itself.
 	 * @param name Name to register the node under.
 	 * @param args Constructor argument tokens.
 	 * @return The constructed node, named and sunk to this interpreter.
 	 */
-	makeNode( type: string, name: string, args?: string[] ): Node;
+	makeNode( type: NodeClassOrName, name: string, args?: string[] ): Node;
 
 	/**
 	 * The one body behind both signatures above.

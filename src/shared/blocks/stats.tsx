@@ -11,6 +11,9 @@
  */
 
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import { optionalIs } from '../../runtime/message';
+import { attributesOf } from '../composition/CompositionView';
+import type { BlockAttributes } from '../composition/CompositionView';
 import { sourceDeclaration } from '../sources';
 import { display, fieldValue, sourceBlock } from './sourceBlock';
 import type { BlockRenderProps } from './sourceBlock';
@@ -123,13 +126,16 @@ function Stats( {
 	model,
 	fields,
 }: BlockRenderProps< 'value' > ): ReactElement {
+	const { columns, source } = attributesOf(
+		'newspack-nodes/stats',
+		attributes,
+		( a ): a is BlockAttributes & { columns?: number; source: string } =>
+			optionalIs( a.columns, 'number' ) && 'string' === typeof a.source
+	);
 	return (
 		<StatTiles
-			columns={ attributes.columns }
-			caption={
-				sourceDeclaration( attributes.source ).caption?.( model ) ??
-				null
-			}
+			columns={ columns }
+			caption={ sourceDeclaration( source ).caption?.( model ) ?? null }
 		>
 			{ fields.map( ( field, place ) => {
 				const value = fieldValue( field, model );

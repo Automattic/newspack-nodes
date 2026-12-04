@@ -25,7 +25,7 @@ import { useCatalog } from '../CatalogContext';
 import { useChrome } from '../ChromeContext';
 import type { PointerEvent } from 'react';
 import type { ClassEntry } from '../hooks/useCatalogs';
-import type { TopologyListEntry } from '../nodes/topology-catalog-node';
+import type { TopologyListing } from '@newspack-nodes/shared/utils/topologyDump';
 
 /** A class dropped on the canvas, x/y already projected into SVG space. */
 export interface NodeDrop {
@@ -114,7 +114,7 @@ function groupByCategory( classes: readonly ClassEntry[] ) {
  */
 function includeClosure(
 	name: string,
-	byName: Map< string, Pick< TopologyListEntry, 'includes' > >,
+	byName: Map< string, Pick< TopologyListing, 'includes' > >,
 	seen = new Set< string >()
 ) {
 	for ( const child of byName.get( name )?.includes || [] ) {
@@ -208,7 +208,7 @@ export default function Palette( {
 
 	const onTopologyPointerDown = (
 		e: TilePointerEvent,
-		t: TopologyListEntry
+		t: TopologyListing
 	) => {
 		e.preventDefault();
 		try {

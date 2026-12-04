@@ -59,6 +59,74 @@ describe( 'useComposition', () => {
 		expect( fetcher.target ).toBe( `${ GROUP }:shell/_http/compositions` );
 	} );
 
+	it( 'reads a layout whose blocks carry no attributes, as PHP encodes them', async () => {
+		// `json_encode()` writes an empty attribute array as `[]`.
+		const overview = {
+			context: 'newspack-nodes/station-overview',
+			source: 'default',
+			blocks: [
+				{
+					name: 'core/columns',
+					attributes: [],
+					inner: [
+						{
+							name: 'core/column',
+							attributes: [],
+							inner: [
+								{
+									name: 'newspack-nodes/time-chart',
+									attributes: {
+										source: 'nodes/topicprobe',
+										metrics: [ 'msgRate' ],
+										stacked: true,
+										title: 'Topics Messages Read',
+									},
+									inner: [],
+								},
+							],
+						},
+					],
+				},
+				{
+					name: 'newspack-nodes/topology-rows',
+					attributes: [],
+					inner: [],
+				},
+			],
+			saved_ts: null,
+			actor: null,
+		};
+		replyFor.mockImplementation( () => overview );
+		const { result } = renderHook( () =>
+			useComposition( GROUP, 'newspack-nodes/station-overview' )
+		);
+		await waitFor(
+			() => expect( result.current.answer ).toEqual( overview ),
+			WAIT
+		);
+	} );
+
+	it( 'keeps loading, and logs, on a read answering no layout', async () => {
+		const logged = jest
+			.spyOn( Core, 'printLessOften' )
+			.mockImplementation( () => {} );
+		replyFor.mockImplementation( () => ( {
+			...SAVED,
+			blocks: [ { name: 'acme-desk/tally', attributes: 'stoat' } ],
+		} ) );
+		const { result } = renderHook( () => useComposition( GROUP, CONTEXT ) );
+		await waitFor(
+			() =>
+				expect( logged ).toHaveBeenCalledWith(
+					'ERROR: useComposition: get answered no layout'
+				),
+			WAIT
+		);
+		expect( result.current.answer ).toBeNull();
+		expect( result.current.loading ).toBe( true );
+		logged.mockRestore();
+	} );
+
 	it( 'answers a refused read as the error, and stops loading', async () => {
 		replyFor.mockImplementation(
 			() =>

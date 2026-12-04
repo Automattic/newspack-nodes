@@ -262,13 +262,32 @@ class LayoutsCITest extends TestCase {
 		);
 	}
 
+	/** PHP decodes the key "7319" to an integer; the node keeps its position. */
+	public function test_a_digit_named_nodes_position_survives_save_and_get(): void {
+		$positions = '{"7319":[1.5,2.5],"kea-7320":[3.5,4.5]}';
+
+		$saved = CommandHarness::fire( new Layouts_CI_Node(), 'layouts', 'save', [ 'digits-7319', $positions ] );
+		CommandHarness::reset();
+		$read = CommandHarness::fire( new Layouts_CI_Node(), 'layouts', 'get', 'digits-7319' );
+
+		$this->assertSame( [ 7319 => [ 1.5, 2.5 ], 'kea-7320' => [ 3.5, 4.5 ] ], $saved['positions'] );
+		$this->assertSame( [ 7319 => [ 1.5, 2.5 ], 'kea-7320' => [ 3.5, 4.5 ] ], $read['positions'] );
+	}
+
+	/** A map whose only node is `0` is a map, and reaches the wire as an object. */
+	public function test_a_layout_whose_only_node_is_0_saves_and_reads_as_an_object(): void {
+		$saved = Layouts_CI_Node::cmd_save( [ 'name' => 'zero-7321', 'positions' => '{"0":[5.5,6.5]}' ] );
+		$read  = Layouts_CI_Node::cmd_get( [ 'name' => 'zero-7321' ] );
+
+		$this->assertSame( '{"0":[5.5,6.5]}', \json_encode( $saved['positions'] ) );
+		$this->assertSame( '{"0":[5.5,6.5]}', \json_encode( $read['positions'] ) );
+		$this->assertSame( '{"positions":{"0":[5.5,6.5]}}', \file_get_contents( $saved['path'] ) );
+	}
+
 	public function test_save_drops_invalid_position_entries(): void {
-		// Mix valid + invalid in a single call: non-string ID (int),
-		// id-with-disallowed-chars, non-array value, too-few-coords, and
-		// non-finite coordinates. The valid entry must survive; the
-		// invalid ones must be dropped silently.
-		// "42" is the only string-key that decodes to an integer key in
-		// PHP — verifies the is_string() guard.
+		// Mix valid + invalid in a single call: id-with-disallowed-chars,
+		// non-array value, too-few-coords, and non-finite coordinates. The
+		// valid entry must survive; the invalid ones must be dropped silently.
 		$positions = [
 			'keep_me'   => [ 1, 2 ],
 			'bad node!' => [ 3, 4 ],
@@ -276,7 +295,6 @@ class LayoutsCITest extends TestCase {
 			'bad_val'   => 'not-an-array',
 			'too_short' => [ 1 ],
 			'bad_inf'   => [ '1e500', 2 ],
-			'42'        => [ 7, 8 ],
 		];
 
 		$result = CommandHarness::fire( new Layouts_CI_Node(), 'layouts', 'save', [ 'mixed', (string) \json_encode( $positions ) ] );
@@ -288,8 +306,6 @@ class LayoutsCITest extends TestCase {
 		$this->assertArrayNotHasKey( 'bad_val', $clean );
 		$this->assertArrayNotHasKey( 'too_short', $clean );
 		$this->assertArrayNotHasKey( 'bad_inf', $clean );
-		$this->assertArrayNotHasKey( 42, $clean );
-		$this->assertArrayNotHasKey( '42', $clean );
 	}
 
 	public function test_save_accepts_dotted_and_colon_node_ids(): void {

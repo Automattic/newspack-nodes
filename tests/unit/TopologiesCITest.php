@@ -263,6 +263,14 @@ class TopologiesCITest extends TestCase {
 		$this->assertSame( 'user', $result['topologies'][0]['source'] );
 	}
 
+	public function test_dump_sends_a_digit_named_topology_name_as_a_string(): void {
+		\file_put_contents( "{$this->user}/7319.tsl", "make_node Echo e\n" );
+
+		$result = CommandHarness::fire( new Topologies_CI_Node(), 'topologies', 'dump' );
+
+		$this->assertSame( '7319', $result['topologies'][0]['name'] );
+	}
+
 	public function test_dump_names_a_stock_topology_stock_beside_an_inert_user_copy(): void {
 		\file_put_contents( "{$this->stock}/dual.tsl", "make_node Echo s\n" );
 		\file_put_contents( "{$this->user}/dual.tsl",  "make_node Echo u\n" );
@@ -1074,6 +1082,17 @@ class TopologiesCITest extends TestCase {
 			[ 'other' ],
 			$GLOBALS['_wp_options']['newspack_nodes_topologies']
 		);
+	}
+
+	/** A prune keeps an entry that is not a string, so the unreadable report still names it. */
+	public function test_delete_prune_keeps_an_active_set_entry_that_is_not_a_string(): void {
+		\file_put_contents( "{$this->user}/kea-7324.tsl", "make_node Echo e\n" );
+		$GLOBALS['_wp_options']['newspack_nodes_topologies'] = [ 'kea-7324', 7319 ];
+
+		$result = CommandHarness::fire( new Topologies_CI_Node(), 'topologies', 'delete', 'kea-7324' );
+
+		$this->assertTrue( $result['pruned_active'] );
+		$this->assertSame( [ 7319 ], $GLOBALS['_wp_options']['newspack_nodes_topologies'] );
 	}
 
 	public function test_delete_keeps_active_entry_when_a_stock_copy_exists(): void {

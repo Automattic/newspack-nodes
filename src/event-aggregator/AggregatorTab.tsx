@@ -18,7 +18,11 @@ import { writeStorage } from '@newspack-nodes/shared/utils/storage';
 import StationLayout from '../station/StationLayout';
 import { formatTime } from './blocks/server-cards';
 import { BLOCK_VIEWS, REFRESH_KEY, REFRESH_OPTIONS } from './aggregatorSources';
+import { isAggregatorServers, isAggregatorSummary } from './nodes/register';
 import type { StationTabProps } from '../station/StationLayout';
+
+/** The header's counts before the summary answers. */
+const NO_SUMMARY = { connected: 0, idle: 0, total: 0, lastRefresh: null };
 
 /**
  * The header strip: the last answer's age, the spokes up, and the cadence.
@@ -34,14 +38,13 @@ function Controls() {
 	const [ , setTick ] = useState( 0 );
 	const bumpClock = useCallback( () => setTick( ( t ) => t + 1 ), [] );
 	useRouterTick( { name: 'aggregator-clock:timer', onTick: bumpClock } );
-	const {
-		connected = 0,
-		idle = 0,
-		total = 0,
-		lastRefresh = null,
-	} = summary.model ?? {};
-	const pick = ( next ) => {
-		writeStorage( REFRESH_KEY, next );
+	const { connected, idle, total, lastRefresh } = isAggregatorSummary(
+		summary.model
+	)
+		? summary.model
+		: NO_SUMMARY;
+	const pick = ( next: string | number ) => {
+		writeStorage( REFRESH_KEY, String( next ) );
 		setRefresh( next );
 	};
 	return (
@@ -58,7 +61,7 @@ function Controls() {
 						: __( 'Loading…', 'newspack-nodes' ) }
 				</span>
 			</div>
-			{ servers.model?.servers && (
+			{ isAggregatorServers( servers.model ) && servers.model.servers && (
 				<div className="aggregator-status-server-count">
 					{ /* Idle spokes are healthy; they count as up. */ }
 					<strong>{ connected + idle }</strong> / { total }{ ' ' }
@@ -75,7 +78,7 @@ function Controls() {
 				</div>
 			) }
 			<RefreshPicker
-				value={ refresh }
+				value={ 'string' === typeof refresh ? refresh : '' }
 				options={ REFRESH_OPTIONS }
 				onChange={ pick }
 			/>

@@ -16,19 +16,16 @@ and enters it in the browser interpreter's name table in one call —
 
 ```js
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
+import { topologyDumpOf } from '@newspack-nodes/shared/utils/topologyDump';
 
 export const views = registerSliceViews( {
 	// The rows or nothing; an empty user_dir means no writable directory.
 	TopologyListView: {
 		empty: { topologies: null, userDir: '', error: null },
-		parse: ( body ) =>
-			Array.isArray( body?.topologies )
-				? {
-						topologies: body.topologies,
-						userDir: body.user_dir || '',
-						error: null,
-				  }
-				: null,
+		parse: ( body ) => {
+			const dump = topologyDumpOf( body );
+			return dump && { ...dump, error: null };
+		},
 	},
 } );
 ```

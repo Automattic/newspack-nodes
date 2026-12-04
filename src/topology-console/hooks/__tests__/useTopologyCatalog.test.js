@@ -21,9 +21,16 @@ import {
 } from '../../nodes/topology-catalog-node';
 import { useTopologyCatalog } from '../useTopologyCatalog';
 
-// Distinct from the seed below AND from the 1 fallback, so a hook stuck on the
-// seed — or one defaulting the count — fails rather than coincidentally passing.
-const LIVE = [ { name: 'combined', num_partitions: 6, active: true } ];
+// Distinct from the seed below, so a hook stuck on the seed fails.
+const LIVE = [
+	{
+		name: 'combined',
+		source: 'stock',
+		active: true,
+		num_partitions: 6,
+		includes: [],
+	},
+];
 
 /** The Tap of the `topologies` group, the CI the catalog sends to. */
 const TOPOLOGIES_TAP = 'topologies:shell';
@@ -59,9 +66,8 @@ describe( 'useTopologyCatalog', () => {
 			nonce: 'NONCE',
 			topologyWorkers: { seeded: 2 },
 			activeTopologies: [ 'seeded' ],
-			configNumPartitions: 1,
 		};
-		replyFor = jest.fn( () => ( { topologies: LIVE } ) );
+		replyFor = jest.fn( () => ( { topologies: LIVE, user_dir: '' } ) );
 		installFakeCommandWire( ( m ) => replyFor( m ) );
 	} );
 

@@ -16,7 +16,7 @@ export interface Box {
  * Which way each arrow key points, as an `[x, y]` unit vector. A key absent
  * from the table is left to the page.
  */
-export const ARROWS = {
+export const ARROWS: Partial< Record< string, [ number, number ] > > = {
 	ArrowLeft: [ -1, 0 ],
 	ArrowRight: [ 1, 0 ],
 	ArrowUp: [ 0, -1 ],

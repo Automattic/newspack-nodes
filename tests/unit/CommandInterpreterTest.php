@@ -453,6 +453,18 @@ class CommandInterpreterTest extends TestCase {
 		Event_Framework::instance()->unregister_curl_easy( $easy );
 	}
 
+	public function test_list_timers_dash_s_sends_a_digit_named_timer_name_as_a_string(): void {
+		Event_Framework::reset();
+		( new \Newspack_Nodes\Router_Node() )->name( '_router' );
+		$timer = new Timer_Node();
+		$timer->name( '7319' );
+		$timer->set_timer( 250 );
+
+		$rows = ( new Command_Interpreter_Node() )->dispatch( 'list_timers', [ '-s' ] );
+
+		$this->assertContains( '7319', \array_column( $rows, 'name' ) );
+	}
+
 	public function test_list_profiles_dash_s_returns_every_column_the_table_prints(): void {
 		// Seed the Router self-time table directly (values distinct from the
 		// disabled-null default) — `-s` reads it verbatim.

@@ -34,6 +34,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { formatCommandArgs } from '../../runtime/command-args';
+import { isRecord, optionalIs } from '../../runtime/message';
 import useRouterTick from '@newspack-nodes/shared/hooks/useRouterTick';
 import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import type { CommandAnswer } from '@newspack-nodes/shared/hooks/useCommandOnce';
@@ -44,7 +45,9 @@ import { etaSeconds } from '@newspack-nodes/shared/utils/formatters';
 import { partitionSummaries } from '../partitionSummaries';
 import type { PartitionSummary } from '../partitionSummaries';
 import type { GraphTopology } from '../nodes/reconstructWorkers';
+import { isTopologyListModel } from '../nodes/register';
 import type { TopologyListModel } from '../nodes/register';
+import { isWorkerStatusModel } from '../nodes/worker-status-transform-node';
 import type { WorkerStatusModel } from '../nodes/worker-status-transform-node';
 
 /**
@@ -292,6 +295,31 @@ export function boardOf(
 /** The fleet board `nodes/board` derives. */
 export type TopologyBoard = ReturnType< typeof boardOf >;
 
+/**
+ * Whether a value is a board `boardOf` joined, read off its scalars and the
+ * two models it holds; its rows are `boardOf`'s own, so go unchecked.
+ *
+ * @param value What `nodes/board` derived.
+ * @return Whether it is the board.
+ */
+export function isTopologyBoard( value: unknown ): value is TopologyBoard {
+	return (
+		isRecord( value ) &&
+		Array.isArray( value.topologies ) &&
+		'number' === typeof value.readRate &&
+		'number' === typeof value.writeRate &&
+		'number' === typeof value.logPartitions &&
+		optionalIs( value.unparseableLines, 'number' ) &&
+		( undefined === value.unreadable || isRecord( value.unreadable ) ) &&
+		( undefined === value.refusedProducers ||
+			isRecord( value.refusedProducers ) ) &&
+		( null === value.workerModel ||
+			isWorkerStatusModel( value.workerModel ) ) &&
+		( null === value.topologyModel ||
+			isTopologyListModel( value.topologyModel ) )
+	);
+}
+
 /** One topology's row on the board. */
 export type TopologyBoardRow = TopologyBoard[ 'topologies' ][ number ];
 
@@ -300,16 +328,19 @@ const NO_BOARD = boardOf( null, null );
 
 /**
  * The fleet board as `nodes/board` shows it now, and a refresh of both its
- * polls.
+ * polls, absent until the board first publishes.
  *
  * @return The board.
  */
 export function useTopologyBoard(): TopologyBoard & {
-	refresh: () => void;
+	refresh?: () => void;
 } {
 	const { model, refresh } = useSource( 'nodes/board' );
 	return useMemo(
-		() => ( { ...( model ?? NO_BOARD ), refresh } ),
+		() => ( {
+			...( isTopologyBoard( model ) ? model : NO_BOARD ),
+			refresh,
+		} ),
 		[ model, refresh ]
 	);
 }
@@ -379,10 +410,14 @@ export function useTopologyManager(
 	 */
 	const onMutationDone = useCallback(
 		( { error, result, args }: CommandAnswer ) => {
-			refresh();
+			refresh?.();
 			if ( error ) {
 				onErrorRef.current?.( { name: args[ 0 ], message: error } );
-			} else if ( result?.warning ) {
+			} else if (
+				isRecord( result ) &&
+				'string' === typeof result.warning &&
+				result.warning
+			) {
 				onWarningRef.current?.( {
 					name: args[ 0 ],
 					message: result.warning,

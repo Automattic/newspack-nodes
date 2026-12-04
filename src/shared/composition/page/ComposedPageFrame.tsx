@@ -30,6 +30,7 @@ import { editLayoutControl, editTarget, leaveEdit } from './editMode';
 import { PageStateProvider } from './pageState';
 import type { ReactElement, ReactNode } from 'react';
 import type { CompositionViews } from '../CompositionView';
+import type { CompositionAnswer } from '../useComposition';
 import type { PageLayout } from './ComposedLayout';
 import type { ComposedPages } from './editMode';
 import type { ComposedPageValue } from './pageContext';
@@ -87,7 +88,7 @@ export default function ComposedPageFrame( {
 	headerControlsSlot,
 	controls = null,
 	children = null,
-	guardLeave = null,
+	guardLeave,
 }: ComposedPageFrameProps ): ReactElement {
 	const [ layout, setLayout ] = useState( read );
 	const [ handed, setHanded ] = useState( read );
@@ -101,7 +102,9 @@ export default function ComposedPageFrame( {
 			page === editTarget( window.location.search, pages )?.page
 	);
 	const [ dirty, setDirty ] = useState( false );
-	const [ blockSlot, setBlockSlot ] = useState( null );
+	const [ blockSlot, setBlockSlot ] = useState< HTMLDivElement | null >(
+		null
+	);
 	const [ leaving, setLeaving ] = useState< FrameLeave | null >( null );
 	useEffect( () => {
 		if ( editing ) {
@@ -117,7 +120,7 @@ export default function ComposedPageFrame( {
 			} );
 		}
 	}, [ editing, dirty, guardLeave ] );
-	const done = ( answer ) => {
+	const done = ( answer: CompositionAnswer | null ) => {
 		if ( answer ) {
 			setLayout( answer );
 		}
@@ -126,6 +129,9 @@ export default function ComposedPageFrame( {
 		leaveEdit( pages );
 	};
 	const discard = () => {
+		if ( ! leaving ) {
+			throw new Error( 'ComposedPageFrame: no leave to discard' );
+		}
 		setLeaving( null );
 		leaving.leave();
 	};

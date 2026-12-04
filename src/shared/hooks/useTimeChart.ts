@@ -37,9 +37,9 @@ interface PlotFrame {
 	/** Chart inner height. */
 	innerH: number;
 	/** One `Date` per slot, ascending. */
-	dates;
+	dates: Date[];
 	/** D3 x scale over `dates`. */
-	x;
+	x: ScaleTime< number, number >;
 }
 
 /** A drag press, from its pointer's press to its release. */
@@ -172,7 +172,11 @@ export const chartColor = ( index: number ): string =>
 export const nameHash = ( name: string ): number => {
 	let hash = 0;
 	for ( const char of name ) {
-		hash = ( hash * 31 + char.codePointAt( 0 ) ) >>> 0;
+		const point = char.codePointAt( 0 );
+		if ( undefined === point ) {
+			throw new Error( 'nameHash: code point missing' );
+		}
+		hash = ( hash * 31 + point ) >>> 0;
 	}
 	return hash;
 };
@@ -195,7 +199,7 @@ export const buildTimeSlots = (
 ): Array< { date: Date; bucketKey: string } > => {
 	const buckets = Math.ceil( retentionSeconds / BUCKET_SECONDS );
 	const now = new Date();
-	const slots = [];
+	const slots: Array< { date: Date; bucketKey: string } > = [];
 	for ( let i = buckets - 1; i >= 0; i-- ) {
 		// Floored in absolute time, so a repeated local hour cannot move it.
 		const date = new Date(
@@ -252,7 +256,7 @@ export const openFrame = (
 	height: number
 ): {
 	svg: Selection< SVGSVGElement, unknown, null, undefined >;
-	g;
+	g: Plot;
 	width: number;
 	innerW: number;
 	innerH: number;
@@ -326,7 +330,7 @@ export const drawAxes = (
 		.attr( 'transform', `translate(0,${ innerH })` )
 		.call(
 			d3
-				.axisBottom( x )
+				.axisBottom< Date >( x )
 				.ticks( Math.min( tickCount, 8 ) )
 				.tickFormat( xFormat ?? formatXTick )
 		)
@@ -337,7 +341,10 @@ export const drawAxes = (
 		ticks.attr( 'transform', 'rotate(-45)' ).style( 'text-anchor', 'end' );
 	}
 
-	const yAxis = d3.axisLeft( y ).ticks( Y_TICKS ).tickFormat( yFormat );
+	const yAxis = d3
+		.axisLeft< number >( y )
+		.ticks( Y_TICKS )
+		.tickFormat( yFormat );
 	if ( yFormat.tickValues ) {
 		yAxis.tickValues( yFormat.tickValues( y, Y_TICKS ) );
 	}
@@ -451,9 +458,11 @@ export type SlotRange = ( from: number, to: number, drag: Additive ) => void;
  * @return True when the document holds a non-collapsed selection.
  */
 const isDragSelection = ( event: Event ): boolean => {
-	const selection = (
-		event.currentTarget as Element
-	 ).ownerDocument.defaultView.getSelection();
+	const target = event.currentTarget;
+	if ( ! ( target instanceof Element ) ) {
+		throw new Error( 'isDragSelection: click bound off an element' );
+	}
+	const selection = target.ownerDocument.defaultView?.getSelection();
 	return Boolean( selection && ! selection.isCollapsed );
 };
 
@@ -464,7 +473,10 @@ const isDragSelection = ( event: Event ): boolean => {
  * @param el        The element to capture to.
  * @param pointerId The pointer.
  */
-const capture = ( el: Element, pointerId: number ) => {
+const capture = ( el: EventTarget | null, pointerId: number ) => {
+	if ( ! ( el instanceof Element ) ) {
+		throw new Error( 'capture: pointer target is not an element' );
+	}
 	try {
 		el.setPointerCapture?.( pointerId );
 	} catch {
@@ -485,8 +497,8 @@ const ABOVE_GAP = 4;
 function clientArea(): ReturnType< typeof clientBox > {
 	const area = clientBox();
 	const { bar, menu, menuSide } = adminChromeRects();
-	const shows = ( r ) =>
-		r &&
+	const shows = ( r: DOMRect | null ): r is DOMRect =>
+		!! r &&
 		r.bottom > area.top &&
 		r.top < area.bottom &&
 		r.right > area.left &&
@@ -536,13 +548,17 @@ function placeOnAxis(
  * @param row The chart row; its parent is the chart.
  * @return The measures.
  */
-function measureHover( row: HTMLElement ) {
+function measureHover( row: HTMLElement | null | undefined ) {
+	const chart = row?.parentElement;
+	if ( ! row || ! chart ) {
+		throw new Error( 'measureHover: chart row detached' );
+	}
 	const { left, bottom } = row.getBoundingClientRect();
 	return {
 		area: clientArea(),
 		rowLeft: left,
 		rowBottom: bottom,
-		chartTop: row.parentElement.getBoundingClientRect().top,
+		chartTop: chart.getBoundingClientRect().top,
 	};
 }
 
@@ -676,17 +692,29 @@ export const setupTooltip = (
 		.attr( 'stroke', 'rgba(128,128,128,0.4)' )
 		.attr( 'stroke-width', 1 )
 		.attr( 'opacity', 0 );
-	const dragShade = onSlotRange ? g.append( 'g' ) : null;
+	if ( onSlotRange && ! dragRef ) {
+		throw new Error( 'setupTooltip: onSlotRange needs dragRef' );
+	}
+	const ranged =
+		onSlotRange && dragRef
+			? { onSlotRange, dragRef, shade: g.append( 'g' ) }
+			: null;
 
 	const tooltip = tooltipRef.current;
+	if ( ! tooltip ) {
+		throw new Error( 'setupTooltip: tooltip element missing' );
+	}
 	// Measured as a hover starts; a scroll or a resize hides it first.
-	let measured = null;
+	let measured: ReturnType< typeof measureHover > | null = null;
 
 	const slotAt = ( mx: number ) => {
 		const dateAtMouse = x.invert( mx );
+		const at = dateAtMouse.getTime();
 		const i1 = Math.min( bisect( dates, dateAtMouse ), dates.length - 1 );
 		const i0 = Math.max( 0, i1 - 1 );
-		return dateAtMouse - dates[ i0 ] < dates[ i1 ] - dateAtMouse ? i0 : i1;
+		return at - dates[ i0 ].getTime() < dates[ i1 ].getTime() - at
+			? i0
+			: i1;
 	};
 
 	const showTooltip = ( mx: number ) => {
@@ -710,7 +738,7 @@ export const setupTooltip = (
 		} );
 		tooltip.style.display = 'block';
 
-		measured ??= measureHover( containerRef.current.parentElement );
+		measured ??= measureHover( containerRef.current?.parentElement );
 		placeTooltip( tooltip, measured, MARGIN.left + xPos );
 	};
 
@@ -725,13 +753,13 @@ export const setupTooltip = (
 			showTooltip( lastMouseXRef.current );
 		} );
 	};
-	function hideTooltip() {
+	const hideTooltip = () => {
 		cancelFrame( frameRef );
 		lastMouseXRef.current = null;
 		measured = null;
 		tooltip.style.display = 'none';
 		highlight.attr( 'opacity', 0 );
-	}
+	};
 	hideRef.current = hideTooltip;
 
 	const overlay = g
@@ -746,8 +774,8 @@ export const setupTooltip = (
 		.on( 'mouseleave', hideTooltip )
 		.on( 'click', ( event ) => {
 			// The click a drag's release, or an Escape, already settled.
-			if ( onSlotRange && dragRef.current?.done ) {
-				dragRef.current = null;
+			if ( ranged?.dragRef.current?.done ) {
+				ranged.dragRef.current = null;
 				return;
 			}
 			const idx = slotAt( d3.pointer( event )[ 0 ] );
@@ -761,14 +789,15 @@ export const setupTooltip = (
 				} );
 			}
 		} );
-	if ( onSlotRange ) {
+	if ( ranged ) {
 		bindDrag( overlay, {
-			dragRef,
-			onSlotRange,
+			dragRef: ranged.dragRef,
+			onSlotRange: ranged.onSlotRange,
 			slotAt: ( mx ) => Math.min( slotAt( mx ), selectable - 1 ),
 			scheduleHover,
 			threshold: Math.max( column.pitch, MIN_DRAG_PX ),
-			paint: () => paintDrag( dragShade, frame, dragRef.current ),
+			paint: () =>
+				paintDrag( ranged.shade, frame, ranged.dragRef.current ),
 		} );
 	}
 
@@ -860,12 +889,16 @@ const bindDrag = (
 	}
 ): void => {
 	// A press settled by Escape waits for its click; nothing moves it.
-	const pressing = () => dragRef.current && ! dragRef.current.done;
-	const pressedBy = ( event ) =>
-		pressing() && event.pointerId === dragRef.current.pointerId;
+	const unsettled = () =>
+		dragRef.current && ! dragRef.current.done ? dragRef.current : null;
+	const pressing = () => null !== unsettled();
+	const pressedBy = ( event: PointerEvent ) => {
+		const press = unsettled();
+		return press && event.pointerId === press.pointerId ? press : null;
+	};
 	overlay
 		.style( 'touch-action', 'pan-y' )
-		.on( 'pointerdown', ( event ) => {
+		.on( 'pointerdown', ( event: PointerEvent ) => {
 			// A second touch mid-drag leaves the press with the first.
 			if ( event.button !== 0 || pressing() ) {
 				return;
@@ -882,13 +915,13 @@ const bindDrag = (
 				live: false,
 				done: false,
 			};
-			capture( event.currentTarget as Element, event.pointerId );
+			capture( event.currentTarget, event.pointerId );
 		} )
-		.on( 'pointermove', ( event ) => {
-			if ( ! pressedBy( event ) ) {
+		.on( 'pointermove', ( event: PointerEvent ) => {
+			const press = pressedBy( event );
+			if ( ! press ) {
 				return;
 			}
-			const press = dragRef.current;
 			const [ mx ] = d3.pointer( event );
 			// Mouse moves stop while a cancelled press is down; hover here.
 			scheduleHover( mx );
@@ -898,11 +931,11 @@ const bindDrag = (
 			press.to = slotAt( mx );
 			paint();
 		} )
-		.on( 'pointerup', ( event ) => {
-			if ( ! pressedBy( event ) ) {
+		.on( 'pointerup', ( event: PointerEvent ) => {
+			const press = pressedBy( event );
+			if ( ! press ) {
 				return;
 			}
-			const press = dragRef.current;
 			if ( ! press.live ) {
 				dragRef.current = null;
 				return;
@@ -915,16 +948,17 @@ const bindDrag = (
 				additive: Boolean( event.metaKey || event.ctrlKey ),
 			} );
 		} )
-		.on( 'pointercancel', ( event ) => {
+		.on( 'pointercancel', ( event: PointerEvent ) => {
 			if ( ! pressedBy( event ) ) {
 				return;
 			}
 			dragRef.current = null;
 			paint();
 		} );
-	if ( pressing() ) {
+	const resumed = unsettled();
+	if ( resumed ) {
 		paint();
-		capture( overlay.node(), dragRef.current.pointerId );
+		capture( overlay.node(), resumed.pointerId );
 	}
 };
 
@@ -995,7 +1029,7 @@ export function useTimeChart(
 
 	// Settled rather than cleared, so the click the release makes is swallowed.
 	useEffect( () => {
-		const cancelDrag = ( event ) => {
+		const cancelDrag = ( event: KeyboardEvent ) => {
 			if (
 				'Escape' === event.key &&
 				dragRef.current &&
@@ -1023,11 +1057,13 @@ export function useTimeChart(
 	// @longform Scroll does not bubble, so listen in the capture phase and hide
 	// only when a box around the chart scrolls, or the window resizes.
 	useEffect( () => {
-		const hide = ( event ) => {
+		const hide = ( { target }: Event ) => {
 			const chart = containerRef.current;
 			if (
 				chart &&
-				( window === event.target || event.target.contains?.( chart ) )
+				( window === target ||
+					( target instanceof window.Node &&
+						target.contains( chart ) ) )
 			) {
 				hideRef.current?.();
 			}

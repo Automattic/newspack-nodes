@@ -1118,7 +1118,7 @@ describe( 'useSteppedRead', () => {
 		replyFor = jest.fn( ( m ) =>
 			'read_message' === m[ VALUE ]?.name
 				? {
-						message: [ 1, 'x', '', '', 'k', 0, 'row' ],
+						message: [ 1, 'x', '', '', 'k', '', 'row' ],
 						cursor: { segment: 4, offset: 200 },
 				  }
 				: null
@@ -1174,6 +1174,40 @@ describe( 'useSteppedRead', () => {
 			)
 		);
 		expect( Core.node( VIEW ).taken ).toHaveLength( before );
+	} );
+
+	test( 'a read naming no numeric cursor is logged and moves nothing', async () => {
+		const logged = jest
+			.spyOn( Core, 'printLessOften' )
+			.mockImplementation( () => {} );
+		replyFor = jest.fn( ( m ) =>
+			'read_message' === m[ VALUE ]?.name
+				? {
+						source: 'a.p1',
+						message: null,
+						cursor: { segment: 'plover', offset: 173 },
+						at_eof: false,
+				  }
+				: null
+		);
+		installFakeCommandWire( ( m ) => replyFor( m ) );
+		const { result } = mountStepped();
+		act( () => {
+			result.current.graph.setPaused( true );
+			result.current.graph.resubscribe( [ 'a.p1' ], {
+				'a.p1': { segment: 4, offset: 96 },
+			} );
+		} );
+		act( () => result.current.step() );
+		await waitFor( () =>
+			expect( logged ).toHaveBeenCalledWith(
+				'ERROR: useSteppedRead: read_message answered no read'
+			)
+		);
+		expect( result.current.graph.targetRef.current.positions ).toEqual( {
+			'a.p1': { segment: 4, offset: 96 },
+		} );
+		logged.mockRestore();
 	} );
 
 	test( 'a position without a record adds no row and keeps the target', async () => {

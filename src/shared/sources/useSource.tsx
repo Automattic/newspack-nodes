@@ -61,6 +61,7 @@ import {
 	sourceDeclaration,
 	heldSources,
 	isHeld,
+	isKind,
 	publish,
 	release,
 	settle,
@@ -69,9 +70,10 @@ import {
 } from './registry';
 import type { ReactElement, ReactNode } from 'react';
 import type { Node } from '../../runtime/node';
-import type { LogStreamViewNode } from '../nodes/log-stream-view-node';
+import type { StreamGraph, StreamView } from '../hooks/useStreamGraph';
 import type {
 	Entry,
+	PollSource,
 	SourceDeclaration,
 	SourceParams,
 	Sources,
@@ -82,8 +84,8 @@ import type {
  * owed, and whether the model is a remembered one standing in.
  */
 export interface SourceState {
-	/** The view model, null until an answer lands. */
-	model;
+	/** The view model, null until an answer lands; a reader narrows it. */
+	model: unknown;
 	/** The refusal, or null. */
 	error: string | null;
 	/** Whether its first answer is owed. */
@@ -101,8 +103,8 @@ export interface SourceState {
  * by every reader of the key.
  */
 export interface StreamControls {
-	/** The view node holding the ring. */
-	node: () => LogStreamViewNode | null;
+	/** The view node, null before the build. */
+	node: () => StreamView | null;
 	/** Pause or resume the stream. */
 	setPaused: ( paused: boolean ) => void;
 	/** Admit only rows matching a term. */
@@ -144,7 +146,7 @@ const SourcesContext = createContext< Sources | null >( null );
  * @param decl The poll's declaration.
  * @return The cadence.
  */
-function useCadence( decl: SourceDeclaration ): number {
+function useCadence( decl: PollSource ): number {
 	if ( ! decl.cadence ) {
 		return decl.intervalMs;
 	}
@@ -172,10 +174,9 @@ function useCadence( decl: SourceDeclaration ): number {
  * @param paused       Whether the page holds every source still.
  * @return What it shows.
  */
-function usePollSource(
-	{ decl, params, prefix }: Entry,
-	paused: boolean
-): SourceState {
+function usePollSource( entry: Entry, paused: boolean ): SourceState {
+	const decl = declOf( entry, 'poll' );
+	const { params, prefix } = entry;
 	const [ tokens ] = useState( () =>
 		decl.args ? decl.args( params ) : []
 	);
@@ -210,10 +211,14 @@ function usePollSource(
 				argsFn: () => tokens,
 			} );
 			if ( false === decl.retry ) {
-				Core.nodeOf(
+				const fetcher = Core.nodeOf(
 					`${ prefix }:fetch`,
 					isFetcherNode
-				).retry_after_s = 0;
+				);
+				if ( null === fetcher ) {
+					throw new Error( `useSource: ${ prefix }:fetch missing` );
+				}
+				fetcher.retry_after_s = 0;
 			}
 		},
 		timerName: `${ prefix }:timer`,
@@ -250,7 +255,9 @@ function usePollSource(
  * @param entry.prefix Names its nodes.
  * @return What it shows.
  */
-function useCommandSource( { decl, params, prefix }: Entry ): SourceState {
+function useCommandSource( entry: Entry ): SourceState {
+	const decl = declOf( entry, 'command' );
+	const { params, prefix } = entry;
 	const [ tokens ] = useState( () => decl.args( params ) );
 	const { answer, error, loading, stale, refresh } = useCommandRead( {
 		group: decl.group,
@@ -281,7 +288,9 @@ function useCommandSource( { decl, params, prefix }: Entry ): SourceState {
  * @param entry.prefix Names its nodes.
  * @return What it shows.
  */
-function useStreamSource( { decl, params, prefix }: Entry ): SourceState {
+function useStreamSource( entry: Entry ): SourceState {
+	const decl = declOf( entry, 'stream' );
+	const { params, prefix } = entry;
 	const [ subscription ] = useState( () => decl.subscribe( params ) );
 	const graph = useLogTailStream( {
 		name: prefix,
@@ -298,7 +307,7 @@ function useStreamSource( { decl, params, prefix }: Entry ): SourceState {
 		: null;
 	if ( decl.cadence ) {
 		// eslint-disable-next-line react-hooks/rules-of-hooks -- fixed per declaration
-		useSnapshots( decl, prefix, control );
+		useSnapshots( decl.cadence, prefix, control );
 	}
 	const view = useNodeField( `${ prefix }:view`, holdsView, 'view' );
 	const node = useCallback( () => viewRef.current, [ viewRef ] );
@@ -331,16 +340,17 @@ function useStreamSource( { decl, params, prefix }: Entry ): SourceState {
  * page-state key holds arms, and at that cadence after, so a page shows the
  * view's first snapshot without waiting out an interval.
  *
- * @param decl    The stream's declaration.
+ * @param cadence The page-state key holding the stream's cadence.
  * @param prefix  Names the timer.
  * @param control Mints a control into the view.
  */
 function useSnapshots(
-	decl: SourceDeclaration,
+	cadence: string,
 	prefix: string,
-	control: ( value: object ) => void
+	control: StreamGraph[ 'control' ]
 ): void {
-	const intervalMs = useCadence( decl );
+	const [ ms ] = usePageState( cadence );
+	const intervalMs = Number( ms );
 	const onTick = useCallback(
 		() => control( { action: 'snapshot' } ),
 		[ control ]
@@ -359,13 +369,15 @@ function useSnapshots(
  * @param params The derived key's params.
  * @return The params the input is read with.
  */
-const inputParams = ( name: string, params: SourceParams ): SourceParams =>
-	Object.fromEntries(
+const inputParams = ( name: string, params: SourceParams ): SourceParams => {
+	const given: Record< string, unknown > = { ...params };
+	return Object.fromEntries(
 		( sourceDeclaration( name ).params ?? [] ).map( ( key ) => [
 			key,
-			params[ key ],
+			given[ key ],
 		] )
 	);
+};
 
 /**
  * A derived source: every source it reads from held as any block holds one,
@@ -380,7 +392,9 @@ const inputParams = ( name: string, params: SourceParams ): SourceParams =>
  * @param entry.params What it was asked with.
  * @return What it shows.
  */
-function useDerivedSource( { decl, params }: Entry ): SourceState {
+function useDerivedSource( entry: Entry ): SourceState {
+	const decl = declOf( entry, 'derived' );
+	const { params } = entry;
 	const inputs = decl.from.map( ( name ) =>
 		// eslint-disable-next-line react-hooks/rules-of-hooks -- `from` is fixed per declaration
 		useSource( name, inputParams( name, params ) )
@@ -409,6 +423,24 @@ function useDerivedSource( { decl, params }: Entry ): SourceState {
 		} ),
 		[ model, error, waiting, refresh ]
 	);
+}
+
+/**
+ * A live source's declaration, as the kind its host runs.
+ *
+ * @param  entry The live source.
+ * @param  kind  The kind its host runs.
+ * @return Its declaration.
+ * @throws {TypeError} When it declares another kind.
+ */
+function declOf< K extends SourceDeclaration[ 'kind' ] >(
+	entry: Entry,
+	kind: K
+): Extract< SourceDeclaration, { kind: K } > {
+	if ( ! isKind( entry.decl, kind ) ) {
+		throw new TypeError( `source ${ entry.key } is not a ${ kind }` );
+	}
+	return entry.decl;
 }
 
 /** A host's props: the live source, and whether the page is held. */
@@ -626,13 +658,14 @@ function useLastModel(
 	if ( keeps && null !== state.model ) {
 		last.current = { name, scope, model: state.model };
 	}
+	const kept = last.current;
 	const standsIn =
 		keeps &&
 		null === state.model &&
 		state.loading &&
-		last.current?.name === name &&
-		last.current.scope === scope;
-	const model = standsIn ? last.current.model : null;
+		kept?.name === name &&
+		kept.scope === scope;
+	const model = kept && standsIn ? kept.model : null;
 	return useMemo(
 		() => ( standsIn ? { ...state, model, stale: true } : state ),
 		[ standsIn, state, model ]

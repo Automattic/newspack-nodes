@@ -43,8 +43,9 @@ import {
 	TOPOLOGIES_CI,
 } from './hooks/useCatalogs';
 import { useJsCatalog } from './hooks/useJsCatalog';
-import { useLayout } from './hooks/useLayout';
-import { useSaveTopology } from './hooks/useSaveTopology';
+import { isLayoutAnswer, useLayout } from './hooks/useLayout';
+import type { SavedPositions } from './hooks/useLayout';
+import { isSaveAnswer, useSaveTopology } from './hooks/useSaveTopology';
 import { useDeleteTopology } from './hooks/useDeleteTopology';
 import { useTopologyCatalog } from './hooks/useTopologyCatalog';
 import { tabData } from '../station/loadTabBundle';
@@ -107,7 +108,7 @@ import {
 import type { AttachedWorker } from '@newspack-nodes/shared/utils/workerId';
 import type { CommandAnswer } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import type { TopologyCatalog } from './nodes/topology-catalog-node';
-import type { Expansion } from './hooks/useExpandedIncludes';
+import type { TopologyExpansion } from '../runtime/draft-interpreter-node';
 import type { DropStage } from './hooks/useGraphHandlers';
 import type { EditedInvocation } from './utils/consoleGraph';
 import type { IncludeNode } from './components/IncludeTree';
@@ -132,9 +133,6 @@ interface Toast {
 	kind: 'success' | 'error';
 	text: string;
 }
-
-/** Saved positions by node id, or `LAYOUT_AUTO` for an untouched layout. */
-type SavedPositions = Record< string, number[] > | typeof LAYOUT_AUTO;
 
 /** The server layout for one topology, as `layouts get` answered it. */
 interface SavedLayout {
@@ -444,17 +442,20 @@ export default function TopologyConsole( {
 		entries: topologyEntries,
 		reload: reloadCatalog,
 	} = useTopologyCatalog();
-	const [ topology, setTopology ] = useQueryParamState(
+	const [ heldTopology, setTopology ] = useQueryParamState(
 		'topology',
 		( raw ) => topologyFromParam( raw, topologyWorkers, activeTopologies ),
-		( name ) => name || null
+		( name ) => ( 'string' === typeof name && name ? name : null )
 	);
+	const topology =
+		'string' === typeof heldTopology ? heldTopology : undefined;
 	// Every topology has p0, so the bar leaves it out.
-	const [ partition, setPartition ] = useQueryParamState(
+	const [ heldPartition, setPartition ] = useQueryParamState(
 		'partition',
 		partitionFromParam,
-		( p ) => ( p > 0 ? String( p ) : null )
+		( p ) => ( 'number' === typeof p && p > 0 ? String( p ) : null )
 	);
+	const partition = 'number' === typeof heldPartition ? heldPartition : 0;
 	// Display-only mirror of GraphView's authoritative selection.
 	const [ selectedId, setSelectedId ] = useState< string | null >( null );
 	// edit freezes a draft; the snapshot is the edit-entry copy.
@@ -593,10 +594,16 @@ export default function TopologyConsole( {
 			return;
 		}
 		// A slice's error is a STRING; a thrown seed error is an Error.
+		const said =
+			isRecord( error ) && isRecord( error.data )
+				? error.data.message
+				: null;
 		const msg =
 			( 'string' === typeof error && error ) ||
-			( error && error.data && error.data.message ) ||
-			( error && error.message ) ||
+			( 'string' === typeof said && said ) ||
+			( isRecord( error ) &&
+				'string' === typeof error.message &&
+				error.message ) ||
 			__( 'Failed to load the PHP class catalog.', 'newspack-nodes' );
 		setToast( { kind: 'error', text: msg } );
 	}, [ seedError, phpCatalog.error, openError ] );
@@ -674,7 +681,7 @@ export default function TopologyConsole( {
 	// Last expand error we toasted; `mode` in the deps re-fires otherwise.
 	const toastedExpandErrorRef = useRef< string | null >( null );
 	// Previous expansion, so reconcile can diff old vs new on each change.
-	const seededExpansionRef = useRef< Expansion | null >( null );
+	const seededExpansionRef = useRef< TopologyExpansion | null >( null );
 	useEffect( () => {
 		// The draft is inert outside edit mode; skip the wasted reconcile.
 		if ( mode !== 'edit' ) {
@@ -757,7 +764,7 @@ export default function TopologyConsole( {
 			 * without it: every included node would read as declared by this
 			 * document, and the next save would write them into the file.
 			 */
-			expansion: Expansion;
+			expansion?: TopologyExpansion;
 			/** Server-resolved config edges. */
 			resolvedConfigEdges?: MetadataGraphEdge[] | null;
 			/** Editor identity. */
@@ -789,7 +796,7 @@ export default function TopologyConsole( {
 			} );
 			setDraftCatalog( catalogClasses );
 			// Sync ref: re-fetch diffs vs THIS, not EMPTY.
-			seededExpansionRef.current = fetchedExpansion;
+			seededExpansionRef.current = fetchedExpansion ?? null;
 			// An uploaded document has no stored copy to be equal to.
 			loadDraft( tsl, fetchedExpansion, resolvedConfigEdges, {
 				stored: fromServer,
@@ -864,10 +871,10 @@ export default function TopologyConsole( {
 				setToast( {
 					kind: 'success',
 					text: sprintf(
-						// translators: 1: topology name, 2: source (stock/user/both).
+						// translators: 1: topology name, 2: source (stock or user).
 						__( 'Loaded %1$s (%2$s).', 'newspack-nodes' ),
 						openedTopology.name,
-						openedTopology.source
+						openedTopology.source ?? ''
 					),
 				} );
 			}
@@ -904,9 +911,15 @@ export default function TopologyConsole( {
 			if ( error ) {
 				setToast( { kind: 'error', text: error } );
 			}
+			const layout = isLayoutAnswer( result ) ? result : null;
+			if ( null !== result && null === layout ) {
+				Core.printLessOften(
+					'ERROR: TopologyConsole: layouts get answered no layout'
+				);
+			}
 			setSavedLayout( {
 				name: args[ 0 ],
-				positions: result?.positions ?? LAYOUT_AUTO,
+				positions: layout?.positions ?? LAYOUT_AUTO,
 				refused: Boolean( error ),
 			} );
 		},
@@ -917,6 +930,12 @@ export default function TopologyConsole( {
 		onSaved: ( { result, error, args } ) => {
 			if ( error ) {
 				setToast( { kind: 'error', text: error } );
+				return;
+			}
+			if ( ! isLayoutAnswer( result ) ) {
+				Core.printLessOften(
+					'ERROR: TopologyConsole: layouts save answered no layout'
+				);
 				return;
 			}
 			setSavedLayout( ( current ) =>
@@ -1812,15 +1831,23 @@ export default function TopologyConsole( {
 	const onSaved = useCallback(
 		( { result, error, errorData, args }: CommandAnswer ) => {
 			if ( error ) {
-				const lineHint = errorData?.line_number
-					? ' ' +
-					  sprintf(
-							// translators: %d: line number in the topology source.
-							__( '(line %d)', 'newspack-nodes' ),
-							errorData.line_number
-					  )
-					: '';
+				const line = isRecord( errorData ) ? errorData.line_number : 0;
+				const lineHint =
+					'number' === typeof line && line
+						? ' ' +
+						  sprintf(
+								// translators: %d: line number in the topology source.
+								__( '(line %d)', 'newspack-nodes' ),
+								line
+						  )
+						: '';
 				setToast( { kind: 'error', text: `${ error }${ lineHint }` } );
+				return;
+			}
+			if ( ! isSaveAnswer( result ) ) {
+				Core.printLessOften(
+					'ERROR: TopologyConsole: topologies save answered no save'
+				);
 				return;
 			}
 			const restartedCount = ( result.restarted_fleets || [] ).length;
@@ -1899,9 +1926,12 @@ export default function TopologyConsole( {
 			);
 			setToast( {
 				kind: 'success',
-				text: result?.warning
-					? `${ activated }\n${ result.warning }`
-					: activated,
+				text:
+					isRecord( result ) &&
+					'string' === typeof result.warning &&
+					result.warning
+						? `${ activated }\n${ result.warning }`
+						: activated,
 			} );
 		},
 	} );

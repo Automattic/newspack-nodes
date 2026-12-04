@@ -171,6 +171,16 @@ final class TablesCliCommandTest extends TestCase {
 		$this->assertSame( 'json', \end( $GLOBALS['_test_wp_cli_tables'] )['format'] );
 	}
 
+	public function test_list_names_a_digit_named_table_as_a_string(): void {
+		$this->write_tsl( 'digit-t', "make_node Table 7319 digits:p{partition} 777 sqlite\n" );
+		\update_option( 'newspack_nodes_topologies', [ 'digit-t' ] );
+		Config::reset();
+
+		$this->command()->list_( [], [ 'format' => 'json' ] );
+
+		$this->assertContains( '7319', \array_column( $this->printed(), 'Table' ) );
+	}
+
 	public function test_list_names_a_row_table_with_its_schema(): void {
 		$this->write_tsl( 'wombat-t', "var num_partitions = 2\nmake_node Row_Table wombats-6620 Wombat\n" );
 		\update_option( 'newspack_nodes_topologies', [ 'wombat-t' ] );

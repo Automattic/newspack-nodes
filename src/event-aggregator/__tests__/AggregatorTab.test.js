@@ -161,6 +161,7 @@ function registerSlices( { summary = {}, servers = {} } = {} ) {
 		idle: 0,
 		total: 0,
 		serverNow: null,
+		unreadable: {},
 		error: null,
 		loading: true,
 		lastRefresh: null,
@@ -291,6 +292,7 @@ describe( 'AggregatorTab', () => {
 				servers: [
 					{
 						id: 'firehose:tapir-8',
+						vault_id: 'tapir-8-vault',
 						url: 'https://tapir.example.test',
 						partitions: { 0: { connected: true } },
 						readers: [],
@@ -650,6 +652,7 @@ describe( 'AggregatorTab', () => {
 					...CONNECTED_AND_BROKEN,
 					{
 						id: 'server8',
+						vault_id: 'server8-vault-cred',
 						url: 'https://j.example.test',
 						partitions: { 3: { connected: true } },
 					},
@@ -694,6 +697,7 @@ describe( 'AggregatorTab', () => {
 				servers: [
 					{
 						id: 'srv-rtt',
+						vault_id: 'srv-rtt-vault',
 						url: 'https://rtt.example.test',
 						partitions: {
 							0: {
@@ -744,6 +748,7 @@ describe( 'AggregatorTab', () => {
 				servers: [
 					{
 						id: 'srv',
+						vault_id: 'srv-vault',
 						url: 'https://s.example.test',
 						partitions: {
 							0: {
@@ -775,6 +780,7 @@ describe( 'AggregatorTab', () => {
 				servers: [
 					{
 						id: 'srv',
+						vault_id: 'srv-vault',
 						url: 'https://s.example.test',
 						partitions: {
 							0: {
@@ -1048,6 +1054,7 @@ describe( 'AggregatorTab', () => {
 				servers: [
 					{
 						id: 'yak-1',
+						vault_id: 'yak-1-vault',
 						url: 'https://yak.example.test',
 						partitions: {
 							0: {
@@ -1062,6 +1069,7 @@ describe( 'AggregatorTab', () => {
 					},
 					{
 						id: 'yak-2',
+						vault_id: 'yak-2-vault',
 						url: 'https://yak2.example.test',
 						partitions: {
 							0: {
@@ -1072,6 +1080,7 @@ describe( 'AggregatorTab', () => {
 					},
 					{
 						id: 'yak-3',
+						vault_id: 'yak-3-vault',
 						url: 'https://yak3.example.test',
 						partitions: {
 							0: {
@@ -1131,6 +1140,7 @@ describe( 'AggregatorTab', () => {
 					...SAMPLE_SERVERS,
 					{
 						id: 'ibex-3',
+						vault_id: 'ibex-3-vault',
 						url: 'https://ibex.example.test',
 						partitions: { 0: {}, 1: {}, 2: {} },
 					},
@@ -1225,11 +1235,13 @@ describe( 'AggregatorTab', () => {
 				servers: [
 					{
 						id: 'gecko-5',
+						vault_id: 'gecko-5-vault',
 						url: 'gecko-5.example.test:8443',
 						partitions: { 0: { connected: true } },
 					},
 					{
 						id: 'gecko-6',
+						vault_id: 'gecko-6-vault',
 						url: 'https://[gecko-6',
 						partitions: { 0: { connected: true } },
 					},

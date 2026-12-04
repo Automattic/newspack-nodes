@@ -350,6 +350,31 @@ it( 'discloses the issued key once, in place of the form', () => {
 	expect( document.querySelector( '#new-session-label' ) ).toBeNull();
 } );
 
+// A create answering no key keeps the form, and says why in the console.
+it( 'keeps the form, and logs, when a create answers no key', () => {
+	const logged = jest
+		.spyOn( Core, 'printLessOften' )
+		.mockImplementation( () => {} );
+	const { container } = render( <SessionsAdmin /> );
+	openCreate( container );
+	setInput( document.querySelector( '#new-session-label' ), 'heron mcp' );
+	act( () => dialogButton( /issue session/i ).click() );
+
+	answer( 'create', {
+		subject: 'heron mcp',
+		result: { handle: 'h-6093', scope: 'read', expires_in: 3600 },
+	} );
+
+	expect(
+		document.querySelector( '[role="dialog"]' ).textContent
+	).not.toContain( 'h-6093' );
+	expect( document.querySelector( '#new-session-label' ) ).not.toBeNull();
+	expect( logged ).toHaveBeenCalledWith(
+		'ERROR: SessionsAdmin: create answered no key'
+	);
+	logged.mockRestore();
+} );
+
 // The dialog's title and its close sit in the one shared header.
 const sharedHeaderOf = () => {
 	const dialog = document.querySelector( '[role="dialog"]' );

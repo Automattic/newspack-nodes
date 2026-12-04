@@ -55,6 +55,14 @@ interface KeyMoves {
 	togglePause: () => void;
 }
 
+/** What a key does, and when the canvas takes it from the page. */
+interface KeyAct {
+	/** Whether the canvas takes it, given whether the canvas has focus. */
+	when: ( focused: boolean ) => boolean;
+	/** What it does. */
+	run: () => void;
+}
+
 /**
  * Whether the host has a node, a line or a group selected.
  *
@@ -71,15 +79,15 @@ export const hasSelection = ( {
 /**
  * Listen for the keys of a force graph's svg.
  *
- * @param svg      The svg.
- * @param stageRef The stage the svg shows.
- * @param hostRef  The host's latest props.
- * @param moves    What the keys do.
+ * @param svg     The svg.
+ * @param stage   The stage the svg shows.
+ * @param hostRef The host's latest props.
+ * @param moves   What the keys do.
  * @return Stops listening.
  */
 export const bindKeys = (
 	svg: SVGSVGElement,
-	stageRef: MutableRefObject< Stage >,
+	stage: () => Stage,
 	hostRef: MutableRefObject< ForceGraphProps >,
 	{ pan, zoomBy, refit, isOver, togglePause }: KeyMoves
 ): ( () => void ) => {
@@ -93,7 +101,7 @@ export const bindKeys = (
 	 * @param focused Whether the canvas has focus.
 	 */
 	const arrow = ( dir: [ number, number ], focused: boolean ): void => {
-		const { drawing, engine } = stageRef.current;
+		const { drawing, engine } = stage();
 		const { byId } = engine.model();
 		const boxes = drawing.boxes().filter( ( { id } ) => byId.has( id ) );
 		const { selectedId, onSelect } = hostRef.current;
@@ -109,16 +117,16 @@ export const bindKeys = (
 		}
 	};
 
-	const isLive = () => hostRef.current.live;
+	const isLive = () => true === hostRef.current.live;
 
 	// What each key does, and when the canvas takes it from the page.
-	const acts = {
+	const acts: Partial< Record< string, KeyAct > > = {
 		Escape: {
 			when: ( focused ) => focused && hasSelection( hostRef.current ),
 			run: () => hostRef.current.onDeselect?.(),
 		},
 		0: { when: () => true, run: refit },
-		r: { when: () => true, run: () => stageRef.current.reset() },
+		r: { when: () => true, run: () => stage().reset() },
 		' ': {
 			when: ( focused ) =>
 				isLive() && ( focused || doc.body === doc.activeElement ),
@@ -127,7 +135,7 @@ export const bindKeys = (
 		k: { when: isLive, run: () => hostRef.current.onKeepWarm?.() },
 	};
 
-	const onKey = ( e ) => {
+	const onKey = ( e: KeyboardEvent ) => {
 		const focused = svg === doc.activeElement;
 		if (
 			! ( focused || isOver() ) ||
@@ -139,16 +147,19 @@ export const bindKeys = (
 		) {
 			return;
 		}
-		if ( ARROWS[ e.key ] ) {
-			if ( ! focused && doc.activeElement.closest( ARROW_CONTROL ) ) {
+		const dir = ARROWS[ e.key ];
+		const factor = KEY_ZOOM[ e.key ];
+		const act = acts[ e.key ];
+		if ( dir ) {
+			if ( ! focused && doc.activeElement?.closest( ARROW_CONTROL ) ) {
 				return;
 			}
-			arrow( ARROWS[ e.key ], focused );
-		} else if ( KEY_ZOOM[ e.key ] ) {
-			zoomBy( 1 / KEY_ZOOM[ e.key ] );
-		} else if ( acts[ e.key ]?.when( focused ) ) {
+			arrow( dir, focused );
+		} else if ( factor ) {
+			zoomBy( 1 / factor );
+		} else if ( act?.when( focused ) ) {
 			if ( ! e.repeat ) {
-				acts[ e.key ].run();
+				act.run();
 			}
 		} else {
 			return;

@@ -93,6 +93,13 @@ test( 'scopes served as a bare list offer none rather than unnamed ones', () => 
 	expect( view.view.scopes ).toEqual( {} );
 } );
 
+test( 'scopes whose labels are not all words offer none', () => {
+	const view = makeView();
+	view.fill( reply( { ...SAMPLE, scopes: { read: 'Read', tune: 9 } } ) );
+
+	expect( view.view.scopes ).toEqual( {} );
+} );
+
 test( 'a reply missing either table keeps the prior slice', () => {
 	const view = makeView();
 	view.fill( reply( SAMPLE ) );

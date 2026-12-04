@@ -10,7 +10,41 @@
  * lastReceivedSegment null, endSegment null): segments 98/105, offsets 500/1200.
  */
 
-import { SeekTracker, browseControl, LIVE, REPLAY } from '../seekTracker';
+import {
+	SeekTracker,
+	browseControl,
+	isStreamControl,
+	LIVE,
+	REPLAY,
+} from '../seekTracker';
+
+describe( 'isStreamControl', () => {
+	it( 'knows every control the stream graph mints', () => {
+		for ( const control of [
+			{ action: 'pause', paused: true },
+			{ action: 'step', frames: 3 },
+			{ action: 'filter', term: 'heron' },
+			{ action: 'select', dir: 'jobstats.p4' },
+			{ action: 'select', log: 'tern.p2' },
+			{ action: 'connection', connectionError: true },
+			browseControl( { segments: [ { id: 98, size: 1200 } ] } ),
+		] ) {
+			expect( isStreamControl( control ) ).toBe( true );
+		}
+	} );
+
+	it( 'refuses a value whose fields are not a control', () => {
+		expect( isStreamControl( null ) ).toBe( false );
+		expect( isStreamControl( 'pause' ) ).toBe( false );
+		expect( isStreamControl( { action: 7 } ) ).toBe( false );
+		expect( isStreamControl( { action: 'step', frames: '3' } ) ).toBe(
+			false
+		);
+		expect(
+			isStreamControl( { action: 'browse', segments: [ { id: '98' } ] } )
+		).toBe( false );
+	} );
+} );
 
 describe( 'SeekTracker', () => {
 	it( 'starts live with no received segment and no boundary', () => {

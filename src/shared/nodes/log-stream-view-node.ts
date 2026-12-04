@@ -1,11 +1,12 @@
 import { Node, kindGuard } from '../../runtime/node';
 import { ReactBridge } from '../../runtime/react-bridge';
-import { VALUE, ID } from '../../runtime/message';
-import { SeekTracker } from './seekTracker';
+import { VALUE, ID, isRecord } from '../../runtime/message';
+import { SeekTracker, isStreamControl } from './seekTracker';
 import { RateSmoother } from '../rateSmoother';
 import { isControl } from '../helpers/controlMsg';
 import { parseCrumb } from '../../runtime/log-position';
 import type { ReadPosition } from '../../runtime/log-position';
+import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
 import type { StreamControl } from './seekTracker';
 
@@ -171,13 +172,14 @@ export class LogStreamViewNode<
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		// Terminal node (no sink): count here for overlay throughput (not lps).
 		this.counter += 1;
 
 		if ( isControl( this, message ) ) {
 			// Low-frequency control path; publish to re-render.
-			this._control( message[ VALUE ] );
+			const value = message[ VALUE ];
+			this._control( isStreamControl( value ) ? value : null );
 			this.setField( 'view', this.viewModel() );
 			return;
 		}
@@ -201,14 +203,17 @@ export class LogStreamViewNode<
 	 * @param value The control payload: `action` picks the control, the remaining fields are that control's arguments. An unrecognised or absent action is a no-op.
 	 */
 	_control( value: StreamControl | null ): void {
-		const action = value?.action;
+		if ( ! value ) {
+			return;
+		}
+		const { action } = value;
 		if ( 'select' === action ) {
 			this.seekActive = undefined === value.dir ? true : !! value.dir;
 			this.seek.select();
 			this.passed = null;
 			this._clear();
 		} else if ( 'pause' === action ) {
-			this.paused = value.paused;
+			this.paused = !! value.paused;
 			this.stepBudget = 0;
 		} else if ( 'step' === action ) {
 			this.stepBudget = Number( value.frames ?? 1 );
@@ -240,7 +245,7 @@ export class LogStreamViewNode<
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	_appendEnvelope( message ): void {
+	_appendEnvelope( message: Message ): void {
 		const row = this.shapeRow( message );
 		if ( ! row ) {
 			return;
@@ -276,7 +281,7 @@ export class LogStreamViewNode<
 	 * @return Row fields, or null to drop the envelope.
 	 */
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	shapeRow( message ): Row | null {
+	shapeRow( message: Message ): Row | null {
 		return null;
 	}
 
@@ -287,7 +292,7 @@ export class LogStreamViewNode<
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	_trackPosition( message ): void {
+	_trackPosition( message: Message ): void {
 		if ( this.seekTracking() && this.seek.track( message[ ID ] ) ) {
 			this.setField( 'view', this.viewModel() );
 		}
@@ -504,3 +509,19 @@ export class LogStreamViewNode<
 /** The guard telling a log-stream view, or a subclass, from any other node. */
 export const isLogStreamViewNode =
 	kindGuard< LogStreamViewNode >( 'seekActive' );
+
+/**
+ * @param value A stream source's model.
+ * @return Whether it is null, before the first publish, or the pause and
+ *         connection a view publishes.
+ */
+export function isStreamState(
+	value: unknown
+): value is Pick< LogStreamView, 'paused' | 'connectionError' > | null {
+	return (
+		null === value ||
+		( isRecord( value ) &&
+			'boolean' === typeof value.paused &&
+			'boolean' === typeof value.connectionError )
+	);
+}

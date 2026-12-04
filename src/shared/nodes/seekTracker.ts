@@ -15,6 +15,7 @@
  */
 
 import { parseCrumb } from '../../runtime/log-position';
+import { isRecord, optionalIs } from '../../runtime/message';
 
 /** The mode value for a view tailing the live head. */
 export const LIVE = 'live';
@@ -53,6 +54,43 @@ export interface StreamControl {
 	dir?: string;
 	/** `select`: the log a Log Viewer tails. */
 	log?: string;
+}
+
+/**
+ * Whether a value is a control `LogStreamViewNode._control()` applies: each
+ * field it carries has the type `StreamControl` declares.
+ *
+ * @param value A control message's VALUE.
+ * @return True for a stream control.
+ */
+export function isStreamControl( value: unknown ): value is StreamControl {
+	if ( ! isRecord( value ) ) {
+		return false;
+	}
+	const { segments } = value;
+	return (
+		optionalIs( value.action, 'string' ) &&
+		optionalIs( value.paused, 'boolean' ) &&
+		optionalIs( value.frames, 'number' ) &&
+		optionalIs( value.connectionError, 'boolean' ) &&
+		optionalIs( value.term, 'string' ) &&
+		optionalIs( value.dir, 'string' ) &&
+		optionalIs( value.log, 'string' ) &&
+		( undefined === segments ||
+			( Array.isArray( segments ) && segments.every( isSegment ) ) )
+	);
+}
+
+/**
+ * @param value A footprint entry.
+ * @return Whether it is a `Segment`.
+ */
+export function isSegment( value: unknown ): value is Segment {
+	return (
+		isRecord( value ) &&
+		optionalIs( value.id, 'number' ) &&
+		optionalIs( value.size, 'number' )
+	);
 }
 
 /**
@@ -107,16 +145,16 @@ export function browseControl( {
 function endPosition(
 	segments: Segment[]
 ): { segment: number; offset: number | undefined } | null {
-	let newest = null;
+	let newest: { segment: number; offset: number | undefined } | null = null;
 	for ( const s of segments ) {
 		if (
 			'number' === typeof s?.id &&
-			( null === newest || s.id > newest.id )
+			( null === newest || s.id > newest.segment )
 		) {
-			newest = s;
+			newest = { segment: s.id, offset: s.size };
 		}
 	}
-	return null === newest ? null : { segment: newest.id, offset: newest.size };
+	return newest;
 }
 
 /**

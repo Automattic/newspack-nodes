@@ -39,19 +39,19 @@ import {
 import { announce, openParam } from '../../utils/queryParams';
 import { BAR, useSlot } from '../../hooks/useQueryParamState';
 import type { ReactElement, ReactNode } from 'react';
-import type { SlotHome } from '../../hooks/useQueryParamState';
-import type { ParamCodec } from '../../utils/queryParams';
+import type { SlotHome, SlotNext } from '../../hooks/useQueryParamState';
+import type { OpenParam, ParamCodec } from '../../utils/queryParams';
 
 /** One key's declaration; `push` makes a set a Back entry. */
 interface PageStateKey extends Pick< ParamCodec, 'push' > {
 	/** What the key holds with nothing setting it; a list makes the key a list. */
-	default;
+	default: unknown;
 	/** The address-bar param it reflects to. */
 	query?: string;
 	/** Reads the bar's param, called only when the param is present. */
 	parse?: ( raw: string | string[] ) => unknown;
 	/** The bar's param for a value other than the default. */
-	format?: ( value ) => string | string[] | null;
+	format?: ( value: unknown ) => string | string[] | null;
 }
 
 /** One key without a `query` in one provider. */
@@ -67,12 +67,12 @@ interface HeldKey {
 }
 
 /**
- * This bundle's declarations by key, each with its bar codec, null for a key
- * without a `query`.
+ * This bundle's declarations by key, each with its param and bar codec, null
+ * for a key without a `query`.
  */
 const declared = new Map<
 	string,
-	{ decl: PageStateKey; codec: ParamCodec | null }
+	{ decl: PageStateKey; bar: { query: string; codec: ParamCodec } | null }
 >();
 
 /** The key each declared address-bar param reflects. */
@@ -96,10 +96,12 @@ const PageStateContext = createContext< Map< string, HeldKey > | null >( null );
  * @return Whether they do.
  */
 function sameDeclaration( a: object, b: object ): boolean {
-	const keys = Object.keys( a );
+	const ours: Record< string, unknown > = { ...a };
+	const theirs: Record< string, unknown > = { ...b };
+	const keys = Object.keys( ours );
 	return (
-		keys.length === Object.keys( b ).length &&
-		keys.every( ( key ) => a[ key ] === b[ key ] )
+		keys.length === Object.keys( theirs ).length &&
+		keys.every( ( key ) => ours[ key ] === theirs[ key ] )
 	);
 }
 
@@ -131,7 +133,10 @@ function declare( key: string, decl: PageStateKey ): void {
 		}
 		reflected.set( decl.query, key );
 	}
-	declared.set( key, { decl, codec: decl.query ? codecOf( decl ) : null } );
+	declared.set( key, {
+		decl,
+		bar: decl.query ? { query: decl.query, codec: codecOf( decl ) } : null,
+	} );
 }
 
 /**
@@ -144,38 +149,68 @@ function declare( key: string, decl: PageStateKey ): void {
 function codecOf( decl: PageStateKey ): ParamCodec {
 	const list = Array.isArray( decl.default );
 	const parse = decl.parse ?? identity;
-	const format = decl.format ?? ( list ? identity : String );
+	const format = decl.format ?? ( list ? listBar : String );
 	const spelled = JSON.stringify( decl.default );
-	return {
-		list,
-		parse: ( raw ) =>
-			( list ? 0 === raw.length : null === raw )
-				? decl.default
-				: parse( raw ),
+	const shared: Pick< ParamCodec, 'format' | 'push' > = {
 		format: ( value ) =>
 			JSON.stringify( value ) === spelled ? null : format( value ),
 		push: !! decl.push,
 	};
+	return list
+		? {
+				...shared,
+				list: true,
+				parse: ( raw ) =>
+					0 === raw.length ? decl.default : parse( raw ),
+		  }
+		: {
+				...shared,
+				list: false,
+				parse: ( raw ) =>
+					null === raw ? decl.default : parse( raw ),
+		  };
+}
+
+/**
+ * A list key's bar value, absent a `format`: the list's text items, or a
+ * value of another kind as the bar spells it.
+ *
+ * @param value The key's value.
+ * @return The bar's value.
+ */
+function listBar( value: unknown ): string | string[] | null {
+	if ( Array.isArray( value ) ) {
+		return value.filter(
+			( item ): item is string => 'string' === typeof item
+		);
+	}
+	return null === value || undefined === value ? null : String( value );
 }
 
 /**
  * A provider's key without a `query`, at its default until a writer sets it.
  *
- * @param keys The provider's keys.
- * @param key  A declared key.
+ * @param keys    The provider's keys.
+ * @param key     A declared key.
+ * @param initial Its declared default.
  * @return It.
  */
-function heldKey( keys: Map< string, HeldKey >, key: string ): HeldKey {
-	if ( ! keys.has( key ) ) {
-		const { default: initial } = declared.get( key ).decl;
-		keys.set( key, {
+function heldKey(
+	keys: Map< string, HeldKey >,
+	key: string,
+	initial: HeldKey[ 'default' ]
+): HeldKey {
+	let held = keys.get( key );
+	if ( ! held ) {
+		held = {
 			default: initial,
 			value: initial,
 			writers: 0,
 			listeners: new Set(),
-		} );
+		};
+		keys.set( key, held );
 	}
-	return keys.get( key );
+	return held;
 }
 
 /**
@@ -225,6 +260,37 @@ const IN_PROVIDER: SlotHome< HeldKey > = {
 		announce( held );
 	},
 };
+
+/** Each kind of slot a key reads: a param on the bar, or a held key. */
+interface PageSlots {
+	bar: OpenParam;
+	held: HeldKey;
+}
+
+/** One key's slot, with the kind naming its home. */
+type PageSlot = {
+	[ K in keyof PageSlots ]: { kind: K; slot: PageSlots[ K ] };
+}[ keyof PageSlots ];
+
+/** Where each kind of slot lives. */
+const HOMES: { [ K in keyof PageSlots ]: SlotHome< PageSlots[ K ] > } = {
+	bar: BAR,
+	held: IN_PROVIDER,
+};
+
+/**
+ * `useSlot` over a key's slot in the home its kind names.
+ *
+ * @param kind The slot's kind.
+ * @param slot The slot.
+ * @return Its value and setter.
+ */
+function usePageSlot< K extends keyof PageSlots >(
+	kind: K,
+	slot: PageSlots[ K ]
+): ReturnType< typeof useSlot > {
+	return useSlot( HOMES[ kind ], slot );
+}
 
 /**
  * Holds the page state of the tree beneath it.
@@ -300,23 +366,24 @@ export function usePageState(
 			`usePageState( '${ key }' ) reads through a PageStateProvider above it: a composed page's ComposedLayout renders one, and a page of its own wraps its tree in the provider definePageState() returns`
 		);
 	}
-	if ( ! declared.has( key ) ) {
+	const declaration = declared.get( key );
+	if ( ! declaration ) {
 		throw new Error(
 			`page state '${ key }' is not declared: declare it in definePageState( { '${ key }': { default } } ), in a module both the page's reader and editor entries import`
 		);
 	}
-	const { codec } = declared.get( key );
-	const held = codec ? null : heldKey( keys, key );
+	const { decl, bar } = declaration;
+	const at: PageSlot = bar
+		? { kind: 'bar', slot: openParam( bar.query, bar.codec ) }
+		: { kind: 'held', slot: heldKey( keys, key, decl.default ) };
+	const held = 'held' === at.kind ? at.slot : null;
 	useEffect(
 		() => ( writes && held ? holdWriter( held ) : undefined ),
 		[ held, writes ]
 	);
-	const [ value, setSlot ] = useSlot(
-		held ? IN_PROVIDER : BAR,
-		held ?? openParam( declared.get( key ).decl.query, codec )
-	);
+	const [ value, setSlot ] = usePageSlot( at.kind, at.slot );
 	const set = useCallback(
-		( next ) => {
+		( next: SlotNext ) => {
 			if ( ! writes ) {
 				throw new Error(
 					`usePageState( '${ key }' ) cannot set a key it did not declare it writes: read it with usePageState( '${ key }', { writes: true } ), so the key holds its default once no such block stands`

@@ -8,7 +8,7 @@
  * No DOM.
  */
 
-import { buildAlignedSeries } from '../buildAlignedSeries';
+import { buildAlignedSeries, isChartPanel } from '../buildAlignedSeries';
 
 const HOLD = { fill: 'hold', agg: 'last' };
 const ZERO = { fill: 'zero', agg: 'rate' };
@@ -451,5 +451,32 @@ describe( 'buildAlignedSeries', () => {
 		} ) );
 		const { dates } = buildAlignedSeries( { In: { points, max: 4 } }, 500 );
 		expect( dates[ 1 ] - dates[ 0 ] ).toBe( 15000 );
+	} );
+} );
+
+describe( 'isChartPanel', () => {
+	it( 'holds a panel of series, and refuses a series of another shape', () => {
+		const point = { ts: 7931, value: 4, weight: 2 };
+		expect(
+			isChartPanel( {
+				In: { points: [ point ], max: 4, mode: ZERO, step: 15 },
+			} )
+		).toBe( true );
+		expect( isChartPanel( { In: { points: [ point ], max: '4' } } ) ).toBe(
+			false
+		);
+		expect(
+			isChartPanel( {
+				In: {
+					points: [ point ],
+					max: 4,
+					mode: { fill: 'hold', agg: 'sum' },
+				},
+			} )
+		).toBe( false );
+		expect(
+			isChartPanel( { In: { points: [ { ts: 7931 } ], max: 4 } } )
+		).toBe( false );
+		expect( isChartPanel( [] ) ).toBe( false );
 	} );
 } );

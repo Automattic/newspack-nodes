@@ -22,6 +22,7 @@ import {
 } from '@newspack-nodes/shared/hooks/useStreamGraph';
 import { RAW_LOGS_CI } from '@newspack-nodes/shared/hooks/useLogPositions';
 import { views } from '../nodes/register';
+import { isLogViewerViewNode } from '../nodes/log-viewer-view-node';
 
 /** Names every node this graph owns: `<PREFIX>:stream` and `:view`. */
 const PREFIX = 'log-viewer';
@@ -71,7 +72,7 @@ export function useLogViewerGraph() {
 	// Only the DEFAULT opens, so a later catalog cannot yank a Replay.
 	useEffect( () => {
 		const view = viewRef.current;
-		if ( ! view || ! logs.length ) {
+		if ( ! isLogViewerViewNode( view ) || ! logs.length ) {
 			return;
 		}
 		const hadSelection = Boolean( view.selected );

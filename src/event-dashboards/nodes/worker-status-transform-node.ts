@@ -5,7 +5,9 @@ import {
 	FROM,
 	TYPE,
 	TM_STRUCT,
+	isRecord,
 	newMessage,
+	nullableIs,
 } from '../../runtime/message';
 import { reconstructWorkers } from './reconstructWorkers';
 import type {
@@ -40,6 +42,36 @@ export interface WorkerStatusModel
 	prevSegments: Record< string, Set< number > >;
 	/** Each log's segments that left since the prior snapshot. */
 	removingSegments: Record< string, Segment[] >;
+}
+
+/**
+ * Whether a value is the render model, read off the fields it is told apart
+ * by; its rows are this transform's own, so their shapes go unchecked.
+ *
+ * @param value What the Worker Status view publishes.
+ * @return Whether it is the render model.
+ */
+export function isWorkerStatusModel(
+	value: unknown
+): value is WorkerStatusModel {
+	return (
+		isRecord( value ) &&
+		Array.isArray( value.workers ) &&
+		Array.isArray( value.logs ) &&
+		isRecord( value.graph ) &&
+		isRecord( value.byteRates ) &&
+		isRecord( value.writeRates ) &&
+		[
+			value.logPartitions,
+			value.segmentSize,
+			value.currentTime,
+			value.heartbeatIntervalS,
+		].every( ( one ) => 'number' === typeof one ) &&
+		isRecord( value.prevSegments ) &&
+		isRecord( value.removingSegments ) &&
+		nullableIs( value.error, 'string' ) &&
+		'boolean' === typeof value.loading
+	);
 }
 
 /**

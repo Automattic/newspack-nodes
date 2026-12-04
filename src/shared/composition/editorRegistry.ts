@@ -26,16 +26,16 @@ export interface SlotProps {
 	[ prop: string ]: unknown;
 }
 
-/** A context's editor, rendered with the slot's props. */
-type Editor = ComponentType< SlotProps >;
-
 /** The registry: context => editor component, and its subscribers. */
 interface EditorStore {
-	/** Context => editor. */
-	editors: Map< string, Editor >;
+	/** Context => editor, as each bundle registered it. */
+	editors: Map< string, unknown >;
 	/** Called after every registration. */
 	listeners: Set< () => void >;
 }
+
+/** `window`, carrying the registry once a copy creates it. */
+type EditorWindow = Window & { [ GLOBAL_KEY ]?: EditorStore };
 
 /**
  * Read the shared registry, creating it on first touch.
@@ -43,10 +43,11 @@ interface EditorStore {
  * @return The page-wide store.
  */
 function store(): EditorStore {
-	if ( ! window[ GLOBAL_KEY ] ) {
-		window[ GLOBAL_KEY ] = { editors: new Map(), listeners: new Set() };
+	const host = window as EditorWindow;
+	if ( ! host[ GLOBAL_KEY ] ) {
+		host[ GLOBAL_KEY ] = { editors: new Map(), listeners: new Set() };
 	}
-	return window[ GLOBAL_KEY ];
+	return host[ GLOBAL_KEY ];
 }
 
 /**
@@ -60,18 +61,17 @@ export function registerCompositionEditor< S extends SlotProps >(
 	Component: ComponentType< S >
 ): void {
 	const s = store();
-	// One store holds every context's editor, so each is kept at SlotProps.
-	s.editors.set( context, Component as Editor );
+	s.editors.set( context, Component );
 	s.listeners.forEach( ( listener ) => listener() );
 }
 
 /**
- * The editor a context registered.
+ * The editor a context registered, which `isComponent` narrows.
  *
  * @param context A declared context.
  * @return Its editor, or undefined before one registers.
  */
-export function compositionEditor( context: string ): Editor | undefined {
+export function compositionEditor( context: string ): unknown {
 	return store().editors.get( context );
 }
 

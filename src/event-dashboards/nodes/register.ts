@@ -7,7 +7,10 @@
  */
 
 import { CommandInterpreterNode } from '../../runtime/command-interpreter-node';
+import { isRecord, nullableIs } from '../../runtime/message';
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
+import { topologyDumpOf } from '@newspack-nodes/shared/utils/topologyDump';
+import type { TopologyDump } from '@newspack-nodes/shared/utils/topologyDump';
 import { JobstatsViewNode } from './jobstats-view-node';
 import { TopicProbeViewNode } from './topic-probe-view-node';
 import { TablestatsViewNode } from './tablestats-view-node';
@@ -18,20 +21,28 @@ import { WorkerStatusViewNode } from './worker-status-view-node';
 import type { NodeClass } from '../../runtime/node';
 import type { SourceState } from '@newspack-nodes/shared/sources/useSource';
 
-/** One topology the server knows, as `topologies dump` lists it. */
-interface TopologyListing {
-	name: string;
-	/** Its provenance: shipped with a plugin, or the user's own file. */
-	source: 'user' | 'stock';
-	active: boolean;
-	num_partitions: number;
-}
-
 /** The Topology Manager list model `TopologyManagerView` publishes. */
 export interface TopologyListModel
-	extends Pick< SourceState, 'error' | 'loading' > {
-	topologies: TopologyListing[];
-	userDir: string | null;
+	extends TopologyDump,
+		Pick< SourceState, 'error' | 'loading' > {}
+
+/**
+ * Whether a value is the list model; the parse already checked its
+ * listings.
+ *
+ * @param value What the list view publishes.
+ * @return Whether it is the list model.
+ */
+export function isTopologyListModel(
+	value: unknown
+): value is TopologyListModel {
+	return (
+		isRecord( value ) &&
+		Array.isArray( value.topologies ) &&
+		'string' === typeof value.userDir &&
+		nullableIs( value.error, 'string' ) &&
+		'boolean' === typeof value.loading
+	);
 }
 
 /**
@@ -74,19 +85,14 @@ export const views: Record< string, NodeClass > = {
 				'Topology Manager list-model sink (the React view node).',
 			empty: {
 				topologies: [],
-				userDir: null,
+				userDir: '',
 				error: null,
 				loading: true,
 			},
-			parse: ( body ) =>
-				body && 'object' === typeof body
-					? {
-							topologies: body.topologies || [],
-							userDir: body.user_dir ?? null,
-							error: null,
-							loading: false,
-					  }
-					: null,
+			parse: ( body ): TopologyListModel | null => {
+				const dump = topologyDumpOf( body );
+				return dump && { ...dump, error: null, loading: false };
+			},
 		},
 	} ),
 };

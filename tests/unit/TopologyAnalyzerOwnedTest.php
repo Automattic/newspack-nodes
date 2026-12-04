@@ -48,6 +48,13 @@ final class TopologyAnalyzerOwnedTest extends TestCase {
 		}
 	}
 
+	/** A node named with digits alone is declared under its name, a string. */
+	public function test_a_digit_named_node_is_declared(): void {
+		$this->write_tsl( 'digit-owned', "make_node Echo 7319\n" );
+
+		$this->assertTrue( Topology_Analyzer::declares_node( 'digit-owned', '7319' ) );
+	}
+
 	/** An owned Table takes the arguments its owner's declaration gives it. */
 	public function test_an_owned_table_is_declared_from_its_owner(): void {
 		$this->assertSame(

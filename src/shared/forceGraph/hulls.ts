@@ -29,6 +29,9 @@ export const hullPoints = (
 			[ x + halfW, y + halfH ],
 		] )
 	);
+	if ( ! hull ) {
+		throw new Error( 'hullPoints: no leaves to wrap' );
+	}
 	const [ cx, cy ] = polygonCentroid( hull );
 
 	return hull.map( ( [ px, py ] ) => {

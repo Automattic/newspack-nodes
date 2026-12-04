@@ -84,14 +84,16 @@ export default function useVirtualization(
 			return;
 		}
 
-		let scrollEl;
-		if ( container === 'self' ) {
-			scrollEl = el;
-		} else if ( container ) {
-			scrollEl = el.closest( container );
-		} else {
-			scrollEl = window;
+		let ancestor: Element | null = null;
+		if ( container && container !== 'self' ) {
+			ancestor = el.closest( container );
+			if ( ! ancestor ) {
+				throw new Error(
+					`useVirtualization: no ${ container } holds the list`
+				);
+			}
 		}
+		const scrollEl = container === 'self' ? el : ancestor ?? window;
 
 		const update = () => {
 			let top, height;
@@ -99,9 +101,9 @@ export default function useVirtualization(
 			if ( container === 'self' ) {
 				top = el.scrollTop;
 				height = el.clientHeight;
-			} else if ( container ) {
+			} else if ( ancestor ) {
 				const rect = el.getBoundingClientRect();
-				const containerRect = scrollEl.getBoundingClientRect();
+				const containerRect = ancestor.getBoundingClientRect();
 				top = Math.max( 0, containerRect.top - rect.top );
 				height = containerRect.height;
 			} else {

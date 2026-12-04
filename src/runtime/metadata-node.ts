@@ -16,7 +16,13 @@ import { isHidden, targetsOf } from './node';
 import type { Node, NodeSchemaRecord, ShellNamed } from './node';
 import type { NodeRegistry } from './node-registry';
 import { LIVE_POLL_INTERVAL_MS, PollerNode } from './poller-node';
-import { VALUE, isRecord, payloadOf } from './message';
+import {
+	VALUE,
+	isRecord,
+	isStringList,
+	optionalIs,
+	payloadOf,
+} from './message';
 import type { Message } from './message';
 import type { ReadPosition } from './log-position';
 import { RouterNode } from './router-node';
@@ -391,6 +397,29 @@ export interface MetadataGraphEdge {
 	roles?: string[];
 	/** The `set_*target` slots a config-role edge stands for. */
 	config_slots?: string[];
+}
+
+/**
+ * @param value An edge a server answer carries.
+ * @return Whether it is a `MetadataGraphEdge`.
+ */
+export function isMetadataGraphEdge(
+	value: unknown
+): value is MetadataGraphEdge {
+	if ( ! isRecord( value ) ) {
+		return false;
+	}
+	const { roles } = value;
+	return (
+		'string' === typeof value.from &&
+		'string' === typeof value.to &&
+		optionalIs( value.registration, 'boolean' ) &&
+		optionalIs( value.event, 'string' ) &&
+		optionalIs( value.virtual, 'boolean' ) &&
+		( undefined === roles || isStringList( roles ) ) &&
+		( undefined === value.config_slots ||
+			isStringList( value.config_slots ) )
+	);
 }
 
 /**

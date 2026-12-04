@@ -9,6 +9,7 @@
 import {
 	MetadataNode,
 	dumpMetadataPayload,
+	isMetadataGraphEdge,
 	parseMetadata,
 	computePollIntervalMs,
 } from '../metadata-node';
@@ -37,6 +38,35 @@ function msg( type, value ) {
 	m[ VALUE ] = value;
 	return m;
 }
+
+describe( 'isMetadataGraphEdge', () => {
+	it( 'knows an edge, with or without its optional fields', () => {
+		expect( isMetadataGraphEdge( { from: 'kea-3', to: 'tui-8' } ) ).toBe(
+			true
+		);
+		expect(
+			isMetadataGraphEdge( {
+				from: 'kea-3',
+				to: 'tui-8',
+				registration: true,
+				event: 'shuffle',
+				virtual: false,
+				roles: [ 'config' ],
+				config_slots: [ 'set_stats_target' ],
+			} )
+		).toBe( true );
+	} );
+
+	it.each( [
+		[ 'no target', { from: 'kea-3' } ],
+		[ 'a numeric source', { from: 7, to: 'tui-8' } ],
+		[ 'a role that is not a string', { from: 'a', to: 'b', roles: [ 3 ] } ],
+		[ 'an event that is not a string', { from: 'a', to: 'b', event: 1 } ],
+		[ 'a list', [ 'kea-3', 'tui-8' ] ],
+	] )( 'refuses %s', ( _what, value ) => {
+		expect( isMetadataGraphEdge( value ) ).toBe( false );
+	} );
+} );
 
 describe( 'Metadata node', () => {
 	afterEach( () => {

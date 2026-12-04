@@ -46,7 +46,7 @@ import {
 import { useBatchedPoll } from './useBatchedPoll';
 import { addSliceFetcher } from '../helpers/addSliceFetcher';
 import { egressPath } from '../helpers/egressPath';
-import { CommandResultNode } from '../nodes/command-result-node';
+import { CommandResultNode, isReply } from '../nodes/command-result-node';
 import type { Reply } from '../nodes/command-result-node';
 import { replyAddress } from '../../runtime/reply-subject';
 import { isFetcherNode } from '../../runtime/node-kinds';
@@ -77,11 +77,11 @@ const SUBJECT_MAX = 128;
 /** One reply, unpacked, as `onDone` receives it. */
 export interface CommandAnswer {
 	/** The payload, or null when the reply refused. */
-	result;
+	result: unknown;
 	/** The refusal, or null when the command succeeded. */
 	error: string | null;
 	/** Structured refusal detail, where there is any. */
-	errorData;
+	errorData: unknown;
 	/** The argument tokens the reply echoed back. */
 	args: string[];
 	/** What the send was ABOUT, read off the reply. */
@@ -159,7 +159,7 @@ export function useCommandOnce( {
 	}
 	// The Fetcher is built once, so a new identity needs a new mount.
 	const identity = { group, ci, command, scope };
-	const built = useRef( identity ).current;
+	const built: Record< string, string > = useRef( identity ).current;
 	for ( const [ name, value ] of Object.entries( identity ) ) {
 		if ( built[ name ] !== value ) {
 			throw new TypeError(
@@ -217,9 +217,14 @@ export function useCommandOnce( {
 		passenger: true,
 	} );
 
-	const [ model, setModel ] = useState( null );
+	const [ model, setModel ] = useState< Reply | null >( null );
 
-	useNodeEvent( view, 'result', ( reply: Reply ) => {
+	useNodeEvent( view, 'result', ( reply ) => {
+		if ( ! isReply( reply ) ) {
+			throw new TypeError(
+				`useCommandOnce: ${ view } published no reply`
+			);
+		}
 		// A transport refusal is not an answer: a read keeps asking.
 		if ( retry && reply.undelivered ) {
 			return;

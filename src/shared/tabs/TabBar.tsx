@@ -11,7 +11,7 @@
 import { SelectControl } from '@wordpress/components';
 import { useLayoutEffect, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import type { ReactElement } from 'react';
+import type { FocusEvent, KeyboardEvent, ReactElement } from 'react';
 import useNarrow, { isNarrow } from '../hooks/useNarrow';
 import type { TabDescriptor } from './tabRegistry';
 import './TabBar.scss';
@@ -107,7 +107,7 @@ export default function TabBar( {
 	onPick: ( id: string ) => void;
 } ): ReactElement {
 	const narrow = useNarrow();
-	const barRef = useRef( null );
+	const barRef = useRef< HTMLDivElement >( null );
 	const focusedRef = useRef( false );
 	const formRef = useRef( narrow );
 
@@ -118,12 +118,14 @@ export default function TabBar( {
 		formRef.current = narrow;
 		if ( focusedRef.current ) {
 			barRef.current
-				?.querySelector( narrow ? 'select' : '[aria-selected="true"]' )
+				?.querySelector< HTMLElement >(
+					narrow ? 'select' : '[aria-selected="true"]'
+				)
 				?.focus();
 		}
 	}, [ narrow ] );
 
-	const onBlur = ( event ) => {
+	const onBlur = ( event: FocusEvent ) => {
 		// A blur mid-flip comes from the departing control, not from focus.
 		if ( isNarrow() !== formRef.current ) {
 			return;
@@ -131,15 +133,16 @@ export default function TabBar( {
 		focusedRef.current = !! barRef.current?.contains( event.relatedTarget );
 	};
 
-	const onTabKeyDown = ( event ) => {
+	const onTabKeyDown = ( event: KeyboardEvent ) => {
 		const index = tabs.findIndex( ( t ) => t.id === activeId );
 		const last = tabs.length - 1;
-		const next = {
+		const moves: Partial< Record< string, number > > = {
 			ArrowRight: index === last ? 0 : index + 1,
 			ArrowLeft: 0 === index ? last : index - 1,
 			Home: 0,
 			End: last,
-		}[ event.key ];
+		};
+		const next = moves[ event.key ];
 		if ( undefined === next ) {
 			return;
 		}

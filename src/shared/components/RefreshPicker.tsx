@@ -39,14 +39,15 @@ export default function RefreshPicker( {
 		<select
 			className="newspack-nodes-select"
 			value={ value }
-			onChange={ ( event ) =>
-				onChange(
-					options.find(
-						( option ) =>
-							String( option.value ) === event.target.value
-					).value
-				)
-			}
+			onChange={ ( event ) => {
+				const picked = options.find(
+					( option ) => String( option.value ) === event.target.value
+				);
+				if ( ! picked ) {
+					throw new Error( 'RefreshPicker: picked option missing' );
+				}
+				onChange( picked.value );
+			} }
 			aria-label={ __( 'Refresh interval', 'newspack-nodes' ) }
 			title={ title }
 		>

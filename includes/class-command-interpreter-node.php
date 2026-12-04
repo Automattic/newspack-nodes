@@ -932,7 +932,7 @@ class Command_Interpreter_Node extends Node {
 	 *
 	 * @param list<string> $args The tokens: `-o` and nodes, `-s`, one node, or none.
 	 * @param string       $pwd  Requesting session's reverse_cwd (inbound FROM); stamped into `_header` on a full snapshot.
-	 * @return array<string,array<string,mixed>>
+	 * @return array<array-key,array<string,mixed>>
 	 * @throws \RuntimeException When `-s` comes with anything else.
 	 */
 	private static function cmd_dump_metadata( array $args, string $pwd ): array {
@@ -984,7 +984,7 @@ class Command_Interpreter_Node extends Node {
 	 * then each of its `sidecars()`.
 	 *
 	 * @param list<string> $owners The nodes named.
-	 * @return array<string,array<string,mixed>>
+	 * @return array<array-key,array<string,mixed>>
 	 */
 	private static function owned_metadata( array $owners ): array {
 		$out = [];
@@ -1006,8 +1006,8 @@ class Command_Interpreter_Node extends Node {
 	/**
 	 * Add the row of each sidecar a node lists, but one whose row is there.
 	 *
-	 * @param array<string,array<string,mixed>> $out   The rows so far, added to in place.
-	 * @param Node                              $owner The node whose `sidecars()` to add.
+	 * @param array<array-key,array<string,mixed>> $out   The rows so far, added to in place.
+	 * @param Node                                 $owner The node whose `sidecars()` to add.
 	 * @return list<Node> The nodes added.
 	 */
 	private static function add_sidecar_rows( array &$out, Node $owner ): array {
@@ -1223,7 +1223,7 @@ class Command_Interpreter_Node extends Node {
 				'oneshot'     => $node->oneshot,
 				'fires'       => $node->get_fire_count(),
 				'type'        => ( new \ReflectionClass( $node ) )->getShortName(),
-				'name'        => $name,
+				'name'        => (string) $name,
 			];
 		}
 		return $rows;

@@ -20,6 +20,7 @@
 
 import { useCallback, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { isRecord } from '@newspack-nodes/runtime';
 import { useWriteControl } from '@newspack-nodes/shared/composition/page';
 import { useSource } from '@newspack-nodes/shared/sources';
 import ConnectionBanner from '@newspack-nodes/shared/components/ConnectionBanner';
@@ -32,48 +33,15 @@ import { formatLocalDateTime } from '@newspack-nodes/shared/utils/formatUtils';
 import { formatBytes } from '@newspack-nodes/shared/utils/formatters';
 import { formatCommandArgs } from '../../runtime/command-args';
 import { sourceName } from '../../runtime/log-stamp';
+import { isAggregatorServers, isAggregatorSummary } from '../nodes/register';
 import type { ReactNode } from 'react';
 import type { CommandAnswer } from '@newspack-nodes/shared/hooks/useCommandOnce';
+import type {
+	PartitionStatus,
+	ServerReader,
+	ServerRow,
+} from '../nodes/register';
 import '../styles/aggregator-status.scss';
-
-/**
- * One partition's status snapshot, empty while the reader has published
- * nothing for it: its connection flags and the Unix seconds of each reading,
- * null for a reading not taken.
- */
-interface PartitionStatus {
-	connected?: boolean;
-	connecting?: boolean;
-	/** When a stream the server closed at EOF reopens. */
-	scheduled_reconnect_at?: number | null;
-	last_connection_attempt?: number | null;
-	last_sse_heartbeat?: number | null;
-	last_response?: number | null;
-	/** Round-trip time in milliseconds. */
-	last_rtt?: number | null;
-	last_error?: string | null;
-	last_http_code?: number | null;
-}
-
-/** One of the broker's stream readers on a spoke. */
-interface ServerReader {
-	stamp: string;
-	partition: number;
-	/** Its `segment:offset` cursor. */
-	cursor: string;
-	/** Bytes behind; null until the spoke first reports one. */
-	distance: number | null;
-}
-
-/** One row of the servers slice. */
-interface ServerRow {
-	id: string;
-	url: string;
-	vault_id: string;
-	/** A status snapshot per partition, indexed by partition number. */
-	partitions?: PartitionStatus[];
-	readers?: ServerReader[];
-}
 
 /** A spoke's last probe answer, as a card holds it. */
 type ProbeAnswer = Pick< CommandAnswer, 'result' | 'error' > & {
@@ -512,11 +480,13 @@ function FleetRollup( {
 			</div>
 		);
 	}
-	const {
-		workers = {},
-		worst_distance: worstDistance = 0,
-		deadletter_segments: dlq = 0,
-	} = answer.result || {};
+	const result = isRecord( answer.result ) ? answer.result : {};
+	const workers = isRecord( result.workers ) ? result.workers : {};
+	const count = ( value: unknown ) =>
+		'number' === typeof value ? value : 0;
+	const worstDistance =
+		null === result.worst_distance ? null : count( result.worst_distance );
+	const dlq = count( result.deadletter_segments );
 	return (
 		<div className="aggregator-fleet-rollup">
 			<span>
@@ -526,11 +496,11 @@ function FleetRollup( {
 						'Workers %1$d live / %2$d stale / %3$d held / %4$d idle / %5$d down',
 						'newspack-nodes'
 					),
-					workers.live || 0,
-					workers.stale || 0,
-					workers.held || 0,
-					workers.idle || 0,
-					workers.down || 0
+					count( workers.live ),
+					count( workers.stale ),
+					count( workers.held ),
+					count( workers.idle ),
+					count( workers.down )
 				) }
 			</span>
 			<span>
@@ -705,7 +675,7 @@ function ServerCard( {
 function View() {
 	const summary = useSource( 'nodes/aggregator-summary' );
 	const servers = useSource( 'nodes/aggregator-servers' );
-	const { file, answerFor } = useSubjectAnswers();
+	const { file, answerFor } = useSubjectAnswers< ProbeAnswer >();
 	const { run, isPending } = useCommandOnce( {
 		group: AGGREGATOR_GROUP,
 		ci: AGGREGATOR_CI,
@@ -722,14 +692,16 @@ function View() {
 	const bumpClock = useCallback( () => setTick( ( t ) => t + 1 ), [] );
 	useRouterTick( { name: 'server-cards:clock', onTick: bumpClock } );
 
-	const list = servers.model?.servers ?? null;
-	const error = servers.model?.error ?? servers.error;
-	const loading = ! servers.model || servers.model.loading;
+	const slice = isAggregatorServers( servers.model ) ? servers.model : null;
+	const counts = isAggregatorSummary( summary.model ) ? summary.model : null;
+	const list = slice?.servers ?? null;
+	const error = slice?.error ?? servers.error;
+	const loading = ! slice || slice.loading;
 	return (
 		<div className="aggregator-status-dashboard">
 			{ loading && <Skeleton shape="row" count={ 2 } /> }
 			<UnreadableNotice
-				failures={ summary.model?.unreadable }
+				failures={ counts?.unreadable }
 				describe={ ( name, message ) =>
 					sprintf(
 						// translators: 1: topology name, 2: why it will not read.
@@ -745,7 +717,7 @@ function View() {
 			{ ! loading && (
 				<ConnectionBanner
 					connectionError={ !! error }
-					message={ error }
+					message={ error ?? undefined }
 				/>
 			) }
 			{ ! loading && ! error && (
@@ -755,7 +727,7 @@ function View() {
 							<ServerCard
 								key={ server.id }
 								server={ server }
-								now={ summary.model?.serverNow ?? null }
+								now={ counts?.serverNow ?? null }
 								answer={ answerFor( server.vault_id ) }
 								probing={ isPending( server.vault_id ) }
 								onProbe={ probeServer }

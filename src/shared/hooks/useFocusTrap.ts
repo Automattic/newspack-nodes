@@ -40,13 +40,17 @@ export function useFocusTrap(
 	returnFocus: RefObject< HTMLElement > | null = null,
 	isActive: () => boolean = () => true
 ): void {
-	const [ opener ] = useState(
-		() =>
-			( 'undefined' === typeof document
+	const [ opener ] = useState( () => {
+		const active =
+			'undefined' === typeof document
 				? null
 				: // eslint-disable-next-line @wordpress/no-global-active-element -- no ref yet
-				  document.activeElement ) as HTMLElement | null
-	);
+				  document.activeElement;
+		return active instanceof window.HTMLElement ||
+			active instanceof window.SVGElement
+			? active
+			: null;
+	} );
 	// An inline-arrow caller would otherwise re-run the effect, and refocus.
 	const isActiveRef = useRef( isActive );
 	isActiveRef.current = isActive;
@@ -55,12 +59,14 @@ export function useFocusTrap(
 		if ( ! doc ) {
 			return;
 		}
-		const onKey = ( e ) => {
+		const onKey = ( e: KeyboardEvent ) => {
 			const el = ref.current;
 			if (
 				'Tab' !== e.key ||
 				! el ||
-				! el.contains( e.target as Node ) ||
+				! (
+					e.target instanceof window.Node && el.contains( e.target )
+				) ||
 				! isActiveRef.current()
 			) {
 				return;
@@ -75,7 +81,10 @@ export function useFocusTrap(
 			const first = tabbable[ 0 ];
 			const last = tabbable[ tabbable.length - 1 ];
 			const edge = e.shiftKey ? first : last;
-			const held = doc.activeElement as HTMLElement;
+			const held = doc.activeElement;
+			if ( ! held ) {
+				throw new Error( 'useFocusTrap: no element holds focus' );
+			}
 			const named = el.getAttribute( 'aria-labelledby' );
 			// Focus on the box or its title sits before the first control.
 			const before =
@@ -86,7 +95,7 @@ export function useFocusTrap(
 				? held.DOCUMENT_POSITION_PRECEDING
 				: held.DOCUMENT_POSITION_FOLLOWING;
 			const stranded =
-				! tabbable.includes( held ) &&
+				! tabbable.some( ( t ) => t === held ) &&
 				! tabbable.some(
 					( t ) => held.compareDocumentPosition( t ) & beyond
 				);

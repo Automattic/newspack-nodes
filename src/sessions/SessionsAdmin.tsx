@@ -18,6 +18,8 @@
 import { useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { Core } from '../runtime/core';
+import { isRecord } from '../runtime/message';
 import { useSessionsGraph } from './hooks/useSessionsGraph';
 import Modal, { ModalHeader } from '@newspack-nodes/shared/components/Modal';
 import { primaryButtonClass } from '@newspack-nodes/shared/utils/buttonClass';
@@ -36,6 +38,20 @@ type FiledAnswer = Pick< SessionAnswer, 'verb' | 'error' >;
 
 /** A create's mint, as its answer discloses it, once. */
 type IssuedKey = Omit< CommandSession, 'now' > & { scope: string };
+
+/**
+ * @param value What a `create` answered.
+ * @return Whether it discloses a key.
+ */
+function isIssuedKey( value: unknown ): value is IssuedKey {
+	return (
+		isRecord( value ) &&
+		'string' === typeof value.handle &&
+		'string' === typeof value.secret &&
+		'string' === typeof value.scope &&
+		'number' === typeof value.expires_in
+	);
+}
 
 /** What a row hands its Revoke: the row's last answer, and how to revoke. */
 interface RevokeProps {
@@ -577,7 +593,7 @@ export default function SessionsAdmin( {
 	// Disclosed once, so the create hands the key over, never publishes it.
 	const [ issued, setIssued ] = useState< IssuedKey | null >( null );
 	const [ submitted, setSubmitted ] = useState( null );
-	const { file, answerFor } = useSubjectAnswers();
+	const { file, answerFor } = useSubjectAnswers< FiledAnswer >();
 	const {
 		sessions,
 		connections,
@@ -592,7 +608,13 @@ export default function SessionsAdmin( {
 			file( subject, { verb, error: refusal } );
 			// A create's own answer is what discloses the key, once.
 			if ( 'create' === verb && ! refusal ) {
-				setIssued( result );
+				if ( isIssuedKey( result ) ) {
+					setIssued( result );
+				} else {
+					Core.printLessOften(
+						'ERROR: SessionsAdmin: create answered no key'
+					);
+				}
 			}
 		},
 	} );

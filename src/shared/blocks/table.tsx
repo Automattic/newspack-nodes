@@ -9,14 +9,58 @@
 
 import { useMemo, useState } from '@wordpress/element';
 import { filterSortAndPaginate } from '@wordpress/dataviews';
-import type { View } from '@wordpress/dataviews';
+import type { Field, View } from '@wordpress/dataviews';
 import { __ } from '@wordpress/i18n';
-import type { ReactElement } from 'react';
+import type { ComponentType, ReactElement } from 'react';
+import { isRecord, optionalIs } from '../../runtime/message';
 import DataViewsList from '../components/DataViewsList';
+import { attributesOf } from '../composition/CompositionView';
+import type { BlockAttributes } from '../composition/CompositionView';
 import Section from '../components/Section';
 import { sourceDeclaration, stableJson } from '../sources';
 import { display, sourceBlock } from './sourceBlock';
 import type { BlockField, BlockRenderProps } from './sourceBlock';
+
+/** One row of the source's model, its values by field key. */
+type Row = Readonly< Record< string, unknown > >;
+
+/** The attributes the table reads. */
+interface TableAttributes extends BlockAttributes {
+	source: string;
+	sort: { field: string; direction: 'asc' | 'desc' };
+	perPage: number;
+	title?: string;
+}
+
+/**
+ * @param a The block's attributes.
+ * @return Whether they hold what the table reads.
+ */
+function isTableAttributes( a: BlockAttributes ): a is TableAttributes {
+	const { sort } = a;
+	return (
+		'string' === typeof a.source &&
+		isRecord( sort ) &&
+		'string' === typeof sort.field &&
+		( 'asc' === sort.direction || 'desc' === sort.direction ) &&
+		'number' === typeof a.perPage &&
+		optionalIs( a.title, 'string' )
+	);
+}
+
+/**
+ * @param model The source's model.
+ * @return Whether it is a list of rows, or none yet.
+ */
+function isRowList( model: unknown ): model is Row[] | null {
+	return (
+		null === model ||
+		( Array.isArray( model ) &&
+			model.every(
+				( row ) => isRecord( row ) && ! Array.isArray( row )
+			) )
+	);
+}
 
 /**
  * The DataViews field for one of the block's fields.
@@ -24,12 +68,14 @@ import type { BlockField, BlockRenderProps } from './sourceBlock';
  * @param field The field.
  * @return The DataViews field.
  */
-const dataViewsField = ( field: BlockField ) => ( {
+const dataViewsField = (
+	field: BlockField< 'rows' >
+): Field< Row > & { render: ComponentType< { item: Row } > } => ( {
 	id: field.key,
 	label: field.label,
 	enableHiding: false,
 	getValue: ( { item } ) => item[ field.key ],
-	render: ( { item } ) => display( field, item[ field.key ] ),
+	render: ( { item }: { item: Row } ) => display( field, item[ field.key ] ),
 } );
 
 /**
@@ -45,7 +91,11 @@ function Table( {
 	model,
 	fields,
 }: BlockRenderProps< 'rows' > ): ReactElement {
-	const { sort, perPage } = attributes;
+	const { sort, perPage } = attributesOf(
+		'newspack-nodes/table',
+		attributes,
+		isTableAttributes
+	);
 	return (
 		<Rows
 			key={ stableJson( { sort, perPage } ) }
@@ -68,11 +118,19 @@ function Rows( {
 	model,
 	fields: named,
 }: BlockRenderProps< 'rows' > ): ReactElement {
-	const { sort, perPage, title } = attributes;
+	const { sort, perPage, title, source } = attributesOf(
+		'newspack-nodes/table',
+		attributes,
+		isTableAttributes
+	);
+	if ( ! isRowList( model ) ) {
+		throw new TypeError( `table: ${ source } rows missing` );
+	}
 	const fields = useMemo( () => named.map( dataViewsField ), [ named ] );
-	const { rowKey } = sourceDeclaration( attributes.source );
+	const { rowKey } = sourceDeclaration( source );
 	const getItemId = useMemo(
-		() => ( rowKey ? ( item ) => String( item[ rowKey ] ) : undefined ),
+		() =>
+			rowKey ? ( item: Row ) => String( item[ rowKey ] ) : undefined,
 		[ rowKey ]
 	);
 	const [ view, setView ] = useState< View >( () => ( {

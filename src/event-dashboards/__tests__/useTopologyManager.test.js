@@ -125,8 +125,20 @@ const DUMP_GRAPH = {
 // A topologies-dump reply: `a` active (in the dump_graph), `b` inactive.
 const TOPOLOGIES_LIST = {
 	topologies: [
-		{ name: 'a', source: 'stock', active: true, num_partitions: 1 },
-		{ name: 'b', source: 'user', active: false, num_partitions: 2 },
+		{
+			name: 'a',
+			source: 'stock',
+			active: true,
+			num_partitions: 1,
+			includes: [],
+		},
+		{
+			name: 'b',
+			source: 'user',
+			active: false,
+			num_partitions: 2,
+			includes: [],
+		},
 	],
 	user_dir: '/tmp/topologies',
 };
@@ -696,7 +708,13 @@ function healthDump( {
 
 const TOPOLOGY_A_LIST = {
 	topologies: [
-		{ name: 'a', source: 'stock', active: true, num_partitions: 2 },
+		{
+			name: 'a',
+			source: 'stock',
+			active: true,
+			num_partitions: 2,
+			includes: [],
+		},
 	],
 	user_dir: '/tmp/topologies',
 };

@@ -103,6 +103,18 @@ class StatusCITest extends TestCase {
 		$this->assertSame( [ 'job-worker' ], $result['topologies'] );
 	}
 
+	/** PHP keys the active set by name, so `7319` would come back an integer. */
+	public function test_topologies_names_a_digit_named_topology_as_a_string(): void {
+		\mkdir( "{$this->tmp}/digits" );
+		\file_put_contents( "{$this->tmp}/digits/7319.tsl", "make_node Echo a\n" );
+		Topology_Registry::register_stock_dir( "{$this->tmp}/digits" );
+		$this->activate_topologies( [ '7319', 'job-worker' ] );
+
+		$result = CommandHarness::fire( new Status_CI_Node(), 'status', 'get' );
+
+		$this->assertSame( [ '7319', 'job-worker' ], $result['topologies'] );
+	}
+
 	public function test_cache_unavailable_reports_false_when_memd_null(): void {
 		Core::$memd                 = null;
 		Cache_Backend::$apcu_usable = static fn (): bool => false;

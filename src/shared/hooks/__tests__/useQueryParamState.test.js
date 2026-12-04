@@ -269,6 +269,19 @@ describe( 'useQueryParamState', () => {
 		replaceSpy.mockRestore();
 		unmount();
 	} );
+
+	it( 'shows a choice its fallback while another codec holds the param', () => {
+		setLocation( '/wp-admin/admin.php?page=perf&berth=7951' );
+		const counted = renderHook( () =>
+			useQueryParamState( 'berth', Number, String )
+		);
+		const choice = renderHook( () =>
+			useQueryParamChoice( 'berth', null, 'north-7951' )
+		);
+		expect( choice.result.current[ 0 ] ).toBe( 'north-7951' );
+		choice.unmount();
+		counted.unmount();
+	} );
 } );
 
 describe( 'useQueryParamState beside another writer', () => {

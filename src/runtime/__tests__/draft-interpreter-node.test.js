@@ -15,7 +15,10 @@
 
 import { Core } from '../core';
 import { StubNode } from '../stub-node';
-import { DraftInterpreterNode } from '../draft-interpreter-node';
+import {
+	DraftInterpreterNode,
+	isExpandedNode,
+} from '../draft-interpreter-node';
 import names from '../reserved-node-names.json';
 
 // A draft reports every non-`ok` reply; some cases refuse deliberately.
@@ -28,6 +31,40 @@ afterEach( () => jest.restoreAllMocks() );
 // It names itself `_command_interpreter` in its own registry; renaming it here
 // would put the interpreter in its own dump as an ordinary node.
 const draft = () => new DraftInterpreterNode();
+
+describe( 'isExpandedNode', () => {
+	it( 'knows a node, with or without its optional fields', () => {
+		expect( isExpandedNode( { name: 'weka-2', class: 'Echo' } ) ).toBe(
+			true
+		);
+		expect(
+			isExpandedNode( {
+				name: 'weka-2',
+				class: 'Echo',
+				args: [ 'x' ],
+				origin: [ 'base' ],
+				via: [ 'base', 'leaf' ],
+				fans_out: true,
+				commands: [
+					{ verb: 'set_target', args: [ 'y' ], viaConfig: true },
+				],
+			} )
+		).toBe( true );
+	} );
+
+	it.each( [
+		[ 'no class', { name: 'weka-2' } ],
+		[ 'a numeric argument', { name: 'w', class: 'Echo', args: [ 4 ] } ],
+		[ 'a string fan-out', { name: 'w', class: 'Echo', fans_out: 'yes' } ],
+		[
+			'a command naming no verb',
+			{ name: 'w', class: 'Echo', commands: [ { args: [] } ] },
+		],
+		[ 'null', null ],
+	] )( 'refuses %s', ( _what, value ) => {
+		expect( isExpandedNode( value ) ).toBe( false );
+	} );
+} );
 
 /**
  * The interpreter holds the canonical name in a home table of its own, so a

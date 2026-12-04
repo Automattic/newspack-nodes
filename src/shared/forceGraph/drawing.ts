@@ -8,7 +8,7 @@ import { classes } from '../components/Modal';
 import { hullPoints } from './hulls';
 import { circleRadius } from './model';
 import { onward, splinePath } from './spline';
-import type { BaseType, Selection } from 'd3';
+import type { Selection } from 'd3';
 import type { Box } from '../utils/keyboardNav';
 import type { ForceGraphProps } from './ForceGraph';
 import type { Branch, GraphLink, GraphNode, Leaf, Link, Model } from './model';
@@ -78,7 +78,7 @@ const linkPath = (
 		  );
 	const back = Math.min( within, 1 );
 	if ( link.curved ) {
-		const past = ( end, other ) =>
+		const past = ( end: Leaf, other: Leaf ) =>
 			( along.get( end ) ?? [] ).filter( ( one ) => one !== other );
 		return splinePath(
 			onward( target, source, past( source, target ) ),
@@ -120,7 +120,7 @@ const curvedNeighbours = ( lines: Link[] ): Map< Leaf, Leaf[] > => {
  * @return Selection of the children, each with its parent's datum.
  */
 const keep = < Datum >(
-	parents: Selection< BaseType, Datum, BaseType, unknown >,
+	parents: Layer< Datum >,
 	tag: string,
 	part: string,
 	wants: ( datum: Datum ) => unknown,
@@ -147,6 +147,9 @@ const labelY = ( node: GraphNode ): number =>
 
 /** Wants for `keep`. */
 const all = () => true;
+/** One layer's elements, each bound to the body or line it draws. */
+type Layer< Datum > = Selection< SVGElement, Datum, SVGGElement, unknown >;
+
 const sized = ( { node }: Leaf ) => node.size;
 const unsized = ( { node }: Leaf ) => ! node.size;
 const titled = ( { link }: Link ) => link.title;
@@ -159,8 +162,10 @@ const titled = ( { link }: Link ) => link.title;
  */
 export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 	const root = select( svg );
-	const layer = ( parent, part ) =>
-		parent.append( 'g' ).attr( 'class', `${ BLOCK }__${ part }` );
+	const layer = < E extends SVGElement >(
+		parent: Selection< E, unknown, null, undefined >,
+		part: string
+	) => parent.append( 'g' ).attr( 'class', `${ BLOCK }__${ part }` );
 
 	root.append( 'defs' )
 		.append( 'marker' )
@@ -174,12 +179,12 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 		.attr( 'class', `${ BLOCK }__arrow` )
 		.attr( 'd', 'M0,-5L10,0L0,5' );
 	const view = layer( root, 'view' );
-	let hulls = layer( view, 'hulls' ).selectChildren();
-	let links = layer( view, 'links' ).selectChildren();
-	let hits = layer( view, 'hits' ).selectChildren();
-	let nodes = layer( view, 'nodes' ).selectChildren();
+	let hulls: Layer< Branch > = layer( view, 'hulls' ).selectChildren();
+	let links: Layer< Link > = layer( view, 'links' ).selectChildren();
+	let hits: Layer< Link > = layer( view, 'hits' ).selectChildren();
+	let nodes: Layer< Leaf > = layer( view, 'nodes' ).selectChildren();
 	// Each hull's outline as painted, outermost first.
-	let outlines = [];
+	let outlines: { branch: Branch; points: [ number, number ][] }[] = [];
 	// The line under each target for a press.
 	let aimed: Element[] = [];
 	// The scale the view draws at, which a landmark's label alone reads.
@@ -188,7 +193,7 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 	/** Tell each landmark's label the scale, and no other element. */
 	const holdZoom = () =>
 		nodes
-			.filter( ( { node } ) => node.landmark )
+			.filter( ( { node } ) => !! node.landmark )
 			.select( `.${ BLOCK }__label` )
 			.style( '--force-graph-zoom', zoom );
 
@@ -204,7 +209,7 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 			classes(
 				`${ BLOCK }__node`,
 				node.className,
-				node.rate > 0 && 'is-live',
+				( node.rate ?? 0 ) > 0 && 'is-live',
 				node.landmark && 'is-landmark',
 				node.quiet && 'is-quiet',
 				onSelect && 'is-pressable',
@@ -226,13 +231,13 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 		selectedLink,
 		onSelectLink,
 	}: ForceGraphProps ): void => {
-		const takesPress = ( { link } ) =>
+		const takesPress = ( { link }: Link ) =>
 			!! onSelectLink && false !== link.pressable;
 		links.attr( 'class', ( datum ) =>
 			classes(
 				`${ BLOCK }__link`,
 				datum.link.className,
-				datum.link.rate > 0 && 'is-live',
+				( datum.link.rate ?? 0 ) > 0 && 'is-live',
 				takesPress( datum ) && 'is-pressable',
 				datum.link.id === selectedLink && 'is-selected'
 			)
@@ -248,7 +253,7 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 			.attr( 'class', `${ BLOCK }__hit` )
 			.attr( 'aria-hidden', 'true' );
 		keep( hits, 'title', 'title', titled ).text(
-			( { link } ) => link.title
+			( { link } ) => link.title ?? null
 		);
 		placeHits();
 	};
@@ -258,7 +263,7 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 	 */
 	const dressHulls = ( { selectedGroup }: ForceGraphProps ) =>
 		hulls
-			.selectChildren( 'path' )
+			.selectChildren< SVGPathElement, Branch >( 'path' )
 			.attr( 'class', ( { group } ) =>
 				classes(
 					`${ BLOCK }__hull`,
@@ -310,7 +315,7 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 					link.directed ? `url(#${ arrowId })` : null
 				);
 			keep( links, 'title', 'title', titled ).text(
-				( { link } ) => link.title
+				( { link } ) => link.title ?? null
 			);
 			dressLinks( host );
 
@@ -341,9 +346,9 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 				( { node } ) => node.size && node.detail
 			)
 				.attr( 'y', MIDDLE_DROP )
-				.text( ( { node } ) => node.detail );
+				.text( ( { node } ) => node.detail ?? null );
 			keep( nodes, 'title', 'title', ( { node } ) => node.title ).text(
-				( { node } ) => node.title
+				( { node } ) => node.title ?? null
 			);
 			dressNodes( host );
 		},
@@ -363,12 +368,13 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 				outlines.push( { branch, points } );
 				const hull = select( this );
 				hull.select( 'path' ).attr( 'd', `M${ points.join( 'L' ) }Z` );
+				const top = min( points, ( [ , y ] ) => y );
+				if ( undefined === top ) {
+					throw new Error( 'place: a hull with no points' );
+				}
 				hull.select( 'text' )
 					.attr( 'x', polygonCentroid( points )[ 0 ] )
-					.attr(
-						'y',
-						min( points, ( [ , y ] ) => y ) - HULL_LABEL_RISE
-					);
+					.attr( 'y', top - HULL_LABEL_RISE );
 			} );
 		},
 
@@ -382,10 +388,14 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 				const { id, halfW, halfH } = select< Element, Leaf >(
 					el
 				).datum();
-				const [ x, y ] = el
-					.getAttribute( 'transform' )
+				const placed = el.getAttribute( 'transform' );
+				if ( null === placed ) {
+					throw new Error( `boxes: node ${ id } is not placed` );
+				}
+				const [ x, y ] = placed
 					.slice( 'translate('.length, -1 )
-					.split( ',' );
+					.split( ',' )
+					.map( Number );
 				return {
 					id,
 					x: x - halfW,

@@ -1074,7 +1074,7 @@ class Topology_Analyzer {
 				$names[ $declared ] = true;
 			}
 		}
-		return \array_keys( $names );
+		return \array_map( 'strval', \array_keys( $names ) );
 	}
 
 	/**

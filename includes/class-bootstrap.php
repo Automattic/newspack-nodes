@@ -130,7 +130,7 @@ class Bootstrap {
 	/** Tracks the event entering schedule_event so a late falsy veto still has context. */
 	private static bool $schedule_event_context_is_reconcile = false;
 
-	/** @var array{0: array<string,list<array<array-key,mixed>>>, 1: array<string,\Throwable>}|null Request-static half of the wake map, with its failures. */
+	/** @var array{0: array<string,list<array<array-key,mixed>>>, 1: array<array-key,\Throwable>}|null Request-static half of the wake map, with its failures. */
 	private static ?array $on_demand_wake_map = null;
 
 	/**
@@ -229,7 +229,7 @@ class Bootstrap {
 	 *
 	 * @api Called from consumer plugins (cross-repo, invisible here).
 	 *
-	 * @return array{0: array<string,list<array<array-key,mixed>>>, 1: array<string,\Throwable>} The map, then each unreadable on-demand topology's failure by name.
+	 * @return array{0: array<string,list<array<array-key,mixed>>>, 1: array<array-key,\Throwable>} The map, then each unreadable on-demand topology's failure by name.
 	 */
 	public static function readable_wake_map(): array {
 		if ( null !== self::$on_demand_wake_map ) {
@@ -762,7 +762,7 @@ class Bootstrap {
 	 * Table off its owner's line; the graph walk memoizes success and failure
 	 * alike, and the write set its success, so asking again costs no parse.
 	 *
-	 * @return array{0: array<string,array<array-key,mixed>>, 1: array<string,\Throwable>} Readable name => entry, then name => what it threw, in configured order.
+	 * @return array{0: array<array-key,array<array-key,mixed>>, 1: array<array-key,\Throwable>} Readable name => entry, then name => what it threw, in configured order.
 	 * @throws \RuntimeException When the runtime base directory is unusable.
 	 */
 	public static function active_topologies(): array {
@@ -785,7 +785,7 @@ class Bootstrap {
 	 * graph will not read is here too. A caller that reads graphs takes
 	 * `active_topologies()`, which also names every name left out here.
 	 *
-	 * @return array<string,mixed> Topology name => entry (keys are always non-empty strings).
+	 * @return array<array-key,mixed> Topology name => entry; PHP holds a digit-only name as an int key.
 	 */
 	public static function get_topologies(): array {
 		$catalog      = self::get_topology_catalog();
@@ -805,14 +805,24 @@ class Bootstrap {
 	 * `active_topologies()` over entries the caller already built, so a caller
 	 * that needs the configured entries too walks the catalog once.
 	 *
-	 * @param array<string,mixed> $entries `get_topologies()`.
-	 * @return array{0: array<string,array<array-key,mixed>>, 1: array<string,\Throwable>}
+	 * @param array<array-key,mixed> $entries `get_topologies()`.
+	 * @return array{0: array<array-key,array<array-key,mixed>>, 1: array<array-key,\Throwable>}
 	 */
 	public static function split_readable( array $entries ): array {
-		$names    = self::active_names();
+		$names   = self::active_names();
+		$offered = \array_combine( $names, $names );
+		$listed  = Config::value( 'topologies' );
+		foreach ( \is_array( $listed ) ? $listed : [] as $one ) {
+			if ( ! \is_string( $one ) ) {
+				$offered[ (string) \wp_json_encode( $one ) ] ??= $one;
+			}
+		}
 		$failures = Worker_Should_Stop::attempt_each(
-			\array_combine( $names, $names ),
-			static function ( string $name ) use ( $entries ): void {
+			$offered,
+			static function ( mixed $name, int|string $key ) use ( $entries ): void {
+				if ( ! \is_string( $name ) ) {
+					throw new Topology_Missing( \esc_html( "active topology entry {$key} is not a string, so it is not active" ) );
+				}
 				if ( ! isset( $entries[ $name ] ) ) {
 					throw new Topology_Missing( \esc_html( "unknown topology '$name': it does not resolve to a .tsl file" ) );
 				}
@@ -829,9 +839,9 @@ class Bootstrap {
 	 * alone, uncached, by kind: the answer for topologies outside the active
 	 * set, whose Tables `node_tables()` does not see.
 	 *
-	 * @param array<string,array<array-key,mixed>> $readable Topology name => entry.
-	 * @param string                               ...$names Table names as their topologies declare them.
-	 * @return array<string,array<int,Resolved_Table>> Name => partition => the Table; `[]` for an undeclared name.
+	 * @param array<array-key,array<array-key,mixed>> $readable Topology name => entry.
+	 * @param string                                  ...$names Table names as their topologies declare them.
+	 * @return array<array-key,array<int,Resolved_Table>> Name => partition => the Table; `[]` for an undeclared name.
 	 * @throws \Throwable When those topologies declare one differently, or a TTL is not a whole number of at least 1 second.
 	 */
 	public static function tables_of( array $readable, string ...$names ): array {
@@ -850,8 +860,8 @@ class Bootstrap {
 	 * resolving differently, a keyed Table beside a Row_Table included, is a
 	 * second Table under one name.
 	 *
-	 * @param string                                                                       $name   Table name.
-	 * @param array{0: array<string,array<array-key,mixed>>, 1: array<string,\Throwable>} $active active_topologies().
+	 * @param string                                                                             $name   Table name.
+	 * @param array{0: array<array-key,array<array-key,mixed>>, 1: array<array-key,\Throwable>} $active active_topologies().
 	 * @return array<int,Resolved_Table> Partition => the Table.
 	 * @throws \Throwable As node_tables().
 	 */
@@ -890,9 +900,9 @@ class Bootstrap {
 	 * raises (`may_declare()`), because the node may be exactly what it
 	 * declares.
 	 *
-	 * @param string                                                                       $node   Node name as its topology declares it.
-	 * @param array{0: array<string,array<array-key,mixed>>, 1: array<string,\Throwable>} $active active_topologies(), read once by the caller.
-	 * @return array<string,array<array-key,mixed>>
+	 * @param string                                                                             $node   Node name as its topology declares it.
+	 * @param array{0: array<array-key,array<array-key,mixed>>, 1: array<array-key,\Throwable>} $active active_topologies(), read once by the caller.
+	 * @return array<array-key,array<array-key,mixed>>
 	 * @throws \Throwable Every active `.tsl` that will not read, combined, when
 	 *                    the readable ones do not declare `$node`.
 	 */
@@ -915,8 +925,8 @@ class Bootstrap {
 	 * resolve to any `.tsl` (`Topology_Missing`) declares nothing, so a lookup
 	 * never raises it.
 	 *
-	 * @param array<string,\Throwable> $unreadable What each unreadable active name threw.
-	 * @return array<string,\Throwable>
+	 * @param array<array-key,\Throwable> $unreadable What each unreadable active name threw.
+	 * @return array<array-key,\Throwable>
 	 */
 	private static function may_declare( array $unreadable ): array {
 		return \array_filter( $unreadable, static fn ( \Throwable $e ): bool => ! $e instanceof Topology_Missing );

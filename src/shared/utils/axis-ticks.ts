@@ -107,7 +107,7 @@ interface TickScale {
 type TickLadder = ( scale: TickScale, count: number ) => number[];
 
 /** A value formatter that may carry the tick ladder its unit is round in. */
-export type AxisFormatter = ( ( value: unknown ) => string ) & {
+export type AxisFormatter = ( ( value: number ) => string ) & {
 	tickValues?: TickLadder;
 };
 
@@ -125,7 +125,7 @@ export type AxisFormatter = ( ( value: unknown ) => string ) & {
 export const binaryTicks: TickLadder = ( scale, count ) => {
 	const [ lo, hi ] = scale.domain();
 	const step = 2 ** Math.round( Math.log2( ( hi - lo ) / count ) );
-	const ticks = [];
+	const ticks: number[] = [];
 	// Index arithmetic, not accumulation: exact, and no endless loop.
 	for ( let i = Math.ceil( lo / step ); i <= Math.floor( hi / step ); i++ ) {
 		ticks.push( i * step );

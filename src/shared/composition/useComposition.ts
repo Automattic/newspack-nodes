@@ -12,9 +12,12 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { Core } from '@newspack-nodes/runtime';
 import { useCommandOnce } from '../hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
+import { isRecord, nullableIs } from '../../runtime/message';
 import type { OnDone } from '../hooks/useCommandOnce';
+import { isCompositionNode } from './CompositionView';
 import type { CompositionNode } from './CompositionView';
 
 /** The server CI the three commands live on. */
@@ -32,6 +35,22 @@ export interface CompositionAnswer {
 	saved_ts: number | null;
 	/** Who wrote it. */
 	actor: string | null;
+}
+
+/**
+ * @param value What a `compositions` command answered.
+ * @return Whether it is the layout a context reads.
+ */
+function isCompositionAnswer( value: unknown ): value is CompositionAnswer {
+	return (
+		isRecord( value ) &&
+		'string' === typeof value.context &&
+		( 'saved' === value.source || 'default' === value.source ) &&
+		Array.isArray( value.blocks ) &&
+		value.blocks.every( isCompositionNode ) &&
+		nullableIs( value.saved_ts, 'number' ) &&
+		nullableIs( value.actor, 'string' )
+	);
 }
 
 /** A context's layout and its two writes. */
@@ -79,7 +98,12 @@ export function useComposition(
 		command: 'get',
 		scope: `${ scope }:get`,
 		retry: true,
-		onDone: ( { result } ) => result && setAnswer( result ),
+		onDone: ( { result } ) => {
+			const layout = layoutOf( result, 'get' );
+			if ( layout ) {
+				setAnswer( layout );
+			}
+		},
 	} );
 	/**
 	 * The handler a write's reply runs.
@@ -91,9 +115,10 @@ export function useComposition(
 		( verb: string ): OnDone =>
 		( { result, error } ) => {
 			setRefusal( error );
-			if ( result ) {
-				setAnswer( result );
-				onWrittenRef.current?.( result, verb );
+			const layout = layoutOf( result, verb );
+			if ( layout ) {
+				setAnswer( layout );
+				onWrittenRef.current?.( layout, verb );
 			}
 		};
 	const saving = useCommandOnce( {
@@ -142,4 +167,24 @@ export function useComposition(
 		refusal,
 		writing: saving.pending || restoring.pending,
 	};
+}
+
+/**
+ * The layout a command answered; one that answered no layout is logged.
+ *
+ * @param result What the command answered, null for a refusal.
+ * @param verb   The command.
+ * @return The layout, or null.
+ */
+function layoutOf( result: unknown, verb: string ): CompositionAnswer | null {
+	if ( null === result ) {
+		return null;
+	}
+	if ( isCompositionAnswer( result ) ) {
+		return result;
+	}
+	Core.printLessOften(
+		`ERROR: useComposition: ${ verb } answered no layout`
+	);
+	return null;
 }

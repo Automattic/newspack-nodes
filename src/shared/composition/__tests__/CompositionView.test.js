@@ -7,6 +7,8 @@
 
 import { render, screen } from '@testing-library/react';
 import CompositionView from '../CompositionView';
+import { CORE_VIEWS } from '../page/coreViews';
+import section from '../../blocks/section';
 
 const tally = ( { attributes, editing } ) => (
 	<p data-testid="tally" data-editing={ String( editing ) }>
@@ -86,6 +88,56 @@ describe( 'CompositionView', () => {
 		);
 		expect( screen.getByTestId( 'tally' ).textContent ).toBe(
 			'Pier count'
+		);
+	} );
+
+	it( 'refuses a core block whose attributes its schema does not allow', () => {
+		const spy = jest
+			.spyOn( console, 'error' )
+			.mockImplementation( () => {} );
+		render(
+			<CompositionView
+				blocks={ [
+					node( 'core/heading', { level: '3', content: 'Tides' } ),
+					node( 'core/group', {
+						tagName: 'section',
+						layout: { type: 'flex', justifyContent: 'sideways' },
+					} ),
+					node( 'core/paragraph', { content: 'Moorings 41' } ),
+				] }
+				views={ CORE_VIEWS }
+				renderError={ renderError }
+			/>
+		);
+		spy.mockRestore();
+		expect(
+			screen.getAllByTestId( 'refused' ).map( ( one ) => one.textContent )
+		).toEqual( [
+			'refused: core/heading: attributes missing',
+			'refused: core/group: attributes missing',
+		] );
+		expect( screen.getByText( 'Moorings 41' ).tagName ).toBe( 'P' );
+	} );
+
+	it( 'refuses a section whose title is not text', () => {
+		const spy = jest
+			.spyOn( console, 'error' )
+			.mockImplementation( () => {} );
+		render(
+			<CompositionView
+				blocks={ [
+					node( 'newspack-nodes/section', {
+						title: 7974,
+						description: '',
+					} ),
+				] }
+				views={ { 'newspack-nodes/section': section } }
+				renderError={ renderError }
+			/>
+		);
+		spy.mockRestore();
+		expect( screen.getByTestId( 'refused' ).textContent ).toBe(
+			'refused: newspack-nodes/section: attributes missing'
 		);
 	} );
 

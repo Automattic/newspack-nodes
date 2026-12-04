@@ -26,7 +26,12 @@ import { ProbeTable, errorsColumn } from '../ProbeTable';
 import { byKey } from '../topicProbeSeries';
 import { isLiveSample, streamHead } from '../liveSample';
 import type { ProbeColumn } from '../ProbeTable';
-import type { ControlsProps } from '@newspack-nodes/shared/composition/CompositionView';
+import { attributesOf } from '@newspack-nodes/shared/composition/CompositionView';
+import type {
+	BlockAttributes,
+	ControlsProps,
+	ViewProps,
+} from '@newspack-nodes/shared/composition/CompositionView';
 import type { JobstatsSnapshot } from '../nodes/jobstats-view-node';
 import type { TablestatsSnapshot } from '../nodes/tablestats-view-node';
 import '../styles/probe-tab.scss';
@@ -250,11 +255,13 @@ const TABLES = {
  * @param props The block's attributes.
  * @return The table.
  */
-function View( {
-	attributes: { source },
-}: {
-	attributes: { source: string };
-} ) {
+function View( { attributes }: ViewProps ) {
+	const { source } = attributesOf(
+		'newspack-nodes/probe-table',
+		attributes,
+		( a ): a is BlockAttributes & { source: string } =>
+			'string' === typeof a.source && Object.hasOwn( TABLES, a.source )
+	);
 	const table = TABLES[ source ];
 	const { model, error } = useSource( source );
 	const view = useDeferredValue( model );
@@ -294,7 +301,11 @@ function Controls( { attributes, setAttributes, schema }: ControlsProps ) {
 			__next40pxDefaultSize
 			__nextHasNoMarginBottom
 			label={ __( 'Probe', 'newspack-nodes' ) }
-			value={ attributes.source }
+			value={
+				'string' === typeof attributes.source
+					? attributes.source
+					: undefined
+			}
 			options={ schema.source.enum.map( ( value ) => ( {
 				value,
 				label: TABLES[ value ].label,

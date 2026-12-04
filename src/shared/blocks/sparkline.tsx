@@ -5,7 +5,10 @@
  */
 
 import type { ReactElement } from 'react';
+import { nullableIs, optionalIs } from '../../runtime/message';
 import Sparkline from '../components/Sparkline';
+import { attributesOf } from '../composition/CompositionView';
+import type { BlockAttributes } from '../composition/CompositionView';
 import { fieldValue, sourceBlock } from './sourceBlock';
 import type { BlockRenderProps } from './sourceBlock';
 import './sparkline.scss';
@@ -15,6 +18,17 @@ const WIDTH = 160;
 
 /** The line's box height, in pixels. */
 const HEIGHT = 36;
+
+/**
+ * @param value A `line` field's value.
+ * @return Whether it is a series of numbers, null where unmeasured.
+ */
+function isLine( value: unknown ): value is Array< number | null > {
+	return (
+		Array.isArray( value ) &&
+		value.every( ( one ) => nullableIs( one, 'number' ) )
+	);
+}
 
 /**
  * The block, drawing the line it names, the source's first when it names nothing.
@@ -28,7 +42,16 @@ function SparklineBlock( {
 	model,
 	fields: [ line ],
 }: BlockRenderProps< 'line' > ): ReactElement {
-	const { title } = attributes;
+	const { title } = attributesOf(
+		'newspack-nodes/sparkline',
+		attributes,
+		( a ): a is BlockAttributes & { title?: string } =>
+			optionalIs( a.title, 'string' )
+	);
+	const values = fieldValue( line, model ) ?? [];
+	if ( ! isLine( values ) ) {
+		throw new TypeError( `sparkline: ${ line.key } line missing` );
+	}
 	return (
 		<figure className="newspack-nodes-sparkline-block">
 			{ title && (
@@ -37,7 +60,7 @@ function SparklineBlock( {
 				</figcaption>
 			) }
 			<Sparkline
-				values={ fieldValue( line, model ) ?? [] }
+				values={ values }
 				width={ WIDTH }
 				height={ HEIGHT }
 				label={ line.label }

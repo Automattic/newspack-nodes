@@ -285,7 +285,7 @@ class Tables_CLI_Command {
 				$active     = \array_filter( $candidates, static fn ( string $id ): bool => 'inactive' !== $states[ $id ]['state'] );
 				$owner      = \array_values( $locked )[0] ?? \array_values( $active )[0] ?? null;
 				$slots[ Table_Node::stem( $name, $p ) ] = [
-					'name'      => $name,
+					'name'      => (string) $name,
 					'partition' => $p,
 					'spec'      => 'row' === $spec['kind'] ? [ 'ttl' => null, 'backend' => 'sqlite' ] : [ 'ttl' => $spec['ttl'], 'backend' => $spec['backend'] ],
 					'schema'    => 'row' === $spec['kind'] ? $spec['schema'] : null,
@@ -300,8 +300,8 @@ class Tables_CLI_Command {
 	/**
 	 * Each Table's or Row_Table's partitions, and the workers of the given topologies declaring it there.
 	 *
-	 * @param array<string,array<array-key,mixed>> $topologies Name => entry.
-	 * @return array<string,array<int,list<string>>> Table name => partition => worker ids.
+	 * @param array<array-key,array<array-key,mixed>> $topologies Name => entry.
+	 * @return array<array-key,array<int,list<string>>> Table name => partition => worker ids.
 	 * @throws \RuntimeException As `Topology_Analyzer::declared_tables()`.
 	 */
 	private static function declarers( array $topologies ): array {

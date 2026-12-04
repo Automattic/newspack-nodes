@@ -6,7 +6,13 @@
 
 import type { ReactElement, ReactNode } from 'react';
 import Section from '../components/Section';
-import type { ControlsProps, ViewProps } from '../composition/CompositionView';
+import { optionalIs } from '../../runtime/message';
+import { attributesOf } from '../composition/CompositionView';
+import type {
+	BlockAttributes,
+	ControlsProps,
+	ViewProps,
+} from '../composition/CompositionView';
 import { SettingControls } from './sourceBlock';
 
 /**
@@ -15,7 +21,15 @@ import { SettingControls } from './sourceBlock';
  * @return The section.
  */
 function View( { attributes, children }: ViewProps ): ReactNode {
-	const { title, description } = attributes;
+	const { title, description } = attributesOf(
+		'newspack-nodes/section',
+		attributes,
+		(
+			a
+		): a is BlockAttributes & { title?: string; description?: string } =>
+			optionalIs( a.title, 'string' ) &&
+			optionalIs( a.description, 'string' )
+	);
 	return title ? (
 		<Section heading={ title } description={ description || undefined }>
 			{ children }

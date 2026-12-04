@@ -355,11 +355,18 @@ export default function LogStreamViewer< R extends LogRow >( {
 					{ pickerOptions[ 0 ].label }
 				</span>
 			) }
-			{ pickerOptions?.length > 1 ? (
+			{ pickerOptions && pickerOptions.length > 1 ? (
 				<select
 					className="newspack-nodes-select"
 					value={ selectedKey }
-					onChange={ ( e ) => onPick( e.target.value ) }
+					onChange={ ( e ) => {
+						if ( ! onPick ) {
+							throw new Error(
+								'LogStreamViewer: a picker needs onPick'
+							);
+						}
+						onPick( e.target.value );
+					} }
 					aria-label={ pickerLabel }
 				>
 					{ pickerOptions.map( ( option, index ) => (

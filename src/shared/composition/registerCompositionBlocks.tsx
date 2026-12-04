@@ -17,7 +17,11 @@
 import { registerBlockType } from '@wordpress/blocks';
 import CompositionBlockEdit from './CompositionBlockEdit';
 import { UNKEPT_SUPPORTS } from './confineCanvas';
-import type { AttributeSchemas, CompositionViews } from './CompositionView';
+import type {
+	AttributeSchemas,
+	CompositionViews,
+	ControlsProps,
+} from './CompositionView';
 
 /** One block as `Composition::schemas()` declares it. */
 export interface CompositionSchema {
@@ -91,7 +95,7 @@ export function registerCompositionBlocks(
 			category: 'widgets',
 			attributes: schema.attributes,
 			supports: { multiple: schema.multiple, ...UNKEPT_SUPPORTS },
-			edit: ( props ) => (
+			edit: ( props: Omit< ControlsProps, 'schema' > ) => (
 				<CompositionBlockEdit
 					{ ...props }
 					view={ view }

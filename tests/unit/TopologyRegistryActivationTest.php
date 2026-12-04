@@ -104,6 +104,20 @@ class TopologyRegistryActivationTest extends TestCase {
 		$this->assertContains( 'beta', $active );
 	}
 
+	/** PHP keys the active set by name, so `7319` comes back an integer. */
+	public function test_activate_and_deactivate_keep_a_digit_named_active_topology(): void {
+		\file_put_contents( "{$this->stock}/7319.tsl", "make_node Echo a\n" );
+		\file_put_contents( "{$this->stock}/kea-7322.tsl", "make_node Echo b\n" );
+		$GLOBALS['_wp_options']['newspack_nodes_topologies'] = [ '7319' ];
+		Config::reset();
+
+		Topology_Registry::activate( 'kea-7322' );
+		$this->assertSame( [ '7319', 'kea-7322' ], \get_option( 'newspack_nodes_topologies' ) );
+
+		Topology_Registry::deactivate( 'kea-7322' );
+		$this->assertSame( [ '7319' ], \get_option( 'newspack_nodes_topologies' ) );
+	}
+
 	public function test_activate_throws_on_unknown_topology_without_writing(): void {
 		$e = $this->caught(
 			fn () => Topology_Registry::activate( 'does-not-exist' ),

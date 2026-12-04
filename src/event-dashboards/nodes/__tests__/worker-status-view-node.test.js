@@ -24,6 +24,7 @@ import {
 } from '../../../runtime/message';
 import { Core } from '../../../runtime/core';
 import { WorkerStatusViewNode } from '../worker-status-view-node';
+import { isWorkerStatusModel } from '../worker-status-transform-node';
 
 beforeEach( () => Core.reset() );
 
@@ -168,5 +169,17 @@ describe( 'worker-status:view — node wiring', () => {
 
 	test( 'declares has_target:false (terminal receiver — no out-port)', () => {
 		expect( WorkerStatusViewNode.nodeSchema().has_target ).toBe( false );
+	} );
+
+	test( 'isWorkerStatusModel holds the empty model, and refuses another shape', () => {
+		const v = new WorkerStatusViewNode();
+		expect( isWorkerStatusModel( v.view ) ).toBe( true );
+		expect(
+			isWorkerStatusModel( { ...v.view, logPartitions: '7990' } )
+		).toBe( false );
+		expect( isWorkerStatusModel( { ...v.view, workers: {} } ) ).toBe(
+			false
+		);
+		expect( isWorkerStatusModel( null ) ).toBe( false );
 	} );
 } );

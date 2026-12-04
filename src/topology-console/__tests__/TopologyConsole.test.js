@@ -251,6 +251,8 @@ globalThis.__fakeOneShot = ( fixture, key ) => ( onDone ) => ( {
 globalThis.__catalog = { classes: [], formatters: [] };
 jest.mock( '../hooks/useCatalogs', () => ( {
 	TOPOLOGIES_CI: jest.requireActual( '../hooks/useCatalogs' ).TOPOLOGIES_CI,
+	isExpansionReply: jest.requireActual( '../hooks/useCatalogs' )
+		.isExpansionReply,
 	useTopologyList: () => ( {
 		topologies: globalThis.__hooks.topologies,
 		userDir: '',
@@ -329,6 +331,7 @@ jest.mock( '../hooks/useTopologyCatalog', () => ( {
 	},
 } ) );
 jest.mock( '../hooks/useLayout', () => ( {
+	isLayoutAnswer: jest.requireActual( '../hooks/useLayout' ).isLayoutAnswer,
 	// Faked over the promises the fixtures seed: what settles becomes the
 	// handler the console does its work in. The two senders are STABLE, as
 	// the real hook's are — a fresh identity per render re-runs the console's
@@ -343,7 +346,9 @@ jest.mock( '../hooks/useLayout', () => ( {
 					.fetchLayout( name )
 					.then( ( result ) =>
 						ref.current.onFetched?.( {
-							result,
+							// `layouts get` names the topology it answers.
+							result:
+								null === result ? null : { name, ...result },
 							error: null,
 							args: [ name ],
 						} )
@@ -384,6 +389,7 @@ jest.mock( '../hooks/useLayout', () => ( {
 // The one-shots, faked over the promises the fixtures seed: what settles
 // becomes the `onDone` the console does its work in.
 jest.mock( '../hooks/useSaveTopology', () => ( {
+	isSaveAnswer: jest.requireActual( '../hooks/useSaveTopology' ).isSaveAnswer,
 	useSaveTopology: ( onDone ) =>
 		globalThis.__fakeOneShot( 'saveTopology', 'save' )( onDone ),
 } ) );
@@ -4761,15 +4767,13 @@ describe( 'TopologyConsole boot', () => {
 		};
 
 		it( 'places a node the saved map lacks where autoLayout does, never below the map', async () => {
-			const fresh = await workerPositionsUnder( null );
 			const auto = await workerPositionsUnder( LAYOUT_AUTO );
 			const map = await workerPositionsUnder( { relay7: [ 40, 50 ] } );
-			expect( auto ).toEqual( fresh );
-			expect( map[ 'spokes:tw0' ] ).not.toEqual( fresh[ 'spokes:tw0' ] );
+			expect( map[ 'spokes:tw0' ] ).not.toEqual( auto[ 'spokes:tw0' ] );
 		} );
 
 		it( 'view-mode Reset lays a dragged copy out at the autolayout', async () => {
-			const fresh = await workerPositionsUnder( null );
+			const auto = await workerPositionsUnder( LAYOUT_AUTO );
 			window.localStorage.setItem(
 				'newspack-nodes:topology:demo.p0',
 				JSON.stringify( {
@@ -4791,7 +4795,7 @@ describe( 'TopologyConsole boot', () => {
 					} );
 				}
 			);
-			expect( reset ).toEqual( fresh );
+			expect( reset ).toEqual( auto );
 		} );
 
 		it( 'leaves a browser map a person dragged in place until Reset', async () => {
@@ -5307,6 +5311,10 @@ describe( 'TopologyConsole boot', () => {
 		}
 
 		async function clickSave( getByText ) {
+			// `topologies save` answers the name it wrote.
+			hooks.saveTopology.mockImplementationOnce( ( { name } ) =>
+				Promise.resolve( { name, restarted_fleets: [] } )
+			);
 			await act( async () => {
 				fireEvent.click( getByText( 'save' ) );
 			} );

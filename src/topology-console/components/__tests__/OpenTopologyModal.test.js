@@ -215,22 +215,4 @@ describe( 'OpenTopologyModal', () => {
 		exit();
 		expect( onCancel ).toHaveBeenCalledTimes( 1 );
 	} );
-
-	it( 'buckets unknown source values into "stock"', () => {
-		render(
-			<OpenTopologyModal
-				topologies={ [
-					{ name: 'odd', source: 'mystery', active: false },
-				] }
-				loading={ false }
-				error={ null }
-				onPick={ noop }
-				onCancel={ noop }
-			/>
-		);
-		const title = document.body.querySelector(
-			'.topology-open-group__title'
-		);
-		expect( title.textContent ).toBe( 'stock' );
-	} );
 } );

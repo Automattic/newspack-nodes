@@ -1,6 +1,6 @@
 /**
  * OpenTopologyModal — pick a saved topology to load into the edit-mode draft.
- * Entries group by source in a fixed order — user, both, stock — with an
+ * Entries group by source in a fixed order — user, then stock — with an
  * `active` badge. Picking reports the name and nothing else: the console owns
  * the switch to edit mode and the confirm a dirty draft needs. A pick or a
  * cancel runs once the exit has played, the first one given alone.
@@ -9,7 +9,7 @@
 import { useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import Skeleton from '@newspack-nodes/shared/components/Skeleton';
-import type { TopologyListEntry } from '../nodes/topology-catalog-node';
+import type { TopologyListing } from '@newspack-nodes/shared/utils/topologyDump';
 import { ModalShell, handleOf } from './Modal';
 import type { DialogHandle } from '@newspack-nodes/shared/hooks/useDialog';
 
@@ -29,11 +29,8 @@ export default function OpenTopologyModal( {
 	onPick,
 	onCancel,
 }: {
-	/**
-	 * Catalog entries; each carries `name`, `source` (`user`, `both`, or
-	 * `stock` — anything else groups under stock), and `active`.
-	 */
-	topologies: TopologyListEntry[];
+	/** Catalog entries; each carries `name`, `source` and `active`. */
+	topologies: TopologyListing[];
 	/** The catalog fetch has not settled. */
 	loading: boolean;
 	/**
@@ -53,12 +50,12 @@ export default function OpenTopologyModal( {
 	const cancelRef = useRef< HTMLButtonElement >( null );
 	const handleRef = useRef< DialogHandle >( null );
 
-	const grouped: Record< string, TopologyListEntry[] > = {
+	const grouped: Record< TopologyListing[ 'source' ], TopologyListing[] > = {
 		user: [],
 		stock: [],
 	};
 	for ( const t of topologies ) {
-		( grouped[ t.source ] || grouped.stock ).push( t );
+		grouped[ t.source ].push( t );
 	}
 
 	return (
@@ -82,7 +79,7 @@ export default function OpenTopologyModal( {
 					</div>
 				) }
 
-				{ [ 'user', 'stock' ].map( ( src ) => {
+				{ ( [ 'user', 'stock' ] as const ).map( ( src ) => {
 					const items = grouped[ src ];
 					if ( ! items.length ) {
 						return null;

@@ -12,12 +12,27 @@ import { Core, VALUE } from '@newspack-nodes/runtime';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
 import { useTopologyList, useTopology } from '../useCatalogs';
 import { steppedClock } from '@newspack-nodes/shared/test-utils/steppedClock';
+import * as message from '../../../runtime/message';
 
 // Distinct from every default so a wrong-field read fails rather than coincides.
 const LISTED = {
-	topologies: [ { name: 'demo', source: 'user' } ],
+	topologies: [ listing( 'demo' ) ],
 	user_dir: '/wp/uploads/topologies',
 };
+
+/**
+ * @param {string} name The topology.
+ * @return {Object} One row as `topologies dump` lists it.
+ */
+function listing( name ) {
+	return {
+		name,
+		source: 'user',
+		active: false,
+		num_partitions: 5,
+		includes: [],
+	};
+}
 const FETCHED = { name: 'demo', source: 'user', tsl: 'make_node Echo e' };
 
 // The list's own cadence: one of these moves it to its next poll.
@@ -84,14 +99,14 @@ describe( 'useTopologyList', () => {
 		);
 
 		replyFor.mockImplementation( () => ( {
-			topologies: [ { name: 'wombat-8823', source: 'user' } ],
+			topologies: [ listing( 'wombat-8823' ) ],
 			user_dir: '/wp/uploads/topologies',
 		} ) );
 		await clock.tick( CATALOG_S );
 
 		await waitFor( () =>
 			expect( result.current.topologies ).toEqual( [
-				{ name: 'wombat-8823', source: 'user' },
+				listing( 'wombat-8823' ),
 			] )
 		);
 	} );
@@ -167,6 +182,52 @@ describe( 'useTopology', () => {
 			'topologies:shell/_http/topologies'
 		);
 		expect( Core.node( 'topologies:shell' ).counter ).toBe( 1 );
+	} );
+
+	it( 'reports no topology, and logs, for an answer that is not one', async () => {
+		const logged = jest
+			.spyOn( Core, 'printLessOften' )
+			.mockImplementation( () => {} );
+		replyFor.mockImplementation( () => ( {
+			...FETCHED,
+			includes: 'pukeko-base',
+		} ) );
+		const { result } = renderHook( () => useTopology( { scope: 'test' } ) );
+		act( () => {
+			result.current.open( 'demo' );
+		} );
+		await waitFor(
+			() =>
+				expect( logged ).toHaveBeenCalledWith(
+					'ERROR: useTopology: get answered no topology'
+				),
+			{ timeout: 4000 }
+		);
+		expect( result.current.topology ).toBeNull();
+		logged.mockRestore();
+	} );
+
+	it( 'validates an answer once, however often its reader renders', async () => {
+		const tsl = 'make_node Echo weka-8005';
+		replyFor.mockImplementation( () => ( { ...FETCHED, tsl } ) );
+		const read = jest.spyOn( message, 'isRecord' );
+		const { result, rerender } = renderHook( () =>
+			useTopology( { scope: 'test' } )
+		);
+		act( () => {
+			result.current.open( 'demo' );
+		} );
+		await waitFor(
+			() => expect( result.current.topology?.tsl ).toBe( tsl ),
+			{ timeout: 4000 }
+		);
+		rerender();
+		rerender();
+		const checks = read.mock.calls.filter(
+			( [ value ] ) => tsl === value?.tsl
+		);
+		expect( checks ).toHaveLength( 1 );
+		read.mockRestore();
 	} );
 
 	it( 'asks for the groups as written when told not to derive their members', async () => {

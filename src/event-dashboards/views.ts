@@ -23,7 +23,8 @@ import {
 	formatMsgRate,
 } from '@newspack-nodes/shared/utils/formatters';
 import { axisDuration } from '@newspack-nodes/shared/utils/axis-ticks';
-import { views } from './nodes/register';
+import { isTopologyListModel, views } from './nodes/register';
+import { isWorkerStatusModel } from './nodes/worker-status-transform-node';
 import { OP_PREFIX } from './nodes/tablestats-view-node';
 import type { TablestatsSnapshot } from './nodes/tablestats-view-node';
 import type {
@@ -36,7 +37,12 @@ import { topicChartSeries, byKey, bySource } from './topicProbeSeries';
 import { fleetSummary } from './fleetSummary';
 import { probe24hTotals } from './probe24hTotals';
 import { liveTotal, streamHead } from './liveSample';
-import { BOARD_GROUP, BOARD_MS, boardOf } from './hooks/useTopologyManager';
+import {
+	BOARD_GROUP,
+	BOARD_MS,
+	boardOf,
+	isTopologyBoard,
+} from './hooks/useTopologyManager';
 import topologyRowsBlock from './blocks/topology-rows';
 import probeTableBlock from './blocks/probe-table';
 import './styles/summary-cards.scss';
@@ -343,18 +349,25 @@ registerSource( 'nodes/board', {
 	label: __( 'Fleet board', 'newspack-nodes' ),
 	kind: 'derived',
 	from: [ 'nodes/worker-status', 'nodes/topologies' ],
-	derive: ( [ worker, topology ] ) => boardOf( worker, topology ),
+	derive: ( [ worker, topology ] ) =>
+		boardOf(
+			isWorkerStatusModel( worker ) ? worker : null,
+			isTopologyListModel( topology ) ? topology : null
+		),
 } );
 
 registerSource( 'nodes/fleet', {
 	label: __( 'Fleet', 'newspack-nodes' ),
 	kind: 'derived',
 	from: [ 'nodes/board', 'nodes/topicprobe' ],
-	derive: ( [ board, probe ] ) => ( {
-		board,
-		probe: probe ?? {},
-		fleet: fleetSummary( board.topologies ),
-	} ),
+	derive: ( [ held, probe ] ) => {
+		const board = isTopologyBoard( held ) ? held : boardOf( null, null );
+		return {
+			board,
+			probe: probe ?? {},
+			fleet: fleetSummary( board.topologies ),
+		};
+	},
 	fields: {
 		topologies: {
 			label: __( 'Topologies', 'newspack-nodes' ),

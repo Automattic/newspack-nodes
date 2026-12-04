@@ -416,6 +416,33 @@ describe( 'DataViewsList', () => {
 		}
 	} );
 
+	it( 'refuses an item it cannot key, given no getItemId', () => {
+		const quiet = jest
+			.spyOn( console, 'error' )
+			.mockImplementation( () => {} );
+		try {
+			expect( () => render( list( { getItemId: undefined } ) ) ).toThrow(
+				/DataViewsList: an item has no id; name getItemId/
+			);
+		} finally {
+			quiet.mockRestore();
+		}
+	} );
+
+	it( 'keys an item by its id, given no getItemId', async () => {
+		render(
+			list( {
+				getItemId: undefined,
+				items: [
+					{ id: 'kestrel-4', title: 'Kestrel Post goes nightly' },
+				],
+			} )
+		);
+		expect(
+			await screen.findByText( 'Dry: Kestrel Post goes nightly' )
+		).toBeTruthy();
+	} );
+
 	it( 'checks rows into a run through a checkbox named for each row', async () => {
 		// jsdom has no scrollIntoView, which DataViews calls on a checked row.
 		window.HTMLElement.prototype.scrollIntoView = () => {};

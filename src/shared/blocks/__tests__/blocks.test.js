@@ -393,6 +393,41 @@ const sent = ( verb ) =>
 		.filter( ( m ) => verb === m[ VALUE ]?.name )
 		.map( ( m ) => m[ VALUE ].arguments ?? [] );
 
+describe( 'a source block whose attributes its schema does not allow', () => {
+	it.each( [
+		[
+			'newspack-nodes/stats',
+			{ source: 'pukeko-7840', fields: [], columns: '3' },
+		],
+		[
+			'newspack-nodes/time-chart',
+			{ source: 'pukeko-7840', metrics: [], stacked: 'yes', title: '' },
+		],
+		[
+			'newspack-nodes/sparkline',
+			{ source: 'pukeko-7840', field: 'pulse', title: 7843 },
+		],
+		[
+			'newspack-nodes/table',
+			{
+				source: 'kaka-7842',
+				columns: [],
+				sort: { field: 'age', direction: 'up' },
+				perPage: 1,
+				title: '',
+			},
+		],
+		[
+			'newspack-nodes/log-stream',
+			{ source: 'tui-7844', columns: [], title: '', toolbar: 7844 },
+		],
+	] )( 'refuses %s in its own place', async ( name, attributes ) => {
+		expect( await refusal( name, attributes ) ).toBe(
+			`${ name }: attributes missing`
+		);
+	} );
+} );
+
 describe( 'the substrate views map', () => {
 	it( 'holds the six shared blocks', () => {
 		expect( Object.keys( SUBSTRATE_VIEWS ).sort() ).toEqual( [
@@ -608,6 +643,16 @@ describe( 'the stats block', () => {
 			'<span class="newspack-nodes-stat-value nodes-card__value">2</span>' +
 				'<span class="newspack-nodes-stat-label nodes-card__label">Wings 7905</span>'
 		);
+	} );
+
+	it( 'refuses fields that are not names, in its own place', async () => {
+		expect(
+			await refusal( 'newspack-nodes/stats', {
+				source: 'pukeko-7840',
+				fields: [ 7840 ],
+				columns: 0,
+			} )
+		).toBe( 'sourceBlock: source or fields missing' );
 	} );
 
 	it( 'asks for a source while none is set', () => {
@@ -1136,6 +1181,21 @@ describe( 'a block’s settings', () => {
 		);
 		return setAttributes;
 	}
+
+	it( 'refuses a setting holding another type than its schema declares', () => {
+		const spy = jest
+			.spyOn( console, 'error' )
+			.mockImplementation( () => {} );
+		expect( () =>
+			renderControls( 'newspack-nodes/table', {
+				source: '',
+				columns: [],
+				perPage: '20',
+				title: '',
+			} )
+		).toThrow( 'sourceBlock: perPage missing' );
+		spy.mockRestore();
+	} );
 
 	it( 'offers the log stream’s toolbar places by name, writing the one picked', () => {
 		const set = renderControls( 'newspack-nodes/log-stream', {

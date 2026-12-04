@@ -23,8 +23,9 @@
  */
 
 import { PollerNode } from '../../runtime/poller-node';
-import { isRecord } from '../../runtime/message';
 import { tabData } from '../../station/loadTabBundle';
+import { topologyDumpOf } from '@newspack-nodes/shared/utils/topologyDump';
+import type { TopologyListing } from '@newspack-nodes/shared/utils/topologyDump';
 import consoleMeta from '../tabMeta';
 import { kindGuard } from '../../runtime/node';
 import type { NodeSchemaRecord } from '../../runtime/node';
@@ -47,29 +48,8 @@ function catalogData(): {
 	topologyWorkers?: Record< string, number >;
 	/** Topologies the fleet spawns. */
 	activeTopologies?: string[];
-	/** Partition count a topology inherits when it declares none. */
-	configNumPartitions?: number;
 } {
 	return tabData( consoleMeta.handle );
-}
-
-/**
- * One row of a `topologies dump` reply, as `Topologies_CI_Node::cmd_dump()`
- * builds it.
- */
-export interface TopologyListEntry {
-	/** Topology name. */
-	name: string;
-	/** Where the `.tsl` lives: `user`, `stock` or `both`. */
-	source: string;
-	/** Whether the fleet spawns it. */
-	active: boolean;
-	/** Canonical partition count for the topology. */
-	num_partitions?: number;
-	/** The topology's frontmatter keys. */
-	frontmatter?: Record< string, unknown >;
-	/** Topologies this one includes directly. */
-	includes?: string[];
 }
 
 /** What this node publishes on its `catalog` field. */
@@ -79,7 +59,7 @@ export interface TopologyCatalog {
 	/** Names the fleet spawns. */
 	active: string[];
 	/** The reply's rows, passed through verbatim. */
-	entries: TopologyListEntry[];
+	entries: TopologyListing[];
 }
 
 /**
@@ -105,42 +85,23 @@ export function seedFromGlobal(): TopologyCatalog {
 /**
  * Reduce a `topologies dump` reply to the catalog the Path menu reads.
  *
- * A row's own `num_partitions` wins, because the server resolved it through
- * `Bootstrap::num_partitions_for()` — which already applied that topology's
- * frontmatter — while the fallback knows only the site-wide config value.
+ * Each row's `num_partitions` comes from the server, resolved through
+ * `Bootstrap::num_partitions_for()` with that topology's frontmatter applied.
  *
- * @param list              Rows from the reply.
- * @param defaultPartitions Count for a row without a `num_partitions`.
+ * @param list Rows from the reply.
  * @return The catalog to publish.
  */
-function catalogFromList(
-	list: TopologyListEntry[],
-	defaultPartitions: number
-): TopologyCatalog {
+function catalogFromList( list: TopologyListing[] ): TopologyCatalog {
 	const partitions: Record< string, number > = {};
 	const active = [];
 	for ( const entry of list ) {
-		partitions[ entry.name ] = entry.num_partitions || defaultPartitions;
+		partitions[ entry.name ] = entry.num_partitions;
 		if ( entry.active ) {
 			active.push( entry.name );
 		}
 	}
 	// Raw entries too: the palette needs each topology's `includes`.
 	return { partitions, active, entries: list };
-}
-
-/**
- * The count a row inherits when it declares none, taken from the localize
- * payload rather than hardcoded: it mirrors the substrate's `num_partitions`
- * config value, which an operator can change.
- *
- * Falls back to 1, the smallest fleet that runs at all — a menu entry
- * offering zero partitions offers nothing to select.
- *
- * @return Partition count.
- */
-function defaultPartitionCount() {
-	return catalogData().configNumPartitions || 1;
 }
 
 /**
@@ -180,13 +141,11 @@ export class TopologyCatalogNode extends PollerNode {
 	 * @param body The unwrapped reply body.
 	 */
 	publish( body: unknown ) {
-		if ( ! isRecord( body ) || ! Array.isArray( body.topologies ) ) {
+		const dump = topologyDumpOf( body );
+		if ( ! dump ) {
 			return;
 		}
-		const next = catalogFromList(
-			body.topologies,
-			defaultPartitionCount()
-		);
+		const next = catalogFromList( dump.topologies );
 		if ( JSON.stringify( next ) === JSON.stringify( this.catalog ) ) {
 			return;
 		}

@@ -49,6 +49,29 @@ export interface DialogHandle {
 }
 
 /**
+ * Close a dialog through the handle its `handleRef` holds: `close()`, or
+ * `closeWith( run )` given a `run`.
+ *
+ * @param  handle The `handleRef` the dialog fills as it mounts.
+ * @param  run    Runs in place of `onClose`, when given.
+ * @throws {Error} When the dialog has not filled the handle.
+ */
+export function closeDialog(
+	handle: RefObject< DialogHandle | null >,
+	run?: () => void
+): void {
+	const dialog = handle.current;
+	if ( ! dialog ) {
+		throw new Error( 'useDialog: dialog handle missing' );
+	}
+	if ( run ) {
+		dialog.closeWith( run );
+	} else {
+		dialog.close();
+	}
+}
+
+/**
  * What takes a dialog's first focus: the element a ref holds, or `'field'`,
  * the box's first enabled input, select or textarea, a button-type input
  * excepted.
@@ -84,7 +107,7 @@ const FIELD =
  */
 export function useDialog(
 	ref: RefObject< HTMLElement >,
-	onClose: ( () => void ) | null,
+	onClose: ( () => void ) | null | undefined,
 	{ handleRef, returnFocus, backdropRef, initialFocus }: DialogOptions = {}
 ): { closing: boolean; close: () => void } {
 	const isTop = useDialogLayer();
@@ -101,7 +124,7 @@ export function useDialog(
 		if ( ! backdrop ) {
 			return undefined;
 		}
-		const onDown = ( e ) => {
+		const onDown = ( e: MouseEvent ) => {
 			if ( e.target !== backdrop ) {
 				return;
 			}
@@ -116,15 +139,15 @@ export function useDialog(
 
 	useEffect( () => {
 		const box = ref.current;
-		const doc = box?.ownerDocument;
 		if (
 			closing ||
 			! box ||
 			! isTop() ||
-			box.contains( doc.activeElement )
+			box.contains( box.ownerDocument.activeElement )
 		) {
 			return;
 		}
+		const doc = box.ownerDocument;
 		initialTarget( box, initialFocus )?.focus();
 		if ( ! box.contains( doc.activeElement ) ) {
 			const named = box.getAttribute( 'aria-labelledby' );

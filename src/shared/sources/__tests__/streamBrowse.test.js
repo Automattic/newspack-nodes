@@ -146,6 +146,20 @@ describe( 'a browsed stream', () => {
 		expect( Core.node( 'alpine-7950:shell' ).counter ).toBeGreaterThan( 0 );
 	} );
 
+	it( 'leaves off the picker a dir the catalog gives no label', async () => {
+		await browse( [
+			{ key: 'pipit.p0', label: 'pipit.p0' },
+			{ key: 'pipit.p5' },
+			{ key: 'pipit.p6', label: 6 },
+			{ key: 'pipit.p9', label: 'pipit.p9' },
+		] );
+		expect( stream.browse.pickerOptions ).toEqual( [
+			{ key: '', label: 'All partitions (live)' },
+			{ key: 'pipit.p0', label: 'pipit.p0' },
+			{ key: 'pipit.p9', label: 'pipit.p9' },
+		] );
+	} );
+
 	it( 'has no rail, jump or step across the whole glob', async () => {
 		await browse( MIXED );
 		expect( stream.browse.sidebar ).toBeNull();

@@ -84,16 +84,24 @@ export default function Sparkline( {
 		top: INSET,
 		peak: Math.max( ...measured, ...( band || [] ) ),
 	};
-	const points = sparklinePoints( values, { ...box, slots: values.length } );
-	const latest = values.reduce(
+	// An unmeasured value's point is never drawn; it rests on the floor.
+	const points = sparklinePoints(
+		values.map( ( value ) => value ?? 0 ),
+		{ ...box, slots: values.length }
+	);
+	const latest = values.reduce< number >(
 		( last, value, i ) => ( null === value ? last : i ),
 		-1
 	);
 	const [ x, y ] = points[ latest ];
 	const line = 1 < measured.length ? gappedPath( values, points ) : null;
+	// Without a band the rect is not drawn, so its edges are never read.
 	const [ [ , bottom ], [ , top ] ] = band
 		? sparklinePoints( band, box )
-		: [ [], [] ];
+		: [
+				[ 0, 0 ],
+				[ 0, 0 ],
+		  ];
 	return (
 		<svg
 			className="newspack-nodes-sparkline"

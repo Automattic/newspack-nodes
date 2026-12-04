@@ -4,7 +4,7 @@
  */
 
 import { classes } from '../components/Modal';
-import type { GraphNode, HostGraph } from './model';
+import type { GraphLink, GraphNode, HostGraph } from './model';
 
 /** How many nodes, those of the most value, a host names at every scale. */
 const LANDMARKS = 12;
@@ -53,7 +53,7 @@ export function lightGraph(
 	if ( null === selected ) {
 		return graph;
 	}
-	const touches = ( { source, target } ) =>
+	const touches = ( { source, target }: GraphLink ) =>
 		selected === source || selected === target;
 	const lit = new Set( [
 		selected,
@@ -61,7 +61,10 @@ export function lightGraph(
 			.filter( touches )
 			.flatMap( ( { source, target } ) => [ source, target ] ),
 	] );
-	const shade = ( item, on ) => ( {
+	const shade = < T extends GraphNode | GraphLink >(
+		item: T,
+		on: boolean
+	) => ( {
 		...item,
 		className: classes( item.className, on ? 'is-lit' : 'is-dimmed' ),
 	} );
@@ -85,11 +88,11 @@ export function nameTheMost(
 ): GraphNode[] {
 	const named = new Set(
 		nodes
-			.filter( ( node ) => undefined !== valueOf( node ) )
-			.sort(
-				( a, b ) =>
-					valueOf( b ) - valueOf( a ) || ( a.id < b.id ? -1 : 1 )
-			)
+			.flatMap( ( node ) => {
+				const value = valueOf( node );
+				return undefined === value ? [] : [ { id: node.id, value } ];
+			} )
+			.sort( ( a, b ) => b.value - a.value || ( a.id < b.id ? -1 : 1 ) )
 			.slice( 0, LANDMARKS )
 			.map( ( { id } ) => id )
 	);

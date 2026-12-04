@@ -5,7 +5,7 @@
 
 import { act, render, fireEvent, screen } from '@testing-library/react';
 import { useRef } from '@wordpress/element';
-import { useDialog } from '../useDialog';
+import { closeDialog, useDialog } from '../useDialog';
 import { MODAL_EXIT_MS } from '../useModalExit';
 
 /**
@@ -194,4 +194,26 @@ test( "initialFocus 'field' takes a checkbox as a field", () => {
 	expect( document.activeElement ).toBe(
 		screen.getByRole( 'checkbox', { name: 'stint tick' } )
 	);
+} );
+
+describe( 'closeDialog', () => {
+	it( 'refuses a handle the dialog has not filled', () => {
+		expect( () => closeDialog( { current: null } ) ).toThrow(
+			'useDialog: dialog handle missing'
+		);
+	} );
+
+	it( 'closes through the handle, or runs the exit it is handed', () => {
+		const calls = [];
+		const handle = {
+			current: {
+				close: () => calls.push( 'close' ),
+				closeWith: ( run ) => calls.push( [ 'closeWith', run ] ),
+			},
+		};
+		const curlew = () => {};
+		closeDialog( handle );
+		closeDialog( handle, curlew );
+		expect( calls ).toEqual( [ 'close', [ 'closeWith', curlew ] ] );
+	} );
 } );

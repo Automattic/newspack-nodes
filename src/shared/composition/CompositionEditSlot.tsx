@@ -11,6 +11,7 @@ import {
 	compositionEditor,
 	subscribeCompositionEditors,
 } from './editorRegistry';
+import { isComponent } from '../utils/isComponent';
 import type { ReactElement } from 'react';
 import type { SlotProps } from './editorRegistry';
 
@@ -25,5 +26,13 @@ export default function CompositionEditSlot( {
 }: SlotProps & { context: string } ): ReactElement | null {
 	const read = useCallback( () => compositionEditor( context ), [ context ] );
 	const Editor = useSyncExternalStore( subscribeCompositionEditors, read );
-	return Editor ? <Editor { ...props } /> : null;
+	if ( undefined === Editor ) {
+		return null;
+	}
+	if ( ! isComponent< SlotProps >( Editor ) ) {
+		throw new TypeError(
+			`CompositionEditSlot: ${ context } editor missing`
+		);
+	}
+	return <Editor { ...props } />;
 }

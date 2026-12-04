@@ -1505,6 +1505,25 @@ public function test_storage_section_callback_outputs_paragraph(): void {
 		\Newspack_Nodes\Topology_Registry::reset();
 	}
 
+	/** PHP keys the active set by name, so `7319` would reach the console an integer. */
+	public function test_register_topology_console_tab_bundle_names_a_digit_named_topology_as_a_string(): void {
+		$tmp = $this->make_temp_dir( 'tsl-console-digits-' );
+		\file_put_contents( "{$tmp}/7319.tsl", "make_node Echo a\n" );
+		\file_put_contents( "{$tmp}/kea-7323.tsl", "make_node Echo b\n" );
+		\Newspack_Nodes\Topology_Registry::reset();
+		\Newspack_Nodes\Topology_Registry::register_stock_dir( $tmp );
+		$GLOBALS['_wp_options']['newspack_nodes_topologies'] = [ 'kea-7323', '7319' ];
+		\Newspack_Nodes\Config::reset();
+
+		$bundles = ( new Admin() )->register_topology_console_tab_bundle( [] );
+		$console = \array_values( \array_filter( $bundles, static fn ( $b ) => 'newspack-nodes-topology-console' === $b['handle'] ) );
+
+		unset( $GLOBALS['_wp_options']['newspack_nodes_topologies'] );
+		\Newspack_Nodes\Config::reset();
+		\Newspack_Nodes\Topology_Registry::reset();
+		$this->assertSame( [ '7319', 'kea-7323' ], $console[0]['localize']['activeTopologies'] );
+	}
+
 	public function test_register_topology_console_tab_bundle_preserves_existing_bundles(): void {
 		$admin    = new Admin();
 		$existing  = [ 'handle' => 'some-other', 'dir' => '/x', 'url' => '/x' ];

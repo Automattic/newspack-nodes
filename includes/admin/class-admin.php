@@ -583,7 +583,7 @@ class Admin {
 		\ksort( $topology_workers );
 
 		// Active topologies (catalog + operator overlay) the fleet spawns.
-		$active_topologies = \array_keys( Bootstrap::get_topologies() );
+		$active_topologies = \array_map( 'strval', \array_keys( Bootstrap::get_topologies() ) );
 		\sort( $active_topologies );
 
 		// Client fallbacks for the settings panel's unset-frontmatter hints.

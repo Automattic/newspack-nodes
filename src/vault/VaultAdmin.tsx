@@ -605,7 +605,7 @@ export default function VaultAdmin( {
 	const [ editing, setEditing ] = useState( null );
 	const [ submitted, setSubmitted ] = useState( null );
 	const serverModal = useRef( null );
-	const { file, answerFor } = useSubjectAnswers();
+	const { file, answerFor } = useSubjectAnswers< FiledAnswer >();
 	const {
 		servers,
 		error,
