@@ -34,6 +34,7 @@ import {
 	TM_COMMAND,
 	TM_RESPONSE,
 	TM_ERROR,
+	isRecord,
 } from './message';
 import type { Message } from './message';
 import { byteLength, IoTelemetry } from './io-telemetry';
@@ -52,14 +53,16 @@ import names from './reserved-node-names.json';
  * @param reason Human-readable failure text.
  * @return A positional reply Message.
  */
-function failureReply( sent, reason: string ): Message {
+function failureReply( sent: Message, reason: string ): Message {
 	const reply = newMessage();
 	reply[ TYPE ] = TM_COMMAND | TM_ERROR;
 	reply[ TO ] = sent[ FROM ];
+	const value = sent[ VALUE ];
+	const asked = isRecord( value ) ? value : null;
 	reply[ VALUE ] = {
-		name: sent[ VALUE ]?.name,
+		name: asked?.name,
 		// A refusal is a reply, and a reply says which ask it answers.
-		arguments: sent[ VALUE ]?.arguments ?? [],
+		arguments: asked?.arguments ?? [],
 		payload: `Command not delivered: ${ reason }`,
 		undelivered: true,
 	};
@@ -120,14 +123,18 @@ function postTask( callback: () => void ): void {
  * @param message Positional Message of the failing reply.
  * @return A single line, no trailing newline.
  */
-function errorEntry( message ): string {
+function errorEntry( message: Message ): string {
 	const value = message[ VALUE ];
 	const cause = payloadOf( value, value );
-	const args = value?.arguments;
 	const asked =
-		Array.isArray( value ) || 'object' !== typeof value
+		Array.isArray( value ) || ! isRecord( value )
 			? ''
-			: [ value?.name, ...( Array.isArray( args ) ? args : [] ) ]
+			: [
+					value.name,
+					...( Array.isArray( value.arguments )
+						? value.arguments
+						: [] ),
+			  ]
 					.filter( ( part ) => part )
 					.join( ' ' );
 	return [
@@ -147,6 +154,9 @@ function errorEntry( message ): string {
  * rules.
  */
 export class HttpOutNode extends Node {
+	/** One path: unaddressed replies all go to the same node. */
+	declare target: string;
+
 	declare client: CommandTransport | null;
 
 	declare locked: boolean;
@@ -190,7 +200,7 @@ export class HttpOutNode extends Node {
 	 *
 	 * @param message Positional Message; TO already routed.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		this.buffer.push( message );
 		if ( ! this.locked && ! this.flushQueued ) {
@@ -348,11 +358,12 @@ export class HttpOutNode extends Node {
 	 *
 	 * @param message An accepted, stamped reply.
 	 */
-	tallyError( message ): void {
+	tallyError( message: Message ): void {
+		const value = message[ VALUE ];
 		if (
 			! ( message[ TYPE ] & TM_ERROR ) ||
 			names.HEARTBEAT === message[ TO ] ||
-			true === message[ VALUE ]?.undelivered
+			( isRecord( value ) && true === value.undelivered )
 		) {
 			return;
 		}
@@ -391,7 +402,7 @@ export class HttpOutNode extends Node {
 	 * @param message A positional Message, mutated in place.
 	 * @return True if the message may be forwarded to the sink.
 	 */
-	acceptInbound( message ): boolean {
+	acceptInbound( message: Message ): boolean {
 		// Socket.pm:853, through the guarded method; see the docblock.
 		if ( ! this.stampMessage( message, this.name ) ) {
 			return false;

@@ -1,7 +1,8 @@
 /**
  * Metadata node tests — the `_metadata` node. `_router` delivers the
  * dump_metadata poll reply (a POSITIONAL Message); the node parses the graph
- * and publishes it for the canvas ( useNodeField( '_metadata', 'metadata' ) ).
+ * and publishes it for the canvas
+ * ( useNodeField( '_metadata', isMetadataNode, 'metadata' ) ).
  * Never touches the transcript.
  */
 

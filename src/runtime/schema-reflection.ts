@@ -148,9 +148,9 @@ function walkSchemaArgs( node: Node, args: string[] ): void {
 			null !== token &&
 			! ( '' === token && ( 'int' === type || 'float' === type ) );
 		if ( supplied ) {
-			node[ name ] = coerceArgument( token, type, name );
+			Reflect.set( node, name, coerceArgument( token, type, name ) );
 		} else if ( tokens.length > 0 && 'default' in spec ) {
-			node[ name ] = spec.default;
+			Reflect.set( node, name, spec.default );
 		} else if ( spec.required ) {
 			throw new Error( `Missing required argument: ${ name }` );
 		}

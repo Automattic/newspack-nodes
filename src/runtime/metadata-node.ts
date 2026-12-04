@@ -16,7 +16,9 @@ import { isHidden, targetsOf } from './node';
 import type { Node, NodeSchemaRecord, ShellNamed } from './node';
 import type { NodeRegistry } from './node-registry';
 import { LIVE_POLL_INTERVAL_MS, PollerNode } from './poller-node';
-import { VALUE, payloadOf } from './message';
+import { VALUE, isRecord, payloadOf } from './message';
+import type { Message } from './message';
+import type { ReadPosition } from './log-position';
 import { RouterNode } from './router-node';
 import reservedNames from './reserved-node-names.json';
 
@@ -44,7 +46,7 @@ interface SidecarEntry {
 type SidecarsByOwner = Map< Node, SidecarEntry[] >;
 
 /** `dump_metadata` rows keyed by node name, `_header` included. */
-type MetadataRows = Record< string, unknown >;
+type MetadataRows = Record< string, MetadataEntry >;
 
 /**
  * Each owner's sidecars: every node naming it its patron, sorted by code unit
@@ -229,8 +231,8 @@ function metadataRow(
 	schema: NodeSchemaRecord | null,
 	registry: NodeRegistry,
 	sidecars: SidecarsByOwner
-): Record< string, unknown > {
-	const row: Record< string, unknown > = {
+): MetadataEntry {
+	const row: MetadataEntry = {
 		// A stub declares the class it STANDS FOR, so the catalog matches.
 		class: classOf( node ),
 		counter: node.counter ?? 0,
@@ -269,13 +271,14 @@ function metadataRow(
  * (`…/_sse:{session}/_metadata`), but a Tee tail target (from a shell `connect_node`)
  * ends in `_output` — so the Connect/Disconnect toggle and its optimistic patch
  * must both compare on this canonical form. A bare (slash-less) or empty reply
- * path is returned unchanged.
+ * path is returned unchanged, and one that is not a string reads as empty.
  *
  * @param rawPwd The raw reply path from `_header.pwd`.
  * @return The reply path with its final reply-node segment forced to `_output`.
  */
-export function canonicalReverseCwd( rawPwd: string ): string {
-	return ( rawPwd || '' ).replace( /\/[^/]+$/, `/${ reservedNames.OUTPUT }` );
+export function canonicalReverseCwd( rawPwd: unknown ): string {
+	const pwd = 'string' === typeof rawPwd ? rawPwd : '';
+	return pwd.replace( /\/[^/]+$/, `/${ reservedNames.OUTPUT }` );
 }
 
 /**
@@ -309,6 +312,12 @@ export interface VerbStats {
 	errors: number;
 }
 
+/** One offsetlog segment a consumer reports: its id and byte size. */
+interface Keyframe {
+	id: number;
+	size: number;
+}
+
 /**
  * One canvas node parsed out of a `dump_metadata` entry. Every field up to
  * `target` is always present (the parser defaults anything the payload omits);
@@ -326,7 +335,7 @@ export interface MetadataGraphNode {
 	/** Trace level; 0 is off. */
 	debugState: number;
 	/** The node's `make_node` argument tokens. */
-	arguments;
+	arguments: string[];
 	/** Largest message sent, in bytes. */
 	lgstMsg: number;
 	/** Bytes read at this node's I/O boundary. */
@@ -344,9 +353,9 @@ export interface MetadataGraphNode {
 	/** Routing value: an array for a Tee fan-out, else a string. */
 	target: string | string[];
 	/** Consumer read surface: offsetlog frames. */
-	frames?;
+	frames?: Keyframe[];
 	/** Consumer read cursor. */
-	cursor?;
+	cursor?: ReadPosition;
 	/** Dead-letter segment count (Triage badge). */
 	deadletter_segments?: number;
 	/** A Table's per-verb `VerbStats`, keyed by verb. */
@@ -399,36 +408,51 @@ export interface MetadataGraph {
 }
 
 /**
- * One `dump_metadata` entry as it arrives: wire data, so every field is read
+ * One `dump_metadata` entry as it arrives: wire data, so every scalar is read
  * defensively and none is trusted to hold the shape `metadataRow()` writes.
- * The `_header` entry carries `pwd` and `profiling` instead.
+ * The nested fields pass through as PHP's `time_travel_metadata()`,
+ * `Table_Node::stats()` and `Node::sidecars()` write them. The `_header`
+ * entry carries `pwd` and `profiling` instead.
  */
 interface MetadataEntry {
-	pwd?;
-	profiling?;
-	counter?;
-	sink?;
-	class?;
-	debug_state?;
-	arguments?;
-	lgst_msg?;
-	bytes_read?;
-	bytes_written?;
-	accepts_fill?;
-	has_target?;
-	has_config?;
-	target?;
-	targets?;
-	frames?;
-	cursor?;
-	deadletter_segments?;
-	owner?;
-	sidecars?;
-	verb_stats?;
-	polling?;
-	at_frame?;
-	on_frame?;
-	registrations?;
+	pwd?: unknown;
+	profiling?: unknown;
+	counter?: unknown;
+	sink?: unknown;
+	class?: unknown;
+	debug_state?: unknown;
+	arguments?: unknown;
+	lgst_msg?: unknown;
+	bytes_read?: unknown;
+	bytes_written?: unknown;
+	accepts_fill?: unknown;
+	has_target?: unknown;
+	has_config?: unknown;
+	target?: string | string[];
+	targets?: unknown;
+	frames?: Keyframe[];
+	cursor?: ReadPosition;
+	deadletter_segments?: unknown;
+	owner?: unknown;
+	sidecars?: SidecarEntry[];
+	verb_stats?: Record< string, VerbStats >;
+	polling?: unknown;
+	at_frame?: unknown;
+	on_frame?: unknown;
+	registrations?: unknown;
+}
+
+/**
+ * Whether a reply is a `dump_metadata` map: an object whose every entry is
+ * one.
+ *
+ * @param value The unwrapped reply.
+ * @return True for a name→entry map.
+ */
+function isMetadataMap(
+	value: unknown
+): value is Record< string, MetadataEntry > {
+	return isRecord( value ) && Object.values( value ).every( isRecord );
 }
 
 /**
@@ -464,10 +488,8 @@ export function parseMetadata(
 		}
 		// Display union; an optimistic patch sets `target` alone (ADR-19).
 		const targets = (
-			Array.isArray( meta.targets )
-				? meta.targets
-				: [].concat( meta.target ?? [] )
-		).filter( ( t ) => typeof t === 'string' && t !== '' );
+			Array.isArray( meta.targets ) ? meta.targets : targetsOf( meta )
+		).filter( ( t ): t is string => typeof t === 'string' && t !== '' );
 		nodes.push( {
 			id: name,
 			count: typeof meta.counter === 'number' ? meta.counter : 0,
@@ -590,8 +612,8 @@ export function computePollIntervalMs( nodeCount: number ): number {
 /**
  * Metadata — `_metadata`. A Poller on `dump_metadata`: it rides the `_router`
  * TIMER, mints the command at the live cwd, and publishes the parsed graph for the
- * canvas ( useNodeField( '_metadata', 'metadata' ) ). It holds no throttle of
- * its own — the base times it on the shared grid (ADR-17), so this poll leaves
+ * canvas ( useNodeField( '_metadata', isMetadataNode, 'metadata' ) ). It holds
+ * no throttle of its own — the base times it on the shared grid (ADR-17), so this poll leaves
  * in the same POST as everything else due that tick — and a cwd change repaints
  * at once because the console `markDue()`s it where it repoints `_cwd`.
  */
@@ -640,7 +662,7 @@ export class MetadataNode extends PollerNode {
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		const value = message[ VALUE ];
 		if ( this.answersSubject( message ) ) {
@@ -658,8 +680,8 @@ export class MetadataNode extends PollerNode {
 	 *
 	 * @param meta The unwrapped payload: a name→meta object.
 	 */
-	publish( meta ): void {
-		if ( ! meta || typeof meta !== 'object' ) {
+	publish( meta: unknown ): void {
+		if ( ! isMetadataMap( meta ) ) {
 			return;
 		}
 		this.rawMap = meta;
@@ -694,7 +716,7 @@ export class MetadataNode extends PollerNode {
 	 * @param name  Node name to patch.
 	 * @param patch Raw `dump_metadata` fields to merge; null removes the entry.
 	 */
-	optimisticPatch( name: string, patch ): void {
+	optimisticPatch( name: string, patch: MetadataEntry | null ): void {
 		if ( ! name ) {
 			return;
 		}
@@ -715,7 +737,7 @@ export class MetadataNode extends PollerNode {
 	 *
 	 * @param patch Raw `dump_metadata` fields to merge into every node.
 	 */
-	optimisticPatchAll( patch ): void {
+	optimisticPatchAll( patch: MetadataEntry ): void {
 		const map = { ...( this.rawMap || {} ) };
 		for ( const name of Object.keys( map ) ) {
 			if ( '_header' !== name ) {

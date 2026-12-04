@@ -38,8 +38,10 @@ import { Core } from './core';
 import { Node } from './node';
 import type { NodeSchemaRecord } from './node';
 import { RemoteLinkNode } from './remote-link-node';
+import { isHttpOutNode } from './node-kinds';
 import { sessionHandle } from './command-auth';
 import { FROM, TO, TYPE, TM_RESPONSE, TM_ERROR } from './message';
+import type { Message } from './message';
 import names from './reserved-node-names.json';
 
 /**
@@ -99,7 +101,7 @@ export class RemoteIpcNode extends RemoteLinkNode {
 	 *
 	 * @param message Positional Message; TO is the remainder past this node's name.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		if (
 			'' === message[ TO ] &&
@@ -111,7 +113,7 @@ export class RemoteIpcNode extends RemoteLinkNode {
 		this.connect();
 
 		const remainder = message[ TO ];
-		const command = message.slice();
+		const command: Message = [ ...message ];
 		if ( '' !== command[ FROM ] ) {
 			const session = sessionHandle();
 			if ( null === session ) {
@@ -129,7 +131,7 @@ export class RemoteIpcNode extends RemoteLinkNode {
 			'' === remainder ? reader : `${ reader }/${ remainder }`;
 
 		// _http holds both in the one POST every send of this task joins.
-		const h = Core.node( names.HTTP );
+		const h = Core.nodeOf( names.HTTP, isHttpOutNode );
 		if ( ! h ) {
 			// Mid-rebuild a reply is undeliverable, but silence reads as a 202.
 			this.dropMessage( message, 'no sink' );

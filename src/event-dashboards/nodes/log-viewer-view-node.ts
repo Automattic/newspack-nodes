@@ -13,7 +13,9 @@ import {
 } from '../../runtime/message';
 import { parseCrumb } from '../../runtime/log-position';
 import { LogStreamViewNode } from '../../shared/nodes/log-stream-view-node';
+import type { LogStreamView } from '../../shared/nodes/log-stream-view-node';
 import type { StreamControl } from '../../shared/nodes/seekTracker';
+import { kindGuard } from '../../runtime/node';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
 /** One catalog row the log dropdown lists. */
@@ -132,6 +134,14 @@ class LogViewerRow {
 
 export type { LogViewerRow };
 
+/** The Log Viewer's render model: the shared fields, the catalog and pick. */
+export interface LogViewerView extends LogStreamView {
+	/** The catalog the log dropdown lists. */
+	logs: CatalogLog[];
+	/** The log being tailed; `''` before the first pick. */
+	selected: string;
+}
+
 /**
  * `log-viewer:view` — owns the Log Viewer's view model.
  *
@@ -152,6 +162,9 @@ export type { LogViewerRow };
  * what `has_target: false` in the schema says.
  */
 export class LogViewerViewNode extends LogStreamViewNode< LogViewerRow > {
+	/** The published model, null until the first publish. */
+	declare view: LogViewerView | null;
+
 	/** The catalog the log dropdown lists. */
 	declare logs: CatalogLog[];
 
@@ -240,7 +253,7 @@ export class LogViewerViewNode extends LogStreamViewNode< LogViewerRow > {
 	 *
 	 * @return The render model.
 	 */
-	viewModel() {
+	viewModel(): LogViewerView {
 		return {
 			...super.viewModel(),
 			logs: this.logs,
@@ -263,3 +276,6 @@ export class LogViewerViewNode extends LogStreamViewNode< LogViewerRow > {
 		};
 	}
 }
+
+/** The guard telling the Log Viewer's view node from any other node. */
+export const isLogViewerViewNode = kindGuard< LogViewerViewNode >( 'logs' );

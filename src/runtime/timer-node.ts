@@ -14,7 +14,7 @@
 import { Core } from './core';
 import { Node } from './node';
 import type { NodeSchemaRecord } from './node';
-import type { RouterNode } from './router-node';
+import { isRouterNode } from './node-kinds';
 import names from './reserved-node-names.json';
 import {
 	newMessage,
@@ -59,17 +59,6 @@ export function nextBoundary( after: number, intervalMs: number ): number {
 		return after;
 	}
 	return ( Math.floor( after / interval ) + 1 ) * interval;
-}
-
-/**
- * Whether a node is a Router. A registry spans bundles and each bundle inlines
- * its own `RouterNode`, so the test is the method, never `instanceof`.
- *
- * @param node A node looked up by name, or null.
- * @return True when it answers `requestTick()`.
- */
-export function isRouterNode( node: Node | null ): node is RouterNode {
-	return null !== node && 'requestTick' in node;
 }
 
 /**

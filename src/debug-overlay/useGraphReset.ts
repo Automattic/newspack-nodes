@@ -6,7 +6,8 @@ import {
 	useMemo,
 } from '@wordpress/element';
 import { Core } from '../runtime/core';
-import { TO, VALUE } from '../runtime/message';
+import { TO, VALUE, isRecord } from '../runtime/message';
+import type { Message } from '../runtime/message';
 import { isCommandAsk } from '../runtime/command-auth';
 import { addressesBrowser } from '../topology-console/utils/scope';
 import type { OutgoingGateNode } from '../topology-console/core/outgoingGate';
@@ -69,7 +70,7 @@ const NO_USER_NODES = new Set< string >();
  */
 function namesOf(
 	verb: string,
-	args: string[]
+	args: unknown
 ): { target: string | undefined; renamed: string | undefined } {
 	const argv = Array.isArray( args ) ? args : [];
 	if ( CREATE_VERBS.has( verb ) ) {
@@ -160,18 +161,20 @@ export function useGraphReset( {
 		if ( ! gate ) {
 			return undefined;
 		}
-		const tap = ( message ) => {
+		const tap = ( message: Message ) => {
 			// An answer — a refusal echoing a verb's name — is not an edit.
 			if ( ! isCommandAsk( message ) ) {
 				return;
 			}
-			let name = message?.[ VALUE ]?.name;
-			let args = message?.[ VALUE ]?.arguments;
+			const value = message[ VALUE ];
+			const command = isRecord( value ) ? value : null;
+			let name = command?.name;
+			let args = command?.arguments;
 			// `reply_to <target> <verb> <args…>` runs its inner command.
 			if ( 'reply_to' === name && Array.isArray( args ) ) {
 				[ , name, ...args ] = args;
 			}
-			if ( ! name || ! MUTATING_VERBS.has( name ) ) {
+			if ( 'string' !== typeof name || ! MUTATING_VERBS.has( name ) ) {
 				return;
 			}
 			const { target, renamed } = namesOf( name, args );

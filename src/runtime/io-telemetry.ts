@@ -253,7 +253,8 @@ class IoTelemetryImpl {
 		if ( this._last ) {
 			const dt = cur.t - this._last.t;
 			if ( dt > 0 ) {
-				const rate = ( a, b ) => Math.max( 0, ( a - b ) / dt );
+				const rate = ( a: number, b: number ) =>
+					Math.max( 0, ( a - b ) / dt );
 				this.series.push( [
 					Math.round( cur.t ),
 					rate( cur.msgsIn, this._last.msgsIn ),
@@ -469,8 +470,14 @@ class IoTelemetryImpl {
 	}
 }
 
-if ( ! globalThis[ GLOBAL_KEY ] ) {
-	globalThis[ GLOBAL_KEY ] = new IoTelemetryImpl();
+/** `globalThis`, carrying the accumulator once a copy parks it. */
+type TelemetryHost = typeof globalThis & {
+	[ GLOBAL_KEY ]?: IoTelemetryImpl;
+};
+
+const host = globalThis as TelemetryHost;
+if ( ! host[ GLOBAL_KEY ] ) {
+	host[ GLOBAL_KEY ] = new IoTelemetryImpl();
 }
 
 /**
@@ -482,4 +489,4 @@ if ( ! globalThis[ GLOBAL_KEY ] ) {
  * Parking the instance on `globalThis`, which a page's is `window`, is what
  * makes them one accumulator.
  */
-export const IoTelemetry = globalThis[ GLOBAL_KEY ];
+export const IoTelemetry = host[ GLOBAL_KEY ];

@@ -68,6 +68,7 @@ import { useCatalog } from '../CatalogContext';
 import type { ReactNode } from 'react';
 import type { ComposeForm, InspectorAction } from '../hooks/useGraphHandlers';
 import type { Invocation } from '../../runtime/draft-interpreter-node';
+import { isDmesgNode } from '../../runtime/node-kinds';
 import type { MetadataGraphEdge } from '../../runtime/metadata-node';
 import type { CtorArgSpec } from './CtorField';
 import type { ArgCatalogs } from '../CatalogContext';
@@ -222,7 +223,11 @@ function GraphProcessStats( {
 } ) {
 	const { messagesIn, messagesOut, bytesRead, bytesWritten } =
 		processStats( nodes );
-	const levels = useNodeField( reservedNames.DMESG, 'dmesg' ) || {
+	const levels = useNodeField(
+		reservedNames.DMESG,
+		isDmesgNode,
+		'dmesg'
+	) || {
 		errors: 0,
 		warnings: 0,
 		debug: 0,

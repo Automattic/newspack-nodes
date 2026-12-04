@@ -22,6 +22,7 @@ import {
 } from '@wordpress/element';
 import { Core } from './core';
 import type { Message } from './message';
+import type { Node } from './node';
 
 /**
  * Subscribe a component to a Node's `setState`, once per NOTIFY.
@@ -51,8 +52,8 @@ import type { Message } from './message';
 export function useNodeEvent(
 	nodeName: string,
 	event: string,
-	onNotify: ( payload ) => void
-) {
+	onNotify: ( payload: unknown ) => void
+): Node | null {
 	const onNotifyRef = useRef( onNotify );
 	onNotifyRef.current = onNotify;
 	const reactId = useId();
@@ -90,7 +91,10 @@ export function useNodeEvent(
  * @param event    Event key on `node.registrations`.
  * @return Current cached payload, or undefined.
  */
-export function useNodeState( nodeName: string, event: string ) {
+export function useNodeState(
+	nodeName: string,
+	event: string
+): string | number | undefined {
 	return useNodeRead(
 		nodeName,
 		event,
@@ -108,13 +112,33 @@ export function useNodeState( nodeName: string, event: string ) {
  * it straight off the node. The node assigns a new object on each change,
  * which is what makes the re-read a re-render.
  *
- * @param nodeName Registered node name.
- * @param field    The field, and the event its changes notify.
+ * The guard names the node's kind, so the value carries the type that kind
+ * declares for the field; a node of another kind under the name throws, as
+ * `Core.nodeOf()` does.
+ *
+ * @param  nodeName Registered node name.
+ * @param  guard    The kind's guard, from `kindGuard()`.
+ * @param  field    The field, and the event its changes notify.
  * @return The field's current value, or undefined while the name is not
  *         registered to any node.
+ * @throws {Error} When the name holds a node of another kind.
  */
-export function useNodeField( nodeName: string, field: string ) {
-	return useNodeRead( nodeName, field, ( node ) => node?.[ field ] );
+export function useNodeField< N extends Node, K extends keyof N & string >(
+	nodeName: string,
+	guard: ( node: Node ) => node is N,
+	field: K
+): N[ K ] | undefined {
+	return useNodeRead( nodeName, field, ( node ) => {
+		if ( null === node ) {
+			return undefined;
+		}
+		if ( ! guard( node ) ) {
+			throw new Error(
+				`${ nodeName } is not the kind of node its caller drives`
+			);
+		}
+		return node[ field ];
+	} );
 }
 
 /**
@@ -127,7 +151,11 @@ export function useNodeField( nodeName: string, field: string ) {
  * @param read     What to read off the node, or off null.
  * @return The latest read.
  */
-function useNodeRead( nodeName: string, event: string, read ) {
+function useNodeRead< T >(
+	nodeName: string,
+	event: string,
+	read: ( node: Node | null ) => T | undefined
+): T | undefined {
 	const [ value, setValue ] = useState( () => read( Core.node( nodeName ) ) );
 	const node = useNodeEvent( nodeName, event, () =>
 		setValue( read( Core.node( nodeName ) ) )
@@ -147,10 +175,9 @@ function useNodeRead( nodeName: string, event: string, read ) {
  * listener on every render.
  *
  * @param onChange Called after each bump.
- * @return Unsubscribe, for the effect cleanup. Its boolean is what
- *         `Set.delete` answered; callers ignore it.
+ * @return Unsubscribe, for the effect cleanup.
  */
-const subscribeGeneration = ( onChange: () => void ): ( () => boolean ) =>
+const subscribeGeneration = ( onChange: () => void ): ( () => void ) =>
 	Core.subscribeGraphGeneration( onChange );
 
 /**

@@ -26,7 +26,8 @@ const emptyModel = () => ( {
 
 /**
  * `worker-status:view` — owns the Worker Status view model, the one surface
- * React reads through `useNodeField( 'worker-status:view', 'view' )`.
+ * React reads through
+ * `useNodeField( 'worker-status:view', isSliceViewNode, 'view' )`.
  *
  * A `SliceViewNode` whose slice arrives already parsed: `worker-status:transform`
  * sits on the receiver-Tee edge ahead of it and mints a TM_STRUCT carrying the

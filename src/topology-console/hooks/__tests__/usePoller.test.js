@@ -10,6 +10,7 @@ import { usePoller } from '../usePoller';
 import { Core } from '../../../runtime/core';
 import { mountExospine } from '../../../runtime/exospine';
 import { MetadataNode } from '../../../runtime/metadata-node';
+import { isMetadataNode, isPollerNode } from '../../../runtime/node-kinds';
 import {
 	newMessage,
 	FROM,
@@ -56,11 +57,12 @@ function answer( name, payload, subject = null ) {
 const flush = () => act( async () => {} );
 
 describe( 'usePoller', () => {
-	it( 'mounts the class it names, asking its command of _cwd at the live cadence', () => {
+	it( 'mounts the class it is handed, asking its command of _cwd at the live cadence', () => {
 		renderHook( () =>
 			usePoller( {
 				name: 'kea:fetch',
-				nodeClass: 'Metadata',
+				guard: isMetadataNode,
+				nodeClass: MetadataNode,
 				verb: 'dump_metadata',
 				args: [ 'kea-3307' ],
 				field: 'metadata',
@@ -78,8 +80,10 @@ describe( 'usePoller', () => {
 		renderHook( () =>
 			usePoller( {
 				name: 'kea:fetch',
+				guard: isPollerNode,
 				verb: 'list_timers',
 				args: [ '-s' ],
+				field: 'reply',
 			} )
 		);
 		expect( sent ).toHaveLength( 0 );
@@ -93,7 +97,12 @@ describe( 'usePoller', () => {
 
 	it( 'hands back the field it publishes, and drops the node on unmount', () => {
 		const { result, unmount } = renderHook( () =>
-			usePoller( { name: 'kea:fetch', verb: 'list_timers' } )
+			usePoller( {
+				name: 'kea:fetch',
+				guard: isPollerNode,
+				verb: 'list_timers',
+				field: 'reply',
+			} )
 		);
 		answer( 'kea:fetch', [ { name: 'tick-5520' } ] );
 		expect( result.current.value ).toEqual( [ { name: 'tick-5520' } ] );
@@ -106,7 +115,8 @@ describe( 'usePoller', () => {
 			( { subject } ) =>
 				usePoller( {
 					name: 'kea:fetch',
-					nodeClass: 'Metadata',
+					guard: isMetadataNode,
+					nodeClass: MetadataNode,
 					verb: 'dump_metadata',
 					args: [ subject ],
 					field: 'metadata',
@@ -139,7 +149,9 @@ describe( 'usePoller', () => {
 		renderHook( () =>
 			usePoller( {
 				name: 'kea:fetch',
+				guard: isPollerNode,
 				verb: 'list_timers',
+				field: 'reply',
 				enabled: false,
 			} )
 		);
@@ -148,7 +160,12 @@ describe( 'usePoller', () => {
 
 	it( 'polls again now, inside one tick, when asked', async () => {
 		const { result } = renderHook( () =>
-			usePoller( { name: 'kea:fetch', verb: 'list_profiles' } )
+			usePoller( {
+				name: 'kea:fetch',
+				guard: isPollerNode,
+				verb: 'list_profiles',
+				field: 'reply',
+			} )
 		);
 		await flush();
 		act( () => result.current.pollNow() );
@@ -164,7 +181,9 @@ describe( 'usePoller', () => {
 		renderHook( () =>
 			usePoller( {
 				name: 'kea:fetch',
+				guard: isPollerNode,
 				verb: 'list_timers',
+				field: 'reply',
 				enabled: false,
 			} )
 		);
@@ -184,6 +203,7 @@ describe( 'usePoller', () => {
 		renderHook( () => {
 			usePoller( {
 				name: 'kea:fetch',
+				guard: isMetadataNode,
 				nodeClass: MetadataNode,
 				verb: 'dump_metadata',
 				field: 'metadata',

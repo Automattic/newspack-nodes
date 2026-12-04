@@ -1,4 +1,16 @@
-import { parseMetadata } from '../metadata-node';
+import { canonicalReverseCwd, parseMetadata } from '../metadata-node';
+
+describe( 'canonicalReverseCwd', () => {
+	it( 'reads a pwd that is not a string as empty', () => {
+		expect( canonicalReverseCwd( 7311 ) ).toBe( '' );
+	} );
+
+	it( 'points the last segment at the output node', () => {
+		expect( canonicalReverseCwd( 'hub-2/_sse:a81f/_metadata' ) ).toBe(
+			'hub-2/_sse:a81f/_output'
+		);
+	} );
+} );
 
 describe( 'parseMetadata', () => {
 	it( 'returns empty graph for malformed input', () => {

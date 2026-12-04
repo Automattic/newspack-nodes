@@ -67,7 +67,8 @@ jest.mock( '../hooks/useLogViewerGraph', () => ( {
 
 const { useLogViewerGraph } = require( '../hooks/useLogViewerGraph' );
 
-// Stand-in log-viewer:view node: model in its `view` field, ring on the node.
+// Stand-in log-viewer:view node: model in its `view` field, ring and catalog
+// on the node, as `isLogViewerViewNode` reads it.
 function registerViewFixture( {
 	logs = [],
 	selected = '',
@@ -79,6 +80,7 @@ function registerViewFixture( {
 } = {} ) {
 	const node = {
 		registrations: { view: {} },
+		logs,
 		lines,
 		get linesCount() {
 			return this.lines.length;

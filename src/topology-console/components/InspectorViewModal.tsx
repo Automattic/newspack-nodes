@@ -23,6 +23,7 @@ import TimelineView from './TimelineView';
 import TriageView from './TriageView';
 import { Core } from '../../runtime/core';
 import { useNodeField } from '../../runtime/react';
+import { isDumperNode, isMetadataNode } from '../../runtime/node-kinds';
 import names from '../../runtime/reserved-node-names.json';
 import type { InspectorAction } from '../hooks/useGraphHandlers';
 
@@ -68,8 +69,9 @@ const VIEW_TITLES = {
  */
 function TimelineHost() {
 	const transcript =
-		useNodeField( names.OUTPUT, 'transcript' ) ?? EMPTY_TRANSCRIPT;
-	const metadata = useNodeField( names.METADATA, 'metadata' );
+		useNodeField( names.OUTPUT, isDumperNode, 'transcript' ) ??
+		EMPTY_TRANSCRIPT;
+	const metadata = useNodeField( names.METADATA, isMetadataNode, 'metadata' );
 	const serverTraceOn = ( metadata?.nodes ?? [] ).some(
 		( n ) => n.debugState > 0
 	);
@@ -92,7 +94,7 @@ function TimelineHost() {
 		const level = traceOn ? 0 : 1;
 		disagreeRef.current = 0;
 		setOptimistic( ! traceOn );
-		const poller = Core.node( names.METADATA );
+		const poller = Core.nodeOf( names.METADATA, isMetadataNode );
 		if ( sendFromUi( poller, 'trace', [ '*', String( level ) ] ) ) {
 			// Reflect the level now; `*` fans out in ONE publish.
 			poller.optimisticPatchAll( { debug_state: level } );

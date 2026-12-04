@@ -82,7 +82,12 @@ export class AccumulatedViewNode extends SliceViewNode {
 Register it — `CommandInterpreterNode.registerNodeClasses( { AccumulatedView:
 AccumulatedViewNode } )`, importing `CommandInterpreterNode` from
 `@newspack-nodes/runtime` — and React reads it with
-`useNodeField( 'accumulated:view', 'view' )`.
+`useNodeField( 'accumulated:view', isSliceViewNode, 'view' )`. The name
+decides which model the widget reads; the guard confirms the node under it
+is a slice view. Every slice view holds the same members, so the model
+reads as a bare object until `holdsSlice( view, 'accumulated' )` confirms
+a view stands and its model carries `accumulated`, a field its empty model
+declares, and narrows it to that shape.
 
 `examples/example-ai-newsletter`'s three views subclass for that shape alone;
 each would read as a declaration carrying only `empty`. A view that earns a
@@ -134,7 +139,7 @@ same rule. The shared hooks derive every name from the subject you hand them:
 ![The base SliceViewNode.fill() as a decision chain. Every message first bumps this.counter. A message whose FROM is controlFrom goes to _control(), where loading raises the spinner and clears the error, clear resets to emptySlice(), error stops the spinner with value.error or 'Operation failed', and an unknown control changes nothing. Otherwise a TM_ERROR becomes { ...view, error, loading: false }, keeping the slice on screen. Otherwise an object VALUE goes to _parse( value.payload ), which takes an object payload as the slice or runs a declared parse; a slice becomes view = { ...settled, ...slice }, rebuilt rather than merged, while null or a non-object VALUE returns and keeps the prior slice. Every publishing branch hands a new object to setField( 'view', … ); the field is the current model, so a widget that mounts late reads it off the node. Beneath: preserve origin-then-TYPE order in an override, garbage keeps the prior slice, recovery needs no reload, and CommandResultNode, the one-shot mirror, notifies every reply on result with the same seven fields.](img/wvn-fill-branches.png)
 
 The model lives in the node's **`view`** field, the field
-`useNodeField( '<subject>:view', 'view' )` reads. A node publishes a field
+`useNodeField( '<subject>:view', isSliceViewNode, 'view' )` reads. A node publishes a field
 through **`ReactBridge`**, the mixin `@newspack-nodes/runtime` exports:
 `SliceViewNode` extends `ReactBridge( Node )`, so every view inherits its
 `setField()`, which assigns the field and notifies the event of the same name

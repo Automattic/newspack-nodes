@@ -25,6 +25,7 @@ import { formatLocalDateTime } from '@newspack-nodes/shared/utils/formatUtils';
 import './styles/config-audit.scss';
 import { views } from './nodes/register';
 import type { StationTabProps } from '../station/StationLayout';
+import { isSettingsAuditViewNode } from './nodes/settings-audit-view-node';
 
 /** The model node the stream publishes; `useStreamGraph` names it `<name>:view`. */
 const VIEW_NODE = 'settings-audit:view';
@@ -92,7 +93,7 @@ export default function ConfigAudit( { headerControlsSlot }: StationTabProps ) {
 		viewClass: views.SettingsAuditView,
 		mode: 'history',
 	} );
-	const view = useNodeField( VIEW_NODE, 'view' );
+	const view = useNodeField( VIEW_NODE, isSettingsAuditViewNode, 'view' );
 	const entries = view?.entries ?? [];
 
 	const [ filter, setFilter ] = useState( '' );

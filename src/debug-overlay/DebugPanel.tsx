@@ -78,9 +78,12 @@ export default function DebugPanel( {
 			return undefined;
 		}
 		// A scrollable ancestor with room left owns the wheel, not the page.
-		const consumedByInnerScroll = ( target, deltaY ) => {
+		const consumedByInnerScroll = (
+			target: EventTarget | null,
+			deltaY: number
+		) => {
 			let node = target;
-			while ( node && node !== el ) {
+			while ( node instanceof Element && node !== el ) {
 				if ( node.scrollHeight > node.clientHeight ) {
 					const oy = window.getComputedStyle( node ).overflowY;
 					if ( 'auto' === oy || 'scroll' === oy ) {
@@ -100,7 +103,7 @@ export default function DebugPanel( {
 			}
 			return false;
 		};
-		const onWheel = ( e ) => {
+		const onWheel = ( e: WheelEvent ) => {
 			if ( ! consumedByInnerScroll( e.target, e.deltaY ) ) {
 				e.preventDefault();
 			}

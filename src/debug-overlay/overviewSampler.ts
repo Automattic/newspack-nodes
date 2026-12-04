@@ -38,6 +38,15 @@ class SamplerTimer extends TimerNode {
  */
 const GLOBAL_KEY = '__newspackNodesOverviewSamplerTimer';
 
+/** The armed timer, null while stopped, and the count of live references. */
+interface SamplerRecord {
+	timer: TimerNode | null;
+	refs: number;
+}
+
+/** `window`, carrying the record once a copy creates it. */
+type SamplerWindow = Window & { [ GLOBAL_KEY ]?: SamplerRecord };
+
 /**
  * Read the shared sampler record, creating it when the window holds none.
  * Every call re-checks the window rather than caching the object here, so
@@ -47,11 +56,12 @@ const GLOBAL_KEY = '__newspackNodesOverviewSamplerTimer';
  * @return The armed timer, null while stopped, and the count of live
  *   references.
  */
-function store(): { timer: TimerNode | null; refs: number } {
-	if ( ! window[ GLOBAL_KEY ] ) {
-		window[ GLOBAL_KEY ] = { timer: null, refs: 0 };
+function store(): SamplerRecord {
+	const host = window as SamplerWindow;
+	if ( ! host[ GLOBAL_KEY ] ) {
+		host[ GLOBAL_KEY ] = { timer: null, refs: 0 };
 	}
-	return window[ GLOBAL_KEY ];
+	return host[ GLOBAL_KEY ];
 }
 
 /**

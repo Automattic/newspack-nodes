@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Core } from '../../runtime/core';
 import { FROM, TO } from '../../runtime/message';
+import { isDumperNode, isPollerNode } from '../../runtime/node-kinds';
 import type { Node } from '../../runtime/node';
 import type { ProfileStats } from '../../runtime/command-interpreter-node';
 import { usePoller } from '../hooks/usePoller';
@@ -85,7 +86,7 @@ export function sendFromUi(
 	}
 	m[ FROM ] = names.UI;
 	m[ TO ] = names.CWD;
-	Core.node( names.OUTPUT )?.appendUi( {
+	Core.nodeOf( names.OUTPUT, isDumperNode )?.appendUi( {
 		kind: 'sent',
 		text: [ 'command_node', names.CWD, verb, ...args ].join( ' ' ),
 	} );
@@ -109,8 +110,10 @@ export default function ProfilerView() {
 	const [ sort, onSort ] = useSortState( 'avg', 'desc' );
 	const { value: reply, pollNow } = usePoller( {
 		name: POLLER,
+		guard: isPollerNode,
 		verb: 'list_profiles',
 		args: SORTABLE,
+		field: 'reply',
 	} );
 	const all = Array.isArray( reply ) ? reply : null;
 	// Profiling off answers with the --total-- row alone (count 0).

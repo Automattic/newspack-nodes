@@ -10,6 +10,7 @@
  */
 
 import { TimerNode } from './timer-node';
+import { isHttpOutNode, isTimerNode } from './node-kinds';
 import { MAX_FROM_SIZE } from './node';
 import type { Node, NodeSchemaRecord } from './node';
 import type { ProfileInfo } from './command-interpreter-node';
@@ -239,7 +240,7 @@ export class RouterNode extends TimerNode {
 	 */
 	fireCb(): void {
 		this.fireCount++;
-		const http = Core.node( names.HTTP );
+		const http = Core.nodeOf( names.HTTP, isHttpOutNode );
 		http?.lock();
 		this._ticking = true;
 		try {
@@ -357,11 +358,11 @@ export class RouterNode extends TimerNode {
 		// Due as the pass begins; an ask made during it waits for the cadence.
 		const walk = dueOnly
 			? Object.keys( registrations ).filter(
-					( n ) => Core.node( n )?.due
+					( n ) => Core.nodeOf( n, isTimerNode )?.due
 			  )
 			: Object.keys( registrations );
 		for ( const name of walk ) {
-			const node = Core.node( name );
+			const node = Core.nodeOf( name, isTimerNode );
 			if ( ! node ) {
 				this.stderr( `WARNING: ${ name } forgot to unregister` );
 				delete registrations[ name ];

@@ -36,6 +36,7 @@ import {
 } from '../../../runtime/dumper-node';
 import { OutgoingGateNode } from '../../core/outgoingGate';
 import { SIDECAR_POLLER } from '../useSidecarRows';
+import { SidecarRowsNode } from '../../nodes/sidecar-rows-node';
 
 // A real Shell whose sink captures fills; replyFrom can stand in for a wrap.
 function makeShell( { path = '', replyFrom } = {} ) {
@@ -505,10 +506,9 @@ describe( 'useGraphHandlers', () => {
 	} );
 
 	it( 'invoke on an interpreter-class sidecar targets the bare node', () => {
-		Core.registerNode( SIDECAR_POLLER, {
-			name: SIDECAR_POLLER,
-			rawMap: { 'sc-ci-3307': { class: 'Sessions_CI' } },
-		} );
+		const sidecar = new SidecarRowsNode();
+		sidecar.rawMap = { 'sc-ci-3307': { class: 'Sessions_CI' } };
+		Core.registerNode( SIDECAR_POLLER, sidecar );
 		const shell = makeShell();
 		const { result } = renderHandlers( {
 			shell,
@@ -523,6 +523,7 @@ describe( 'useGraphHandlers', () => {
 			args: [],
 		} );
 		expect( shell.sink.fills[ 0 ][ TO ] ).toBe( 'sc-ci-3307' );
+		Core.unregisterNode( SIDECAR_POLLER );
 	} );
 
 	it( 'invoke (request kind) routes a TM_REQUEST string to the bare node', () => {

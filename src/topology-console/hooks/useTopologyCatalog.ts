@@ -39,10 +39,12 @@ import { pollTimerNow } from '@newspack-nodes/shared/helpers/armTimer';
 import { Core } from '../../runtime/core';
 import { mountExospine } from '../../runtime/exospine';
 import { useNodeField } from '../../runtime/react';
+import { isTimerNode } from '../../runtime/node-kinds';
 import { TOPOLOGIES_CI } from './useCatalogs';
 import {
 	CATALOG_NODE,
 	TopologyCatalogNode,
+	isTopologyCatalogNode,
 	seedFromGlobal,
 } from '../nodes/topology-catalog-node';
 import type { TopologyCatalog } from '../nodes/topology-catalog-node';
@@ -75,7 +77,8 @@ export function useTopologyCatalog(): TopologyCatalog & {
 	// it; read at first render, not at import — the localizer writes the global
 	// before the bundle runs, but a module-scope read cannot be tested.
 	const seed = useMemo( seedFromGlobal, [] );
-	const catalog = useNodeField( CATALOG_NODE, 'catalog' ) ?? seed;
+	const catalog =
+		useNodeField( CATALOG_NODE, isTopologyCatalogNode, 'catalog' ) ?? seed;
 	// What a rebuild hands its fresh node, so nothing swings back to the seed.
 	const catalogRef = useRef( catalog );
 	catalogRef.current = catalog;
@@ -101,7 +104,7 @@ export function useTopologyCatalog(): TopologyCatalog & {
 	}, [] );
 
 	const reload = useCallback( () => {
-		const node = Core.node( CATALOG_NODE );
+		const node = Core.nodeOf( CATALOG_NODE, isTimerNode );
 		if ( node ) {
 			pollTimerNow( node );
 		}

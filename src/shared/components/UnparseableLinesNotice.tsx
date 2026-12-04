@@ -1,5 +1,9 @@
 import { _n, sprintf } from '@wordpress/i18n';
-import { reservedNames, useNodeField } from '@newspack-nodes/runtime';
+import {
+	isRemoteLinkNode,
+	reservedNames,
+	useNodeField,
+} from '@newspack-nodes/runtime';
 import { anyCarries } from '../../runtime/log-stamp';
 import type { RemoteLinkNode } from '../../runtime/remote-link-node';
 
@@ -55,7 +59,11 @@ export default function UnparseableLinesNotice( {
 	source?: string;
 } ) {
 	const byStamp: Counts =
-		useNodeField( reservedNames.STREAM, 'unparseableByStamp' ) ?? NO_COUNTS;
+		useNodeField(
+			reservedNames.STREAM,
+			isRemoteLinkNode,
+			'unparseableByStamp'
+		) ?? NO_COUNTS;
 	const skipped = subscribe
 		? Object.entries( byStamp )
 				.filter( ( [ stamp ] ) => anyCarries( subscribe, stamp ) )

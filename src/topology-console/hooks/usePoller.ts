@@ -4,8 +4,8 @@
  * field it publishes. The host of the view builds `_cwd`: the console's
  * `useConsoleGraph`, and the overlay's `useDebugRepl`.
  *
- * The node is a `Poller`, or a subclass such as `Metadata` that says what a
- * reply means. It rides the Router's grid at the live cadence
+ * The node is a `PollerNode`, or a subclass such as `MetadataNode` that says
+ * what a reply means, handed over as the class (ADR-16). It rides the Router's grid at the live cadence
  * (`LIVE_POLL_INTERVAL_MS`), so a modal open on a worker keeps that worker's
  * stream from idling out, and its first poll goes in the Router tick the mount
  * asks for, beside everything else that tick sends. A `subject` rides on FROM,
@@ -20,14 +20,16 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { Core } from '../../runtime/core';
 import { mountExospine } from '../../runtime/exospine';
-import { LIVE_POLL_INTERVAL_MS } from '../../runtime/poller-node';
+import type { ExospineBuild } from '../../runtime/exospine';
+import { LIVE_POLL_INTERVAL_MS, PollerNode } from '../../runtime/poller-node';
 import { useNodeField } from '../../runtime/react';
+import { isPollerNode } from '../../runtime/node-kinds';
 import names from '../../runtime/reserved-node-names.json';
 import {
 	armTimer,
 	pollTimerNow,
 } from '@newspack-nodes/shared/helpers/armTimer';
-import type { NodeClassOrName } from '../../runtime/node';
+import type { Node } from '../../runtime/node';
 
 /** The arguments a poll passes when it names none. */
 const NO_ARGS = [];
@@ -39,26 +41,29 @@ const NO_ARGS = [];
  * @return The field, null until the node standing answers about this
  *   subject, and a call that polls again inside the next Router tick.
  */
-export function usePoller( {
+export function usePoller< N extends PollerNode, K extends keyof N & string >( {
 	name,
-	nodeClass = 'Poller',
+	guard,
+	nodeClass = PollerNode,
 	verb,
 	args = NO_ARGS,
-	field = 'reply',
+	field,
 	subject = null,
 	enabled = true,
 	retarget = false,
 }: {
 	/** The node's registered name. */
 	name: string;
-	/** What `makeNode` builds, a registered name or the class itself: `Poller` by default. */
-	nodeClass?: NodeClassOrName;
+	/** The guard of the kind `nodeClass` builds, from `kindGuard()`. */
+	guard: ( node: Node ) => node is N;
+	/** The class `makeNode` builds, handed over (ADR-16): `PollerNode` by default. */
+	nodeClass?: typeof PollerNode;
 	/** The verb it asks. */
 	verb: string;
 	/** The command's argument tokens. */
 	args?: string[];
-	/** The field it publishes: `reply` by default. */
-	field?: string;
+	/** The field it publishes: a Poller's `reply`, a Metadata's `metadata`. */
+	field: K;
 	/** What it asks about, ridden on FROM; null for none. */
 	subject?: string | null;
 	/** False mounts nothing. Default true. */
@@ -82,7 +87,7 @@ export function usePoller( {
 		if ( ! enabled ) {
 			return undefined;
 		}
-		const build = ( { interpreter } ) => {
+		const build: ExospineBuild = ( { interpreter } ) => {
 			const poller = interpreter.makeNode( nodeClass, name );
 			poller.verb = verb;
 			poller.pollArgs = asked.current.args;
@@ -97,14 +102,14 @@ export function usePoller( {
 
 	// An unarmed node is armed once its host's effects have run.
 	useEffect( () => {
-		const poller = enabled ? Core.node( name ) : null;
+		const poller = enabled ? Core.nodeOf( name, isPollerNode ) : null;
 		if ( 'inactive' === poller?.mode ) {
 			armTimer( poller, LIVE_POLL_INTERVAL_MS );
 		}
 	}, [ enabled, name, builds ] );
 
 	useEffect( () => {
-		const poller = retarget ? Core.node( name ) : null;
+		const poller = retarget ? Core.nodeOf( name, isPollerNode ) : null;
 		const moved =
 			poller?.subject !== subject ||
 			JSON.stringify( poller?.pollArgs ) !== argsKey;
@@ -115,18 +120,21 @@ export function usePoller( {
 	}, [ retarget, name, argsKey, subject ] );
 
 	const pollNow = useCallback( () => {
-		const poller = Core.node( name );
+		const poller = Core.nodeOf( name, isPollerNode );
 		if ( poller ) {
 			pollTimerNow( poller );
 		}
 	}, [ name ] );
 
 	// Only the re-render: the value is read off the live node below.
-	useNodeField( name, field );
+	useNodeField( name, guard, field );
 	// @longform Value and subject come off the one node standing now, so a
 	// render between a switch and the new node's first answer cannot pair the
 	// last node's value with the new subject.
-	const standing = Core.node( name );
-	const current = enabled && ( retarget || standing?.subject === subject );
-	return { value: current ? standing?.[ field ] ?? null : null, pollNow };
+	const standing = Core.nodeOf( name, guard );
+	const current =
+		enabled &&
+		null !== standing &&
+		( retarget || standing.subject === subject );
+	return { value: current ? standing[ field ] ?? null : null, pollNow };
 }

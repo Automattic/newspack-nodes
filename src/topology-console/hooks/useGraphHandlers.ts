@@ -20,6 +20,7 @@ import { generateNodeName } from '../utils/consoleGraph';
 import { quoteToken, scanTokens } from '../../runtime/shell-node';
 import names from '../../runtime/reserved-node-names.json';
 import { Core } from '../../runtime/core';
+import { isDumperNode, isMetadataNode } from '../../runtime/node-kinds';
 import { canonicalReverseCwd } from '../../runtime/metadata-node';
 import type { MetadataGraphNode } from '../../runtime/metadata-node';
 import { SIDECAR_POLLER } from './useSidecarRows';
@@ -348,12 +349,12 @@ export function useGraphHandlers( {
 		 * @return The poller holding its raw row, the row, and its class.
 		 */
 		const rowOf = ( name: string ) => {
-			const sidecar = Core.node( SIDECAR_POLLER );
+			const sidecar = Core.nodeOf( SIDECAR_POLLER, isMetadataNode );
 			if ( sidecar?.rawMap?.[ name ] ) {
 				const row = sidecar.rawMap[ name ];
 				return { map: sidecar, row, cls: row.class };
 			}
-			const map = Core.node( names.METADATA );
+			const map = Core.nodeOf( names.METADATA, isMetadataNode );
 			return {
 				map,
 				row: map?.rawMap?.[ name ],
@@ -491,7 +492,10 @@ export function useGraphHandlers( {
 				m,
 				echoed( echo ),
 				isUiBound( 'invoke', payload )
-					? ( entry ) => Core.node( names.OUTPUT )?.appendUi( entry )
+					? ( entry ) =>
+							Core.nodeOf( names.OUTPUT, isDumperNode )?.appendUi(
+								entry
+							)
 					: append
 			);
 			if ( refused ) {
@@ -511,7 +515,8 @@ export function useGraphHandlers( {
 				// A bare connect_node appends the reply path as a target.
 				dispatch( `connect_node ${ nodeId }` );
 				const pwd = canonicalReverseCwd(
-					Core.node( names.METADATA )?.rawMap?._header?.pwd
+					Core.nodeOf( names.METADATA, isMetadataNode )?.rawMap
+						?._header?.pwd
 				);
 				if ( pwd ) {
 					const current = rowOf( nodeId ).row?.target;
@@ -527,7 +532,8 @@ export function useGraphHandlers( {
 				// A bare disconnect drops only this reply path from a Tee.
 				dispatch( `disconnect_node ${ nodeId }` );
 				const pwd = canonicalReverseCwd(
-					Core.node( names.METADATA )?.rawMap?._header?.pwd
+					Core.nodeOf( names.METADATA, isMetadataNode )?.rawMap
+						?._header?.pwd
 				);
 				const current = rowOf( nodeId ).row?.target;
 				if ( pwd && Array.isArray( current ) ) {
@@ -557,7 +563,10 @@ export function useGraphHandlers( {
 				dispatch( `trace ${ nodeId } ${ level }` );
 				// Reflect the level now; `*` fans out in ONE publish.
 				if ( '*' === nodeId ) {
-					Core.node( names.METADATA )?.optimisticPatchAll( {
+					Core.nodeOf(
+						names.METADATA,
+						isMetadataNode
+					)?.optimisticPatchAll( {
 						debug_state: level,
 					} );
 				} else {

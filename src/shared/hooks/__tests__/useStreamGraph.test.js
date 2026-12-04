@@ -299,6 +299,18 @@ describe( 'the declared graph', () => {
 		expect( stream.closed ).toBe( true );
 		owner.teardown();
 	} );
+
+	test( 'a tab mounted after `rm _stream` unmounts whole, its Tee and view gone', async () => {
+		const owner = mountExospine( () => {} );
+		Core.node( LINK ).removeNode();
+		const { unmount } = mount( { prefix: 'kestrel-4417' } );
+		await flush();
+		expect( Core.node( 'kestrel-4417:view' ) ).not.toBeNull();
+		act( () => unmount() );
+		expect( Core.node( 'kestrel-4417:stream' ) ).toBeNull();
+		expect( Core.node( 'kestrel-4417:view' ) ).toBeNull();
+		owner.teardown();
+	} );
 } );
 
 describe( 'the gate', () => {

@@ -6,7 +6,7 @@ import {
 	useNodeFill,
 	useGraphGeneration,
 } from '../react';
-import { Node } from '../node';
+import { Node, kindGuard } from '../node';
 import { ReactBridge } from '../react-bridge';
 import { Core } from '../core';
 import { newMessage, VALUE } from '../message';
@@ -101,6 +101,7 @@ test( 'useNodeState resets to undefined when the replacement node has no cached 
  */
 describe( 'useNodeField', () => {
 	const FieldNode = ReactBridge( Node );
+	const holdsView = kindGuard( 'view' );
 
 	it( 'reads the field a node already holds', () => {
 		const n = new FieldNode();
@@ -108,7 +109,7 @@ describe( 'useNodeField', () => {
 		n.view = { rows: [ 'whiskey' ] };
 
 		const { result } = renderHook( () =>
-			useNodeField( 'victor-3317', 'view' )
+			useNodeField( 'victor-3317', holdsView, 'view' )
 		);
 		expect( result.current ).toEqual( { rows: [ 'whiskey' ] } );
 	} );
@@ -119,7 +120,7 @@ describe( 'useNodeField', () => {
 		n.view = { rows: [] };
 
 		const { result } = renderHook( () =>
-			useNodeField( 'victor-3317', 'view' )
+			useNodeField( 'victor-3317', holdsView, 'view' )
 		);
 		act( () => {
 			n.setField( 'view', { rows: [ 'xray' ] } );
@@ -130,7 +131,8 @@ describe( 'useNodeField', () => {
 	it( 'caches nothing: the state cache stays empty', () => {
 		const n = new FieldNode();
 		n.name = 'victor-3317';
-		renderHook( () => useNodeField( 'victor-3317', 'view' ) );
+		n.view = { rows: [] };
+		renderHook( () => useNodeField( 'victor-3317', holdsView, 'view' ) );
 		act( () => {
 			n.setField( 'view', { rows: [ 'yankee' ] } );
 		} );
@@ -142,7 +144,7 @@ describe( 'useNodeField', () => {
 		a.name = 'victor-3317';
 		a.view = { from: 'a' };
 		const { result, rerender } = renderHook( () =>
-			useNodeField( 'victor-3317', 'view' )
+			useNodeField( 'victor-3317', holdsView, 'view' )
 		);
 		act( () => {
 			a.removeNode();
@@ -156,9 +158,20 @@ describe( 'useNodeField', () => {
 
 	it( 'is undefined while the name is not registered to any node', () => {
 		const { result } = renderHook( () =>
-			useNodeField( 'zulu-0000', 'view' )
+			useNodeField( 'zulu-0000', holdsView, 'view' )
 		);
 		expect( result.current ).toBeUndefined();
+	} );
+
+	it( 'refuses a node of another kind under the name', () => {
+		const n = new Node();
+		n.name = 'victor-3317';
+		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+
+		expect( () =>
+			renderHook( () => useNodeField( 'victor-3317', holdsView, 'view' ) )
+		).toThrow( 'victor-3317 is not the kind of node its caller drives' );
+		console.error.mockRestore();
 	} );
 } );
 

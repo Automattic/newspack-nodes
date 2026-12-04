@@ -14,7 +14,11 @@
 import { Core } from '../../runtime/core';
 import { useNodeField } from '../../runtime/react';
 import { usePoller } from './usePoller';
-import { OWNED_FLAG, SidecarRowsNode } from '../nodes/sidecar-rows-node';
+import {
+	OWNED_FLAG,
+	SidecarRowsNode,
+	isSidecarRowsNode,
+} from '../nodes/sidecar-rows-node';
 import type { MetadataGraph } from '../../runtime/metadata-node';
 
 /** Registered name of the poller asking for the shown sidecars' rows. */
@@ -36,6 +40,7 @@ export function useSidecarRows( owners: string[] ): {
 	const graph = usePoller( {
 		name: SIDECAR_POLLER,
 		nodeClass: SidecarRowsNode,
+		guard: isSidecarRowsNode,
 		verb: 'dump_metadata',
 		args: [ OWNED_FLAG, ...owners ],
 		field: 'metadata',
@@ -43,8 +48,10 @@ export function useSidecarRows( owners: string[] ): {
 		enabled: owners.length > 0,
 		retarget: true,
 	} ).value;
-	useNodeField( SIDECAR_POLLER, 'snapshot' );
-	const poller = graph ? Core.node( SIDECAR_POLLER ) : null;
+	useNodeField( SIDECAR_POLLER, isSidecarRowsNode, 'snapshot' );
+	const poller = graph
+		? Core.nodeOf( SIDECAR_POLLER, isSidecarRowsNode )
+		: null;
 	return {
 		graph,
 		snapshot: poller?.snapshot ?? null,

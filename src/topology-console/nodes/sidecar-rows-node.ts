@@ -1,4 +1,5 @@
 import { MetadataNode, parseMetadata } from '../../runtime/metadata-node';
+import { kindGuard } from '../../runtime/node';
 
 /** The `dump_metadata` flag asking for each node and the sidecars it lists. */
 export const OWNED_FLAG = '-o';
@@ -80,6 +81,9 @@ export class SidecarRowsNode extends MetadataNode {
 		return [ ...owners, ...listed ];
 	}
 }
+
+/** The guard telling the sidecar poller from any other node. */
+export const isSidecarRowsNode = kindGuard< SidecarRowsNode >( 'answered' );
 
 /**
  * The owners an ask names, past its flag.

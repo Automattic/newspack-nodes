@@ -33,7 +33,8 @@ import {
 	useLogStatusSegments,
 } from '@newspack-nodes/shared/hooks/useLogPositions';
 import { LIVE } from '@newspack-nodes/shared/nodes/seekTracker';
-import type { LogViewerRow } from './nodes/log-viewer-view-node';
+import { isLogViewerViewNode } from './nodes/log-viewer-view-node';
+import type { LogViewerRow, LogViewerView } from './nodes/log-viewer-view-node';
 import type { StationTabProps } from '../station/StationLayout';
 import './styles/log-viewer.scss';
 
@@ -54,7 +55,7 @@ const VIEW_NODE = 'log-viewer:view';
  * What the component renders until `log-viewer:view` publishes its first
  * model: an empty catalog, no selection, live and unpaused.
  */
-const EMPTY_VIEW = {
+const EMPTY_VIEW: LogViewerView = {
 	logs: [],
 	selected: '',
 	paused: false,
@@ -245,7 +246,8 @@ export default function LogViewer( { headerControlsSlot }: StationTabProps ) {
 		useLogViewerGraph();
 
 	// Low-frequency view model (dropdown + pause button + selected value).
-	const view = useNodeField( VIEW_NODE, 'view' ) ?? EMPTY_VIEW;
+	const view =
+		useNodeField( VIEW_NODE, isLogViewerViewNode, 'view' ) ?? EMPTY_VIEW;
 	const {
 		logs: availableLogs,
 		selected: selectedLog,
@@ -297,7 +299,10 @@ export default function LogViewer( { headerControlsSlot }: StationTabProps ) {
 	} );
 
 	// Read the view node per call, so a graph reinit is picked up.
-	const getViewNode = useCallback( () => Core.node( VIEW_NODE ), [] );
+	const getViewNode = useCallback(
+		() => Core.nodeOf( VIEW_NODE, isLogViewerViewNode ),
+		[]
+	);
 
 	return (
 		<LogStreamViewer

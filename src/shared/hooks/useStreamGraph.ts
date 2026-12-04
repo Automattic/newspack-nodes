@@ -59,6 +59,7 @@ import {
 import { __ } from '@wordpress/i18n';
 import {
 	CommandInterpreterNode,
+	TeeNode,
 	mountExospine,
 	useNodeField,
 } from '@newspack-nodes/runtime';
@@ -68,6 +69,8 @@ import { useBatchedPoll } from './useBatchedPoll';
 import { addSliceFetcher } from '../helpers/addSliceFetcher';
 import { egressPath } from '../helpers/egressPath';
 import { CatalogListViewNode } from '../nodes/catalog-list-view-node';
+import { holdsSlice, isSliceViewNode } from '../nodes/slice-view-node';
+import { isLogStreamViewNode } from '../nodes/log-stream-view-node';
 import {
 	RAW_LOGS_CI,
 	stepPosition,
@@ -77,8 +80,9 @@ import {
 import { controlMsg } from '../helpers/controlMsg';
 import { LIVE, browseControl } from '../nodes/seekTracker';
 import type { StreamControl } from '../nodes/seekTracker';
+import type { ExospineBuild } from '../../runtime/exospine';
 import type { PositionSeed } from '../../runtime/log-position';
-import type { NodeClassOrName } from '../../runtime/node';
+import type { Node, NodeClass } from '../../runtime/node';
 import type { RemoteLinkNode } from '../../runtime/remote-link-node';
 
 /** A control payload; `action` picks the control. */
@@ -105,7 +109,7 @@ export interface StreamGraphOptions {
 	 */
 	subscribe?: string | null;
 	/** The view-model node's class, handed over rather than named (ADR-16). */
-	viewClass: NodeClassOrName;
+	viewClass: NodeClass;
 	/** View ring cap; omit to keep the view's own. */
 	maxEntries?: number;
 	/**
@@ -265,16 +269,14 @@ export function useStreamGraph( {
 
 	// Mount once; cleanup runs FIRST so a rebuild leaves before it rebuilds.
 	useEffect( () => {
-		const build = ( { interpreter, stream } ) => {
+		const build: ExospineBuild = ( { interpreter, stream } ) => {
 			const decl = declRef.current;
 			interpreter
-				.makeNode( 'Tee', tee )
+				.makeNode( TeeNode, tee )
 				.connectNode( `${ prefix }:view` );
 
-			const view = interpreter.makeNode(
-				decl.viewClass,
-				`${ prefix }:view`
-			);
+			const view: Node & { controlFrom?: string; maxLines?: number } =
+				interpreter.makeNode( decl.viewClass, `${ prefix }:view` );
 			// The view applies controls from this FROM; records never match.
 			view.controlFrom = `${ prefix }:view`;
 			if ( decl.maxEntries ) {
@@ -306,10 +308,13 @@ export function useStreamGraph( {
 			bumpBuild( ( n ) => n + 1 );
 
 			return () => {
-				for ( const sub of ridingRef.current ?? [] ) {
-					stream.detachView( sub, tee );
+				// The REPL's `rm _stream` leaves this tab nothing to detach.
+				if ( stream ) {
+					for ( const sub of ridingRef.current ?? [] ) {
+						stream.detachView( sub, tee );
+					}
+					stream.forget( ridingRef.current ?? [] );
 				}
-				stream.forget( ridingRef.current ?? [] );
 				ridingRef.current = null;
 				linkRef.current = null;
 				viewRef.current = null;
@@ -536,8 +541,14 @@ export function useLogCatalog( {
 		passenger: true,
 	} );
 
-	const rows =
-		useNodeField( `${ prefix }-catalog:view`, 'view' )?.items ?? NO_ROWS;
+	const catalog = useNodeField(
+		`${ prefix }-catalog:view`,
+		isSliceViewNode,
+		'view'
+	);
+	const rows = holdsSlice< { items: object[] } >( catalog, 'items' )
+		? catalog.items
+		: NO_ROWS;
 	return useMemo(
 		() => ( keep ? rows.filter( keep ) : rows ),
 		[ rows, keep ]
@@ -587,7 +598,11 @@ export function useGlobBrowse( {
 	selectedRef.current = selectedPartition;
 
 	// The view's seek model (mode, received segment), not the click state.
-	const viewModel = useNodeField( `${ prefix }:view`, 'view' );
+	const viewModel = useNodeField(
+		`${ prefix }:view`,
+		isLogStreamViewNode,
+		'view'
+	);
 
 	const inGlob = useCallback(
 		( row ) =>

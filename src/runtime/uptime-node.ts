@@ -35,7 +35,7 @@ export class UptimeNode extends PollerNode {
 	 *
 	 * @param payload The unwrapped reply body.
 	 */
-	publish( payload ): void {
+	publish( payload: unknown ): void {
 		const match =
 			typeof payload === 'string' ? payload.match( /up\s+(.+)$/m ) : null;
 		if ( match ) {

@@ -3,7 +3,7 @@
  */
 
 /** A listener on one event name, handed the event's name and `data`. */
-type StreamListener = ( e: { type: string; data: string } ) => void;
+export type StreamListener = ( e: { type: string; data: string } ) => void;
 
 /**
  * A server-sent-events stream read through `fetch()`, with `EventSource`'s

@@ -31,6 +31,7 @@ import { useJsCatalog } from '../../topology-console/hooks/useJsCatalog';
 import { useClassCatalog } from '../../topology-console/hooks/useCatalogs';
 import { ShellNode } from '../../runtime/shell-node';
 import { useNodeField } from '../../runtime/react';
+import { isCompletionNode } from '../../runtime/node-kinds';
 import { useCompletion } from '../../topology-console/hooks/useCompletion';
 import { useGraphSurface } from '../../topology-console/hooks/useGraphSurface';
 import names from '../../runtime/reserved-node-names.json';
@@ -241,7 +242,7 @@ export default function InspectorTab( {
 	const setPathRef = useRef( setPath );
 	setPathRef.current = setPath;
 	const stableOnPathChange = useCallback(
-		( p ) => setPathRef.current( p ),
+		( p: string ) => setPathRef.current( p ),
 		[]
 	);
 	// pathOptions is rebuilt each render; compare by value, not identity.
@@ -258,7 +259,9 @@ export default function InspectorTab( {
 	useEffect( () => () => publishHeader?.( null ), [ publishHeader ] );
 
 	// Tab-completion: _completion publishes candidates; useCompletion asks.
-	const completion = useNodeField( names.COMPLETION, 'candidates' ) ?? null;
+	const completion =
+		useNodeField( names.COMPLETION, isCompletionNode, 'candidates' ) ??
+		null;
 	const { requestCompletion, handleShowCandidates } = useCompletion( {
 		cwd,
 		fill: ( m ) => Core.node( names.COMMAND_INTERPRETER )?.fill( m ),

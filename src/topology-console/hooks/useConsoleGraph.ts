@@ -40,6 +40,12 @@ const NO_CATALOG = { classes: [], loading: false, error: null };
 
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { Core } from '../../runtime/core';
+import {
+	isMetadataNode,
+	isRemoteIpcNode,
+	isRouterNode,
+	isTimerNode,
+} from '../../runtime/node-kinds';
 import { useGraphGeneration } from '../../runtime/react';
 import { Node } from '../../runtime/node';
 import { aimHttp, mountExospine } from '../../runtime/exospine';
@@ -363,11 +369,12 @@ export function useConsoleGraph( {
 				catalog.classes
 			);
 			// LIVE metadata; skip if a reply already filled it.
-			const node = Core.node( names.METADATA );
+			const node = Core.nodeOf( names.METADATA, isMetadataNode );
 			const live = node?.rawMap && Object.keys( node.rawMap ).length > 0;
 			// Seed only at a worker scope (else wrong graph).
+			const cwd = Core.node( names.CWD )?.target;
 			const onWorker = scopeFromCwd(
-				Core.node( names.CWD )?.target ?? ''
+				'string' === typeof cwd ? cwd : ''
 			).isWorker;
 			if ( node && seeded.nodes.length && ! live && onWorker ) {
 				node.setField( 'metadata', seeded );
@@ -400,7 +407,7 @@ export function useConsoleGraph( {
 		}
 		const reader = workerId( topology, partition );
 		if ( streamEnabled && isPageVisible ) {
-			Core.node( reader )?.connect();
+			Core.nodeOf( reader, isRemoteIpcNode )?.connect();
 		} else {
 			RemoteIpcNode.active?.close();
 			setSseSession( null );
@@ -417,7 +424,7 @@ export function useConsoleGraph( {
 	// router stopped while hidden would never re-arm. A resume fires every
 	// poller at once rather than at its next grid boundary.
 	useEffect( () => {
-		const router = Core.node( names.ROUTER );
+		const router = Core.nodeOf( names.ROUTER, isRouterNode );
 		if ( ! router ) {
 			return undefined;
 		}
@@ -426,8 +433,8 @@ export function useConsoleGraph( {
 			router.setTimer( ROUTER_TICK_MS );
 			if ( resuming ) {
 				Object.keys( router.registrations.TIMER )
-					.map( ( name ) => Core.node( name ) )
-					.filter( Boolean )
+					.map( ( name ) => Core.nodeOf( name, isTimerNode ) )
+					.filter( ( node ) => null !== node )
 					.forEach( ( node ) => pollTimerNow( node ) );
 			}
 		} else {

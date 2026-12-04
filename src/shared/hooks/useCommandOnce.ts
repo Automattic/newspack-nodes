@@ -47,7 +47,9 @@ import { useBatchedPoll } from './useBatchedPoll';
 import { addSliceFetcher } from '../helpers/addSliceFetcher';
 import { egressPath } from '../helpers/egressPath';
 import { CommandResultNode } from '../nodes/command-result-node';
+import type { Reply } from '../nodes/command-result-node';
 import { replyAddress } from '../../runtime/reply-subject';
+import { isFetcherNode } from '../../runtime/node-kinds';
 
 CommandInterpreterNode.registerNodeClasses( {
 	CommandResult: CommandResultNode,
@@ -184,9 +186,9 @@ export function useCommandOnce( {
 		[]
 	);
 	// The outstanding SUBJECTS, not a boolean: a table asks which row waits.
-	const outstanding = ( Core.node( fetcher )?.outbox ?? [] ).map(
-		( ask ) => ask.path
-	);
+	const outstanding = (
+		Core.nodeOf( fetcher, isFetcherNode )?.outbox ?? []
+	).map( ( ask ) => ask.path );
 
 	const { pollNow } = useBatchedPoll( {
 		build: ( { interpreter, tee } ) => {
@@ -201,8 +203,12 @@ export function useCommandOnce( {
 				target,
 			} );
 			// A read re-asks a request that went missing; a write never does.
-			Core.node( fetcher ).retry_after_s = retry ? RETRY_AFTER_S : 0;
-			Core.node( fetcher ).sends_on_removal = sendsOnRemoval;
+			const node = Core.nodeOf( fetcher, isFetcherNode );
+			if ( null === node ) {
+				throw new Error( `useCommandOnce: ${ fetcher } missing` );
+			}
+			node.retry_after_s = retry ? RETRY_AFTER_S : 0;
+			node.sends_on_removal = sendsOnRemoval;
 		},
 		timerName: `${ scope }:timer`,
 		teeName: `${ scope }:tee`,
@@ -213,7 +219,7 @@ export function useCommandOnce( {
 
 	const [ model, setModel ] = useState( null );
 
-	useNodeEvent( view, 'result', ( reply ) => {
+	useNodeEvent( view, 'result', ( reply: Reply ) => {
 		// A transport refusal is not an answer: a read keeps asking.
 		if ( retry && reply.undelivered ) {
 			return;
@@ -237,7 +243,7 @@ export function useCommandOnce( {
 	 */
 	const run = useCallback(
 		( args: string[] ) => {
-			const node = Core.node( fetcher );
+			const node = Core.nodeOf( fetcher, isFetcherNode );
 			if ( ! node ) {
 				return;
 			}
@@ -283,7 +289,7 @@ export function useCommandOnce( {
 	 * stays published; what an abandoned control shows is its owner's call.
 	 */
 	const abandon = useCallback( () => {
-		Core.node( fetcher )?.withdraw();
+		Core.nodeOf( fetcher, isFetcherNode )?.withdraw();
 	}, [ fetcher ] );
 
 	// One source for "what was answered": the reply the node published.

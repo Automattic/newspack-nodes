@@ -7,6 +7,7 @@ import names from '../reserved-node-names.json';
 import { DumperNode } from '../dumper-node';
 import { CallbackNode } from '../callback-node';
 import { TapNode } from '../tap-node';
+import { TeeNode } from '../tee-node';
 import { RemoteLinkNode } from '../remote-link-node';
 import { nextTask } from '@newspack-nodes/shared/test-utils/nextTask';
 import {
@@ -192,6 +193,22 @@ describe( 'mountExospine( build )', () => {
 
 		mountExospine();
 		expect( builds ).toBe( 2 );
+		owner.teardown();
+	} );
+
+	test( 'a mount onto a backbone missing `_http` builds with it null', () => {
+		const owner = mountExospine();
+		Core.node( names.HTTP ).removeNode();
+		let seen;
+		const tab = mountExospine( ( spine ) => {
+			seen = spine;
+			spine.interpreter.makeNode( TeeNode, 'tab-6203:tee' );
+		} );
+
+		expect( seen.http ).toBeNull();
+		expect( seen.router ).toBe( Core.node( names.ROUTER ) );
+		expect( Core.node( 'tab-6203:tee' ) ).not.toBeNull();
+		tab.teardown();
 		owner.teardown();
 	} );
 

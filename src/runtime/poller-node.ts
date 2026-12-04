@@ -19,6 +19,7 @@ import { ReactBridge } from './react-bridge';
 import { TimerNode } from './timer-node';
 import type { NodeSchemaRecord } from './node';
 import { FROM, VALUE, payloadOf } from './message';
+import type { Message } from './message';
 import { replyAddress, replySubject } from './reply-subject';
 
 /**
@@ -64,7 +65,7 @@ export class PollerNode extends ReactBridge( TimerNode ) {
 	declare subject: string | null;
 
 	/** The last structured reply, null before the first. */
-	declare reply;
+	declare reply: object | null;
 
 	/**
 	 * Start with no verb, no arguments and the default cadence. The mounting
@@ -89,7 +90,7 @@ export class PollerNode extends ReactBridge( TimerNode ) {
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		if ( this.answersSubject( message ) ) {
 			this.publish( payloadOf( message[ VALUE ] ) );
@@ -133,7 +134,7 @@ export class PollerNode extends ReactBridge( TimerNode ) {
 	 * @param message The reply as it reached this node.
 	 * @return True when it may publish.
 	 */
-	answersSubject( message ): boolean {
+	answersSubject( message: Message ): boolean {
 		return (
 			null === this.subject || replySubject( message ) === this.subject
 		);
@@ -148,7 +149,7 @@ export class PollerNode extends ReactBridge( TimerNode ) {
 	 *
 	 * @param payload The unwrapped reply body.
 	 */
-	publish( payload ): void {
+	publish( payload: unknown ): void {
 		if ( ! payload || typeof payload !== 'object' ) {
 			return;
 		}

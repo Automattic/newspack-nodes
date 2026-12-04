@@ -14,6 +14,7 @@
 import { NodeRegistry } from '../node-registry';
 import { Core } from '../core';
 import { TeeNode } from '../tee-node';
+import { kindGuard } from '../node';
 
 beforeEach( () => Core.reset() );
 
@@ -124,5 +125,43 @@ describe( 'a node name', () => {
 		} ).toThrow( /holds a \// );
 		expect( Core.node( 'kea-4471' ) ).toBe( tee );
 		expect( tee.name ).toBe( 'kea-4471' );
+	} );
+} );
+
+describe( 'a lookup held to a kind', () => {
+	const isKestrel = kindGuard( 'perch' );
+
+	it( 'tells a kind by a member only it carries', () => {
+		expect( isKestrel( { perch: () => 4417 } ) ).toBe( true );
+		expect( isKestrel( { fill: () => {} } ) ).toBe( false );
+		expect( isKestrel( null ) ).toBe( false );
+	} );
+
+	it( 'answers the node when it is of the kind', () => {
+		const kestrel = { perch: () => 4417 };
+		Core.registerNode( 'kestrel-4417', kestrel );
+
+		expect( Core.nodeOf( 'kestrel-4417', isKestrel ) ).toBe( kestrel );
+	} );
+
+	it( 'answers null for a name it does not hold', () => {
+		expect( Core.nodeOf( 'kestrel-5309', isKestrel ) ).toBeNull();
+	} );
+
+	it( 'throws when the name holds another kind', () => {
+		Core.registerNode( 'heron-2291', { fill: () => {} } );
+
+		expect( () => Core.nodeOf( 'heron-2291', isKestrel ) ).toThrow(
+			'heron-2291 is not the kind of node its caller drives'
+		);
+	} );
+
+	it( 'reads a child registry, not Core’s', () => {
+		const draft = new NodeRegistry();
+		const kestrel = { perch: () => 5309 };
+		draft.registerNode( 'kestrel-5309', kestrel );
+
+		expect( draft.nodeOf( 'kestrel-5309', isKestrel ) ).toBe( kestrel );
+		expect( Core.nodeOf( 'kestrel-5309', isKestrel ) ).toBeNull();
 	} );
 } );

@@ -4,6 +4,7 @@ import { Core } from '../../runtime/core';
 import { mountExospine } from '../../runtime/exospine';
 import names from '../../runtime/reserved-node-names.json';
 import { ShellNode } from '../../runtime/shell-node';
+import { CommandInterpreterNode } from '../../runtime/command-interpreter-node';
 import {
 	FORCE_POLLER,
 	useForceRows,
@@ -498,6 +499,29 @@ describe( 'useDebugRepl', () => {
 		);
 		expect( sent.map( ( e ) => e.prompt ) ).toEqual( [ '/', '/_http' ] );
 		teardown();
+	} );
+
+	/**
+	 * The name map is per bundle (ADR-16), so the overlay builds its nodes from
+	 * the classes it holds and never from names another bundle may not map.
+	 */
+	it( 'builds its nodes in a bundle whose name map lacks them', () => {
+		const map = CommandInterpreterNode.includeNodes;
+		const held = { ...map };
+		delete map.Completion;
+		delete map.Metadata;
+		delete map.Node;
+		try {
+			const { teardown } = mountExospine();
+			const shell = makeShell();
+			shell.path = 'gamma-7';
+			renderHook( () => useDebugRepl( true, shell ) );
+			expect( Core.node( names.COMPLETION ) ).not.toBeNull();
+			expect( Core.node( names.CWD ).target ).toBe( 'gamma-7' );
+			teardown();
+		} finally {
+			Object.assign( map, held );
+		}
 	} );
 } );
 

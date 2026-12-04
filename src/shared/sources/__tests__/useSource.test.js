@@ -40,6 +40,7 @@ registerSource( 'kea-7810', {
 class WekaViewNode extends Node {
 	constructor() {
 		super();
+		this.view = null;
 		this.controlFrom = '';
 	}
 	fill() {}
@@ -102,6 +103,7 @@ registerSource( 'tieke-7830', tieke( 'Song 7830' ) );
 class HihiViewNode extends Node {
 	constructor() {
 		super();
+		this.view = null;
 		this.controlFrom = '';
 		this.filled = [];
 	}

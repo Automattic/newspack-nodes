@@ -3,7 +3,7 @@ import { SliceViewNode } from '@newspack-nodes/shared/nodes/slice-view-node';
 /**
  * `accumulated:view` — the terminal node owning the digest's item-count slice,
  * `{ accumulated: N }`, which `<AccumulatedCard/>` reads through
- * `useNodeField( 'accumulated:view', 'view' )`.
+ * `useNodeField( 'accumulated:view', isSliceViewNode, 'view' )`.
  *
  * N is the digest's current item count, not a lifetime total: every FLUSH
  * empties `Digest_Builder_Demo_Node`'s item list, so the tile drops to zero

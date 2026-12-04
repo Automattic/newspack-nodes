@@ -20,6 +20,7 @@ import { newMessage, TYPE, TIMESTAMP, VALUE, TM_BYTESTREAM } from './message';
 import names from './reserved-node-names.json';
 import { IoTelemetry } from './io-telemetry';
 import { NodeRegistry } from './node-registry';
+import type { Node } from './node';
 
 /**
  * The window `printLessOften` collapses one key's repeats inside. PHP spells
@@ -271,7 +272,7 @@ class CoreImpl {
 	 * @param name Node name.
 	 * @return The node, or null — never undefined.
 	 */
-	node( name: string ) {
+	node( name: string ): Node | null {
 		return this._registry.node( name );
 	}
 
@@ -354,6 +355,21 @@ class CoreImpl {
 	}
 
 	/**
+	 * Look one node up in Core's default registry, held to a kind.
+	 *
+	 * @param name  Node name.
+	 * @param guard The kind's guard, from `kindGuard()`.
+	 * @return The node, or null while the name is free.
+	 * @throws When the name holds a node of another kind.
+	 */
+	nodeOf< T extends Node >(
+		name: string,
+		guard: ( node: Node ) => node is T
+	): T | null {
+		return this._registry.nodeOf( name, guard );
+	}
+
+	/**
 	 * The mount that owns the backbone and answers a Reset Graph: the first
 	 * non-passenger one still mounted.
 	 *
@@ -416,10 +432,9 @@ class CoreImpl {
 	 * Listen for full-rebuild bumps.
 	 *
 	 * @param listener Called after each bump.
-	 * @return Unsubscribe, for the effect cleanup. Its boolean is what
-	 *         `Set.delete` answered; callers ignore it.
+	 * @return Unsubscribe, for the effect cleanup.
 	 */
-	subscribeGraphGeneration( listener: () => void ): () => boolean {
+	subscribeGraphGeneration( listener: () => void ): () => void {
 		this._generationListeners.add( listener );
 		return () => this._generationListeners.delete( listener );
 	}
@@ -447,10 +462,9 @@ class CoreImpl {
 	 * leaves them sinking into a removed node.
 	 *
 	 * @param listener Called after each notification.
-	 * @return Unsubscribe, for the effect cleanup. Its boolean is what
-	 *         `Set.delete` answered; callers ignore it.
+	 * @return Unsubscribe, for the effect cleanup.
 	 */
-	subscribeBackboneUp( listener: () => void ): () => boolean {
+	subscribeBackboneUp( listener: () => void ): () => void {
 		this._backboneListeners.add( listener );
 		return () => this._backboneListeners.delete( listener );
 	}
@@ -461,7 +475,7 @@ class CoreImpl {
 	 * @param name Node name; one already taken throws.
 	 * @param node The node.
 	 */
-	registerNode( name: string, node ): void {
+	registerNode( name: string, node: Node ): void {
 		this._registry.registerNode( name, node );
 	}
 
@@ -505,23 +519,32 @@ class CoreImpl {
 
 /** The `globalThis` property the one live `CoreImpl` is parked on. */
 const GLOBAL_KEY = '__newspackNodesCore';
-if ( ! globalThis[ GLOBAL_KEY ] ) {
-	globalThis[ GLOBAL_KEY ] = new CoreImpl();
-}
 
 /** Window property holding the one `pageshow` listener, apart from Core. */
 const PAGESHOW_KEY = '__newspackNodesPageshow';
-if ( 'undefined' !== typeof window && ! window[ PAGESHOW_KEY ] ) {
+
+/** `globalThis`, carrying Core and the listener once a copy parks them. */
+type CoreHost = typeof globalThis & {
+	[ GLOBAL_KEY ]?: CoreImpl;
+	[ PAGESHOW_KEY ]?: ( event: PageTransitionEvent ) => void;
+};
+
+const host = globalThis as CoreHost;
+if ( ! host[ GLOBAL_KEY ] ) {
+	host[ GLOBAL_KEY ] = new CoreImpl();
+}
+
+if ( 'undefined' !== typeof window && ! host[ PAGESHOW_KEY ] ) {
 	// A restored page can resume with React's scheduler stalled: start afresh.
-	window[ PAGESHOW_KEY ] = ( event ) => {
+	host[ PAGESHOW_KEY ] = ( event ) => {
 		if ( event.persisted ) {
 			const reload =
-				globalThis[ GLOBAL_KEY ].reload ??
+				host[ GLOBAL_KEY ]?.reload ??
 				( () => window.location.reload() );
 			reload();
 		}
 	};
-	window.addEventListener( 'pageshow', window[ PAGESHOW_KEY ] );
+	window.addEventListener( 'pageshow', host[ PAGESHOW_KEY ] );
 }
 
 /**
@@ -532,4 +555,4 @@ if ( 'undefined' !== typeof window && ! window[ PAGESHOW_KEY ] ) {
  * graph whose nodes could not address each other's. Parking the instance on
  * `globalThis`, which a page's is `window`, is what makes them one graph.
  */
-export const Core = globalThis[ GLOBAL_KEY ];
+export const Core = host[ GLOBAL_KEY ];

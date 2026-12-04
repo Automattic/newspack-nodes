@@ -12,9 +12,14 @@ import apiFetch from '@wordpress/api-fetch';
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { useNodeField } from '@newspack-nodes/runtime';
+import {
+	holdsSlice,
+	isSliceViewNode,
+} from '@newspack-nodes/shared/nodes/slice-view-node';
 import { draftNewsletter } from '../draftNewsletter';
 import { newsletterPost } from '../newsletterPost';
 import { itemLabel } from '../itemLabel';
+import type { TopItem } from '../nodes/top-table-view-node';
 
 /**
  * Create the draft post through the REST API.
@@ -81,7 +86,13 @@ export function TopTable( {
 	/** Seam for the draft-post REST call; defaults to `defaultCreateDraft`. */
 	createDraft?: typeof defaultCreateDraft;
 } = {} ) {
-	const slice = useNodeField( 'top-table:view', 'view' ) || { top: [] };
+	const view = useNodeField( 'top-table:view', isSliceViewNode, 'view' );
+	const slice = holdsSlice< { top: TopItem[]; error?: string } >(
+		view,
+		'top'
+	)
+		? view
+		: { top: [] };
 	const top = slice.top ?? [];
 	const topScore = top.reduce(
 		( max, item ) => Math.max( max, item.score || 0 ),

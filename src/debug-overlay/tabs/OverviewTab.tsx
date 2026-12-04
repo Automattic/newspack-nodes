@@ -87,7 +87,7 @@ export default function OverviewTab( {
 	useEffect( () => publishHeader?.( null ), [ publishHeader ] );
 
 	// Per-level message visibility; on by default, local component state.
-	const [ levels, setLevels ] = useState( {
+	const [ levels, setLevels ] = useState< Record< string, boolean > >( {
 		error: true,
 		warning: true,
 		debug: true,

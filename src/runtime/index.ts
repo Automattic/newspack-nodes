@@ -18,7 +18,8 @@
  */
 export * from './message';
 export { Core } from './core';
-export { Node } from './node';
+export { Node, kindGuard } from './node';
+export * from './node-kinds';
 export { SchemaReflection, truthy } from './schema-reflection';
 export { ReactBridge } from './react-bridge';
 export { RouterNode } from './router-node';

@@ -38,6 +38,7 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { Core } from '@newspack-nodes/runtime';
 
 import { armTimer } from '../helpers/armTimer';
+import { isInterpreterNode } from '../../runtime/node-kinds';
 import usePageVisibility from './usePageVisibility';
 
 /**
@@ -102,7 +103,7 @@ export default function useRouterTick( {
 	}, [] );
 
 	useEffect( () => {
-		const interpreter = Core.node( INTERPRETER );
+		const interpreter = Core.nodeOf( INTERPRETER, isInterpreterNode );
 		// No graph yet (or torn down mid-rebuild); the generation bump retries.
 		if ( ! interpreter ) {
 			return undefined;

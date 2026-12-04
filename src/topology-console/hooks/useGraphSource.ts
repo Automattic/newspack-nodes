@@ -9,6 +9,7 @@
  */
 
 import { useNodeField } from '../../runtime/react';
+import { isMetadataNode } from '../../runtime/node-kinds';
 import { coreToGraph } from '../utils/coreToGraph';
 import names from '../../runtime/reserved-node-names.json';
 import type { MetadataGraph } from '../../runtime/metadata-node';
@@ -53,7 +54,7 @@ const BACKBONE_FIXTURES = new Set( [
 export function usePublishedGraph(
 	field: 'metadata' | 'snapshot'
 ): MetadataGraph | null {
-	const published = useNodeField( names.METADATA, field );
+	const published = useNodeField( names.METADATA, isMetadataNode, field );
 	return published &&
 		Array.isArray( published.nodes ) &&
 		published.nodes.length > 0

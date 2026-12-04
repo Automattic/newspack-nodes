@@ -37,7 +37,13 @@ import {
 	useState,
 	useSyncExternalStore,
 } from '@wordpress/element';
-import { Core, useNodeField } from '@newspack-nodes/runtime';
+import {
+	Core,
+	isFetcherNode,
+	isRecord,
+	kindGuard,
+	useNodeField,
+} from '@newspack-nodes/runtime';
 import { useBatchedPoll } from '../hooks/useBatchedPoll';
 import { usePageState } from '../composition/page/pageState';
 import { useCommandRead } from '../hooks/useCommandRead';
@@ -62,6 +68,7 @@ import {
 	subscribe,
 } from './registry';
 import type { ReactElement, ReactNode } from 'react';
+import type { Node } from '../../runtime/node';
 import type { LogStreamViewNode } from '../nodes/log-stream-view-node';
 import type {
 	Entry,
@@ -123,6 +130,9 @@ const UNSTARTED = Object.freeze( {
 	loading: true,
 	stale: false,
 } );
+
+/** A node publishing a render model on `view`, whichever view class it is. */
+const holdsView = kindGuard< Node & { view: unknown } >( 'view' );
 
 const SourcesContext = createContext< Sources | null >( null );
 
@@ -200,7 +210,10 @@ function usePollSource(
 				argsFn: () => tokens,
 			} );
 			if ( false === decl.retry ) {
-				Core.node( `${ prefix }:fetch` ).retry_after_s = 0;
+				Core.nodeOf(
+					`${ prefix }:fetch`,
+					isFetcherNode
+				).retry_after_s = 0;
 			}
 		},
 		timerName: `${ prefix }:timer`,
@@ -209,14 +222,15 @@ function usePollSource(
 		intervalMs: useCadence( decl ),
 		passenger: true,
 	} );
-	const view = useNodeField( `${ prefix }:view`, 'view' );
+	const view = useNodeField( `${ prefix }:view`, holdsView, 'view' );
 	return useMemo( () => {
+		const record = isRecord( view ) ? view : null;
 		if ( ! decl.viewClass ) {
-			return { ...( view ?? UNSTARTED ), refresh: pollNow };
+			return { ...UNSTARTED, ...record, refresh: pollNow };
 		}
 		return {
 			model: view ?? null,
-			error: view?.error ?? null,
+			error: 'string' === typeof record?.error ? record.error : null,
 			loading: undefined === view,
 			stale: false,
 			refresh: pollNow,
@@ -286,7 +300,7 @@ function useStreamSource( { decl, params, prefix }: Entry ): SourceState {
 		// eslint-disable-next-line react-hooks/rules-of-hooks -- fixed per declaration
 		useSnapshots( decl, prefix, control );
 	}
-	const view = useNodeField( `${ prefix }:view`, 'view' );
+	const view = useNodeField( `${ prefix }:view`, holdsView, 'view' );
 	const node = useCallback( () => viewRef.current, [ viewRef ] );
 	const stream = useMemo(
 		() => ( {

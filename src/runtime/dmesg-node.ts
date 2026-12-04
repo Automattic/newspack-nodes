@@ -30,10 +30,14 @@ function classifyLine( line: string ): 'warning' | 'error' | 'debug' {
 }
 
 /** Maps a level to its `countLevels` tally key, which pluralizes two of three. */
-const COUNT_KEY = { warning: 'warnings', error: 'errors', debug: 'debug' };
+const COUNT_KEY = {
+	warning: 'warnings',
+	error: 'errors',
+	debug: 'debug',
+} as const;
 
 /** A dmesg tail's line count at each level. */
-interface LevelCounts {
+export interface LevelCounts {
 	errors: number;
 	warnings: number;
 	debug: number;
@@ -47,7 +51,7 @@ interface LevelCounts {
  * @return Per-level line counts.
  */
 function countLevels( text: string ): LevelCounts {
-	const counts = { errors: 0, warnings: 0, debug: 0 };
+	const counts: LevelCounts = { errors: 0, warnings: 0, debug: 0 };
 	for ( const line of String( text || '' ).split( '\n' ) ) {
 		if ( '' === line.trim() ) {
 			continue;
@@ -60,9 +64,10 @@ function countLevels( text: string ): LevelCounts {
 /**
  * The `_dmesg` node: poll `dmesg` and publish the tail's level counts, which
  * the inspector's process-stats header reads as
- * `useNodeField( '_dmesg', 'dmesg' )`. The console points the poll at `_cwd`,
- * so the counts describe the process being VIEWED — a worker's PHP stderr tail
- * when cwd is a worker — rather than the browser's own telemetry.
+ * `useNodeField( '_dmesg', isDmesgNode, 'dmesg' )`. The console points the
+ * poll at `_cwd`, so the counts describe the process being VIEWED — a worker's
+ * PHP stderr tail when cwd is a worker — rather than the browser's own
+ * telemetry.
  */
 export class DmesgNode extends PollerNode {
 	/** The level tally, derived from a tail the `dmesg` command prints whole. */
@@ -90,7 +95,7 @@ export class DmesgNode extends PollerNode {
 	 *
 	 * @param payload The unwrapped reply body.
 	 */
-	publish( payload ): void {
+	publish( payload: unknown ): void {
 		if ( payload && typeof payload === 'object' ) {
 			super.publish( payload );
 			return;

@@ -82,7 +82,7 @@ export function useSessionsGraph( {
 	pendingVerb: ( subject: string | null ) => SessionVerb | null;
 	refresh: () => void;
 } {
-	const list = useCatalogSlice( {
+	const list = useCatalogSlice< SessionListModel >( {
 		scope: 'sessions',
 		group: GROUP,
 		ci: SESSIONS_CI,

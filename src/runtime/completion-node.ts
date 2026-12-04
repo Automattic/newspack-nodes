@@ -9,7 +9,7 @@
  * makes `help` and `ls` answer with a bare newline-separated candidate list
  * rather than their tabulated human output. `fill()` splits that payload and
  * publishes `{ candidates, seq }` on the `candidates` field, which the input
- * reads through `useNodeField( '_completion', 'candidates' )`.
+ * reads through `useNodeField( '_completion', isCompletionNode, 'candidates' )`.
  */
 
 import { Node } from './node';

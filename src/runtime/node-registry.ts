@@ -32,6 +32,30 @@ export class NodeRegistry {
 	}
 
 	/**
+	 * The node registered under `name`, held to the kind its caller drives.
+	 *
+	 * @param name  Node name.
+	 * @param guard The kind's guard, from `kindGuard()`.
+	 * @return The node, or null while the name is free.
+	 * @throws When the name holds a node of another kind.
+	 */
+	nodeOf< T extends Node >(
+		name: string,
+		guard: ( node: Node ) => node is T
+	): T | null {
+		const node = this.node( name );
+		if ( null === node ) {
+			return null;
+		}
+		if ( guard( node ) ) {
+			return node;
+		}
+		throw new Error(
+			`${ name } is not the kind of node its caller drives`
+		);
+	}
+
+	/**
 	 * The node registered under `name`.
 	 *
 	 * @param name Node name.

@@ -3,7 +3,8 @@ import { SliceViewNode } from '@newspack-nodes/shared/nodes/slice-view-node';
 /**
  * The `source-counts:view` node, which owns the Publisher Insights dashboard's
  * per-source counts slice and nothing else. `<SourceCounts/>` reads what it
- * publishes through `useNodeField( 'source-counts:view', 'view' )`.
+ * publishes through
+ * `useNodeField( 'source-counts:view', isSliceViewNode, 'view' )`.
  *
  * The `counts` command on `Insights_CI_Demo_Node` answers
  * the struct `{ sources: { <source>: <count> } }`, which is already the render

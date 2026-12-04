@@ -9,6 +9,24 @@ import { replySubject } from '../../runtime/reply-subject';
 import { errorMessage } from '../errorMessage';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
+/** One reply as `CommandResultNode` publishes it on `result`. */
+export interface Reply {
+	/** Whether the command succeeded. */
+	ok: boolean;
+	/** The payload either way. */
+	payload: unknown;
+	/** The refusal, or null when the command succeeded. */
+	error: string | null;
+	/** Structured refusal detail, where there is any. */
+	errorData: unknown;
+	/** The argument tokens the reply echoed back. */
+	args: string[];
+	/** What the send was ABOUT, read off the reply. */
+	subject: string | null;
+	/** Whether the transport, not the server, refused it. */
+	undelivered: boolean;
+}
+
 /**
  * CommandResultNode — where a ONE-SHOT command's reply lands.
  *
@@ -48,7 +66,7 @@ export class CommandResultNode extends Node {
 		// subjects and none of them is filed under anything (ADR-7).
 		const subject = replySubject( message );
 		if ( 0 !== ( ( message[ TYPE ] || 0 ) & TM_ERROR ) ) {
-			this.notify( 'result', {
+			const refused: Reply = {
 				ok: false,
 				args,
 				subject,
@@ -59,10 +77,11 @@ export class CommandResultNode extends Node {
 					payload && 'object' === typeof payload ? payload : null,
 				// The transport's word, not the server's; see `refusalReply`.
 				undelivered: true === value?.undelivered,
-			} );
+			};
+			this.notify( 'result', refused );
 			return;
 		}
-		this.notify( 'result', {
+		const answered: Reply = {
 			ok: true,
 			args,
 			subject,
@@ -70,7 +89,8 @@ export class CommandResultNode extends Node {
 			error: null,
 			errorData: null,
 			undelivered: false,
-		} );
+		};
+		this.notify( 'result', answered );
 	}
 
 	/**

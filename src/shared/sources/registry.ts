@@ -17,7 +17,7 @@
  */
 
 import { Core } from '@newspack-nodes/runtime';
-import type { NodeClassOrName } from '../../runtime/node';
+import type { NodeClass, NodeClassOrName } from '../../runtime/node';
 import type { SourceState } from './useSource';
 
 /** What a source is read with: equal params share one read. */
@@ -45,7 +45,7 @@ export interface SourceDeclaration {
 	command?: string;
 	args?: ( params ) => string[] | null;
 	transform?: ( answer, params ) => unknown;
-	viewClass?: NodeClassOrName;
+	viewClass?: NodeClass;
 	transformClass?: NodeClassOrName;
 	intervalMs?: number;
 	cadence?: string;

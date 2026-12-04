@@ -5,6 +5,7 @@ import {
 	TYPE,
 	VALUE,
 	TM_ERROR,
+	kindGuard,
 	payloadOf,
 } from '@newspack-nodes/runtime';
 import { errorMessage } from '../errorMessage';
@@ -210,6 +211,29 @@ export class SliceViewNode extends ReactBridge( Node ) {
 			has_target: false,
 		};
 	}
+}
+
+/**
+ * The guard telling a slice view from any other node. Every slice view holds
+ * the same members, so it tells the family, never one declaration.
+ */
+export const isSliceViewNode = kindGuard< SliceViewNode >( 'settled' );
+
+/**
+ * Whether a slice view's model carries `key`, a field its declaration's empty
+ * model declares. The node name a caller reads decides whose model this is;
+ * the key confirms a view stands and its model has that field, and narrows
+ * the model to `M`.
+ *
+ * @param view The view's model, undefined until a view stands.
+ * @param key  A field the declaration's empty model holds.
+ * @return Whether the model holds it.
+ */
+export function holdsSlice< M extends object >(
+	view: object | undefined,
+	key: keyof M & string
+): view is M {
+	return undefined !== view && key in view;
 }
 
 /**

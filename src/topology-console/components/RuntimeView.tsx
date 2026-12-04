@@ -26,6 +26,7 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { usePoller } from '../hooks/usePoller';
+import { isPollerNode } from '../../runtime/node-kinds';
 import { Grid, useSortState } from './SortableGrid';
 import './inspector-views.scss';
 
@@ -77,14 +78,18 @@ export default function RuntimeView() {
 	// One poller per command, both asking `_cwd`; null until the first reply.
 	const { value: data } = usePoller( {
 		name: TIMER_POLLER,
+		guard: isPollerNode,
 		verb: 'list_timers',
 		args: SORTABLE,
+		field: 'reply',
 	} );
 	const timers = Array.isArray( data ) ? data : [];
 	const { value: handleData } = usePoller( {
 		name: HANDLE_POLLER,
+		guard: isPollerNode,
 		verb: 'list_handles',
 		args: SORTABLE,
+		field: 'reply',
 	} );
 	const handles = Array.isArray( handleData ) ? handleData : [];
 

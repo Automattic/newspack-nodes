@@ -21,10 +21,15 @@ import { registerSource, SourcesProvider, useSource } from '..';
 /** The glob, distinct from every real log's. */
 const GLOB = 'pipit.*';
 
-/** A view recording the controls it is sent, by their origin. */
+/**
+ * A view recording the controls it is sent, by their origin. It holds the
+ * members `isLogStreamViewNode` reads, as a browsed stream's view must.
+ */
 class PipitViewNode extends ReactBridge( Node ) {
 	constructor() {
 		super();
+		this.view = null;
+		this.seekActive = true;
 		this.controlFrom = '';
 		this.controls = [];
 	}

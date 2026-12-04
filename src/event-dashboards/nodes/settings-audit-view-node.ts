@@ -1,4 +1,4 @@
-import { Node } from '../../runtime/node';
+import { Node, kindGuard } from '../../runtime/node';
 import { ReactBridge } from '../../runtime/react-bridge';
 import { TIMESTAMP, VALUE } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
@@ -219,3 +219,7 @@ export class SettingsAuditViewNode extends ReactBridge( Node ) {
 		};
 	}
 }
+
+/** The guard telling the settings audit's view node from any other node. */
+export const isSettingsAuditViewNode =
+	kindGuard< SettingsAuditViewNode >( '_entries' );

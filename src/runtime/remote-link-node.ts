@@ -67,6 +67,7 @@ import {
 import type { DeclaredSource } from './broker-sources';
 import type { CommandTransport } from './command-transport';
 import type { HeartbeatNode } from './heartbeat-node';
+import { isHeartbeatNode, isHttpOutNode } from './node-kinds';
 import type { CommandSpec, NodeSchemaRecord } from './node';
 import type { PositionSeed, ReadPosition } from './log-position';
 import names from './reserved-node-names.json';
@@ -276,7 +277,7 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 	 *
 	 * @param message Positional Message to post.
 	 */
-	send( message ): void {
+	send( message: Message ): void {
 		this.ensureChildren();
 		const h = Core.node( names.HTTP );
 		if ( ! h ) {
@@ -471,7 +472,7 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 			return;
 		}
 		const claimed = this._stamps( this.sources );
-		const lost = ( dir ) =>
+		const lost = ( dir: string ) =>
 			anyCarries( subscribe, dir ) && ! anyCarries( claimed, dir );
 		const open = this.subscribe.split( ',' );
 		if (
@@ -707,13 +708,16 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 		this.sseIn = sse;
 
 		// Backbone singletons; configure, never alias per-link.
-		const http = Core.node( names.HTTP );
+		const http = Core.nodeOf( names.HTTP, isHttpOutNode );
 		if ( http ) {
 			http.client = this.client || defaultTransport();
 		}
 
 		// Not armed here: the connection lifecycle below arms/stops it.
-		const hb = Core.node( names.HEARTBEAT );
+		const hb = Core.nodeOf( names.HEARTBEAT, isHeartbeatNode );
+		if ( null === hb ) {
+			throw new Error( 'remote-link-node: _heartbeat missing' );
+		}
 		this.heartbeat = hb;
 
 		// Each opening/closed stream has no valid lease until CONNECTED.

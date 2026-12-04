@@ -69,6 +69,7 @@ beforeEach( () => {
 } );
 
 import { useLogViewerGraph } from '../useLogViewerGraph';
+import { isLogViewerViewNode } from '../../nodes/log-viewer-view-node';
 
 const INTERPRETER = '_command_interpreter';
 const ROUTER = '_router';
@@ -544,7 +545,7 @@ describe( 'useLogViewerGraph — control callbacks', () => {
 		installWire( { list_logs: oneLogReply() } );
 		const { result } = renderHook( () => {
 			const graph = useLogViewerGraph();
-			const view = useNodeField( VIEW, 'view' );
+			const view = useNodeField( VIEW, isLogViewerViewNode, 'view' );
 			return { graph, view };
 		} );
 		await act( async () => {} );

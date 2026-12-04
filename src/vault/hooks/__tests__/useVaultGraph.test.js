@@ -22,6 +22,7 @@ import { TO, FROM, VALUE } from '../../../runtime/message';
 import { Core } from '../../../runtime/core';
 import { mountExospine } from '../../../runtime/exospine';
 import { useNodeField } from '../../../runtime/react';
+import { isSliceViewNode } from '@newspack-nodes/shared/nodes/slice-view-node';
 import { useVaultGraph } from '../useVaultGraph';
 
 const INTERPRETER = '_command_interpreter';
@@ -512,7 +513,7 @@ describe( 'useVaultGraph — graphGeneration Reset Graph', () => {
 		installWire();
 		const { result } = renderHook( () => {
 			useVaultGraph();
-			return useNodeField( LIST_VIEW, 'view' );
+			return useNodeField( LIST_VIEW, isSliceViewNode, 'view' );
 		} );
 		await act( async () => {} );
 		const firstView = Core.node( LIST_VIEW );

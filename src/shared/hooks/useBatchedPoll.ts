@@ -42,6 +42,8 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import type { MutableRefObject } from 'react';
 import {
+	TeeNode,
+	TimerNode,
 	mountExospine,
 	hasSession,
 	useNodeField,
@@ -49,13 +51,12 @@ import {
 import { addSliceFetcher } from '../helpers/addSliceFetcher';
 import { armTimer, keepUnsignedDue, pollTimerNow } from '../helpers/armTimer';
 import { egressPath } from '../helpers/egressPath';
+import { holdsSlice, isSliceViewNode } from '../nodes/slice-view-node';
 import usePageVisibility from './usePageVisibility';
 
-import type { TeeNode } from '../../runtime/tee-node';
 import type { NodeClassOrName } from '../../runtime/node';
-import type { TimerNode } from '../../runtime/timer-node';
 import type { CommandInterpreterNode } from '../../runtime/command-interpreter-node';
-import type { Exospine } from '../../runtime/exospine';
+import type { Exospine, ExospineBuild } from '../../runtime/exospine';
 
 /**
  * What a `build` callback is handed: the backbone it registers its slices on,
@@ -228,15 +229,15 @@ export function useBatchedPoll( opts: BatchedPollOptions ): {
 		if ( ! enabled ) {
 			return undefined;
 		}
-		const build = ( { interpreter } ) => {
+		const build: ExospineBuild = ( { interpreter } ) => {
 			// The fan-out Tee + the router-hitchhike Timer that fans each tick.
 			const { teeName, timerName } = optsRef.current;
-			const tee = interpreter.makeNode( 'Tee', teeName );
+			const tee = interpreter.makeNode( TeeNode, teeName );
 
 			// The caller adds its slice nodes onto the owned Tee.
 			const cleanup = optsRef.current.build( { interpreter, tee } );
 
-			const timer = interpreter.makeNode( 'Timer', timerName );
+			const timer = interpreter.makeNode( TimerNode, timerName );
 			timer.connectNode( teeName );
 			timerRef.current = timer;
 
@@ -338,12 +339,14 @@ export function useBatchedPoll( opts: BatchedPollOptions ): {
  * no request of its own. Not `useCatalog` — that name is the console's catalog
  * CONTEXT.
  *
+ * The caller names the model's type `M`, which its view class declares.
+ *
  * @param o Options.
  * @return The published model, plus `loading`, `error`, and a
  *         `refresh()` for the caller that just CHANGED the list and
  *         should not wait out the cadence to see it.
  */
-export function useCatalogSlice( {
+export function useCatalogSlice< M extends object >( {
 	scope,
 	group,
 	ci,
@@ -370,7 +373,7 @@ export function useCatalogSlice( {
 	 * The model field holding the list — empty until the first reply lands,
 	 * which is what `loading` reads.
 	 */
-	key: string;
+	key: keyof M & string;
 	/** False costs no request at all, so a surface that is never opened is free. */
 	enabled?: boolean;
 	/**
@@ -378,7 +381,11 @@ export function useCatalogSlice( {
 	 * of its own — rows that expire — states a faster one.
 	 */
 	intervalMs?: number;
-} ) {
+} ): Partial< M > & {
+	loading: boolean;
+	error: string | null;
+	refresh: () => void;
+} {
 	const { pollNow } = useBatchedPoll( {
 		build: ( { interpreter, tee } ) =>
 			addSliceFetcher( interpreter, {
@@ -396,7 +403,12 @@ export function useCatalogSlice( {
 		intervalMs,
 	} );
 
-	const model = useNodeField( `${ scope }:view`, 'view' ) ?? {};
+	const view = useNodeField( `${ scope }:view`, isSliceViewNode, 'view' );
+	const model: Partial< M > & { error?: string | null } = holdsSlice<
+		Partial< M >
+	>( view, key )
+		? view
+		: {};
 
 	return {
 		...model,

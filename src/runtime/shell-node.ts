@@ -20,6 +20,7 @@ import { Core } from './core';
 import { attemptEach, messageOf, raise } from './failures';
 import { MAX_DEBUG_LEVEL } from './dumper-node';
 import { Node, serializeArg } from './node';
+import { isDumperNode } from './node-kinds';
 import {
 	newMessage,
 	TYPE,
@@ -61,6 +62,14 @@ interface ScannedToken {
 	raw: string;
 }
 
+/** The skin callbacks a host hands its Shell; each is optional. */
+interface SkinHost {
+	/** Prints the skin registry. */
+	listSkins?: () => void;
+	/** Applies the named skin, or refuses it. */
+	setSkin?: ( name: string ) => void;
+}
+
 /** One statement's raw text, before tokenizing, and its first source line. */
 interface IndexedStatement {
 	/** The statement as written. */
@@ -74,7 +83,7 @@ interface IndexedStatement {
  * static front-end applies on the tokenized verb (make/connect/disconnect and
  * the command family). Mirrors PHP Shell_Node::VERB_ALIASES.
  */
-const VERB_ALIASES = {
+const VERB_ALIASES: Record< string, string > = {
 	make: 'make_node',
 	connect: 'connect_node',
 	disconnect: 'disconnect_node',
@@ -95,7 +104,7 @@ const VAR_GRAMMAR =
  * literal so a deferred `<token>` survives to its downstream binder. An
  * unlisted `\X` keeps both characters (Perl leaves it untouched too).
  */
-const ESCAPES = {
+const ESCAPES: Record< string, Record< string, string > > = {
 	'"': {
 		e: '\x1b',
 		n: '\n',
@@ -648,7 +657,7 @@ export class ShellNode extends Node {
 	declare vars: Record< string, string >;
 
 	/** Map `<config:key>` resolves through; a miss warns and yields ''. */
-	declare config;
+	declare config: Record< string, unknown >;
 
 	/** Lines the local `status` builtin prints; the host fills them. */
 	declare statusLines: string[];
@@ -678,7 +687,7 @@ export class ShellNode extends Node {
 	declare _fatalErrors: boolean;
 
 	/** Skin callbacks; the host owns the stylesheet and its storage. */
-	declare host;
+	declare host: SkinHost;
 
 	/**
 	 * Build an unwired shell — empty cwd, no vars, replies wanted, nothing
@@ -808,7 +817,7 @@ export class ShellNode extends Node {
 		const verb = tokens[ 0 ];
 		const args = tokens.slice( 1 );
 		// args[n] joined with single spaces, mirroring PHP implode(' ', slice).
-		const join = ( from ) => args.slice( from ).join( ' ' );
+		const join = ( from: number ) => args.slice( from ).join( ' ' );
 
 		// `include` reads a topology file from disk — impossible in-browser.
 		if ( 'include' === verb ) {
@@ -818,7 +827,7 @@ export class ShellNode extends Node {
 
 		// PHP erases the terminal; in the browser the Dumper owns the display.
 		if ( 'clear' === verb ) {
-			Core.node( names.OUTPUT )?.clear();
+			Core.nodeOf( names.OUTPUT, isDumperNode )?.clear();
 			return null;
 		}
 
@@ -859,7 +868,7 @@ export class ShellNode extends Node {
 			}
 			const level = '' === arg ? null : Number( arg );
 			const dumper = Core.node( names.OUTPUT );
-			if ( ! dumper?.setDebugLevel ) {
+			if ( ! isDumperNode( dumper ) ) {
 				this.refuse( `debug_level: unknown node: ${ names.OUTPUT }\n` );
 				return null;
 			}
@@ -877,7 +886,7 @@ export class ShellNode extends Node {
 				return null;
 			}
 			const dumper = Core.node( names.OUTPUT );
-			if ( ! dumper?.setDebugUi ) {
+			if ( ! isDumperNode( dumper ) ) {
 				this.refuse( `debug_ui: unknown node: ${ names.OUTPUT }\n` );
 				return null;
 			}
@@ -1101,7 +1110,7 @@ export class ShellNode extends Node {
 		const exists = name in this.vars;
 		const current = exists ? String( this.vars[ name ] ) : '';
 		// JS prints an integral Number without a fractional part, as Perl does.
-		const num = ( s ) => Number( parseFloat( s ) ) || 0;
+		const num = ( s: string ) => Number( parseFloat( s ) ) || 0;
 
 		if ( ! hasValue ) {
 			// Valueless: only these three exist; the rest are usage errors.
@@ -1393,7 +1402,7 @@ export class ShellNode extends Node {
 	 * @param keepTimestamp Whether `envelope()` forged TIMESTAMP.
 	 * @return The same message, so a mint branch can return it.
 	 */
-	stampNoreply( message, keepTimestamp: boolean ): Message {
+	stampNoreply( message: Message, keepTimestamp: boolean ): Message {
 		const type = message[ TYPE ] ?? 0;
 		if ( ! this._wantReply && type & TM_COMMAND ) {
 			message[ TYPE ] = type | TM_NOREPLY;

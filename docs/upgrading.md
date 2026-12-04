@@ -24,6 +24,30 @@ Breaking changes that affect a plugin built on the substrate — topology files,
 
 ## Unreleased
 
+- **`Core.node()` returns `Node | null`; drive a subclass member through
+  `Core.nodeOf()`.** `Core.node( FETCH )?.askNow( [] )` becomes
+  `Core.nodeOf( FETCH, isFetcherNode )?.askNow( [] )`, the guard imported
+  from `@newspack-nodes/runtime`. `nodeOf()` throws
+  `<name> is not the kind of node its caller drives` when the name holds a
+  node of another kind. A class of your own builds its guard with
+  `kindGuard< MyNode >( '<member>' )`, naming a member only that class
+  declares.
+- **`useNodeField()` takes the node's guard.** `useNodeField( VIEW, 'view' )`
+  becomes `useNodeField( VIEW, isSliceViewNode, 'view' )` for a slice view.
+  `VIEW` decides whose model the widget reads; to read its fields, narrow
+  it with `holdsSlice( view, 'rules' ) ? view : EMPTY`, which confirms a view
+  stands and its model carries `rules`, a field its empty model declares.
+  Both come from `@newspack-nodes/shared/nodes/slice-view-node`. A
+  `LogStreamViewNode` passes `isLogStreamViewNode`, from
+  `@newspack-nodes/shared/nodes/log-stream-view-node`, and a view class of
+  your own the guard `kindGuard()` builds for it. A stand-in a test registers
+  under the name carries the guard's member, or the read throws.
+- **The exospine's `router`, `shell`, `http`, `heartbeat` and `stream` may be
+  null.** A build reading `( { stream } ) => stream.addSource( … )` reads
+  `stream?.addSource( … )`, because the REPL's `rm` can remove any of them;
+  `shell` is typed `TeeNode`.
+- **`Core.subscribeGraphGeneration()` and `Core.subscribeBackboneUp()` return
+  `() => void`.** A cleanup that read the returned boolean reads nothing.
 - **`ModalPortal` is renamed `BodyPortal`.** Import `BodyPortal` from
   `@newspack-nodes/shared/components/Modal` in its place; nothing else
   changes.

@@ -25,6 +25,7 @@
 import { PollerNode } from '../../runtime/poller-node';
 import { tabData } from '../../station/loadTabBundle';
 import consoleMeta from '../tabMeta';
+import { kindGuard } from '../../runtime/node';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
 /**
@@ -205,3 +206,9 @@ export class TopologyCatalogNode extends PollerNode {
 		};
 	}
 }
+
+/** The guard telling the catalog poller: a poller holding a `catalog`. */
+export const isTopologyCatalogNode = kindGuard< TopologyCatalogNode >(
+	'pollArgs',
+	'catalog'
+);

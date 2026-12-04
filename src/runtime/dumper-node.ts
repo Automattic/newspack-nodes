@@ -46,6 +46,7 @@ import {
 	isRecord,
 	typeLabels,
 } from './message';
+import type { Message } from './message';
 
 /**
  * Entries the transcript holds. It bounds the ring, the flood accounting and
@@ -71,6 +72,9 @@ const scheduleFrame =
 		? ( cb: () => void ) => requestAnimationFrame( cb )
 		: ( cb: () => void ) => setTimeout( cb, 16 );
 
+/** What `scheduleFrame` returns: a frame id, or a timeout. */
+type FrameHandle = ReturnType< typeof scheduleFrame >;
+
 /**
  * Cancel a queued frame through whichever branch `scheduleFrame` took.
  *
@@ -78,8 +82,9 @@ const scheduleFrame =
  */
 const cancelFrame =
 	'function' === typeof cancelAnimationFrame
-		? ( handle ): void => cancelAnimationFrame( handle )
-		: ( handle ): void => clearTimeout( handle );
+		? ( handle: FrameHandle ): void =>
+				cancelAnimationFrame( Number( handle ) )
+		: ( handle: FrameHandle ): void => clearTimeout( handle );
 
 /**
  * Test one TYPE flag. TYPE is a bitmask carrying several concerns at once, so
@@ -138,7 +143,7 @@ function stringifyValue( value: unknown ): string {
  * @param message Positional Message array.
  * @return `<TM_FLAGS> from <FROM>:`.
  */
-function buildDebugHeader1( message ): string {
+function buildDebugHeader1( message: Message ): string {
 	return `${ formatTypeLabel( message[ TYPE ] ) } from ${
 		message[ FROM ] || ''
 	}:`;
@@ -153,10 +158,10 @@ function buildDebugHeader1( message ): string {
  * @param message Positional Message array.
  * @return The `Message { … }` block, without a trailing newline.
  */
-export function formatMessageEnvelope( message ): string {
+export function formatMessageEnvelope( message: Message ): string {
 	const ts = message[ TIMESTAMP ] ?? '';
 	// A forged TIMESTAMP might not name an instant; then it renders raw.
-	const date = new Date( ts * 1000 );
+	const date = new Date( Number( ts ) * 1000 );
 	const tsHuman =
 		typeof ts === 'number' && ! Number.isNaN( date.getTime() )
 			? ` (${ date
@@ -194,7 +199,9 @@ export function formatMessageEnvelope( message ): string {
  * @param message Positional Message array.
  * @return The entry, or null to render nothing.
  */
-function renderMessage( message ): { kind: string; text: string } | null {
+function renderMessage(
+	message: Message
+): { kind: string; text: string } | null {
 	const type = message[ TYPE ];
 	const value = message[ VALUE ];
 	if ( has( type, TM_EOF ) ) {
@@ -203,7 +210,7 @@ function renderMessage( message ): { kind: string; text: string } | null {
 	// Command reply's VALUE is `{name, payload}`; payload may be structured.
 	if ( has( type, TM_COMMAND ) ) {
 		const unwrap = () =>
-			value && typeof value === 'object'
+			isRecord( value )
 				? stringifyValue( value.payload )
 				: stringifyValue( value );
 		if ( has( type, TM_RESPONSE ) ) {
@@ -218,7 +225,7 @@ function renderMessage( message ): { kind: string; text: string } | null {
 	}
 	if ( has( type, TM_PING ) ) {
 		const rtt = (
-			( Date.now() / 1000 - parseFloat( value ) ) *
+			( Date.now() / 1000 - parseFloat( String( value ) ) ) *
 			1000
 		).toFixed( 2 );
 		return { kind: 'info', text: `round trip time: ${ rtt } ms` };
@@ -317,11 +324,11 @@ export class DumperNode extends ReactBridge( Node ) {
 
 	declare _flushScheduled: boolean;
 
-	declare _flushHandle: unknown;
+	declare _flushHandle: FrameHandle | null;
 
-	declare _schedule: ( cb: () => void ) => unknown;
+	declare _schedule: ( cb: () => void ) => FrameHandle;
 
-	declare _cancelSchedule: ( handle ) => void;
+	declare _cancelSchedule: ( handle: FrameHandle ) => void;
 
 	/**
 	 * Tachikoma-parity: no-arg ctor. The `debugLevelRef` is a programmatic
@@ -363,7 +370,7 @@ export class DumperNode extends ReactBridge( Node ) {
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		const type = message[ TYPE ];
 		const level = this.debugLevelRef.current;
@@ -609,7 +616,9 @@ export class DumperNode extends ReactBridge( Node ) {
 	 */
 	_cancelPendingFlush(): void {
 		if ( this._flushScheduled ) {
-			this._cancelSchedule( this._flushHandle );
+			if ( null !== this._flushHandle ) {
+				this._cancelSchedule( this._flushHandle );
+			}
 			this._flushScheduled = false;
 			this._flushHandle = null;
 		}

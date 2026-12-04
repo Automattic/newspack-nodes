@@ -64,7 +64,7 @@ export default function DebugOverlay( {
 		if ( ! enabled ) {
 			return undefined;
 		}
-		const onKey = ( e ) => {
+		const onKey = ( e: KeyboardEvent ) => {
 			if ( e.ctrlKey && e.key === '`' ) {
 				e.preventDefault();
 				setOpen( ( v ) => ! v );

@@ -36,6 +36,7 @@ import { nodesData, refreshNodesNonce } from './nodes-data';
 import { ensureSession, renewSession, sessionHandle } from './command-auth';
 import { IoTelemetry, byteLength } from './io-telemetry';
 import { FetchEventSource } from './fetch-event-source';
+import type { StreamListener } from './fetch-event-source';
 import {
 	TYPE,
 	FROM,
@@ -54,7 +55,7 @@ import {
 	withoutZeros,
 } from './message';
 import type { Message } from './message';
-import type { ArgumentSpec, Node, NodeSchemaRecord } from './node';
+import type { ArgumentSpec, NodeSchemaRecord } from './node';
 import { anyCarries, isGlob, sourceName, splitStamp } from './log-stamp';
 import { formatPosition, parseCrumb, parsePosition } from './log-position';
 import type { PositionSeed, ReadPosition } from './log-position';
@@ -228,19 +229,8 @@ function yieldToPage(): Promise< void > | null {
 export interface StreamSource {
 	url: string;
 	readyState: number;
-	addEventListener: ( type: string, cb: ( e ) => void ) => void;
+	addEventListener: ( type: string, cb: StreamListener ) => void;
 	close: () => void;
-}
-
-/**
- * Whether a node holds a stream, by its field: a registry spans bundles, and
- * each bundle inlines its own SseInNode class.
- *
- * @param node Any node.
- * @return True for a node declaring `_es`.
- */
-export function holdsStream( node: Node ): node is SseInNode {
-	return '_es' in node;
 }
 
 /**
@@ -284,7 +274,9 @@ export class SseInNode extends SchemaReflection( TimerNode ) {
 	 * FROM opens with, it answers true for one it took. One it declines, and
 	 * every record while it is null, leaves through this node's sink by its TO.
 	 */
-	declare onMessage: ( ( message, stamp: string ) => boolean ) | null;
+	declare onMessage:
+		| ( ( message: Message, stamp: string ) => boolean )
+		| null;
 
 	declare lastPositions: Record< string, ReadPosition >;
 
@@ -946,7 +938,7 @@ export class SseInNode extends SchemaReflection( TimerNode ) {
 	 * @return Settles once every record is delivered.
 	 */
 	async _takeBlock(
-		block,
+		block: Message,
 		size: number,
 		stale: () => boolean
 	): Promise< void > {
@@ -1050,7 +1042,7 @@ export class SseInNode extends SchemaReflection( TimerNode ) {
 	 * @param message The positional Message just received.
 	 * @param stamp   The stamp its FROM opens with.
 	 */
-	_deliver( message, stamp: string ): void {
+	_deliver( message: Message, stamp: string ): void {
 		if ( message[ TYPE ] & TM_ERROR ) {
 			this.setState(
 				'ERROR',
@@ -1232,7 +1224,7 @@ export class SseInNode extends SchemaReflection( TimerNode ) {
 	 * @param message The positional Message just received.
 	 * @param dir     The partition directory its FROM opens with.
 	 */
-	_trackPosition( message, dir: string ): void {
+	_trackPosition( message: Message, dir: string ): void {
 		const crumb = parseCrumb( message[ ID ] );
 		if ( ! crumb || '' === dir ) {
 			return;

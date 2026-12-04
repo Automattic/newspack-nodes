@@ -6,7 +6,7 @@ import {
 	VALUE,
 	TM_ERROR,
 } from '@newspack-nodes/runtime';
-import { isFetcherNode } from '../../runtime/fetcher-node';
+import { isFetcherNode } from '../../runtime/node-kinds';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
 /**

@@ -1,4 +1,4 @@
-import { Node } from '../../runtime/node';
+import { Node, kindGuard } from '../../runtime/node';
 import { ReactBridge } from '../../runtime/react-bridge';
 import { VALUE, ID } from '../../runtime/message';
 import { SeekTracker } from './seekTracker';
@@ -30,6 +30,21 @@ export type LogRow = {
 	/** The line the default filter matches, and the debug row's fallback. */
 	content?: string;
 };
+
+/**
+ * The low-frequency render model `viewModel()` publishes on `view`; a
+ * subclass's model adds its own fields to these.
+ */
+export interface LogStreamView {
+	/** Whether the belt is paused. */
+	paused: boolean;
+	/** Whether the stream reported a lost connection. */
+	connectionError: boolean;
+	/** Live tail or replay. */
+	mode: SeekTracker[ 'mode' ];
+	/** The newest segment a record arrived from, null before the first. */
+	lastReceivedSegment: SeekTracker[ 'lastReceivedSegment' ];
+}
 
 /**
  * Default ring cap, and with it the ceiling on a view's memory: every live row
@@ -101,7 +116,7 @@ export class LogStreamViewNode<
 	 * The low-frequency render model React reads, rebuilt on each control
 	 * and seek change, and null until the first.
 	 */
-	declare view: object | null;
+	declare view: LogStreamView | null;
 
 	/**
 	 * Build the empty view: an empty ring, a live seek tracker, and no
@@ -296,7 +311,7 @@ export class LogStreamViewNode<
 	 *
 	 * @return The render model.
 	 */
-	viewModel(): object {
+	viewModel(): LogStreamView {
 		return {
 			paused: this.paused,
 			connectionError: this.connectionError,
@@ -485,3 +500,7 @@ export class LogStreamViewNode<
 		};
 	}
 }
+
+/** The guard telling a log-stream view, or a subclass, from any other node. */
+export const isLogStreamViewNode =
+	kindGuard< LogStreamViewNode >( 'seekActive' );

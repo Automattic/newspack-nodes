@@ -109,7 +109,11 @@ export interface NodeSchemaRecord {
 	category?: string;
 	/** One line saying what the class does. */
 	description?: string;
-	/** Whatever else the console reads: the port and visibility flags. */
+	/** Whether a card draws an input port; absent reads as true. */
+	accepts_fill?: boolean;
+	/** Whether a card draws an output port; absent reads as true. */
+	has_target?: boolean;
+	/** Whatever else the console reads: the visibility flags. */
 	[ key: string ]: unknown;
 }
 
@@ -216,6 +220,24 @@ export function targetsOf(
 ): string[] {
 	const none: string[] = [];
 	return none.concat( node?.target ?? [] ).filter( Boolean );
+}
+
+/**
+ * A guard telling one node kind by members only that kind carries together. A
+ * registry spans bundles and each bundle inlines its own classes, so the test
+ * is the members, never `instanceof`.
+ *
+ * @param members Methods or fields the kind declares and `Node` does not.
+ * @return The guard; null answers false.
+ */
+export function kindGuard< T extends Node >(
+	...members: [
+		Exclude< keyof T, keyof Node >,
+		...Exclude< keyof T, keyof Node >[],
+	]
+): ( node: Node | null ) => node is T {
+	return ( node: Node | null ): node is T =>
+		null !== node && members.every( ( member ) => member in node );
 }
 
 /** What a redacted credential renders as (PHP Node::REDACTED). */

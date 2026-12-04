@@ -36,6 +36,9 @@ import { formatCommandArgs } from '../../runtime/command-args';
 import { views } from '../nodes/register';
 // The vault dropdown reads the Vault screen's own slice, so it shares its view.
 import { views as vaultViews } from '../../vault/nodes/register';
+import type { VaultListModel } from '../../vault/nodes/register';
+import type { CatalogEntry } from '../../runtime/draft-interpreter-node';
+import type { TopologyListEntry } from '../nodes/topology-catalog-node';
 
 /** Topology reads and writes, the Path menu's catalog and the OPEN dialog. */
 export const TOPOLOGIES_CI = 'topologies';
@@ -67,7 +70,10 @@ interface CatalogOptions {
  *   `loading` reads.
  */
 export function useClassCatalog( { enabled = false }: CatalogOptions = {} ) {
-	const model = useCatalogSlice( {
+	const model = useCatalogSlice< {
+		classes: CatalogEntry[];
+		formatters: string[];
+	} >( {
 		group: CLASSES_CI,
 		scope: 'classes',
 		ci: CLASSES_CI,
@@ -94,7 +100,10 @@ export function useClassCatalog( { enabled = false }: CatalogOptions = {} ) {
  *   `userDir` is the writable topology directory, empty when unconfigured.
  */
 export function useTopologyList( { enabled = false }: CatalogOptions = {} ) {
-	const model = useCatalogSlice( {
+	const model = useCatalogSlice< {
+		topologies: TopologyListEntry[];
+		userDir: string;
+	} >( {
 		group: TOPOLOGIES_CI,
 		scope: 'topologies',
 		ci: TOPOLOGIES_CI,
@@ -120,7 +129,7 @@ export function useTopologyList( { enabled = false }: CatalogOptions = {} ) {
  *   cannot render.
  */
 export function useVaults( { enabled = false }: CatalogOptions = {} ) {
-	const model = useCatalogSlice( {
+	const model = useCatalogSlice< VaultListModel >( {
 		group: VAULT_CI,
 		scope: 'vault',
 		ci: VAULT_CI,

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from '@wordpress/element';
 import { Core } from '../runtime/core';
+import { isDumperNode, isMetadataNode } from '../runtime/node-kinds';
 import { snapToGrid } from '../topology-console/utils/autoLayout';
 import { useGraphSource } from '../topology-console/hooks/useGraphSource';
 import { useGraphHandlers } from '../topology-console/hooks/useGraphHandlers';
@@ -82,7 +83,7 @@ export function useDebugGraph(
 	// The invoke echo appends straight to the `_output` Dumper's transcript.
 	const append = useCallback(
 		( entry: TranscriptEntry ) =>
-			Core.node( names.OUTPUT )?.append( entry ),
+			Core.nodeOf( names.OUTPUT, isDumperNode )?.append( entry ),
 		[]
 	);
 
@@ -109,10 +110,13 @@ export function useDebugGraph(
 				: `${ current.shellName } ${ name }`;
 			sendLine( `make_node ${ line }` );
 			// Optimistically inject the dropped node; next poll reconciles.
-			Core.node( names.METADATA )?.optimisticPatch( name, {
-				class: current.shellName,
-				target: '',
-			} );
+			Core.nodeOf( names.METADATA, isMetadataNode )?.optimisticPatch(
+				name,
+				{
+					class: current.shellName,
+					target: '',
+				}
+			);
 			if (
 				onPositionChange &&
 				'number' === typeof current.x &&

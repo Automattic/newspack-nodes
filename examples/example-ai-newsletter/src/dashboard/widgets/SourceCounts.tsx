@@ -10,6 +10,10 @@
 
 import { __ } from '@wordpress/i18n';
 import { useNodeField } from '@newspack-nodes/runtime';
+import {
+	holdsSlice,
+	isSliceViewNode,
+} from '@newspack-nodes/shared/nodes/slice-view-node';
 
 /**
  * Render the per-source breakdown: one labeled proportion bar per source, each
@@ -35,9 +39,13 @@ import { useNodeField } from '@newspack-nodes/runtime';
  * @return Rendered component.
  */
 export function SourceCounts() {
-	const slice = useNodeField( 'source-counts:view', 'view' ) || {
-		sources: {},
-	};
+	const view = useNodeField( 'source-counts:view', isSliceViewNode, 'view' );
+	const slice = holdsSlice< {
+		sources: Record< string, number >;
+		error?: string;
+	} >( view, 'sources' )
+		? view
+		: { sources: {} };
 	const sources = Object.entries< number >( slice.sources ?? {} );
 	const total = sources.reduce( ( sum, [ , count ] ) => sum + count, 0 );
 

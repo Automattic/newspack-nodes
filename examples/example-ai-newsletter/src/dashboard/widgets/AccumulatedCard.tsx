@@ -10,6 +10,10 @@
 
 import { __ } from '@wordpress/i18n';
 import { useNodeField } from '@newspack-nodes/runtime';
+import {
+	holdsSlice,
+	isSliceViewNode,
+} from '@newspack-nodes/shared/nodes/slice-view-node';
 
 /**
  * Render the total-items KPI: the count and its label.
@@ -28,9 +32,13 @@ import { useNodeField } from '@newspack-nodes/runtime';
  * @return Rendered component.
  */
 export function AccumulatedCard() {
-	const slice = useNodeField( 'accumulated:view', 'view' ) || {
-		accumulated: 0,
-	};
+	const view = useNodeField( 'accumulated:view', isSliceViewNode, 'view' );
+	const slice = holdsSlice< { accumulated: number; error?: string } >(
+		view,
+		'accumulated'
+	)
+		? view
+		: { accumulated: 0 };
 
 	if ( slice.error ) {
 		return (

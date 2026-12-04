@@ -610,9 +610,14 @@ Each widget reads exactly one node. `AccumulatedCard` is the simplest — it sub
 ```js
 import { __ } from '@wordpress/i18n';
 import { useNodeField } from '@newspack-nodes/runtime';
+import {
+	holdsSlice,
+	isSliceViewNode,
+} from '@newspack-nodes/shared/nodes/slice-view-node';
 
 export function AccumulatedCard() {
-	const slice = useNodeField( 'accumulated:view', 'view' ) || { accumulated: 0 };
+	const view = useNodeField( 'accumulated:view', isSliceViewNode, 'view' );
+	const slice = holdsSlice( view, 'accumulated' ) ? view : { accumulated: 0 };
 
 	if ( slice.error ) {
 		return <div className="eai-insights__notice eai-insights__notice--error" role="alert">{ slice.error }</div>;

@@ -1,6 +1,7 @@
 import { markLocal, readyToMint } from './command-auth';
 import { Core } from './core';
 import { Node } from './node';
+import { isFetcherNode, isHttpOutNode } from './node-kinds';
 import type { NodeSchemaRecord } from './node';
 import { replyAddress, replySubject } from './reply-subject';
 import names from './reserved-node-names.json';
@@ -13,7 +14,9 @@ import {
 	TM_COMMAND,
 	TM_ERROR,
 	TM_RESPONSE,
+	isRecord,
 } from './message';
+import type { Message } from './message';
 
 /** Seconds an unanswered ask stands before the next trigger asks again. */
 const RETRY_AFTER_S = 15;
@@ -180,7 +183,7 @@ export class FetcherNode extends Node {
 	 *
 	 * @param message A command REPLY, or any message at all as a trigger.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		const type = message[ TYPE ];
 		if ( type & ( TM_RESPONSE | TM_ERROR ) ) {
 			this._settle( message );
@@ -305,8 +308,10 @@ export class FetcherNode extends Node {
 	 * @param reply The reply as it reached the receiver.
 	 * @return True when it answers a standing ask.
 	 */
-	answers( reply ): boolean {
-		return this.asks( replySubject( reply ), reply[ VALUE ]?.arguments );
+	answers( reply: Message ): boolean {
+		const value = reply[ VALUE ];
+		const echo = isRecord( value ) ? value : null;
+		return this.asks( replySubject( reply ), echo?.arguments );
 	}
 
 	/**
@@ -348,20 +353,16 @@ export class FetcherNode extends Node {
 	 * @param message The reply; its remaining TO names what it answers, with
 	 *                the arguments it echoes when it echoes them.
 	 */
-	_settle( message ): void {
+	_settle( message: Message ): void {
 		// Terminal for this message (no sink): count the answer here.
 		this.counter++;
-		const at = this._indexOf(
-			replySubject( message ),
-			message[ VALUE ]?.arguments
-		);
+		const value = message[ VALUE ];
+		const echo = isRecord( value ) ? value : null;
+		const at = this._indexOf( replySubject( message ), echo?.arguments );
 		if ( 0 > at ) {
 			return;
 		}
-		if (
-			true === message[ VALUE ]?.undelivered &&
-			0 < this.retry_after_s
-		) {
+		if ( true === echo?.undelivered && 0 < this.retry_after_s ) {
 			this.outbox[ at ].askedAt = 0;
 			return;
 		}
@@ -490,17 +491,6 @@ export class FetcherNode extends Node {
 }
 
 /**
- * Whether a node is a Fetcher, by the method: each bundle inlines its own
- * FetcherNode class, so `instanceof` misses another bundle's.
- *
- * @param node A node looked up by name, or null.
- * @return True when it answers `answers()`.
- */
-export function isFetcherNode( node: Node | null ): node is FetcherNode {
-	return null !== node && 'answers' in node;
-}
-
-/**
  * Send every write's queued asks and post them in this task, for a page being
  * left: no node is removed then, a hidden tab's Timer may be stopped, and
  * neither the tick a send asks for nor `_http`'s next-task flush may come. Each
@@ -509,10 +499,9 @@ export function isFetcherNode( node: Node | null ): node is FetcherNode {
  */
 export function sendQueuedWrites(): void {
 	for ( const node of Core.nodes.values() ) {
-		// By the declared field: each bundle inlines its own FetcherNode class.
-		if ( true === node.sends_on_removal ) {
+		if ( isFetcherNode( node ) && true === node.sends_on_removal ) {
 			node.sendQueued();
 		}
 	}
-	Core.node( names.HTTP )?.flush();
+	Core.nodeOf( names.HTTP, isHttpOutNode )?.flush();
 }

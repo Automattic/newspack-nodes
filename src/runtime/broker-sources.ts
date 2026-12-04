@@ -88,7 +88,7 @@ export function foldSource(
 	if ( localNode === taken ) {
 		return declared;
 	}
-	const refuse = ( why ) => {
+	const refuse = ( why: string ) => {
 		throw new Error( `${ verb } '${ remoteLog }' ${ why }` );
 	};
 	if ( undefined !== taken ) {

@@ -86,6 +86,11 @@ import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import { scopeFromCwd, workerOfPath } from './utils/scope';
 import { parseWorkerId, workerId } from '@newspack-nodes/shared/utils/workerId';
 import { Core } from '../runtime/core';
+import {
+	isCompletionNode,
+	isDumperNode,
+	isMetadataNode,
+} from '../runtime/node-kinds';
 import { newMessage, TYPE, VALUE, TM_BYTESTREAM } from '../runtime/message';
 import names from '../runtime/reserved-node-names.json';
 import {
@@ -539,11 +544,14 @@ export default function TopologyConsole( {
 	const { graph: parsed, hasNodes: parsedHasNodes } = useGraphSource( {
 		coreFallback: false,
 	} );
-	const uptime = useNodeState( names.UPTIME, 'uptime' ) ?? null;
+	const uptime = useNodeState( names.UPTIME, 'uptime' )?.toString() ?? null;
 	// Tab-completion candidates from `_completion` ( { candidates, seq } ).
-	const completion = useNodeField( names.COMPLETION, 'candidates' ) ?? null;
+	const completion =
+		useNodeField( names.COMPLETION, isCompletionNode, 'candidates' ) ??
+		null;
 	const transcript =
-		useNodeField( names.OUTPUT, 'transcript' ) ?? EMPTY_TRANSCRIPT;
+		useNodeField( names.OUTPUT, isDumperNode, 'transcript' ) ??
+		EMPTY_TRANSCRIPT;
 	// Same slot for the verbosity dial the `debug_level` builtin moves.
 	const debugLevel = useNodeState( names.OUTPUT, 'debug_level' ) ?? 0;
 
@@ -1106,11 +1114,11 @@ export default function TopologyConsole( {
 
 	// Resolve the Dumper at call time so a graph swap targets the live node.
 	const appendTranscript = useCallback( ( entry ) => {
-		Core.node( names.OUTPUT )?.append( entry );
+		Core.nodeOf( names.OUTPUT, isDumperNode )?.append( entry );
 	}, [] );
 
 	const clearTranscript = useCallback( () => {
-		Core.node( names.OUTPUT )?.clear();
+		Core.nodeOf( names.OUTPUT, isDumperNode )?.clear();
 	}, [] );
 
 	useEffect( () => {
@@ -1119,7 +1127,10 @@ export default function TopologyConsole( {
 
 	// Clear METADATA's graph on scope change so stale nodes don't autofit-lock.
 	useEffect( () => {
-		Core.node( names.METADATA )?.setField( 'metadata', null );
+		Core.nodeOf( names.METADATA, isMetadataNode )?.setField(
+			'metadata',
+			null
+		);
 	}, [ scope.key ] );
 
 	// The one SSE predicate: the gate, the gestures and completion all ask it.
@@ -1170,7 +1181,7 @@ export default function TopologyConsole( {
 			// Track the cwd verbatim; a sessionless worker cwd's POST no-ops.
 			cwdNode.target = cwd;
 			// A new directory repaints now, not at the end of the cadence.
-			Core.node( names.METADATA )?.markDue();
+			Core.nodeOf( names.METADATA, isMetadataNode )?.markDue();
 		}
 		// Keep the Shell's status lines current with the session/cwd.
 		if ( shell ) {
@@ -1404,10 +1415,13 @@ export default function TopologyConsole( {
 				: `make_node ${ shellName } ${ name }`;
 			sendLine( line );
 			// Optimistically inject the dropped node; the next poll reconciles.
-			Core.node( names.METADATA )?.optimisticPatch( name, {
-				class: shellName,
-				target: '',
-			} );
+			Core.nodeOf( names.METADATA, isMetadataNode )?.optimisticPatch(
+				name,
+				{
+					class: shellName,
+					target: '',
+				}
+			);
 			handlePositionChange( name, snapToGrid( x, y ) );
 			setPendingDrop( null );
 		},

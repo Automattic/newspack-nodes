@@ -29,6 +29,7 @@
  */
 
 import { Core } from './core';
+import { isRouterNode } from './node-kinds';
 import names from './reserved-node-names.json';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
@@ -436,7 +437,7 @@ export async function ensureSession(): Promise< CommandSession | null > {
 					// sent nothing and is still due. Waking the router now
 					// carries all of them in ONE batched POST, instead of each
 					// waiting out the next tick of its own cadence.
-					Core.node( names.ROUTER )?.requestTick();
+					Core.nodeOf( names.ROUTER, isRouterNode )?.requestTick();
 				}
 				return session;
 			} )

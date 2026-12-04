@@ -40,7 +40,7 @@
 
 import { CommandInterpreterNode } from './command-interpreter-node';
 import { targetsOf } from './node';
-import type { CommandSpec } from './node';
+import type { ArgumentSpec, CommandSpec, Node } from './node';
 import { NodeRegistry } from './node-registry';
 import { StubNode } from './stub-node';
 import { markLocal } from './command-auth';
@@ -104,11 +104,14 @@ export interface TopologyExpansion {
 /** A baseline edge kept verbatim: one carrying a role other than connect. */
 type SeededEdge = MetadataGraphEdge & { roles: string[] };
 
-/** One class catalog entry, as far as the draft reads it. */
-interface CatalogEntry {
+/** One class catalog entry, as far as the draft and its readers read it. */
+export interface CatalogEntry {
 	shell_name: string;
 	fans_out?: boolean;
 	commands?: CommandSpec[];
+	arguments?: ArgumentSpec[];
+	accepts_fill?: boolean;
+	has_target?: boolean;
 	[ key: string ]: unknown;
 }
 
@@ -820,7 +823,7 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 	 *
 	 * @param map Name → value.
 	 */
-	replaceFrontmatter( map ): void {
+	replaceFrontmatter( map: Record< string, string > ): void {
 		this.frontmatter = { ...map };
 	}
 
@@ -850,7 +853,7 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 	 * @param node The node to declare.
 	 * @return One `make_node` statement.
 	 */
-	static _makeNodeLine( node ): string {
+	static _makeNodeLine( node: Node ): string {
 		const head = `make_node ${ node.shellClassName() } ${ node.name }`;
 		const args = node.arguments.map( serializeDraftArg ).join( ' ' );
 		return args ? `${ head } ${ args }` : head;

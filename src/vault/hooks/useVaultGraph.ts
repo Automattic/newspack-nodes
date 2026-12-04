@@ -86,7 +86,7 @@ export function useVaultGraph( {
 	pendingVerb: ( subject: string | null ) => VaultVerb | null;
 	refresh: () => void;
 } {
-	const list = useCatalogSlice( {
+	const list = useCatalogSlice< VaultListModel >( {
 		scope: 'vault',
 		group: GROUP,
 		ci: VAULT_CI,

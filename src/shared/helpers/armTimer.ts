@@ -1,6 +1,6 @@
 import names from '../../runtime/reserved-node-names.json';
 import { hasSession } from '../../runtime/command-auth';
-import { isRouterNode } from '../../runtime/timer-node';
+import { isRouterNode } from '../../runtime/node-kinds';
 
 import type { TimerNode } from '../../runtime/timer-node';
 

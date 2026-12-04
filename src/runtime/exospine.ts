@@ -14,10 +14,21 @@ import { Core } from './core';
 import { RouterNode } from './router-node';
 import { CommandInterpreterNode } from './command-interpreter-node';
 import { TapNode } from './tap-node';
+import type { TeeNode } from './tee-node';
 import { CallbackNode } from './callback-node';
 import { HttpOutNode } from './http-out-node';
 import { NullNode } from './null-node';
 import { targetsOf } from './node';
+import type { Node } from './node';
+import {
+	isDumperNode,
+	isHeartbeatNode,
+	isHttpOutNode,
+	isInterpreterNode,
+	isRemoteLinkNode,
+	isRouterNode,
+	isTeeNode,
+} from './node-kinds';
 import { HeartbeatNode } from './heartbeat-node';
 import { RemoteLinkNode } from './remote-link-node';
 import names from './reserved-node-names.json';
@@ -57,7 +68,7 @@ export function shellGroup( group: string ): string {
  * @param nodes Nodes, any of them gone.
  * @return The groups, without the `:shell` suffix.
  */
-function groupsTargetedBy( nodes ): Set< string > {
+function groupsTargetedBy( nodes: ( Node | null )[] ): Set< string > {
 	const groups = new Set< string >();
 	for ( const node of nodes ) {
 		for ( const path of targetsOf( node ) ) {
@@ -72,21 +83,22 @@ function groupsTargetedBy( nodes ): Set< string > {
 
 /**
  * What a mount hands back: the six backbone nodes it points at, plus the two
- * lifecycle handles its caller drives.
+ * lifecycle handles its caller drives. A build runs only on a live
+ * interpreter; each other node is null once the REPL's `rm` has removed it.
  */
 export interface Exospine {
 	/** `_command_interpreter`, the sink everything reaches. */
 	interpreter: CommandInterpreterNode;
 	/** `_router`, dispatching by TO on its own TIMER. */
-	router: RouterNode;
+	router: RouterNode | null;
 	/** `_shell`, the observe-only Tap an interactive session's commands pass. */
-	shell: TapNode;
+	shell: TeeNode | null;
 	/** `_http`, the batched `/command` egress. */
-	http: HttpOutNode;
+	http: HttpOutNode | null;
 	/** `_heartbeat`, the SSE-slot poke. */
-	heartbeat: HeartbeatNode;
+	heartbeat: HeartbeatNode | null;
 	/** `_stream`, the page's one SSE link. */
-	stream: RemoteLinkNode;
+	stream: RemoteLinkNode | null;
 	/** Rebuilds the build nodes, keeping the backbone. */
 	reinit: () => void;
 	/** Undoes this mount; the caller MUST call it. */
@@ -120,7 +132,7 @@ function uiRelay( ui: CallbackNode, message: Message ): void {
 		throw new Error( 'exospine: _ui sink missing' );
 	}
 	const unanswered = '' === message[ TO ] && message[ TYPE ] & TM_ERROR;
-	if ( unanswered || Core.node( names.OUTPUT )?.debugUi ) {
+	if ( unanswered || Core.nodeOf( names.OUTPUT, isDumperNode )?.debugUi ) {
 		const copy: Message = [ ...message ];
 		copy[ TO ] = names.OUTPUT;
 		sink.fill( copy );
@@ -224,25 +236,44 @@ export function mountExospine(
 	/**
 	 * The six backbone nodes Core holds now.
 	 *
-	 * @return The spine's node fields.
+	 * @return The spine's node fields, or null until an interpreter is up.
 	 */
-	const backboneFromCore = () => ( {
-		interpreter: Core.node( names.COMMAND_INTERPRETER ),
-		router: Core.node( names.ROUTER ),
-		shell: Core.node( names.CONSOLE_TAP ),
-		http: Core.node( names.HTTP ),
-		heartbeat: Core.node( names.HEARTBEAT ),
-		stream: Core.node( names.STREAM ),
-	} );
+	const backboneFromCore = (): Omit<
+		Exospine,
+		'reinit' | 'teardown'
+	> | null => {
+		const interpreter = Core.nodeOf(
+			names.COMMAND_INTERPRETER,
+			isInterpreterNode
+		);
+		if ( null === interpreter ) {
+			return null;
+		}
+		return {
+			interpreter,
+			router: Core.nodeOf( names.ROUTER, isRouterNode ),
+			shell: Core.nodeOf( names.CONSOLE_TAP, isTeeNode ),
+			http: Core.nodeOf( names.HTTP, isHttpOutNode ),
+			heartbeat: Core.nodeOf( names.HEARTBEAT, isHeartbeatNode ),
+			stream: Core.nodeOf( names.STREAM, isRemoteLinkNode ),
+		};
+	};
 
 	/**
 	 * Point the spine's six backbone fields at the nodes Core holds now.
 	 *
 	 * Runs before every build, because a mount reusing a backbone another
 	 * mount later replaced would otherwise hand `build` dead nodes.
+	 *
+	 * @return False until an interpreter is up, leaving the spine as it was.
 	 */
-	const syncSpineFromCore = () => {
-		Object.assign( spine, backboneFromCore() );
+	const syncSpineFromCore = (): boolean => {
+		const live = backboneFromCore();
+		if ( null === live ) {
+			return false;
+		}
+		Object.assign( spine, live );
+		return true;
 	};
 	/**
 	 * Whether THIS mount owns the backbone, and so runs its full rebuild.
@@ -269,7 +300,7 @@ export function mountExospine(
 	 * @return The page's Router, kept or freshly named.
 	 */
 	const ensureRouter = (): RouterNode => {
-		const kept = Core.node( names.ROUTER );
+		const kept = Core.nodeOf( names.ROUTER, isRouterNode );
 		if ( kept ) {
 			return kept;
 		}
@@ -383,10 +414,8 @@ export function mountExospine(
 	 * sibling's nodes: only names that appeared during the call are ours.
 	 */
 	const runBuild = () => {
-		// A reusing mount's spine may be stale — re-point at live nodes first.
-		syncSpineFromCore();
-		// Nothing to clip onto yet; backbone-up brings this build back.
-		if ( ! spine.interpreter ) {
+		// No interpreter to clip onto yet; backbone-up brings this build back.
+		if ( ! syncSpineFromCore() ) {
 			builtNames = [];
 			return;
 		}
@@ -491,7 +520,11 @@ export function mountExospine(
 
 	try {
 		mountBackbone();
-		spine = { ...backboneFromCore(), reinit, teardown };
+		const live = backboneFromCore();
+		if ( null === live ) {
+			throw new Error( 'exospine: the backbone did not mount' );
+		}
+		spine = { ...live, reinit, teardown };
 		runBuild();
 	} catch ( error ) {
 		// A mount that failed leaves no record, and no backbone of its own.

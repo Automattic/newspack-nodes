@@ -29,8 +29,15 @@ import { aimHttp } from '../runtime/exospine';
 import { splitStatements } from '../runtime/shell-node';
 import type { ShellNode } from '../runtime/shell-node';
 import type { CommandInterpreterNode } from '../runtime/command-interpreter-node';
-import type { MetadataNode } from '../runtime/metadata-node';
-import type { Node } from '../runtime/node';
+import { MetadataNode } from '../runtime/metadata-node';
+import {
+	isDumperNode,
+	isInterpreterNode,
+	isMetadataNode,
+	isStdoutNode,
+} from '../runtime/node-kinds';
+import { Node } from '../runtime/node';
+import { CompletionNode } from '../runtime/completion-node';
 import { makeSkinHost } from '../topology-console/core/skinCommands';
 import { DumperNode } from '../runtime/dumper-node';
 import type { StampedEntry, TranscriptEntry } from '../runtime/dumper-node';
@@ -85,7 +92,9 @@ const EMPTY_TRANSCRIPT: StampedEntry[] = [];
  * @param interpreter Fallback sink when the `_shell` Tap is not mounted.
  * @return The gate, sunk and ready for `shell.sink`.
  */
-function makeGate( interpreter: CommandInterpreterNode ): OutgoingGateNode {
+function makeGate(
+	interpreter: CommandInterpreterNode | null
+): OutgoingGateNode {
 	const gate = new OutgoingGateNode();
 	gate.sink = Core.node( names.CONSOLE_TAP ) || interpreter;
 	return gate;
@@ -112,7 +121,7 @@ function wireStdout(
 	interpreter: CommandInterpreterNode | null
 ): StdoutNode {
 	const stdout =
-		Core.node( names.STDOUT ) ||
+		Core.nodeOf( names.STDOUT, isStdoutNode ) ||
 		new StdoutNode( { write: ( text ) => dumper.appendText( text ) } );
 	stdout.name = names.STDOUT;
 	// Rule #2: terminal, but sunk like PHP's TTY_Out_Node.
@@ -159,9 +168,12 @@ function buildInfra(
 	debugLevelRef: DumperNode[ 'debugLevelRef' ],
 	onSetSkin: SetSkin
 ): Infra {
-	const interpreter = Core.node( names.COMMAND_INTERPRETER );
+	const interpreter = Core.nodeOf(
+		names.COMMAND_INTERPRETER,
+		isInterpreterNode
+	);
 	// Idempotent under StrictMode's double-invoke: reuse an existing Dumper.
-	const existing = Core.node( names.OUTPUT );
+	const existing = Core.nodeOf( names.OUTPUT, isDumperNode );
 	if ( existing ) {
 		const gate = makeGate( interpreter );
 		shell.sink = gate;
@@ -203,18 +215,15 @@ function buildInfra(
 	let cwdNode: Node | null = null;
 	if ( interpreter ) {
 		// Tab completion: `_completion` answers help/ls queries off the cwd.
-		completion = interpreter.makeNode( 'Completion', names.COMPLETION );
+		completion = interpreter.makeNode( CompletionNode, names.COMPLETION );
 		// The canvas poll: Metadata fires dump_metadata at _cwd each tick.
-		const poll: MetadataNode = interpreter.makeNode(
-			'Metadata',
-			names.METADATA
-		);
+		const poll = interpreter.makeNode( MetadataNode, names.METADATA );
 		poll.target = names.CWD;
 		// Hitchhike the _router TIMER; removeNode unwinds via stop_timer.
 		poll.setTimer();
 		metadata = poll;
 		// One indirection: a poll addressed to `_cwd` re-stamps the live cwd.
-		const cwd: Node = interpreter.makeNode( 'Node', names.CWD );
+		const cwd = interpreter.makeNode( Node, names.CWD );
 		cwd.target = shell.path;
 		cwdNode = cwd;
 	}
@@ -284,10 +293,12 @@ export function useDebugRepl(
 	onSetSkinRef.current = onSetSkin;
 	// The Dumper owns the transcript; read it where every other slice is read.
 	const transcript =
-		useNodeField( names.OUTPUT, 'transcript' ) ?? EMPTY_TRANSCRIPT;
+		useNodeField( names.OUTPUT, isDumperNode, 'transcript' ) ??
+		EMPTY_TRANSCRIPT;
 	// Same for the verbosity dial the `debug_level` builtin moves.
-	const debugLevel =
-		useNodeState( names.OUTPUT, 'debug_level' ) ?? debugLevelRef.current;
+	const debugLevel = Number(
+		useNodeState( names.OUTPUT, 'debug_level' ) ?? debugLevelRef.current
+	);
 	// cwd mirrors shell.path, so the Header and `_cwd` follow a REPL `cd`.
 	const [ cwd, setCwd ] = useState( '' );
 	// One extra render, so the node hooks resolve the just-mounted Dumper.
@@ -417,7 +428,7 @@ export function useDebugRepl(
 					cwdNode.target = s.path;
 				}
 				// A new directory repaints now, not at the end of the cadence.
-				Core.node( names.METADATA )?.markDue();
+				Core.nodeOf( names.METADATA, isMetadataNode )?.markDue();
 				setCwd( s.path );
 			}
 		},
