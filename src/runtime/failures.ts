@@ -6,6 +6,8 @@
  * several become an AggregateError whose message reads as PHP's `Failures`.
  */
 
+import { isRecord } from './message';
+
 /**
  * Offer every item to `step`, whatever an earlier one threw.
  *
@@ -16,8 +18,8 @@
 export function attemptEach< T >(
 	items: Iterable< T >,
 	step: ( item: T ) => void
-): Error[] {
-	const caught = [];
+): unknown[] {
+	const caught: unknown[] = [];
 	for ( const item of items ) {
 		try {
 			step( item );
@@ -35,16 +37,29 @@ export function attemptEach< T >(
  * @param  caught Every throwable caught, in order.
  * @throws {Error} The one caught, or an AggregateError over several.
  */
-export function raise( caught: Error[] ): void {
+export function raise( caught: unknown[] ): void {
 	if ( 0 === caught.length ) {
 		return;
 	}
-	const all = caught.flatMap( ( e ) =>
+	const all = caught.flatMap( ( e ): unknown[] =>
 		e instanceof AggregateError ? e.errors : [ e ]
 	);
 	if ( 1 === all.length ) {
 		throw all[ 0 ];
 	}
-	const messages = all.map( ( e ) => e.message ).join( ' | ' );
+	const messages = all.map( messageOf ).join( ' | ' );
 	throw new AggregateError( all, `${ all.length } failures: ${ messages }` );
+}
+
+/**
+ * What a throw says: the string `message` an Error or a rejection record
+ * carries, or anything else as a string, since a throw need not be an Error.
+ *
+ * @param e What was caught.
+ * @return Its message.
+ */
+export function messageOf( e: unknown ): string {
+	return isRecord( e ) && 'string' === typeof e.message
+		? e.message
+		: String( e );
 }

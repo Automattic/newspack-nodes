@@ -39,6 +39,7 @@ import { applySkin } from '@newspack-nodes/shared/theme';
 import { useDebugGraph } from '../useDebugGraph';
 import { buildComposeTargets } from '../../topology-console/utils/composeTargets';
 import { useCanvasLayout } from '../../topology-console/hooks/useCanvasLayout';
+import type { CanvasLayout } from '../../topology-console/hooks/useCanvasLayout';
 import { useDebugRepl } from '../useDebugRepl';
 import { useGraphReset } from '../useGraphReset';
 import { CatalogProvider } from '../../topology-console/CatalogContext';
@@ -119,7 +120,7 @@ export default function InspectorTab( {
 	buildRepl = true,
 }: OverlayTabProps ): ReactElement {
 	// Measure the host tab bar so the transcript ceiling reserves its height.
-	const rootRef = useRef( null );
+	const rootRef = useRef< HTMLDivElement >( null );
 	const [ tabBarHeight, setTabBarHeight ] = useState( 0 );
 	const measureTabBar = useCallback( () => {
 		setTabBarHeight( measureTabBarHeight( rootRef.current ) );
@@ -137,7 +138,7 @@ export default function InspectorTab( {
 		// The tab bar is the content pane's previous sibling, not a ref.
 		() =>
 			rootRef.current?.closest?.( '.nodes-tab-host__tab-content' )
-				?.previousElementSibling,
+				?.previousElementSibling ?? null,
 		measureTabBar,
 		[ measureTabBar, tabsVersion ],
 		0
@@ -174,7 +175,9 @@ export default function InspectorTab( {
 	} = useDebugRepl( buildRepl, shell, applySkin );
 	// Layout and rate history are per-cwd: a remote cwd is another graph.
 	const cwdScope = cwd || 'local';
-	const onPositionChangeRef = useRef( null );
+	const onPositionChangeRef = useRef<
+		CanvasLayout[ 'onPositionChange' ] | null
+	>( null );
 	// A send the transcript echoes opens the REPL footer.
 	const onReplSend = useCallback(
 		() => setReplExpanded( true ),

@@ -54,7 +54,7 @@ import {
 	withoutZeros,
 } from './message';
 import type { Message } from './message';
-import type { NodeSchemaRecord } from './node';
+import type { ArgumentSpec, Node, NodeSchemaRecord } from './node';
 import { anyCarries, isGlob, sourceName, splitStamp } from './log-stamp';
 import { formatPosition, parseCrumb, parsePosition } from './log-position';
 import type { PositionSeed, ReadPosition } from './log-position';
@@ -233,6 +233,17 @@ export interface StreamSource {
 }
 
 /**
+ * Whether a node holds a stream, by its field: a registry spans bundles, and
+ * each bundle inlines its own SseInNode class.
+ *
+ * @param node Any node.
+ * @return True for a node declaring `_es`.
+ */
+export function holdsStream( node: Node ): node is SseInNode {
+	return '_es' in node;
+}
+
+/**
  * The receive half of a remote link: one stream, the watchdog that
  * notices when it dies silently, and the session identity the `connected`
  * handshake hands back. `start()` opens the stream; each `msg` frame is
@@ -253,9 +264,9 @@ export class SseInNode extends SchemaReflection( TimerNode ) {
 
 	/**
 	 * The subscription list; the schema walk assigns it the comma-separated
-	 * token, which the `arguments` setter splits.
+	 * token, which the `arguments` setter splits before anything reads it.
 	 */
-	declare subscribe;
+	declare subscribe: string[];
 
 	declare _baseUrl: string;
 
@@ -321,7 +332,7 @@ export class SseInNode extends SchemaReflection( TimerNode ) {
 	 * The OFFSET of the header each dir's next batch must carry as its ID: a
 	 * batch without a header to place it is dropped, as PHP drops it.
 	 */
-	declare _heads: Record< string, string >;
+	declare _heads: Record< string, string | undefined >;
 
 	declare _handleVisibilityChange: () => void;
 
@@ -401,8 +412,9 @@ export class SseInNode extends SchemaReflection( TimerNode ) {
 	set arguments( value: string[] ) {
 		super.arguments = value;
 		// The walk assigns `subscribe` as a comma-separated token; split it.
-		if ( 'string' === typeof this.subscribe ) {
-			this.subscribe = this.subscribe.split( ',' ).filter( Boolean );
+		const walked: unknown = this.subscribe;
+		if ( 'string' === typeof walked ) {
+			this.subscribe = walked.split( ',' ).filter( Boolean );
 		}
 	}
 
@@ -1323,7 +1335,7 @@ export class SseInNode extends SchemaReflection( TimerNode ) {
 	 *
 	 * @return The node schema.
 	 */
-	static nodeSchema(): NodeSchemaRecord {
+	static nodeSchema(): NodeSchemaRecord & { arguments: ArgumentSpec[] } {
 		return {
 			category: 'I/O',
 			description:

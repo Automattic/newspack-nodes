@@ -18,6 +18,12 @@ import { RateSmoother } from '../shared/rateSmoother';
  */
 const TICK_MS = 50;
 
+/** The four cumulative counters each tick deltas against the last. */
+type Counters = Pick<
+	TelemetrySnapshot,
+	'bytesIn' | 'bytesOut' | 'msgsIn' | 'msgsOut'
+>;
+
 /**
  * Live read of the overlay's I/O telemetry for the Overview tab. The cards
  * (totals plus a live rate) refresh at 20Hz off the raw counters; the two
@@ -44,7 +50,7 @@ export function useOverviewStats(): {
 		msgIn: new RateSmoother(),
 		msgOut: new RateSmoother(),
 	} );
-	const prevRef = useRef( null );
+	const prevRef = useRef< Counters | null >( null );
 
 	// 5s sampler notify re-renders so the revision-keyed chart memo updates.
 	useEffect(

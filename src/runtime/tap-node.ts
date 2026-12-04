@@ -1,5 +1,6 @@
 import { TeeNode } from './tee-node';
 import { TO } from './message';
+import type { Message } from './message';
 import { attemptEach, raise } from './failures';
 
 /**
@@ -30,19 +31,20 @@ export class TapNode extends TeeNode {
 	 *                 per-target copies get their TO rewritten.
 	 * @throws {Error} When the node has no sink, or what the fan-out threw.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		const alive = this.liveTargets();
-		if ( ! this.sink ) {
+		const sink = this.sink;
+		if ( ! sink ) {
 			throw new Error( 'fill requires a wired sink' );
 		}
 		const caught = attemptEach( alive, ( t ) => {
-			const copy = message.slice();
+			const copy: Message = [ ...message ];
 			copy[ TO ] = t;
-			this.sink.fill( copy );
+			sink.fill( copy );
 		} );
 		try {
-			this.sink.fill( message );
+			sink.fill( message );
 		} catch ( e ) {
 			caught.push( e );
 		}

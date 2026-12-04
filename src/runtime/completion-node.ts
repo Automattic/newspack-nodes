@@ -16,6 +16,7 @@ import { Node } from './node';
 import type { NodeSchemaRecord } from './node';
 import { ReactBridge } from './react-bridge';
 import { VALUE, payloadOf } from './message';
+import type { Message } from './message';
 
 /**
  * Longest common prefix of a list of strings — what the first Tab extends the
@@ -107,13 +108,10 @@ export class CompletionNode extends ReactBridge( Node ) {
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
-		const value = message[ VALUE ];
-		let text = payloadOf( value );
-		if ( typeof text !== 'string' ) {
-			text = '';
-		}
+		const payload = payloadOf( message[ VALUE ] );
+		const text = typeof payload === 'string' ? payload : '';
 		const candidates = text
 			.split( '\n' )
 			.map( ( line ) => line.trim() )

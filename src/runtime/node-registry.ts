@@ -1,3 +1,5 @@
+import type { Node } from './node';
+
 /**
  * NodeRegistry — the name→node table a graph addresses itself through.
  *
@@ -16,7 +18,7 @@
  */
 export class NodeRegistry {
 	/** Nodes by name, in insertion order. */
-	declare nodes;
+	declare nodes: Map< string, Node >;
 
 	/**
 	 * Creates an empty table.
@@ -36,7 +38,7 @@ export class NodeRegistry {
 	 * @return The node, or null — `Map.get`'s undefined normalized
 	 *         here, so every caller's `null !==` test holds.
 	 */
-	node( name: string ) {
+	node( name: string ): Node | null {
 		return this.nodes.get( name ) ?? null;
 	}
 
@@ -51,7 +53,7 @@ export class NodeRegistry {
 	 * @param name Node name.
 	 * @param node The node.
 	 */
-	registerNode( name: string, node ): void {
+	registerNode( name: string, node: Node ): void {
 		if ( this.nodes.has( name ) ) {
 			throw new Error(
 				`node name collision: ${ name } already registered`

@@ -1,6 +1,7 @@
 import { Node } from './node';
 import type { NodeSchemaRecord } from './node';
 import { TO } from './message';
+import type { Message } from './message';
 import { attemptEach, raise } from './failures';
 
 /**
@@ -55,18 +56,22 @@ export class TeeNode extends Node {
 	 * @throws {Error} When a live target exists and the node has no sink, or
 	 *                 what the targets threw.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		const to = message[ TO ];
 		const alive = this.liveTargets();
-		if ( alive.length > 0 && ! this.sink ) {
+		if ( 0 === alive.length ) {
+			return;
+		}
+		const sink = this.sink;
+		if ( ! sink ) {
 			throw new Error( 'fill requires a wired sink' );
 		}
 		raise(
 			attemptEach( alive, ( t ) => {
-				const copy = message.slice();
+				const copy: Message = [ ...message ];
 				copy[ TO ] = '' === to ? t : `${ t }/${ to }`;
-				this.sink.fill( copy );
+				sink.fill( copy );
 			} )
 		);
 	}

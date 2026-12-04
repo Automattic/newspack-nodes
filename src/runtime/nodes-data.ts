@@ -106,7 +106,13 @@ export function refreshNodesNonce(): Promise< string > {
 					'WordPress REST nonce renewal returned no nonce'
 				);
 			}
-			( window as NodesDataWindow ).NewspackNodesData.nonce = nonce;
+			const data = ( window as NodesDataWindow ).NewspackNodesData;
+			if ( ! data ) {
+				throw new Error(
+					'NewspackNodesData is unavailable for nonce renewal'
+				);
+			}
+			data.nonce = nonce;
 			if ( apiFetch.nonceMiddleware ) {
 				apiFetch.nonceMiddleware.nonce = nonce;
 			}

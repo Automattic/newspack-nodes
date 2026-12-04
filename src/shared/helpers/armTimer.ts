@@ -1,5 +1,6 @@
 import names from '../../runtime/reserved-node-names.json';
 import { hasSession } from '../../runtime/command-auth';
+import { isRouterNode } from '../../runtime/timer-node';
 
 import type { TimerNode } from '../../runtime/timer-node';
 
@@ -13,7 +14,10 @@ import type { TimerNode } from '../../runtime/timer-node';
  */
 export function pollTimerNow( timer: TimerNode ): void {
 	timer.markDue();
-	timer.registry.node( names.ROUTER )?.requestTick();
+	const router = timer.registry.node( names.ROUTER );
+	if ( isRouterNode( router ) ) {
+		router.requestTick();
+	}
 }
 
 /**

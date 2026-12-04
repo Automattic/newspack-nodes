@@ -44,8 +44,10 @@ import type { CommandSpec } from './node';
 import { NodeRegistry } from './node-registry';
 import { StubNode } from './stub-node';
 import { markLocal } from './command-auth';
+import { messageOf } from './failures';
 import { parseStatements, serializeDraftArg, tokenize } from './shell-node';
 import type { Statement } from './shell-node';
+import type { MetadataGraphEdge } from './metadata-node';
 import { newMessage, TYPE, VALUE, TM_COMMAND, TM_NOREPLY } from './message';
 import names from './reserved-node-names.json';
 
@@ -72,6 +74,35 @@ export interface Refusal {
 	/** Why it was refused. */
 	message: string;
 }
+
+/** One node a `topologies expand` result declares, as the draft reads it. */
+interface ExpandedNode {
+	/** Registered name. */
+	name: string;
+	/** Declared class. */
+	class: string;
+	/** Constructor arguments. */
+	args?: string[];
+	/** Top-level includes that supplied it. */
+	origin?: string[];
+	/** Include chain down to its declaring file. */
+	via?: string[];
+	/** Whether the class fans out; the catalog decides when absent. */
+	fans_out?: boolean;
+	/** The `command_node` invocations its include carries. */
+	commands?: Array< { verb: string; args?: string[]; viaConfig?: boolean } >;
+}
+
+/** A `topologies expand` result: what a file's includes supply. */
+export interface TopologyExpansion {
+	/** Every node the includes declare. */
+	nodes?: ExpandedNode[];
+	/** Every edge the includes wire. */
+	edges?: MetadataGraphEdge[];
+}
+
+/** A baseline edge kept verbatim: one carrying a role other than connect. */
+type SeededEdge = MetadataGraphEdge & { roles: string[] };
 
 /** One class catalog entry, as far as the draft reads it. */
 interface CatalogEntry {
@@ -120,9 +151,9 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 
 	declare _seeded: Map< string, Invocation[] >;
 
-	declare _seededEdges;
+	declare _seededEdges: SeededEdge[];
 
-	declare resolvedConfigEdges;
+	declare resolvedConfigEdges: MetadataGraphEdge[] | null;
 
 	declare catalog: CatalogEntry[];
 
@@ -185,7 +216,7 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 			this.refusals.push( {
 				line: 1,
 				statement: line.trim(),
-				message: e.message,
+				message: messageOf( e ),
 			} );
 			return;
 		}
@@ -207,7 +238,11 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 	 * @param baseline            `topologies expand` result.
 	 * @param resolvedConfigEdges Server-resolved `<ns:key>` targets.
 	 */
-	load( tsl: string, baseline = null, resolvedConfigEdges = null ): void {
+	load(
+		tsl: string,
+		baseline: TopologyExpansion | null = null,
+		resolvedConfigEdges: MetadataGraphEdge[] | null = null
+	): void {
 		// Parse BEFORE clearing, or a failed load wipes the document.
 		const statements = parseStatements( tsl );
 
@@ -251,7 +286,7 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 			this.refusals.push( {
 				line: statement.line,
 				statement: statement.raw,
-				message: e.message,
+				message: messageOf( e ),
 			} );
 		}
 	}
@@ -261,7 +296,7 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 	 *
 	 * @param baseline The expansion, or null for a file with no includes.
 	 */
-	_seedExpansion( baseline ): void {
+	_seedExpansion( baseline: TopologyExpansion | null ): void {
 		for ( const record of baseline?.nodes ?? [] ) {
 			const node = new StubNode();
 			node.registry = this.childRegistry;
@@ -316,7 +351,8 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 		}
 		const [ type, name ] = args;
 		const seeded = this.childRegistry.node( name );
-		const claimed = seeded && true === seeded.borrowed ? seeded : null;
+		const claimed =
+			seeded instanceof StubNode && seeded.borrowed ? seeded : null;
 		// COPY, and keep them: an identical redeclaration is legal TSL.
 		const inherited = claimed ? targetsOf( claimed ) : [];
 		const seededCommands = this._seeded.get( name );
@@ -373,9 +409,9 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 	 * @param targets     The edges the include wired.
 	 */
 	_restoreClaimed(
-		claimed,
+		claimed: StubNode | null,
 		name: string,
-		invocations: Invocation[] | null,
+		invocations: Invocation[] | undefined,
 		targets: string[]
 	): void {
 		if ( ! claimed ) {
@@ -451,8 +487,9 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 			return result;
 		}
 		for ( const map of [ this._invocations, this._seeded ] ) {
-			if ( map.has( from ) ) {
-				map.set( to, map.get( from ) );
+			const moved = map.get( from );
+			if ( undefined !== moved ) {
+				map.set( to, moved );
 				map.delete( from );
 			}
 		}
@@ -517,9 +554,9 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 		const name = args[ 0 ] ?? '';
 		this.includes = this.includes.filter( ( n ) => n !== name );
 		// Its nodes go with it, or a save writes them out as the file's own.
-		const orphaned = [];
+		const orphaned: string[] = [];
 		for ( const [ node, held ] of this.childRegistry.nodes ) {
-			const origin = held.origin ?? [];
+			const origin = held instanceof StubNode ? held.origin : [];
 			if (
 				origin.includes( name ) &&
 				! origin.some( ( o ) => this.includes.includes( o ) )
@@ -593,8 +630,8 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 	 *                 omit it for a file that includes nothing.
 	 * @return TSL, or '' for an empty document.
 	 */
-	dumpDocument( baseline = null ): string {
-		const lines = [];
+	dumpDocument( baseline: TopologyExpansion | null = null ): string {
+		const lines: string[] = [];
 		for ( const [ name, value ] of Object.entries( this.frontmatter ) ) {
 			// Only what would END the line, or vanish, needs quoting.
 			const raw = String( value );
@@ -607,10 +644,10 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 		for ( const name of this.includes ) {
 			lines.push( `include ${ name }` );
 		}
-		const edges = [];
+		const edges: string[] = [];
 		for ( const [ name, node ] of this.childRegistry.nodes ) {
 			// An include declares the borrowed node; the file never does.
-			if ( true !== node.borrowed ) {
+			if ( ! ( node instanceof StubNode && node.borrowed ) ) {
 				lines.push( DraftInterpreterNode._makeNodeLine( node ) );
 			}
 			// A sink the document STATED, not the one make_node wired.
@@ -700,7 +737,7 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 	 *
 	 * @return Edge records from the expansion.
 	 */
-	seededEdges() {
+	seededEdges(): SeededEdge[] {
 		return this._seededEdges;
 	}
 
@@ -829,7 +866,7 @@ export class DraftInterpreterNode extends CommandInterpreterNode {
 	 * @return Included topology names, in order, deduplicated.
 	 */
 	static includesOf( tsl: string ): string[] {
-		const named = [];
+		const named: string[] = [];
 		for ( const { verb, values } of parseStatements( tsl || '' ) ) {
 			if ( 'include' === verb && values.length >= 2 ) {
 				if ( ! named.includes( values[ 1 ] ) ) {

@@ -29,6 +29,8 @@ import { aimHttp } from '../runtime/exospine';
 import { splitStatements } from '../runtime/shell-node';
 import type { ShellNode } from '../runtime/shell-node';
 import type { CommandInterpreterNode } from '../runtime/command-interpreter-node';
+import type { MetadataNode } from '../runtime/metadata-node';
+import type { Node } from '../runtime/node';
 import { makeSkinHost } from '../topology-console/core/skinCommands';
 import { DumperNode } from '../runtime/dumper-node';
 import type { StampedEntry, TranscriptEntry } from '../runtime/dumper-node';
@@ -52,12 +54,22 @@ import {
 /** Applies a resolved skin slug; the `set_skin` builtin calls it. */
 type SetSkin = ( slug: string ) => void;
 
+/** What `buildInfra()` mounted, and how to take it down again. */
+interface Infra {
+	/** The `_output` Dumper owning the transcript. */
+	dumper: DumperNode;
+	/** The gate bound as the Shell's sink. */
+	gate: OutgoingGateNode;
+	/** Removes every node the build mounted. */
+	teardown: () => void;
+}
+
 /**
  * The empty-transcript fallback, hoisted so every render that finds no Dumper
  * reads the SAME array. A fresh `[]` per render would change the returned
  * memo's identity and re-render the whole panel on every tick.
  */
-const EMPTY_TRANSCRIPT = [];
+const EMPTY_TRANSCRIPT: StampedEntry[] = [];
 
 /**
  * Build the gate every overlay send passes: the Shell's statements, the invoke
@@ -146,17 +158,18 @@ function buildInfra(
 	shell: ShellNode,
 	debugLevelRef: DumperNode[ 'debugLevelRef' ],
 	onSetSkin: SetSkin
-) {
+): Infra {
 	const interpreter = Core.node( names.COMMAND_INTERPRETER );
 	// Idempotent under StrictMode's double-invoke: reuse an existing Dumper.
 	const existing = Core.node( names.OUTPUT );
 	if ( existing ) {
-		shell.sink = makeGate( interpreter );
+		const gate = makeGate( interpreter );
+		shell.sink = gate;
 		wireStdout( shell, existing, onSetSkin, interpreter );
 		aimHttp( names.OUTPUT );
 		return {
 			dumper: existing,
-			gate: shell.sink,
+			gate,
 			teardown: () => {
 				aimHttp( names.NULL );
 				existing.removeNode();
@@ -181,27 +194,33 @@ function buildInfra(
 		return true;
 	} );
 	dumper.register( 'debug_ui', listenerId, ( next ) => {
-		saveDebugUi( next );
+		saveDebugUi( Number( next ) );
 		return true;
 	} );
 	dumper.restore( loadTranscript() );
-	let completion;
-	let metadata;
-	let cwdNode;
+	let completion: Node | null = null;
+	let metadata: MetadataNode | null = null;
+	let cwdNode: Node | null = null;
 	if ( interpreter ) {
 		// Tab completion: `_completion` answers help/ls queries off the cwd.
 		completion = interpreter.makeNode( 'Completion', names.COMPLETION );
 		// The canvas poll: Metadata fires dump_metadata at _cwd each tick.
-		metadata = interpreter.makeNode( 'Metadata', names.METADATA );
-		metadata.target = names.CWD;
+		const poll: MetadataNode = interpreter.makeNode(
+			'Metadata',
+			names.METADATA
+		);
+		poll.target = names.CWD;
 		// Hitchhike the _router TIMER; removeNode unwinds via stop_timer.
-		metadata.setTimer();
+		poll.setTimer();
+		metadata = poll;
 		// One indirection: a poll addressed to `_cwd` re-stamps the live cwd.
-		cwdNode = interpreter.makeNode( 'Node', names.CWD );
-		cwdNode.target = shell.path;
+		const cwd: Node = interpreter.makeNode( 'Node', names.CWD );
+		cwd.target = shell.path;
+		cwdNode = cwd;
 	}
 	// Bind shell.sink here, so a line typed on open never finds it null.
-	shell.sink = makeGate( interpreter );
+	const gate = makeGate( interpreter );
+	shell.sink = gate;
 	const stdout = wireStdout( shell, dumper, onSetSkin, interpreter );
 	aimHttp( names.OUTPUT );
 	const teardown = () => {
@@ -215,7 +234,7 @@ function buildInfra(
 		metadata?.removeNode();
 		cwdNode?.removeNode();
 	};
-	return { dumper, gate: shell.sink, teardown };
+	return { dumper, gate, teardown };
 }
 
 /**
@@ -256,8 +275,8 @@ export function useDebugRepl(
 	debugLevel: number;
 } {
 	// Stable refs so re-renders don't rebuild the Shell or remap the Dumper.
-	const shellRef = useRef( null );
-	const dumperRef = useRef( null );
+	const shellRef = useRef< ShellNode | null >( null );
+	const dumperRef = useRef< DumperNode | null >( null );
 	// The verbosity dial the Dumper reads per message; 0 on every mount.
 	const debugLevelRef = useRef( 0 );
 	// A ref, so the memoized build always calls the live skin applier.
@@ -274,26 +293,27 @@ export function useDebugRepl(
 	// One extra render, so the node hooks resolve the just-mounted Dumper.
 	const [ , bumpRemount ] = useState( 0 );
 	// The live gate; STATE, so a rebuild reaches useGraphReset's tap.
-	const [ gate, setGate ] = useState( null );
+	const [ gate, setGate ] = useState< OutgoingGateNode | null >( null );
 	// The infra (_output/_completion/_metadata/_cwd) is mounted with its gate.
 	const ready = null !== gate;
 	// Full-rebuild signal: a bump rebuilds the infra on a fresh backbone.
 	const generation = useGraphGeneration();
 
 	// Holds the built infra so teardown removes exactly what was built.
-	const infraRef = useRef( null );
+	const infraRef = useRef< Infra | null >( null );
 	/**
 	 * Build the infra and point every ref at it. One callback because the lazy
 	 * initializer below and the mount effect both need the same build, and its
 	 * `shell` dependency is what keeps the effect from rebuilding each render.
 	 */
-	const buildNow = useCallback( () => {
+	const buildNow = useCallback( (): Infra => {
 		const infra = buildInfra( shell, debugLevelRef, ( slug ) =>
 			onSetSkinRef.current( slug )
 		);
 		dumperRef.current = infra.dumper;
 		shellRef.current = shell;
 		infraRef.current = infra;
+		return infra;
 	}, [ shell ] );
 	// A lazy initializer runs before first paint, ahead of any dispatch.
 	useState( () => {
@@ -308,11 +328,9 @@ export function useDebugRepl(
 			return undefined;
 		}
 		// Rebuild off the (possibly fresh) backbone after the prior teardown.
-		if ( ! infraRef.current ) {
-			buildNow();
-		}
+		const infra = infraRef.current ?? buildNow();
 		setCwd( shell.path );
-		setGate( infraRef.current.gate );
+		setGate( infra.gate );
 		bumpRemount( ( n ) => n + 1 );
 		return () => {
 			infraRef.current?.teardown();

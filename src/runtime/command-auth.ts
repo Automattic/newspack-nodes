@@ -43,6 +43,7 @@ import {
 	TM_ERROR,
 	asList,
 	asString,
+	isRecord,
 } from './message';
 import type { Message } from './message';
 
@@ -271,7 +272,7 @@ export function hasSession(): boolean {
  * @return The handle, or null while there is no live session.
  */
 export function sessionHandle(): string | null {
-	return hasSession() ? session.handle : null;
+	return hasSession() && null !== session ? session.handle : null;
 }
 
 /**
@@ -416,7 +417,7 @@ export async function ensureSession(): Promise< CommandSession | null > {
 				attempted = null !== issued;
 				session = issued?.handle && issued?.secret ? issued : null;
 				if ( session ) {
-					const ttl = Number( issued.expires_in );
+					const ttl = Number( session.expires_in );
 					expiresAt =
 						Number.isFinite( ttl ) && ttl > 0
 							? clock() + ttl * 1000
@@ -427,8 +428,8 @@ export async function ensureSession(): Promise< CommandSession | null > {
 					retryAfter = clock() + backoffMs;
 					backoffMs = Math.min( backoffMs * 2, BACKOFF_MAX_MS );
 				}
-				if ( session && 'number' === typeof issued.now ) {
-					clockOffset = issued.now - Math.floor( Date.now() / 1000 );
+				if ( session && 'number' === typeof session.now ) {
+					clockOffset = session.now - Math.floor( Date.now() / 1000 );
 				}
 				if ( session ) {
 					// @longform Everything that ticked while this was in flight
@@ -470,7 +471,7 @@ const PHP_NUMERIC =
  * @param message Positional Message.
  * @return True for a command, not an answer to one.
  */
-export function isCommandAsk( message ): boolean {
+export function isCommandAsk( message: Message ): boolean {
 	const type = message[ TYPE ];
 	return (
 		0 !== ( type & TM_COMMAND ) &&
@@ -486,13 +487,10 @@ export function isCommandAsk( message ): boolean {
  * @param value A message VALUE.
  * @return True for a struct a verb can be looked up from.
  */
-export function isCommandStruct( value ): boolean {
-	return (
-		!! value &&
-		'object' === typeof value &&
-		undefined !== value.name &&
-		null !== value.name
-	);
+export function isCommandStruct(
+	value: unknown
+): value is Record< string, unknown > {
+	return isRecord( value ) && undefined !== value.name && null !== value.name;
 }
 
 /**
@@ -504,7 +502,9 @@ export function isCommandStruct( value ): boolean {
  * @param message Positional Message.
  * @return True for a signable command.
  */
-export function isRequestCommand( message: Message ): boolean {
+export function isRequestCommand(
+	message: Message
+): message is Message & { [ VALUE ]: Record< string, unknown > } {
 	const ts = message[ TIMESTAMP ];
 	const value = message[ VALUE ];
 	return (
@@ -536,7 +536,7 @@ export function isRequestCommand( message: Message ): boolean {
  * @param message       Positional Message, mutated in place.
  * @param keepTimestamp Sign the TIMESTAMP carried, as forged.
  */
-export function signCommand( message, keepTimestamp = false ): void {
+export function signCommand( message: Message, keepTimestamp = false ): void {
 	if ( ! isCommandAsk( message ) ) {
 		return;
 	}

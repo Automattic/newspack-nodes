@@ -13,7 +13,7 @@
 
 import { Core } from './core';
 import { isHidden, targetsOf } from './node';
-import type { NodeSchemaRecord } from './node';
+import type { Node, NodeSchemaRecord, ShellNamed } from './node';
 import type { NodeRegistry } from './node-registry';
 import { LIVE_POLL_INTERVAL_MS, PollerNode } from './poller-node';
 import { VALUE, payloadOf } from './message';
@@ -27,7 +27,7 @@ import reservedNames from './reserved-node-names.json';
  * @param node Any registered node.
  * @return The class the catalog matches.
  */
-function classOf( node ): string {
+function classOf( node: Node & ShellNamed ): string {
 	const ctorName = node.constructor?.name ?? 'Node';
 	return node.shellName || ctorName.replace( /Node$/, '' ) || ctorName;
 }
@@ -41,7 +41,10 @@ interface SidecarEntry {
 }
 
 /** Each owner's sidecars, keyed by the owner node. */
-type SidecarsByOwner = Map< object, SidecarEntry[] >;
+type SidecarsByOwner = Map< Node, SidecarEntry[] >;
+
+/** `dump_metadata` rows keyed by node name, `_header` included. */
+type MetadataRows = Record< string, unknown >;
 
 /**
  * Each owner's sidecars: every node naming it its patron, sorted by code unit
@@ -58,7 +61,7 @@ type SidecarsByOwner = Map< object, SidecarEntry[] >;
  */
 function sidecarsByOwner(
 	registry: NodeRegistry,
-	only = null
+	only: Node | null = null
 ): SidecarsByOwner {
 	const out: SidecarsByOwner = new Map();
 	for ( const [ name, node ] of registry.nodes ) {
@@ -128,8 +131,8 @@ export function dumpMetadataPayload(
 			[ only ]: metadataRow( only, node, schema, registry, byOwner ),
 		};
 	}
-	const out: Record< string, unknown > = {};
-	const nodes = new Set();
+	const out: MetadataRows = {};
+	const nodes = new Set< Node >();
 	const byOwner = sidecarsByOwner( registry );
 	for ( const [ name, node ] of registry.nodes ) {
 		if ( node.patron ) {
@@ -169,8 +172,8 @@ export function dumpMetadataPayload(
 export function dumpOwnedPayload(
 	names: string[],
 	registry: NodeRegistry = Core.registry
-) {
-	const out = {};
+): MetadataRows {
+	const out: MetadataRows = {};
 	const byOwner = sidecarsByOwner( registry );
 	for ( const name of names ) {
 		const node = registry.nodes.get( name );
@@ -194,13 +197,16 @@ export function dumpOwnedPayload(
  * @return The nodes added.
  */
 function addSidecarRows(
-	out,
-	owner,
+	out: MetadataRows,
+	owner: Node,
 	registry: NodeRegistry,
 	byOwner: SidecarsByOwner
-) {
+): Node[] {
 	return ( byOwner.get( owner ) ?? [] ).map( ( { name } ) => {
 		const node = registry.nodes.get( name );
+		if ( undefined === node ) {
+			throw new Error( 'metadata-node: sidecar missing' );
+		}
 		const schema = node.constructor?.nodeSchema?.() ?? null;
 		out[ name ] = metadataRow( name, node, schema, registry, byOwner );
 		return node;
@@ -219,11 +225,11 @@ function addSidecarRows(
  */
 function metadataRow(
 	name: string,
-	node,
-	schema,
+	node: Node,
+	schema: NodeSchemaRecord | null,
 	registry: NodeRegistry,
 	sidecars: SidecarsByOwner
-) {
+): Record< string, unknown > {
 	const row: Record< string, unknown > = {
 		// A stub declares the class it STANDS FOR, so the catalog matches.
 		class: classOf( node ),
@@ -451,7 +457,7 @@ export function parseMetadata(
 	const profiling = payload._header?.profiling === true;
 
 	const nodes: MetadataGraphNode[] = [];
-	const edges = [];
+	const edges: MetadataGraphEdge[] = [];
 	for ( const [ name, meta ] of Object.entries( payload ) ) {
 		if ( hidden.has( name ) || '_header' === name ) {
 			continue;
@@ -528,7 +534,7 @@ export function parseMetadata(
 			node.on_frame = !! meta.on_frame;
 		}
 		// Edge connects to the HEAD of the target path (`_router` peels).
-		const headOf = ( t ) => {
+		const headOf = ( t: string ) => {
 			const slash = t.indexOf( '/' );
 			return -1 === slash ? t : t.slice( 0, slash );
 		};

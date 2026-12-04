@@ -43,6 +43,7 @@ import {
 	TM_INFO,
 	TM_STRUCT,
 	TM_REQUEST,
+	isRecord,
 	typeLabels,
 } from './message';
 
@@ -253,6 +254,37 @@ export interface TranscriptEntry {
 export type StampedEntry = TranscriptEntry & { ts: number; key: string };
 
 /**
+ * Whether a stored value is a transcript line: string `kind` and `text`, and
+ * a `prompt` and `ts` of their own types when present.
+ *
+ * @param value One entry as storage held it.
+ * @return True for a line the transcript can render.
+ */
+function isTranscriptEntry( value: unknown ): value is TranscriptEntry {
+	return (
+		isRecord( value ) &&
+		'string' === typeof value.kind &&
+		'string' === typeof value.text &&
+		( undefined === value.prompt || 'string' === typeof value.prompt ) &&
+		( undefined === value.ts || 'number' === typeof value.ts )
+	);
+}
+
+/**
+ * Whether a line already carries the `ts` and `key` `_stamp()` gives it.
+ *
+ * @param entry A transcript line.
+ * @return True when it needs no stamp.
+ */
+function isStamped( entry: TranscriptEntry ): entry is StampedEntry {
+	return (
+		'number' === typeof entry.ts &&
+		'key' in entry &&
+		'string' === typeof entry.key
+	);
+}
+
+/**
  * The `_output` node: owns the `transcript` field React subscribes to, the
  * bounded ring that backs it, and the coalesced publish that holds a flood of
  * frames to one render per animation frame.
@@ -402,18 +434,24 @@ export class DumperNode extends ReactBridge( Node ) {
 
 	/**
 	 * Seed the transcript from a persisted snapshot — the console and the debug
-	 * overlay both restore last session's lines this way. Entries are taken
-	 * as-is (already stamped) and the oldest beyond TRANSCRIPT_MAX are dropped.
+	 * overlay both restore last session's lines this way. A stamped entry is
+	 * taken as-is, one without a key is stamped, anything that is not a
+	 * transcript line is dropped, and the oldest beyond TRANSCRIPT_MAX go.
 	 *
-	 * @param entries Stamped transcript entries, oldest first; anything else
+	 * @param entries What storage held, oldest first; anything but an array
 	 *                restores an empty transcript.
 	 */
-	restore( entries: StampedEntry[] ): void {
-		const list = Array.isArray( entries ) ? entries : [];
+	restore( entries: unknown ): void {
+		const list = Array.isArray( entries )
+			? entries.filter( isTranscriptEntry )
+			: [];
 		this._resetRing();
 		const start = Math.max( 0, list.length - TRANSCRIPT_MAX );
 		for ( let i = start; i < list.length; i++ ) {
-			this._writeRing( list[ i ] );
+			const entry = list[ i ];
+			this._writeRing(
+				isStamped( entry ) ? entry : this._stamp( entry )
+			);
 		}
 		this._cancelPendingFlush();
 		this.setField( 'transcript', this._materialize() );

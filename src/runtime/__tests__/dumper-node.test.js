@@ -478,6 +478,43 @@ describe( 'Dumper node — append / clear', () => {
 		] );
 	} );
 
+	it( 'restore() drops a stored entry that is not a transcript line', () => {
+		const { dumper } = makeDumper();
+		dumper.restore( [
+			'kestrel',
+			null,
+			{ kind: 'recv' },
+			{ kind: 'recv', text: 'osprey 4417', prompt: { bad: 1 } },
+			{ kind: 'recv', text: 'tern 5120', ts: 'yesterday' },
+			{
+				kind: 'sent',
+				text: 'heron 2291',
+				ts: 1700000123,
+				key: 'k-heron',
+			},
+		] );
+		expect( dumper.transcript ).toEqual( [
+			{
+				kind: 'sent',
+				text: 'heron 2291',
+				ts: 1700000123,
+				key: 'k-heron',
+			},
+		] );
+	} );
+
+	it( 'restore() stamps a stored line that carries no key', () => {
+		const { dumper } = makeDumper();
+		dumper.restore( [
+			{ kind: 'recv', text: 'plover 3318', ts: 1700000456 },
+		] );
+		const [ entry ] = dumper.transcript;
+		expect( entry.text ).toBe( 'plover 3318' );
+		expect( entry.ts ).toBe( 1700000456 );
+		expect( typeof entry.key ).toBe( 'string' );
+		expect( entry.key ).not.toBe( '' );
+	} );
+
 	it( 'restore() caps a too-long persisted transcript to TRANSCRIPT_MAX [87]', () => {
 		const { dumper } = makeDumper();
 		const huge = Array.from(

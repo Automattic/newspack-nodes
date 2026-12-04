@@ -9,6 +9,7 @@ import type {
 } from '../topology-console/hooks/useGraphHandlers';
 import type { CanvasLayout } from '../topology-console/hooks/useCanvasLayout';
 import type { ShellNode } from '../runtime/shell-node';
+import type { TranscriptEntry } from '../runtime/dumper-node';
 import names from '../runtime/reserved-node-names.json';
 
 /**
@@ -70,15 +71,18 @@ export function useDebugGraph(
 	cancelDrop: () => void;
 } {
 	// A drop stages here; commitDrop reads the ref, so its identity holds.
-	const [ pendingDrop, setPendingDrop ] = useState( null );
-	const pendingDropRef = useRef( null );
+	const [ pendingDrop, setPendingDrop ] = useState< DropStage | null >(
+		null
+	);
+	const pendingDropRef = useRef< DropStage | null >( null );
 	pendingDropRef.current = pendingDrop;
 	// Shared source: the published metadata, else the coreToGraph fallback.
 	const { graph, hasNodes: ready } = useGraphSource( { active: _active } );
 
 	// The invoke echo appends straight to the `_output` Dumper's transcript.
 	const append = useCallback(
-		( entry ) => Core.node( names.OUTPUT )?.append( entry ),
+		( entry: TranscriptEntry ) =>
+			Core.node( names.OUTPUT )?.append( entry ),
 		[]
 	);
 
@@ -94,7 +98,7 @@ export function useDebugGraph(
 
 	// Modal OK: make_node with the edited name and args, then the position.
 	const commitDrop = useCallback(
-		( { name, args } ) => {
+		( { name, args }: { name: string; args: string } ) => {
 			const current = pendingDropRef.current;
 			if ( ! current ) {
 				return;

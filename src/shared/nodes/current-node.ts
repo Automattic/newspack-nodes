@@ -6,6 +6,7 @@ import {
 	VALUE,
 	TM_ERROR,
 } from '@newspack-nodes/runtime';
+import { isFetcherNode } from '../../runtime/fetcher-node';
 import type { NodeSchemaRecord } from '../../runtime/node';
 
 /**
@@ -38,7 +39,8 @@ export class CurrentNode extends SchemaReflection( TeeNode ) {
 	 */
 	fill( message ): void {
 		const echoes = Array.isArray( message[ VALUE ]?.arguments );
-		const current = this.registry.node( this.fetcher )?.answers( message );
+		const fetcher = this.registry.node( this.fetcher );
+		const current = isFetcherNode( fetcher ) && fetcher.answers( message );
 		if ( 0 !== ( message[ TYPE ] & TM_ERROR ) && ( ! echoes || current ) ) {
 			this.counter++;
 			const to = message[ TO ];

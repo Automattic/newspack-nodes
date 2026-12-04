@@ -90,6 +90,9 @@ export class FetchEventSource {
 			refused = ! response.ok || ! type.startsWith( 'text/event-stream' );
 			if ( ! refused ) {
 				this.readyState = FetchEventSource.OPEN;
+				if ( null === response.body ) {
+					throw new Error( 'fetch-event-source: body missing' );
+				}
 				await this._parse( response.body.getReader() );
 			}
 		} catch ( e ) {
@@ -128,7 +131,7 @@ export class FetchEventSource {
 		let buffer = '';
 		let from = 0;
 		let event = '';
-		let data = [];
+		let data: string[] = [];
 		for (;;) {
 			const { done, value } = await reader.read();
 			if ( done || FetchEventSource.CLOSED === this.readyState ) {

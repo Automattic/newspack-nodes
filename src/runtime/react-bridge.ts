@@ -39,7 +39,7 @@ function dumpOmitsOf( ctor: DumpOmitsLevel ): Set< string > {
 		level = Object.getPrototypeOf( level )
 	) {
 		if ( Object.hasOwn( level, 'dumpOmits' ) ) {
-			level.dumpOmits.forEach( ( field ) => omits.add( field ) );
+			level.dumpOmits?.forEach( ( field ) => omits.add( field ) );
 		}
 	}
 	return omits;
@@ -62,7 +62,7 @@ export const ReactBridge = < T extends NodeBase >( Base: T ) =>
 		 * @param value The field's new value.
 		 */
 		setField( field: string, value: unknown ): void {
-			this[ field ] = value;
+			Reflect.set( this, field, value );
 			this.notify( field );
 		}
 

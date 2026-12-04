@@ -89,6 +89,9 @@ const GAP_INTERVALS = 6;
  * `_prevSegments` advances to this snapshot for the next delta.
  */
 export class WorkerStatusTransformNode extends Node {
+	/** One path: the view this model goes to. */
+	declare target: string;
+
 	/**
 	 * The prior snapshot's segment ids per concrete partition name. A
 	 * segment absent from its entry is new, and animates in.

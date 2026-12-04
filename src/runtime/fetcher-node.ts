@@ -490,6 +490,17 @@ export class FetcherNode extends Node {
 }
 
 /**
+ * Whether a node is a Fetcher, by the method: each bundle inlines its own
+ * FetcherNode class, so `instanceof` misses another bundle's.
+ *
+ * @param node A node looked up by name, or null.
+ * @return True when it answers `answers()`.
+ */
+export function isFetcherNode( node: Node | null ): node is FetcherNode {
+	return null !== node && 'answers' in node;
+}
+
+/**
  * Send every write's queued asks and post them in this task, for a page being
  * left: no node is removed then, a hidden tab's Timer may be stopped, and
  * neither the tick a send asks for nor `_http`'s next-task flush may come. Each

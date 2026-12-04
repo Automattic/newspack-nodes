@@ -24,6 +24,7 @@ import {
 	newMessage,
 	typeLabels,
 	asString,
+	isRecord,
 } from './message';
 import type { Message } from './message';
 import type { NodeRegistry } from './node-registry';
@@ -46,19 +47,52 @@ export interface ArgumentSpec {
 	[ key: string ]: unknown;
 }
 
+/** What every command declaration carries, whatever its handler takes. */
+interface CommandSpecBase {
+	/** The verb. */
+	name: string;
+	/** Whatever else the console reads off the spec. */
+	[ key: string ]: unknown;
+}
+
+/** A command declaring `args`: its handler gets them bound by name. */
+export interface BoundCommandSpec extends CommandSpecBase {
+	/** Declared arguments, bound by name before the handler runs. */
+	args: ArgumentSpec[];
+	/** Runs the command: the `:config`, the bound args, the envelope. */
+	handler?: (
+		config: CommandInterpreterNode,
+		args: Record< string, string | null >,
+		envelope: Message | null
+	) => unknown;
+}
+
+/** A command declaring no `args`: its handler gets the raw tokens. */
+interface TokenCommandSpec extends CommandSpecBase {
+	/** Never declared. */
+	args?: undefined;
+	/** Runs the command: the `:config`, the tokens, the envelope. */
+	handler?: (
+		config: CommandInterpreterNode,
+		args: string[],
+		envelope: Message | null
+	) => unknown;
+}
+
 /**
  * One command a node declares in its `nodeSchema()`, answered by its
  * `:config` when it carries a handler.
  */
-export interface CommandSpec {
-	/** The verb. */
-	name: string;
-	/** Runs the command: the `:config`, its tokens or bound args, the envelope. */
-	handler?: ( config, args, envelope ) => unknown;
-	/** Declared arguments, bound by name before the handler runs. */
-	args?: ArgumentSpec[];
-	/** Whatever else the console reads off the spec. */
-	[ key: string ]: unknown;
+export type CommandSpec = BoundCommandSpec | TokenCommandSpec;
+
+/**
+ * Whether a command declares `args`, so its handler takes them bound by name.
+ *
+ * @param spec One command declaration.
+ * @return True when its tokens are bound before the handler runs.
+ */
+export function declaresArgs( spec: CommandSpec ): spec is BoundCommandSpec {
+	return Array.isArray( spec.args );
 }
 
 /**
@@ -98,7 +132,7 @@ export type NodeClassOrName = string | NodeClass;
  * The name a stub carries: a node standing in for a class this runtime cannot
  * construct declares the class it STANDS FOR.
  */
-interface ShellNamed {
+export interface ShellNamed {
 	/** Class name TSL uses in the ctor's place. */
 	shellName?: string;
 }
@@ -141,12 +175,8 @@ const DROP_PAYLOAD_TYPES = TM_INFO | TM_REQUEST | TM_ERROR | TM_COMMAND;
  * @return `name arguments`, quoted as PHP `Node::command_summary()` quotes
  *   them, for a request's object VALUE or a named one; else it unchanged.
  */
-function commandSummary( value, request: boolean ) {
-	if (
-		null === value ||
-		'object' !== typeof value ||
-		( ! request && ! ( 'name' in value ) )
-	) {
+function commandSummary( value: unknown, request: boolean ): unknown {
+	if ( ! isRecord( value ) || ( ! request && ! ( 'name' in value ) ) ) {
 		return value;
 	}
 	const args =
@@ -167,7 +197,9 @@ function commandSummary( value, request: boolean ) {
  * @param schema What a class's `nodeSchema()` returned.
  * @return True for a `hidden` schema.
  */
-export function isHidden( schema ): boolean {
+export function isHidden(
+	schema: NodeSchemaRecord | null | undefined
+): boolean {
 	return true === schema?.hidden;
 }
 
@@ -179,8 +211,11 @@ export function isHidden( schema ): boolean {
  * @param node Any node (or node-shaped record).
  * @return Its targets; empty when unset.
  */
-export function targetsOf( node ): string[] {
-	return [].concat( node?.target ?? [] ).filter( Boolean );
+export function targetsOf(
+	node: { target?: string | string[] } | null | undefined
+): string[] {
+	const none: string[] = [];
+	return none.concat( node?.target ?? [] ).filter( Boolean );
 }
 
 /** What a redacted credential renders as (PHP Node::REDACTED). */
@@ -199,15 +234,15 @@ const CLOSURE = '(closure)';
  * @param value Any VALUE, at any depth.
  * @return The same shape with credential values masked.
  */
-function redactSecrets( value ) {
+function redactSecrets( value: unknown ): unknown {
 	if ( 'function' === typeof value ) {
 		return CLOSURE;
 	}
 	if ( Array.isArray( value ) ) {
 		return value.map( redactSecrets );
 	}
-	if ( null !== value && 'object' === typeof value ) {
-		const out = {};
+	if ( isRecord( value ) ) {
+		const out: Record< string, unknown > = {};
 		for ( const [ key, item ] of Object.entries( value ) ) {
 			out[ key ] = Core.isSecretProperty( key )
 				? REDACTED
@@ -257,7 +292,7 @@ export function redactSecretText( text: string ): string {
  * @param value Property value.
  * @return The value, masked where it carries a credential.
  */
-function maskForDump( key: string, value ) {
+function maskForDump( key: string, value: unknown ): unknown {
 	const nonEmpty =
 		( 'string' === typeof value && '' !== value ) ||
 		( Array.isArray( value ) && 0 !== value.length );
@@ -309,7 +344,7 @@ export class Node {
 	/** Listeners by event, then by listener id; `null` means node-name mode. */
 	declare registrations: Record<
 		string,
-		Record< string, ( ( payload ) => unknown ) | null >
+		Record< string, ( ( payload: unknown ) => unknown ) | null >
 	>;
 
 	/** Last payload per event, so a late `register()` gets current state. */
@@ -382,7 +417,7 @@ export class Node {
 	 * @param  message The 7-field positional message, mutated in place.
 	 * @throws {Error} When the node has no sink.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		if ( ! this.sink ) {
 			throw new Error( 'fill requires a wired sink' );
 		}
@@ -424,7 +459,7 @@ export class Node {
 	register(
 		event: string,
 		listener: string,
-		cb: ( ( payload ) => unknown ) | null = null
+		cb: ( ( payload: unknown ) => unknown ) | null = null
 	): void {
 		if ( ! ( event in this.registrations ) ) {
 			throw new Error( `no such event: ${ event }` );
@@ -534,7 +569,7 @@ export class Node {
 	 * @param name    Name to prepend; empty is a programming error.
 	 * @return False when the message was dropped instead of stamped.
 	 */
-	stampMessage( message, name: string ): boolean {
+	stampMessage( message: Message, name: string ): boolean {
 		if ( '' === name ) {
 			this.stderr(
 				`ERROR: ${ this.constructor.name } stampMessage() called with empty name`
@@ -561,7 +596,7 @@ export class Node {
 	 * @param message The 7-field positional message being discarded.
 	 * @param error   Reason; `NOT_AVAILABLE` prints without a WARNING.
 	 */
-	dropMessage( message, error: string ): void {
+	dropMessage( message: Message, error: string ): void {
 		const type = message[ TYPE ];
 		const labels = typeLabels( type );
 		const typeStr = labels.length ? labels.join( '|' ) : 'TYPE_UNKNOWN';
@@ -585,16 +620,15 @@ export class Node {
 							0 === ( type & ( TM_RESPONSE | TM_ERROR ) )
 					  )
 					: redacted;
-			const valueStr =
-				null !== shown && 'object' === typeof shown
-					? JSON.stringify( shown )
-					: String( shown );
+			const valueStr = isRecord( shown )
+				? JSON.stringify( shown )
+				: String( shown );
 			parts.push( `payload: ${ valueStr }` );
 		}
 
 		// Key on the REASON alone: TYPE is a bitmask the SENDER picks.
-		const head = parts.shift();
-		const tail = parts.length ? ' ' + parts.join( ' ' ) : '';
+		const [ head, ...rest ] = parts;
+		const tail = rest.length ? ' ' + rest.join( ' ' ) : '';
 		this.printLessOften( head, tail );
 	}
 
@@ -739,7 +773,7 @@ export class Node {
 		const m = newMessage();
 		m[ TYPE ] = TM_COMMAND;
 		m[ FROM ] = this.name;
-		m[ TO ] = this.target;
+		m[ TO ] = 'string' === typeof this.target ? this.target : '';
 		m[ VALUE ] = { name, arguments: args };
 		return markLocal( m );
 	}
@@ -904,7 +938,7 @@ export class Node {
 		for ( const [ event, listeners ] of Object.entries(
 			this.registrations
 		) ) {
-			const listenerNames = [];
+			const listenerNames: string[] = [];
 			for ( const [ listener, cb ] of Object.entries( listeners ) ) {
 				if ( null === cb ) {
 					listenerNames.push( listener );
@@ -943,11 +977,17 @@ export class Node {
 	 * which is also where a function, at any depth, becomes '(closure)', as
 	 * PHP renders one `(Closure)`.
 	 *
-	 * @param options      Snapshot options.
-	 * @param options.skip Fields to leave out, unread.
+	 * @param options Snapshot options.
 	 * @return Field names to their displayable values.
 	 */
-	dumpNode( { skip = new Set() }: { skip?: Set< string > } = {} ) {
+	dumpNode( {
+		skip = new Set(),
+	}: {
+		/** Fields asked for by name; only a class that omits any reads it. */
+		keys?: string[];
+		/** Fields to leave out, unread. */
+		skip?: Set< string >;
+	} = {} ): Record< string, unknown > {
 		const ctor = this.constructor;
 		const snapshot: Record< string, unknown > = {
 			class: ctor?.name ?? 'Node',
@@ -957,20 +997,19 @@ export class Node {
 			if ( skip.has( key ) ) {
 				continue;
 			}
-			const val = this[ key ];
+			const val: unknown = Reflect.get( this, key );
 			if ( 'sink' === key ) {
-				snapshot.sink = val && val.name ? val.name : '';
+				snapshot.sink = isRecord( val ) && val.name ? val.name : '';
 				continue;
 			}
 			// `_foo` field with a public `foo` accessor: snapshot the public.
 			const pub = key.slice( 1 );
-			if (
-				'_' === key[ 0 ] &&
-				pub in this &&
-				'function' !== typeof this[ pub ]
-			) {
-				snapshot[ pub ] = maskForDump( pub, this[ pub ] );
-				continue;
+			if ( '_' === key[ 0 ] && pub in this ) {
+				const pubVal: unknown = Reflect.get( this, pub );
+				if ( 'function' !== typeof pubVal ) {
+					snapshot[ pub ] = maskForDump( pub, pubVal );
+					continue;
+				}
 			}
 			// Any reference to another node (patron, interpreter, sub-nodes).
 			if ( val instanceof Node ) {

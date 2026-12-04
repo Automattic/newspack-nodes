@@ -145,6 +145,7 @@ describe( 'jest-node-timers', () => {
 		const router = new harness.TimerNode();
 		router.isRouter = true;
 		router.register = () => {};
+		router.requestTick = () => {};
 		const node = new harness.TimerNode();
 		node.registry = {
 			node: ( name ) => ( '_router' === name ? router : null ),

@@ -1,4 +1,5 @@
 import { Node } from './node';
+import type { Message } from './message';
 
 /**
  * HookNode — a predicate gate in the browser graph: a message reaches the sink
@@ -20,12 +21,12 @@ import { Node } from './node';
  */
 export class HookNode extends Node {
 	/** The closure each message is tested against. */
-	declare _predicate: ( message ) => boolean;
+	declare _predicate: ( message: Message ) => boolean;
 
 	/**
 	 * @param predicate Tested against each message; true forwards it.
 	 */
-	constructor( predicate: ( message ) => boolean ) {
+	constructor( predicate: ( message: Message ) => boolean ) {
 		super();
 		this._predicate = predicate;
 	}
@@ -42,7 +43,7 @@ export class HookNode extends Node {
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		if ( this._predicate( message ) && this.sink ) {
 			this.sink.fill( message );

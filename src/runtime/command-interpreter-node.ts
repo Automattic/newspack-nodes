@@ -12,7 +12,8 @@
 
 import { isCommandAsk, isCommandStruct, markLocal } from './command-auth';
 import { bindCommandArgs } from './command-args';
-import { Node } from './node';
+import { messageOf } from './failures';
+import { Node, declaresArgs } from './node';
 import type { NodeClass, NodeClassOrName, NodeSchemaRecord } from './node';
 import type { NodeRegistry } from './node-registry';
 import { TeeNode } from './tee-node';
@@ -32,7 +33,7 @@ import { CompletionNode } from './completion-node';
 import { PollerNode } from './poller-node';
 import { DmesgNode } from './dmesg-node';
 import { UptimeNode } from './uptime-node';
-import { SseInNode } from './sse-in-node';
+import { SseInNode, holdsStream } from './sse-in-node';
 import { RemoteLinkNode } from './remote-link-node';
 import { RemoteIpcNode } from './remote-ipc-node';
 import { HttpOutNode } from './http-out-node';
@@ -56,7 +57,9 @@ import {
 	newMessage,
 	asList,
 	asString,
+	isRecord,
 } from './message';
+import type { Message } from './message';
 
 /**
  * One node's raw dispatch-profile record, as `_router` accumulates it.
@@ -103,8 +106,34 @@ export interface ProfileStats {
  */
 export type { NodeClass } from './node';
 
-/** A command-table entry: the interpreter, its tokens and the envelope. */
-type CommandHandler = ( node, args: string[], envelope ) => unknown;
+/**
+ * A command-table entry: the interpreter, its tokens and the envelope, which
+ * an inline `dispatch()` call has none of.
+ */
+type CommandHandler<
+	N extends CommandInterpreterNode = CommandInterpreterNode,
+> = ( node: N, args: string[], envelope: Message | null ) => unknown;
+
+/** One `list_timers -s` row. */
+interface TimerRow {
+	id: null;
+	active: boolean;
+	interval_ms: number;
+	mode: TimerNode[ 'mode' ];
+	next_ms: null;
+	oneshot: boolean;
+	fires: number;
+	type: string;
+	name: string;
+}
+
+/** One `list_handles -s` row; `id` is the EventSource readyState's label. */
+interface HandleRow {
+	id: string;
+	count: number;
+	type: string;
+	name: string;
+}
 
 /**
  * Each alias mapped to the canonical verb whose help text it shares.
@@ -113,7 +142,7 @@ type CommandHandler = ( node, args: string[], envelope ) => unknown;
  * missing here makes `help <alias>` answer "no such topic" for a command that
  * runs perfectly well.
  */
-const ALIAS_TO_CANONICAL = {
+const ALIAS_TO_CANONICAL: Record< string, string > = {
 	ls: 'list_nodes',
 	dump: 'dump_node',
 	make: 'make_node',
@@ -139,7 +168,7 @@ const ALIAS_TO_CANONICAL = {
  * Bare `help` tabulates these keys, so a command absent here is invisible to a
  * reader even though it dispatches.
  */
-const HELP = {
+const HELP: Record< string, string > = {
 	make_node: 'make_node <type> <name> [<arguments>]\n    alias: make\n',
 	set_sink: 'set_sink <node> <target>\n',
 	connect_node:
@@ -215,7 +244,7 @@ export class CommandInterpreterNode extends Node {
 	 * Process-wide fallback gate, read when an instance does not set an
 	 * `authorize` of its own; assigned below the class.
 	 */
-	declare static defaultAuthorize: ( ( message ) => boolean ) | null;
+	declare static defaultAuthorize: ( ( message: Message ) => boolean ) | null;
 
 	/** The `make_node` name-to-class table; assigned below the class. */
 	declare static includeNodes: Record< string, NodeClass >;
@@ -229,10 +258,10 @@ export class CommandInterpreterNode extends Node {
 	 * Per-instance gate on who may issue a command. Null defers to the class
 	 * default, and that in turn to the LOCAL taint check.
 	 */
-	declare authorize: ( ( message ) => boolean ) | null;
+	declare authorize: ( ( message: Message ) => boolean ) | null;
 
 	/** This instance's command table, which `commands()` merges over. */
-	declare _commands: Record< string, CommandHandler >;
+	declare _commands: Record< string, CommandHandler< this > >;
 
 	declare _childRegistry: NodeRegistry;
 
@@ -255,7 +284,7 @@ export class CommandInterpreterNode extends Node {
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		const type = message[ TYPE ];
 
@@ -287,7 +316,7 @@ export class CommandInterpreterNode extends Node {
 	 *
 	 * @param message TM_COMMAND whose VALUE is `{ name, arguments }`.
 	 */
-	_interpret( message ): void {
+	_interpret( message: Message ): void {
 		// VALUE is the structured command object directly (no parse needed).
 		const cmd = message[ VALUE ];
 		if ( ! isCommandStruct( cmd ) ) {
@@ -301,7 +330,7 @@ export class CommandInterpreterNode extends Node {
 		const authorize =
 			this.authorize ??
 			CommandInterpreterNode.defaultAuthorize ??
-			( ( m ) => m[ LOCAL ] !== undefined );
+			( ( m: Message ) => m[ LOCAL ] !== undefined );
 		if ( ! authorize( message ) ) {
 			this._respond( message, name, `unauthorized: ${ name }`, TM_ERROR );
 			return;
@@ -321,7 +350,7 @@ export class CommandInterpreterNode extends Node {
 			this._respond( message, name, result, TM_RESPONSE );
 		} catch ( e ) {
 			// Newline-terminated, as PHP sends it: the payload prints verbatim.
-			this._respond( message, name, `${ e.message }\n`, TM_ERROR );
+			this._respond( message, name, `${ messageOf( e ) }\n`, TM_ERROR );
 		}
 	}
 
@@ -339,7 +368,12 @@ export class CommandInterpreterNode extends Node {
 	 * @param  kind    TM_RESPONSE or TM_ERROR.
 	 * @throws {Error} The refusal of a TM_NOREPLY command.
 	 */
-	_respond( message, name: string, payload: unknown, kind: number ): void {
+	_respond(
+		message: Message,
+		name: string,
+		payload: unknown,
+		kind: number
+	): void {
 		if ( payload === '' || payload === undefined ) {
 			return;
 		}
@@ -362,10 +396,8 @@ export class CommandInterpreterNode extends Node {
 		resp[ ID ] = message[ ID ];
 		resp[ KEY ] = message[ KEY ];
 		// Response VALUE echoes request `arguments` (targeted vs full reply).
-		const rawArgs =
-			message[ VALUE ] && typeof message[ VALUE ] === 'object'
-				? message[ VALUE ].arguments
-				: undefined;
+		const asked = message[ VALUE ];
+		const rawArgs = isRecord( asked ) ? asked.arguments : undefined;
 		const reqArgs = asList( rawArgs ).map( asString );
 		resp[ VALUE ] = { name, arguments: reqArgs, payload };
 		if ( this.sink ) {
@@ -406,9 +438,34 @@ export class CommandInterpreterNode extends Node {
 	 *             builds its graph through whichever interpreter it was handed.
 	 * @param name Name to register the node under.
 	 * @param args Constructor argument tokens.
+	 * @return The constructed node, named and sunk to this interpreter; an
+	 *         instance of `type` when the class itself was handed over.
+	 */
+	makeNode< C extends NodeClass >(
+		type: C,
+		name: string,
+		args?: string[]
+	): InstanceType< C >;
+
+	/**
+	 * Build a node from the class registered under a shell name.
+	 *
+	 * @param type Shell class name, as `make_node` spells it.
+	 * @param name Name to register the node under.
+	 * @param args Constructor argument tokens.
 	 * @return The constructed node, named and sunk to this interpreter.
 	 */
-	makeNode( type: NodeClassOrName, name: string, args: string[] = [] ) {
+	makeNode( type: string, name: string, args?: string[] ): Node;
+
+	/**
+	 * The one body behind both signatures above.
+	 *
+	 * @param type Shell class name, or the class itself.
+	 * @param name Name to register the node under.
+	 * @param args Constructor argument tokens.
+	 * @return The constructed node, named and sunk to this interpreter.
+	 */
+	makeNode( type: NodeClassOrName, name: string, args: string[] = [] ): Node {
 		const NodeClass =
 			'function' === typeof type
 				? type
@@ -461,21 +518,22 @@ export class CommandInterpreterNode extends Node {
 	 */
 	static wireConfig( node: Node ): void {
 		const ctor = node.constructor;
-		const commands = Object.fromEntries(
-			( ctor.nodeSchema?.().commands ?? [] )
-				.filter( ( command ) => 'function' === typeof command.handler )
-				.map( ( command ) => [
-					command.name,
-					command.args
-						? ( config, args, envelope ) =>
-								command.handler(
-									config,
-									bindCommandArgs( command.args, args ),
-									envelope
-								)
-						: command.handler,
-				] )
-		);
+		const commands: Record< string, CommandHandler > = {};
+		for ( const spec of ctor.nodeSchema?.().commands ?? [] ) {
+			if ( declaresArgs( spec ) ) {
+				const { args: specs, handler } = spec;
+				if ( 'function' === typeof handler ) {
+					commands[ spec.name ] = ( config, args, envelope ) =>
+						handler(
+							config,
+							bindCommandArgs( specs, args ),
+							envelope
+						);
+				}
+			} else if ( 'function' === typeof spec.handler ) {
+				commands[ spec.name ] = spec.handler;
+			}
+		}
 		if ( 0 === Object.keys( commands ).length ) {
 			return;
 		}
@@ -536,8 +594,8 @@ export class CommandInterpreterNode extends Node {
 	 * @return The current command table.
 	 */
 	commands(
-		table: Record< string, CommandHandler > | null = null
-	): Record< string, CommandHandler > {
+		table: Record< string, CommandHandler< this > > | null = null
+	): Record< string, CommandHandler< this > > {
 		if ( table !== null ) {
 			this._commands = { ...this._commands, ...table };
 		}
@@ -549,10 +607,14 @@ export class CommandInterpreterNode extends Node {
 	 *
 	 * @param name     Verb name.
 	 * @param args     Pre-split argument tokens.
-	 * @param envelope Inbound message, or [] for inline calls.
+	 * @param envelope Inbound message, or null for inline calls.
 	 * @return Command result.
 	 */
-	dispatch( name: string, args: string[] = [], envelope = [] ) {
+	dispatch(
+		name: string,
+		args: string[] = [],
+		envelope: Message | null = null
+	): unknown {
 		const command = this._commands[ name ];
 		if ( typeof command !== 'function' ) {
 			throw new Error( `unknown command: ${ name }` );
@@ -702,7 +764,7 @@ export class CommandInterpreterNode extends Node {
 	 * @param envelope The inbound message, read for its FROM.
 	 * @return ` <cwd> -> <from>`.
 	 */
-	static _cmdPwd( args: string[], envelope ): string {
+	static _cmdPwd( args: string[], envelope: Message | null ): string {
 		const path = args[ 0 ] ?? '';
 		const cwd = '' === path ? '/' : path;
 		const from = ( envelope && envelope[ FROM ] ) || '';
@@ -743,7 +805,7 @@ export class CommandInterpreterNode extends Node {
 	static _cmdConnect(
 		args: string[],
 		registry: NodeRegistry,
-		envelope = {}
+		envelope: Message | null
 	): string {
 		const parts = args;
 		const name = parts[ 0 ] ?? '';
@@ -781,7 +843,7 @@ export class CommandInterpreterNode extends Node {
 	static _cmdDisconnect(
 		args: string[],
 		registry: NodeRegistry,
-		envelope = {}
+		envelope: Message | null
 	): string {
 		const parts = args;
 		const name = parts[ 0 ] ?? '';
@@ -927,10 +989,10 @@ export class CommandInterpreterNode extends Node {
 			}
 		}
 
-		let names;
+		let names: string[];
 		if ( listMatches ) {
 			names = [];
-			let re = null;
+			let re: RegExp | null = null;
 			try {
 				re = new RegExp( `^${ glob }$` );
 			} catch ( e ) {
@@ -948,8 +1010,8 @@ export class CommandInterpreterNode extends Node {
 			names = args;
 		}
 
-		const removed = [];
-		const errors = [];
+		const removed: string[] = [];
+		const errors: string[] = [];
 		for ( const name of names ) {
 			if ( '' === name ) {
 				continue;
@@ -988,14 +1050,14 @@ export class CommandInterpreterNode extends Node {
 	 * @param env  Inbound message; its KEY selects completion mode.
 	 * @return Bare names, or the aligned table once a flag adds a column.
 	 */
-	_cmdList( args: string[], env = {} ): string {
+	_cmdList( args: string[], env: Message | null ): string {
 		// Completion mode: bare node names only, ignoring -clst column flags.
 		const isCompletion = env && env[ KEY ] === 'completion'; // contract-ok: a request mode, not a reply demux
 		let listMatches = false;
 		let showCount = false;
 		let showSink = false;
 		let showTarget = false;
-		const argv = [];
+		const argv: string[] = [];
 
 		for ( const tok of args ) {
 			const m = /^-([aclst]+)$/.exec( tok );
@@ -1031,8 +1093,8 @@ export class CommandInterpreterNode extends Node {
 			listMatches = true;
 		}
 
-		const dirs = [];
-		const header = [];
+		const dirs: string[] = [];
+		const header: string[] = [];
 		const anyExtra = showCount || showSink || showTarget;
 		if ( showCount ) {
 			dirs.push( 'right' );
@@ -1059,11 +1121,11 @@ export class CommandInterpreterNode extends Node {
 
 		const globs = 0 === argv.length ? [ null ] : argv;
 		const allNames = [ ...this.childRegistry.nodes.keys() ].sort();
-		const rows = [];
+		const rows: string[][] = [];
 
 		for ( const glob of globs ) {
 			let matched = false;
-			let re = null;
+			let re: RegExp | null = null;
 			if ( listMatches && null !== glob ) {
 				try {
 					re = new RegExp( glob );
@@ -1102,7 +1164,7 @@ export class CommandInterpreterNode extends Node {
 				}
 
 				matched = true;
-				const row = [];
+				const row: string[] = [];
 				if ( showCount ) {
 					row.push( String( node.counter ?? 0 ) );
 				}
@@ -1167,12 +1229,12 @@ export class CommandInterpreterNode extends Node {
 		wanted = wanted.filter( ( k ) => 'class' !== k );
 
 		// Alphabetical so output is stable across differing ancestries.
-		const ordered = {};
+		const ordered: Record< string, unknown > = {};
 		for ( const k of Object.keys( snapshot ).sort() ) {
 			ordered[ k ] = snapshot[ k ];
 		}
 
-		let body = ordered;
+		let body: Record< string, unknown > = ordered;
 		if ( wanted.length > 0 ) {
 			for ( const k of wanted ) {
 				if ( ! ( k in ordered ) ) {
@@ -1201,7 +1263,7 @@ export class CommandInterpreterNode extends Node {
 	 */
 	static _cmdDumpConfig( glob = '', registry: NodeRegistry ): string {
 		const pattern = ( glob || '' ).trim();
-		let re = null;
+		let re: RegExp | null = null;
 		if ( pattern ) {
 			// Regex glob on node names; a bad pattern matches nothing.
 			try {
@@ -1261,7 +1323,7 @@ export class CommandInterpreterNode extends Node {
 	 */
 	_cmdStats( args: string[] ): string {
 		let listMatches = false;
-		const argv = [];
+		const argv: string[] = [];
 		for ( const tok of args ) {
 			if ( '-a' === tok ) {
 				listMatches = true;
@@ -1272,9 +1334,9 @@ export class CommandInterpreterNode extends Node {
 		const glob = argv[ 0 ] ?? null;
 		const header = [ 'NAME', 'COUNT', 'LGST_MSG', 'READ', 'WRITTEN' ];
 		const dirs = [ 'left', 'right', 'right', 'right', 'right' ];
-		const rows = [];
+		const rows: string[][] = [];
 		const allNames = [ ...this.childRegistry.nodes.keys() ].sort();
-		let re = null;
+		let re: RegExp | null = null;
 		if ( listMatches && null !== glob ) {
 			try {
 				re = new RegExp( glob );
@@ -1284,6 +1346,9 @@ export class CommandInterpreterNode extends Node {
 		}
 		for ( const name of allNames ) {
 			const node = this.childRegistry.node( name );
+			if ( null === node ) {
+				throw new Error( 'command-interpreter-node: node missing' );
+			}
 			const sinkName = node.sink && node.sink.name ? node.sink.name : '';
 			if ( listMatches ) {
 				if ( null !== glob && ( ! re || ! re.test( name ) ) ) {
@@ -1373,7 +1438,7 @@ export class CommandInterpreterNode extends Node {
 	 * @param env  Inbound message; its KEY selects completion mode.
 	 * @return The help text, or the no-such-topic line.
 	 */
-	static _cmdHelp( args: string[], env = {} ): string {
+	static _cmdHelp( args: string[], env: Message | null ): string {
 		// Completion: bare sorted verb names, newline-separated, no help text.
 		const isCompletion = env && env[ KEY ] === 'completion'; // contract-ok: a request mode, not a reply demux
 		if ( isCompletion ) {
@@ -1385,8 +1450,8 @@ export class CommandInterpreterNode extends Node {
 		const topic = args[ 0 ] ?? '';
 		if ( '' === topic ) {
 			const names = Object.keys( HELP ).sort();
-			const rows = [];
-			let row = [];
+			const rows: string[][] = [];
+			let row: string[] = [];
 			names.forEach( ( n, i ) => {
 				row.push( n );
 				if ( 0 === ( i + 1 ) % 4 ) {
@@ -1434,7 +1499,7 @@ export class CommandInterpreterNode extends Node {
 	 * @param schema The type's nodeSchema() return value.
 	 * @return The help block.
 	 */
-	static _renderNodeSchema( type: string, schema ): string {
+	static _renderNodeSchema( type: string, schema: NodeSchemaRecord ): string {
 		const category =
 			null !== schema.category && undefined !== schema.category
 				? ` — ${ CommandInterpreterNode._schemaText(
@@ -1448,7 +1513,7 @@ export class CommandInterpreterNode extends Node {
 			);
 		}
 
-		const flags = [];
+		const flags: string[] = [];
 		for ( const flag of [ 'accepts_fill', 'has_target' ] ) {
 			if ( null !== schema[ flag ] && undefined !== schema[ flag ] ) {
 				flags.push(
@@ -1460,16 +1525,12 @@ export class CommandInterpreterNode extends Node {
 			out.push( flags.join( '  ' ) + '\n' );
 		}
 
-		const argRows = [];
+		const argRows: string[][] = [];
 		for ( const arg of CommandInterpreterNode._schemaList(
 			schema,
 			'arguments'
 		) ) {
-			if (
-				null === arg ||
-				'object' !== typeof arg ||
-				Array.isArray( arg )
-			) {
+			if ( ! isRecord( arg ) || Array.isArray( arg ) ) {
 				continue;
 			}
 			let spec = '';
@@ -1504,16 +1565,12 @@ export class CommandInterpreterNode extends Node {
 			[ 'commands', 'COMMANDS' ],
 			[ 'requests', 'REQUESTS' ],
 		] ) {
-			const rows = [];
+			const rows: string[][] = [];
 			for ( const entry of CommandInterpreterNode._schemaList(
 				schema,
 				field
 			) ) {
-				if (
-					null === entry ||
-					'object' !== typeof entry ||
-					Array.isArray( entry )
-				) {
+				if ( ! isRecord( entry ) || Array.isArray( entry ) ) {
 					continue;
 				}
 				rows.push( [
@@ -1555,8 +1612,9 @@ export class CommandInterpreterNode extends Node {
 	 * @param key    Section name, e.g. 'arguments'.
 	 * @return The section's entries.
 	 */
-	static _schemaList( schema, key: string ) {
-		return Array.isArray( schema[ key ] ) ? [ ...schema[ key ] ] : [];
+	static _schemaList( schema: NodeSchemaRecord, key: string ): unknown[] {
+		const section = schema[ key ];
+		return Array.isArray( section ) ? [ ...section ] : [];
 	}
 
 	/**
@@ -1628,8 +1686,8 @@ export class CommandInterpreterNode extends Node {
 			} );
 		}
 
-		const formatRow = ( row ) => {
-			const parts = [];
+		const formatRow = ( row: unknown[] ) => {
+			const parts: string[] = [];
 			for ( let col = 0; col < ncols; col++ ) {
 				const val = String( row[ col ] ?? '' );
 				const dir = dirs[ col ] ?? 'left';
@@ -1786,8 +1844,8 @@ export class CommandInterpreterNode extends Node {
 	 * @param registry Name table to walk; Core's by default.
 	 * @return The rows.
 	 */
-	static _timerRows( registry: NodeRegistry = Core.registry ) {
-		const rows = [];
+	static _timerRows( registry: NodeRegistry = Core.registry ): TimerRow[] {
+		const rows: TimerRow[] = [];
 		for ( const [ name, node ] of registry.nodes ) {
 			if ( ! ( node instanceof TimerNode ) ) {
 				continue;
@@ -1814,11 +1872,11 @@ export class CommandInterpreterNode extends Node {
 	 * @param registry Name table to walk; Core's by default.
 	 * @return The rows.
 	 */
-	static _handleRows( registry: NodeRegistry = Core.registry ) {
+	static _handleRows( registry: NodeRegistry = Core.registry ): HandleRow[] {
 		const states = [ 'CONNECTING', 'OPEN', 'CLOSED' ];
-		const rows = [];
+		const rows: HandleRow[] = [];
 		for ( const [ name, node ] of registry.nodes ) {
-			if ( ! node._es ) {
+			if ( ! holdsStream( node ) || ! node._es ) {
 				continue;
 			}
 			rows.push( {
@@ -1989,7 +2047,7 @@ export class CommandInterpreterNode extends Node {
 	 * @return The formatted duration.
 	 */
 	static _formatUptime( seconds: number ): string {
-		const pad = ( n ) => String( n ).padStart( 2, '0' );
+		const pad = ( n: number ) => String( n ).padStart( 2, '0' );
 		if ( seconds < 60 ) {
 			return `${ pad( seconds ) }s`;
 		}

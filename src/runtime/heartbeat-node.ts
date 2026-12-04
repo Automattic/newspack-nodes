@@ -19,7 +19,7 @@ import { TimerNode } from './timer-node';
 import type { NodeSchemaRecord } from './node';
 import type { Message } from './message';
 import { Core } from './core';
-import { TYPE, VALUE, TM_ERROR, TM_RESPONSE } from './message';
+import { TYPE, VALUE, TM_ERROR, TM_RESPONSE, isRecord } from './message';
 
 /**
  * A wire lease owner: a canonical positive decimal, carried as a string.
@@ -103,7 +103,7 @@ export class HeartbeatNode extends TimerNode {
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		const type = message[ TYPE ];
 		if ( ! ( type & ( TM_RESPONSE | TM_ERROR ) ) ) {
@@ -111,18 +111,14 @@ export class HeartbeatNode extends TimerNode {
 		}
 		const response = message[ VALUE ];
 		const payload =
-			response && 'object' === typeof response && 'payload' in response
+			isRecord( response ) && 'payload' in response
 				? response.payload
 				: response;
 		// Both failure kinds, ONE verdict — as Remote_Source_Node reads them.
-		let failure = null;
+		let failure: string | null = null;
 		if ( type & TM_ERROR ) {
 			failure = this._safeError( payload, 'Heartbeat command failed' );
-		} else if (
-			! payload ||
-			'object' !== typeof payload ||
-			true !== payload.success
-		) {
+		} else if ( ! isRecord( payload ) || true !== payload.success ) {
 			failure = this._safeError( payload, 'Heartbeat rejected' );
 		}
 		if ( null !== failure ) {
@@ -198,13 +194,13 @@ export class HeartbeatNode extends TimerNode {
 	 * @param fallback Used when the fields carry no non-empty string.
 	 * @return The error line to record.
 	 */
-	_safeError( payload, fallback: string ): string {
-		const candidates =
-			payload && 'object' === typeof payload
-				? [ payload.error, payload.message, payload.reason ]
-				: [ payload ];
+	_safeError( payload: unknown, fallback: string ): string {
+		const candidates = isRecord( payload )
+			? [ payload.error, payload.message, payload.reason ]
+			: [ payload ];
 		const detail = candidates.find(
-			( value ) => 'string' === typeof value && '' !== value.trim()
+			( value ): value is string =>
+				'string' === typeof value && '' !== value.trim()
 		);
 		return detail
 			? detail

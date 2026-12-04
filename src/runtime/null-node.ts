@@ -16,6 +16,7 @@
 
 import { Node } from './node';
 import type { NodeSchemaRecord } from './node';
+import type { Message } from './message';
 
 /** Discards every message, keeping the count. */
 export class NullNode extends Node {
@@ -29,7 +30,7 @@ export class NullNode extends Node {
 	 *
 	 * @param message The 7-field positional message array.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		void message;
 		this.counter++;
 	}

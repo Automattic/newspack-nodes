@@ -17,7 +17,7 @@
 
 import { markLocal } from './command-auth';
 import { Core } from './core';
-import { attemptEach, raise } from './failures';
+import { attemptEach, messageOf, raise } from './failures';
 import { MAX_DEBUG_LEVEL } from './dumper-node';
 import { Node, serializeArg } from './node';
 import {
@@ -125,10 +125,10 @@ export function scanTokens( line: string ): {
 	tokens: ScannedToken[];
 	openQuote: string | null;
 } {
-	const tokens = [];
+	const tokens: ScannedToken[] = [];
 	let buf = '';
 	let raw = '';
-	let inQuote = null;
+	let inQuote: string | null = null;
 	let inToken = false;
 	for ( let i = 0; i < line.length; i++ ) {
 		const ch = line[ i ];
@@ -218,9 +218,9 @@ export function quoteToken( value: string ): string {
  * @return Zero or more individual statements.
  */
 export function splitStatements( line: string ): string[] {
-	const statements = [];
+	const statements: string[] = [];
 	let buf = '';
-	let inQuote = null;
+	let inQuote: string | null = null;
 	for ( let i = 0; i < line.length; i++ ) {
 		const ch = line[ i ];
 		if ( null !== inQuote ) {
@@ -276,9 +276,9 @@ export function splitStatements( line: string ): string[] {
  * @return Indexed statement runs.
  */
 function splitStatementsIndexed( script: string ): IndexedStatement[] {
-	const statements = [];
+	const statements: IndexedStatement[] = [];
 	let buf = '';
-	let inQuote = null;
+	let inQuote: string | null = null;
 	let stmtLine = 0;
 	let lineNo = 0;
 	for ( const line of String( script ).split( '\n' ) ) {
@@ -386,7 +386,7 @@ function isContinuation( line: string ): boolean {
 function joinStatementContinuations(
 	indexed: IndexedStatement[]
 ): IndexedStatement[] {
-	const out = [];
+	const out: IndexedStatement[] = [];
 	let acc = '';
 	let accLine = 0;
 	for ( const statement of indexed ) {
@@ -564,7 +564,7 @@ function buildStatement(
  */
 export function parseStatements( text: string ): Statement[] {
 	const shell = new ShellNode();
-	const statements = [];
+	const statements: Statement[] = [];
 	for ( const joined of joinStatementContinuations(
 		splitStatementsIndexed( text )
 	) ) {
@@ -614,7 +614,8 @@ export function serializeDraftArg( value: string ): string {
  * @param value An override.
  * @return True when it should be stamped.
  */
-const filled = ( value: unknown ): boolean => '' !== ( value ?? '' );
+const filled = < T >( value: T | null | undefined ): value is T =>
+	'' !== ( value ?? '' );
 
 /**
  * Whether a FROM override is set, as PHP Shell_Node's mint reads it with `?:`:
@@ -623,7 +624,7 @@ const filled = ( value: unknown ): boolean => '' !== ( value ?? '' );
  * @param value A FROM override.
  * @return True when it should be stamped.
  */
-const filledFrom = ( value: unknown ): boolean =>
+const filledFrom = < T >( value: T | null | undefined ): value is T =>
 	filled( value ) && '0' !== value;
 
 /**
@@ -717,8 +718,9 @@ export class ShellNode extends Node {
 	 * @param  message Positional Message carrying the line in VALUE.
 	 * @throws {Error} What the statements threw; several as an AggregateError.
 	 */
-	fill( message ): void {
-		if ( ! this.sink ) {
+	fill( message: Message ): void {
+		const sink = this.sink;
+		if ( ! sink ) {
 			throw new Error( 'fill requires a wired sink' );
 		}
 		const type = message[ TYPE ];
@@ -728,12 +730,12 @@ export class ShellNode extends Node {
 			this.flushPending();
 			message[ FROM ] = this.replyFrom( names.OUTPUT );
 			message[ TO ] = this.path;
-			this.sink.fill( message );
+			sink.fill( message );
 			return;
 		}
 		if ( ! ( type & TM_BYTESTREAM ) || 'string' !== typeof value ) {
 			// Not REPL input; PHP passes it through rather than dropping it.
-			this.sink.fill( message );
+			sink.fill( message );
 			return;
 		}
 		raise(
@@ -746,7 +748,7 @@ export class ShellNode extends Node {
 				if ( '' === parsed[ KEY ] ) {
 					parsed[ KEY ] = message[ KEY ];
 				}
-				this.sink.fill( parsed );
+				sink.fill( parsed );
 			} )
 		);
 	}
@@ -968,7 +970,7 @@ export class ShellNode extends Node {
 			try {
 				value = JSON.parse( join( 1 ) );
 			} catch ( e ) {
-				this.refuse( `${ structVerb }: ${ e.message }\n` );
+				this.refuse( `${ structVerb }: ${ messageOf( e ) }\n` );
 				return null;
 			}
 			message[ TYPE ] =
@@ -1170,7 +1172,7 @@ export class ShellNode extends Node {
 	interpolate( line: string ): string {
 		const token = /<([a-zA-Z_][a-zA-Z0-9_]*(?::[a-zA-Z_][a-zA-Z0-9_]*)?)>/y;
 		let out = '';
-		let literal = null; // active '/` span suppressing expansion.
+		let literal: string | null = null; // active '/` span suppressing expansion.
 		let i = 0;
 		while ( i < line.length ) {
 			const ch = line[ i ];
@@ -1369,7 +1371,7 @@ export class ShellNode extends Node {
 	 * @return The joined path.
 	 */
 	prefix( path: string ): string {
-		const parts = [];
+		const parts: string[] = [];
 		if ( '' !== this.path ) {
 			parts.push( this.path );
 		}

@@ -21,6 +21,7 @@
 import { Node } from './node';
 import type { NodeSchemaRecord } from './node';
 import { VALUE } from './message';
+import type { Message } from './message';
 
 /** The stream the host owns: anything with a `write( text )`, or nothing. */
 interface OutputStream {
@@ -80,7 +81,7 @@ export class StdoutNode extends Node {
 	 *
 	 * @param message Positional Message; VALUE is the text.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		this.write( coerceString( message[ VALUE ] ) );
 	}

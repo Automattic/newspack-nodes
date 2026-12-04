@@ -39,7 +39,7 @@ import type { Message } from './message';
 import { byteLength, IoTelemetry } from './io-telemetry';
 import { defaultTransport } from './command-transport';
 import type { CommandTransport } from './command-transport';
-import { attemptEach, raise } from './failures';
+import { attemptEach, messageOf, raise } from './failures';
 import names from './reserved-node-names.json';
 
 /**
@@ -90,7 +90,13 @@ const posted: Array< () => void > = [];
 function postTask( callback: () => void ): void {
 	if ( null === channel ) {
 		channel = new MessageChannel();
-		channel.port1.onmessage = () => posted.shift()();
+		channel.port1.onmessage = () => {
+			const next = posted.shift();
+			if ( undefined === next ) {
+				throw new Error( 'http-out-node: posted task missing' );
+			}
+			next();
+		};
 	}
 	posted.push( callback );
 	channel.port2.postMessage( null );
@@ -243,9 +249,10 @@ export class HttpOutNode extends Node {
 		if ( ! this.client ) {
 			this.client = defaultTransport();
 		}
+		const client = this.client;
 		// Pack ONCE: byte tally AND the POST body; postBatch reuses them.
-		const sendable = [];
-		const packed = [];
+		const sendable: Message[] = [];
+		const packed: string[] = [];
 		const unpacked = attemptEach( entries, ( m ) => {
 			try {
 				packed.push( pack( m ) );
@@ -263,8 +270,8 @@ export class HttpOutNode extends Node {
 		if ( 0 === sendable.length ) {
 			return Promise.resolve().then( () => raise( unpacked ) );
 		}
-		return new Promise( ( resolve ) =>
-			resolve( this.client.postBatch( sendable, packed ) )
+		return new Promise< Message[] | null >( ( resolve ) =>
+			resolve( client.postBatch( sendable, packed ) )
 		).then(
 			( messages: Message[] | null ) => {
 				// Torn down mid-flight: nothing left to route to.
@@ -310,13 +317,10 @@ export class HttpOutNode extends Node {
 	 * @param err  Why they never landed.
 	 * @return What the receivers threw.
 	 */
-	answerUndelivered( sent: Message[], err ): Error[] {
+	answerUndelivered( sent: Message[], err: unknown ): unknown[] {
 		return attemptEach(
 			sent.filter( ( m ) => m[ FROM ] ),
-			( m ) =>
-				this.sink?.fill(
-					failureReply( m, err?.message ?? String( err ) )
-				)
+			( m ) => this.sink?.fill( failureReply( m, messageOf( err ) ) )
 		);
 	}
 

@@ -102,7 +102,8 @@ export default function OverviewTab( {
 		Math.floor( performance.timeOrigin / 1000 ),
 		nowSec
 	);
-	const sseUptime = formatAge( totals.sseConnectedAt, nowSec );
+	// Never connected reads as 0, which formatAge prints as '-'.
+	const sseUptime = formatAge( totals.sseConnectedAt ?? 0, nowSec );
 
 	// Memoize the <li> list: reconcile when messages change, not every tick.
 	const messages = totals.messages;

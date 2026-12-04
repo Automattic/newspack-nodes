@@ -55,7 +55,7 @@ export default function DebugPanel( {
 	buildRepl?: boolean;
 } ): ReactElement {
 	// Panel ref created before the frame hook so it mutates style on drag.
-	const panelRef = useRef( null );
+	const panelRef = useRef< HTMLDivElement | null >( null );
 
 	const {
 		frame,
@@ -110,7 +110,7 @@ export default function DebugPanel( {
 	}, [] );
 
 	// Unmount fires no pointerleave, so detach must release the lock.
-	const setPanelRef = useCallback( ( node ) => {
+	const setPanelRef = useCallback( ( node: HTMLDivElement | null ) => {
 		panelRef.current = node;
 		if ( ! node ) {
 			unlockPageScroll();

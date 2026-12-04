@@ -144,9 +144,10 @@ function saveTranscriptTo( key: string, entries ) {
 
 /**
  * Restore the debug overlay's transcript from the last session. Feed the result
- * to `DumperNode.restore()`, which takes the entries as already stamped.
+ * to `DumperNode.restore()`, which drops an entry that is not a transcript line
+ * and stamps one stored without a key.
  *
- * @return Stamped transcript entries, oldest first; empty when nothing is
+ * @return The stored transcript entries, oldest first; empty when nothing is
  *         stored, storage is unavailable, or the stored value is corrupt.
  */
 export function loadTranscript() {
@@ -167,7 +168,7 @@ export function saveTranscript( entries: object[] ) {
  * Restore the topology console's station transcript — the worker-realm lines, kept
  * under their own key so the overlay's transcript never clobbers them.
  *
- * @return Stamped transcript entries, oldest first; empty when nothing is
+ * @return The stored transcript entries, oldest first; empty when nothing is
  *         stored or the stored value is corrupt.
  */
 export function loadStationTranscript() {

@@ -18,6 +18,7 @@ import {
 	newMessage,
 	pack,
 	unpack,
+	isRecord,
 	TYPE,
 	FROM,
 	TO,
@@ -111,8 +112,8 @@ function unpackLines( text: string ): {
 	dropped: DroppedLine[];
 	lines: number;
 } {
-	const messages = [];
-	const dropped = [];
+	const messages: Message[] = [];
+	const dropped: DroppedLine[] = [];
 	let lines = 0;
 	for ( const line of String( text ).split( '\n' ) ) {
 		if ( '' === line.trim() ) {
@@ -153,7 +154,10 @@ function droppedEvidence(
 	const cut = text.endsWith( '\n' ) ? '' : ', body ends without a newline';
 	const verbs = body
 		.split( '\n' )
-		.map( ( sent ) => unpack( sent )[ VALUE ]?.name )
+		.map( ( sent ) => {
+			const value = unpack( sent )[ VALUE ];
+			return isRecord( value ) ? value.name : undefined;
+		} )
 		.filter( Boolean )
 		.join( ', ' );
 	const head = JSON.stringify(
@@ -177,14 +181,16 @@ function droppedEvidence(
  * @param code   REST error code, if the body carried one.
  * @return A positional reply Message.
  */
-function refusalReply( sent, status: number, code: string ): Message {
+function refusalReply( sent: Message, status: number, code: string ): Message {
+	const value = sent[ VALUE ];
+	const command: Record< string, unknown > = isRecord( value ) ? value : {};
 	const reply = newMessage();
 	reply[ TYPE ] = TM_COMMAND | TM_ERROR;
 	reply[ TO ] = sent[ FROM ];
 	reply[ VALUE ] = {
-		name: sent[ VALUE ]?.name,
+		name: command.name,
 		// A refusal is a reply, and a reply says which ask it answers.
-		arguments: sent[ VALUE ]?.arguments ?? [],
+		arguments: command.arguments ?? [],
 		payload: `Command refused (HTTP ${ status }${
 			code ? ` ${ code }` : ''
 		})`,

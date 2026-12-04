@@ -1,4 +1,5 @@
 import { Node } from './node';
+import type { Message } from './message';
 
 /**
  * CallbackNode — an inline closure wearing the node contract, so any function
@@ -17,12 +18,12 @@ import { Node } from './node';
  */
 export class CallbackNode extends Node {
 	/** The closure every message is handed to. */
-	declare _fn: ( message ) => void;
+	declare _fn: ( message: Message ) => void;
 
 	/**
 	 * @param fn Invoked with each message reaching `fill()`.
 	 */
-	constructor( fn: ( message ) => void ) {
+	constructor( fn: ( message: Message ) => void ) {
 		super();
 		this._fn = fn;
 	}
@@ -36,7 +37,7 @@ export class CallbackNode extends Node {
 	 *
 	 * @param message The 7-field positional message.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		this._fn( message );
 	}

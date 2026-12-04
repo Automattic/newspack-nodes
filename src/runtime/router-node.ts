@@ -24,8 +24,10 @@ import {
 	TM_ERROR,
 	TM_COMMAND,
 	TM_NOREPLY,
+	isRecord,
 	newMessage,
 } from './message';
+import type { Message } from './message';
 import names from './reserved-node-names.json';
 
 /**
@@ -140,7 +142,7 @@ export class RouterNode extends TimerNode {
 	 * @param  message The 7-field positional message; TO is peeled in place.
 	 * @throws {Error} NOT_AVAILABLE for an unanswered TM_NOREPLY command.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 
 		if ( '' === message[ TO ] ) {
@@ -169,7 +171,8 @@ export class RouterNode extends TimerNode {
 				message[ TYPE ] & TM_NOREPLY
 			) {
 				// No bounce can carry it: a load line to a missing node fails.
-				const verb = message[ VALUE ]?.name ?? '';
+				const asked = message[ VALUE ];
+				const verb = isRecord( asked ) ? asked.name ?? '' : '';
 				throw new Error( `NOT_AVAILABLE: ${ to } ${ verb }`.trimEnd() );
 			}
 			if ( message[ TYPE ] & TM_ERROR ) {

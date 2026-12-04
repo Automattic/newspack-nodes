@@ -144,8 +144,8 @@ const TYPE_NAMES: Array< [ number, string ] > = [
  * @param fallback What an enveloped value with no payload unwraps to.
  * @return The payload, or the value itself.
  */
-export function payloadOf( value, fallback = null ) {
-	if ( null === value || undefined === value || 'object' !== typeof value ) {
+export function payloadOf( value: unknown, fallback: unknown = null ): unknown {
+	if ( ! isRecord( value ) ) {
 		return value ?? null;
 	}
 	return Array.isArray( value ) ? value : value.payload ?? fallback;
@@ -168,9 +168,19 @@ export function typeLabels( type: number ): string[] {
 
 /**
  * A message: the seven positional fields, then LOCAL when minted here. Its
- * slots are read through the field constants, never by type.
+ * slots are read through the field constants, never by type. TIMESTAMP is a
+ * string when a composer forged one, and reaches the wire as typed.
  */
-export type Message = unknown[];
+export type Message = [
+	type: number,
+	timestamp: number | string,
+	from: string,
+	to: string,
+	id: string,
+	key: string,
+	value: unknown,
+	local?: true,
+];
 
 /**
  * Mint a message: TM_UNTYPED, a timestamp, and empty strings everywhere else.
@@ -239,17 +249,39 @@ export function infoPairs( value: unknown ): Record< string, string > | null {
  * @param s JSON array as produced by `pack()`.
  * @return The 7-field positional message.
  */
-export function unpack( s: string ) {
-	let d;
+export function unpack( s: string ): Message {
+	let d: unknown;
 	try {
 		d = JSON.parse( s );
 	} catch ( e ) {
 		return newMessage();
 	}
-	if ( Array.isArray( d ) && d.length >= 7 ) {
-		return d.slice( 0, LAST_VALUE_INDEX + 1 );
+	if ( isFrame( d ) ) {
+		const [ type, timestamp, from, to, id, key, value ] = d;
+		return [ type, timestamp, from, to, id, key, value ];
 	}
 	return newMessage();
+}
+
+/**
+ * Whether a parsed frame holds the seven positional fields. Their types are
+ * the producer's word: neither port checks a field's type at the wire.
+ *
+ * @param d A parsed wire line.
+ * @return True for an array of at least seven fields.
+ */
+function isFrame( d: unknown ): d is Message {
+	return Array.isArray( d ) && d.length > LAST_VALUE_INDEX;
+}
+
+/**
+ * Whether a value can be read by key: a struct VALUE or a command object.
+ *
+ * @param value Any VALUE, or a field of one.
+ * @return True for a non-null object, an array included.
+ */
+export function isRecord( value: unknown ): value is Record< string, unknown > {
+	return null !== value && 'object' === typeof value;
 }
 
 /**
@@ -279,8 +311,8 @@ export function withoutZeros( line: string ): string {
  */
 export function unpacked( s: string ): Message | null {
 	try {
-		const d = JSON.parse( withoutZeros( s ) );
-		return Array.isArray( d ) && 7 === d.length ? d : null;
+		const d: unknown = JSON.parse( withoutZeros( s ) );
+		return isFrame( d ) && 7 === d.length ? d : null;
 	} catch ( e ) {
 		return null;
 	}
@@ -315,9 +347,7 @@ export function asList( value: unknown ): unknown[] {
 	if ( Array.isArray( value ) ) {
 		return value;
 	}
-	return null !== value && 'object' === typeof value
-		? Object.values( value )
-		: [];
+	return isRecord( value ) ? Object.values( value ) : [];
 }
 
 /** Any UTF-16 unit outside ASCII; its absence makes length the byte count. */

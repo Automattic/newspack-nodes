@@ -400,6 +400,31 @@ test( 'command throwing returns TM_COMMAND|TM_ERROR with the message', () => {
 	expect( got[ 0 ][ VALUE ].payload ).toBe( 'boom\n' );
 } );
 
+test( 'a command throwing a bare string replies with that string', () => {
+	const sink = new Node();
+	const got = [];
+	sink.fill = ( m ) => got.push( [ ...m ] );
+
+	const interpreter = new CommandInterpreterNode();
+	interpreter.name = 'test_interpreter';
+	interpreter.sink = sink;
+	interpreter.commands( {
+		bad: () => {
+			// eslint-disable-next-line no-throw-literal -- the case under test
+			throw 'kestrel refused 4417';
+		},
+	} );
+
+	const m = newMessage();
+	m[ TYPE ] = TM_COMMAND;
+	m[ FROM ] = 'caller';
+	m[ VALUE ] = { name: 'bad', arguments: [] };
+	m[ LOCAL ] = true;
+	interpreter.fill( m );
+
+	expect( got[ 0 ][ VALUE ].payload ).toBe( 'kestrel refused 4417\n' );
+} );
+
 /**
  * TM_ERROR is a reply, so the interpreter must PASS it, never run it.
  *

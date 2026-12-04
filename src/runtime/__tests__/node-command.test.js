@@ -1,5 +1,6 @@
 import { Node } from '../node';
-import { TYPE, VALUE, LOCAL, TM_COMMAND } from '../message';
+import { TeeNode } from '../tee-node';
+import { TYPE, TO, VALUE, LOCAL, TM_COMMAND } from '../message';
 import { forgetSession } from '../command-auth';
 
 describe( 'Node.command', () => {
@@ -26,6 +27,25 @@ describe( 'Node.command', () => {
 
 		expect( msg[ LOCAL ] ).toBe( true );
 		expect( msg[ VALUE ].auth?.sig ).toMatch( /^[0-9a-f]{64}$/ );
+	} );
+
+	/** TO is one path, so a fan-out's list is not one, as `fill()` holds. */
+	it( 'leaves TO empty when the target is a list', () => {
+		const tee = new TeeNode();
+		tee.connectNode( 'kestrel' );
+		tee.connectNode( 'osprey' );
+
+		const msg = tee.command( 'connect_node', [ 'a', 'b' ] );
+
+		expect( msg[ TO ] ).toBe( '' );
+	} );
+
+	/** A single target is the path the command is bound for. */
+	it( 'stamps TO with a single target', () => {
+		const node = new Node();
+		node.connectNode( 'kestrel/inbox' );
+
+		expect( node.command( 'list_nodes' )[ TO ] ).toBe( 'kestrel/inbox' );
 	} );
 
 	/** The gate that keeps an unauthenticated poll from emitting at all. */

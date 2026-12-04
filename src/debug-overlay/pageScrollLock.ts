@@ -103,11 +103,15 @@ export function releasePageScroll( reason: string ): void {
 	if ( ! holds.delete( reason ) || holds.size ) {
 		return;
 	}
+	const restored = saved;
+	if ( null === restored ) {
+		throw new Error( 'pageScrollLock: saved styles missing' );
+	}
 	const html = document.documentElement;
-	html.style.overflow = saved.htmlOverflow;
-	html.style.paddingLeft = saved.htmlPaddingLeft;
-	html.style.paddingRight = saved.htmlPaddingRight;
-	document.body.style.overflow = saved.bodyOverflow;
+	html.style.overflow = restored.htmlOverflow;
+	html.style.paddingLeft = restored.htmlPaddingLeft;
+	html.style.paddingRight = restored.htmlPaddingRight;
+	document.body.style.overflow = restored.bodyOverflow;
 	saved = null;
 }
 

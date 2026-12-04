@@ -157,7 +157,9 @@ class CoreImpl {
 	reset(): void {
 		// A Router is never removed; a bare swap leaves it ticking on nothing.
 		for ( const node of this._registry?.nodes?.values() ?? [] ) {
-			node.stopTimer?.();
+			if ( 'stopTimer' in node && 'function' === typeof node.stopTimer ) {
+				node.stopTimer();
+			}
 		}
 		// Re-resolve the zone; nothing else re-reads it (see localStamp).
 		stampFormatter = null;

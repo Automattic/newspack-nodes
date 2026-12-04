@@ -1,6 +1,7 @@
 import { Node } from './node';
 import type { NodeSchemaRecord } from './node';
 import { TYPE, FROM, TO, TM_ERROR } from './message';
+import type { Message } from './message';
 
 /**
  * EchoNode re-addresses a message and transforms nothing else, so a graph
@@ -32,7 +33,7 @@ export class EchoNode extends Node {
 	 *
 	 * @param message The 7-field positional message; TO is rewritten in place.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		const to = message[ TO ];
 		if ( message[ TYPE ] & TM_ERROR && '' === to ) {
 			return;

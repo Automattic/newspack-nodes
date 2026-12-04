@@ -22,6 +22,7 @@ import { HeartbeatNode } from './heartbeat-node';
 import { RemoteLinkNode } from './remote-link-node';
 import names from './reserved-node-names.json';
 import { TO, TYPE, TM_ERROR } from './message';
+import type { Message } from './message';
 
 /** What closes a group Tap's name, and the head of a path addressed to one. */
 const SHELL_GROUP_SUFFIX = ':shell';
@@ -113,15 +114,19 @@ export type ExospineBuild = ( spine: Exospine ) => ( () => void ) | void;
  * @param ui      The `_ui` node, whose sink is the interpreter.
  * @param message The reply, TO already peeled by the Router.
  */
-function uiRelay( ui: CallbackNode, message ): void {
+function uiRelay( ui: CallbackNode, message: Message ): void {
+	const sink = ui.sink;
+	if ( null === sink ) {
+		throw new Error( 'exospine: _ui sink missing' );
+	}
 	const unanswered = '' === message[ TO ] && message[ TYPE ] & TM_ERROR;
 	if ( unanswered || Core.node( names.OUTPUT )?.debugUi ) {
-		const copy = message.slice();
+		const copy: Message = [ ...message ];
 		copy[ TO ] = names.OUTPUT;
-		ui.sink.fill( copy );
+		sink.fill( copy );
 	}
 	if ( '' !== message[ TO ] ) {
-		ui.sink.fill( message );
+		sink.fill( message );
 	}
 }
 
@@ -213,24 +218,31 @@ export function mountExospine(
 	// Signing reads the session synchronously; start the fetch at mount.
 	void ensureSession();
 
-	// Built empty; mountBackbone fills the node fields, the body the handles.
-	const spine = {} as Exospine;
-	let router;
-	let interpreter;
+	// Assigned once the first mountBackbone() has registered its nodes.
+	let spine: Exospine;
+
+	/**
+	 * The six backbone nodes Core holds now.
+	 *
+	 * @return The spine's node fields.
+	 */
+	const backboneFromCore = () => ( {
+		interpreter: Core.node( names.COMMAND_INTERPRETER ),
+		router: Core.node( names.ROUTER ),
+		shell: Core.node( names.CONSOLE_TAP ),
+		http: Core.node( names.HTTP ),
+		heartbeat: Core.node( names.HEARTBEAT ),
+		stream: Core.node( names.STREAM ),
+	} );
 
 	/**
 	 * Point the spine's six backbone fields at the nodes Core holds now.
 	 *
-	 * Runs again before every build, because a mount reusing a backbone
-	 * another mount later replaced would otherwise hand `build` dead nodes.
+	 * Runs before every build, because a mount reusing a backbone another
+	 * mount later replaced would otherwise hand `build` dead nodes.
 	 */
 	const syncSpineFromCore = () => {
-		spine.interpreter = Core.node( names.COMMAND_INTERPRETER );
-		spine.router = Core.node( names.ROUTER );
-		spine.shell = Core.node( names.CONSOLE_TAP );
-		spine.http = Core.node( names.HTTP );
-		spine.heartbeat = Core.node( names.HEARTBEAT );
-		spine.stream = Core.node( names.STREAM );
+		Object.assign( spine, backboneFromCore() );
 	};
 	/**
 	 * Whether THIS mount owns the backbone, and so runs its full rebuild.
@@ -276,14 +288,12 @@ export function mountExospine(
 		// Idempotent under StrictMode double-invoke: reuse existing backbone.
 		const existing = Core.node( names.COMMAND_INTERPRETER );
 		if ( existing ) {
-			interpreter = existing;
-			router = ensureRouter();
-			syncSpineFromCore();
+			ensureRouter();
 			return;
 		}
-		router = ensureRouter();
+		const router = ensureRouter();
 
-		interpreter = new CommandInterpreterNode();
+		const interpreter = new CommandInterpreterNode();
 		interpreter.name = names.COMMAND_INTERPRETER;
 		interpreter.sink = router;
 
@@ -321,13 +331,6 @@ export function mountExospine(
 		stream.name = names.STREAM;
 		stream.sink = interpreter;
 		CommandInterpreterNode.wireConfig( stream );
-
-		spine.interpreter = interpreter;
-		spine.router = router;
-		spine.shell = shell;
-		spine.http = http;
-		spine.heartbeat = heartbeat;
-		spine.stream = stream;
 
 		// A bare mount never bumps graphGeneration; passengers need this.
 		Core.notifyBackboneUp();
@@ -370,9 +373,9 @@ export function mountExospine(
 	};
 
 	/** Names `build` registered, the exact set a rebuild removes. */
-	let builtNames = [];
+	let builtNames: string[] = [];
 	/** The optional cleanup `build` returned, run before every rebuild. */
-	let cleanup;
+	let cleanup: ( () => void ) | void;
 	/**
 	 * Run `build` against the live backbone, recording what it registers.
 	 *
@@ -444,7 +447,7 @@ export function mountExospine(
 	};
 
 	/** Fine-grained rebuild: the soft build nodes, backbone preserved. */
-	spine.reinit = () => {
+	const reinit = (): void => {
 		teardownBuilt();
 		runBuild();
 	};
@@ -458,7 +461,7 @@ export function mountExospine(
 	};
 
 	/** Drops this mount's rebuild subscriptions; unset on a bare mount. */
-	let unsubscribe;
+	let unsubscribe: ( () => void ) | undefined;
 	/**
 	 * Undo this mount: subscriptions and build nodes, then the backbone when
 	 * it is the last mount out.
@@ -472,7 +475,7 @@ export function mountExospine(
 	 * The caller pairs it with the mount (a useEffect cleanup), because the
 	 * reserved names stay taken until it runs.
 	 */
-	spine.teardown = () => {
+	const teardown = (): void => {
 		if ( unsubscribe ) {
 			unsubscribe();
 		}
@@ -488,6 +491,7 @@ export function mountExospine(
 
 	try {
 		mountBackbone();
+		spine = { ...backboneFromCore(), reinit, teardown };
 		runBuild();
 	} catch ( error ) {
 		// A mount that failed leaves no record, and no backbone of its own.

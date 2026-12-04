@@ -55,6 +55,7 @@ import { SseInNode } from './sse-in-node';
 import { TeeNode } from './tee-node';
 import { defaultTransport } from './command-transport';
 import { TO, TYPE, TM_COMMAND, TM_ERROR, TM_RESPONSE } from './message';
+import type { Message } from './message';
 import { anyCarries, isGlob } from './log-stamp';
 import { attemptEach, raise } from './failures';
 import {
@@ -143,6 +144,9 @@ export interface Seek {
  * instead, and reopens it on their stamps as they change.
  */
 export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
+	/** One path, handed on to the SseIn; the stamps' Tees do the fan-out. */
+	declare target: string;
+
 	/**
 	 * Transport the shared HttpOut posts through. Left null, `ensureChildren()`
 	 * installs `defaultTransport()`.
@@ -326,8 +330,7 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 	 * resumes where it read to, or opens at the tail.
 	 */
 	connect(): void {
-		this.ensureChildren();
-		this.sseIn.start();
+		this.ensureChildren().start();
 	}
 
 	/**
@@ -657,13 +660,13 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 		this.subscribe = joined;
 		// Past this class's setter: the value is parsed, so skip the walk.
 		super.arguments = [ this.subscribe ];
-		this.ensureChildren();
+		const sse = this.ensureChildren();
 		for ( const { subscribe, positions } of this._seeks.values() ) {
-			this.sseIn.reseek( subscribe, positions );
+			sse.reseek( subscribe, positions );
 		}
 		this._seeks.clear();
-		this.sseIn.arguments = this.arguments;
-		this.sseIn.start();
+		sse.arguments = this.arguments;
+		sse.start();
 	}
 
 	/**
@@ -686,12 +689,13 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 	 * Only the SseIn is created. `_http` and `_heartbeat` are looked up and
 	 * configured, because they are backbone every link on the page shares.
 	 *
+	 * @return The SseIn, built now or before.
 	 * @throws {Error} Before a subscription has been supplied.
 	 */
-	ensureChildren(): void {
+	ensureChildren(): SseInNode {
 		this._assertConfigured();
 		if ( this.sseIn ) {
-			return;
+			return this.sseIn;
 		}
 
 		const sse = this._publish( SSE_IN_KIND, new SseInNode() );
@@ -725,6 +729,7 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 			const slot = sse.slot();
 			const leaseOwner = sse.leaseOwner();
 			if (
+				null !== slot &&
 				Number.isInteger( slot ) &&
 				slot >= 0 &&
 				'string' === typeof leaseOwner
@@ -733,16 +738,17 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 			} else {
 				hb.clearSlot( this );
 			}
-			this.onConnected?.( payload );
+			this.onConnected?.( String( payload ) );
 			return true;
 		} );
 
 		// Republish the total on the link, and the counts by stamp.
 		sse.register( 'UNPARSEABLE_LINES', this.name, ( count ) => {
-			this.setState( 'UNPARSEABLE_LINES', count );
+			this.setState( 'UNPARSEABLE_LINES', Number( count ) );
 			this._publishCounts();
 			return true;
 		} );
+		return sse;
 	}
 
 	/**
@@ -763,7 +769,7 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 	 * @param stamp   The stamp its FROM opens with.
 	 * @return False to let the SseIn deliver it by its TO.
 	 */
-	_route( message, stamp: string ): boolean {
+	_route( message: Message, stamp: string ): boolean {
 		const type = message[ TYPE ];
 		if (
 			0 === this.sources.length ||
@@ -790,11 +796,15 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 			this.dropMessage( message, 'no source claims the stamp' );
 			return true;
 		}
+		const sink = this.sink;
+		if ( null === sink ) {
+			throw new Error( 'remote-link-node: sink missing' );
+		}
 		raise(
 			attemptEach( targets, ( target ) => {
-				const copy = message.slice();
+				const copy: Message = [ ...message ];
 				copy[ TO ] = target;
-				this.sink.fill( copy );
+				sink.fill( copy );
 			} )
 		);
 		return true;
@@ -841,6 +851,9 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 
 	/** Publish a fresh copy of the SseIn's per-stamp skipped-line counts. */
 	_publishCounts(): void {
+		if ( null === this.sseIn ) {
+			throw new Error( 'remote-link-node: sseIn missing' );
+		}
 		this.setField( 'unparseableByStamp', {
 			...this.sseIn.unparseableByStamp,
 		} );
@@ -1004,16 +1017,30 @@ export class RemoteLinkNode extends ReactBridge( SchemaReflection( Node ) ) {
 function sourceCommand(
 	name: string,
 	description: string,
-	flags,
-	apply: ( link, stamp: string, target: string ) => void
+	flags: Record< string, boolean >,
+	apply: ( link: RemoteLinkNode, stamp: string, target: string ) => void
 ): CommandSpec {
 	return {
 		name,
 		description,
 		args: SOURCE_ARGS,
 		...flags,
-		handler: ( config, { remote_log: stamp, local_node: target } ) => {
-			apply( config.patron, stamp, target );
+		handler: (
+			config,
+			{
+				remote_log: stamp,
+				local_node: target,
+			}: Record< string, string | null >
+		) => {
+			const link = config.patron;
+			if ( ! ( link instanceof RemoteLinkNode ) ) {
+				throw new Error( 'remote-link-node: link missing' );
+			}
+			// Both args are required, and `bindCommandArgs()` refuses a gap.
+			if ( null === stamp || null === target ) {
+				throw new Error( 'remote-link-node: source args missing' );
+			}
+			apply( link, stamp, target );
 			return 'ok';
 		},
 	};

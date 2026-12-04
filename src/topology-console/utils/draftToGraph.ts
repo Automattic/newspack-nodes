@@ -31,6 +31,7 @@ import { bindCommandArgs } from '../../runtime/command-args';
 import { DraftInterpreterNode } from '../../runtime/draft-interpreter-node';
 import { targetsOf } from '../../runtime/node';
 import { tokenize } from '../../runtime/shell-node';
+import { StubNode } from '../../runtime/stub-node';
 import { CONFIG_TARGET_VERB_RE, withConfigEdges } from './consoleGraph';
 import type { Invocation } from '../../runtime/draft-interpreter-node';
 
@@ -181,7 +182,8 @@ export function draftToGraph( interpreter: DraftInterpreterNode ) {
 	for ( const [ name, node ] of interpreter.childRegistry.nodes ) {
 		const declared = interpreter.declaredInvocationsFor( name );
 		const included = interpreter.seededInvocationsFor( name );
-		const borrowed = true === node.borrowed;
+		const stub = node instanceof StubNode && node.borrowed ? node : null;
+		const borrowed = null !== stub;
 		const targets = targetsOf( node );
 		nodes.push( {
 			id: name,
@@ -199,11 +201,11 @@ export function draftToGraph( interpreter: DraftInterpreterNode ) {
 				} ) ),
 				...declared.map( invocation ),
 			],
-			...( borrowed
+			...( stub
 				? {
-						origin: node.origin || [],
-						via: node.via || [],
-						fansOut: node.fansOut,
+						origin: stub.origin || [],
+						via: stub.via || [],
+						fansOut: stub.fansOut,
 				  }
 				: {} ),
 		} );

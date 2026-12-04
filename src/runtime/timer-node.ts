@@ -14,6 +14,7 @@
 import { Core } from './core';
 import { Node } from './node';
 import type { NodeSchemaRecord } from './node';
+import type { RouterNode } from './router-node';
 import names from './reserved-node-names.json';
 import {
 	newMessage,
@@ -61,6 +62,17 @@ export function nextBoundary( after: number, intervalMs: number ): number {
 }
 
 /**
+ * Whether a node is a Router. A registry spans bundles and each bundle inlines
+ * its own `RouterNode`, so the test is the method, never `instanceof`.
+ *
+ * @param node A node looked up by name, or null.
+ * @return True when it answers `requestTick()`.
+ */
+export function isRouterNode( node: Node | null ): node is RouterNode {
+	return null !== node && 'requestTick' in node;
+}
+
+/**
  * Fires on a cadence, in one of two scheduling modes (Tachikoma parity).
  *
  * `setTimer()` picks between them. A named node without an interval, or with
@@ -81,6 +93,9 @@ export function nextBoundary( after: number, intervalMs: number ): number {
  * consumer wanting nothing but the tick registers for.
  */
 export class TimerNode extends Node {
+	/** One path: a Timer never fans out. */
+	declare target: string;
+
 	declare _handle: ReturnType< typeof setTimeout > | null;
 
 	declare _tickAt: number;
@@ -242,6 +257,9 @@ export class TimerNode extends Node {
 			}
 			m[ VALUE ] = String( Core.now() );
 			this.counter++;
+			if ( null === this.sink ) {
+				throw new Error( 'timer-node: sink missing' );
+			}
 			this.sink.fill( m );
 		}
 		this.notify( 'FIRE', Core.now() );
@@ -287,7 +305,7 @@ export class TimerNode extends Node {
 		) {
 			// THIS registry's router; a document registry has none.
 			const router = this.registry.node( names.ROUTER );
-			if ( ! router ) {
+			if ( ! isRouterNode( router ) ) {
 				throw new Error(
 					'Router-hitchhike requires _router to be present'
 				);

@@ -125,6 +125,24 @@ test( 'fill raises every target failure together, in the PHP Failures shape', ()
 	expect( thrown.errors ).toHaveLength( 2 );
 } );
 
+test( 'fill names a bare thrown string in the Failures message', () => {
+	const sink = new Node();
+	sink.fill = ( m ) => {
+		// eslint-disable-next-line no-throw-literal -- the case under test
+		throw `${ m[ TO ] } refused 5309`;
+	};
+	for ( const name of [ 'a', 'b' ] ) {
+		new Node().name = name;
+	}
+	const t = new TeeNode();
+	t.sink = sink;
+	t.target = [ 'a', 'b' ];
+
+	expect( () => t.fill( newMessage() ) ).toThrow(
+		'2 failures: a refused 5309 | b refused 5309'
+	);
+} );
+
 test( 'fill does not mutate caller TO when fanning out', () => {
 	const sink = new Node();
 	sink.fill = () => {};

@@ -36,7 +36,7 @@ const KEY = 'newspack-nodes:debug';
  * @return Whether the debug overlay should mount.
  */
 export function isDebugEnabled( search = window.location.search ): boolean {
-	let param = null;
+	let param: string | null = null;
 	try {
 		param = new URLSearchParams( search ).get( 'nodes-debug' );
 	} catch ( _e ) {

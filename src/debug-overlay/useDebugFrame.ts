@@ -134,10 +134,15 @@ function getAvailableBounds( {
 		: clientBox();
 	const { bar, menu, menuSide } = adminChromeRects();
 	return {
-		left: 'left' === menuSide ? Math.max( box.left, menu.right ) : box.left,
+		left:
+			menu && 'left' === menuSide
+				? Math.max( box.left, menu.right )
+				: box.left,
 		top: bar?.height ?? 0,
 		right:
-			'right' === menuSide ? Math.min( box.right, menu.left ) : box.right,
+			menu && 'right' === menuSide
+				? Math.min( box.right, menu.left )
+				: box.right,
 		bottom: box.bottom,
 	};
 }
@@ -223,7 +228,7 @@ export function useDebugFrame(
 	} );
 
 	// The frame to restore on un-maximize; null while not maximized.
-	const preMaximizeRef = useRef( null );
+	const preMaximizeRef = useRef< Frame | null >( null );
 	const [ maximized, setMaximized ] = useState( false );
 
 	/**
@@ -272,7 +277,7 @@ export function useDebugFrame(
 	}, [ maximized ] );
 
 	// A window resize commits a frame per event, so debounce the write.
-	const saveTimer = useRef( null );
+	const saveTimer = useRef< ReturnType< typeof setTimeout > | null >( null );
 	useEffect( () => {
 		if ( saveTimer.current ) {
 			clearTimeout( saveTimer.current );
@@ -295,7 +300,7 @@ export function useDebugFrame(
 	}, [ frame, storageKey ] );
 
 	// The frame each move writes to the DOM and pointerup commits to state.
-	const liveFrameRef = useRef( null );
+	const liveFrameRef = useRef< Frame | null >( null );
 
 	/**
 	 * Run one pointer gesture, from pointerdown to pointerup.
@@ -320,11 +325,11 @@ export function useDebugFrame(
 			}
 			const startX = e.clientX;
 			const startY = e.clientY;
-			const onMove = ( ev ) => {
+			const onMove = ( ev: MouseEvent ) => {
 				ev.preventDefault();
 				apply( ev.clientX - startX, ev.clientY - startY );
 			};
-			const onUp = ( ev ) => {
+			const onUp = ( ev: MouseEvent ) => {
 				ev.preventDefault?.();
 				window.removeEventListener( 'pointermove', onMove );
 				window.removeEventListener( 'pointerup', onUp );
@@ -351,7 +356,7 @@ export function useDebugFrame(
 		( e: PointerEvent ): void => {
 			if (
 				isTypingTarget( e.target ) ||
-				( e.target as Element )?.closest?.( 'button' )
+				( e.target instanceof Element && e.target.closest( 'button' ) )
 			) {
 				return;
 			}

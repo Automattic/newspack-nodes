@@ -16,6 +16,7 @@
 
 import { Node } from './node';
 import { TeeNode } from './tee-node';
+import type { Message } from './message';
 
 /**
  * Stands in for a declared node whose class has no JS implementation.
@@ -63,7 +64,7 @@ export class StubNode extends Node {
 	 *
 	 * @param message The 7-field positional message, discarded here.
 	 */
-	fill( message ): void {
+	fill( message: Message ): void {
 		this.counter++;
 		void message;
 	}
