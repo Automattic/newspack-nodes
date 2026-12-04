@@ -834,6 +834,38 @@ describe( 'what it draws', () => {
 		expect( x ).toBeCloseTo( ( 10 * leaf( 'n2' ).halfH ) / 700, 6 );
 	} );
 
+	it( 'draws a lit line over every other, whatever the host’s order', () => {
+		const { nodes } = graph();
+		const { svg } = mountSettled( {
+			nodes,
+			links: [
+				{
+					id: 'heron',
+					source: 'n1',
+					target: 'n2',
+					className: 'is-lit',
+				},
+				{
+					id: 'kea',
+					source: 'n2',
+					target: 'n3',
+					className: 'is-dimmed',
+				},
+				{
+					id: 'tui',
+					source: 'n3',
+					target: 'n4',
+					className: 'is-dimmed',
+				},
+			],
+		} );
+		const order = () =>
+			all( svg, 'link' ).map( ( el ) =>
+				el.classList.contains( 'is-lit' ) ? 'lit' : 'dim'
+			);
+		expect( order() ).toEqual( [ 'dim', 'dim', 'lit' ] );
+	} );
+
 	it( 'draws no line to itself, and lines between nodes at one place', () => {
 		const { nodes } = graph();
 		const { svg } = mountSettled( {

@@ -237,6 +237,8 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 				datum.link.id === selectedLink && 'is-selected'
 			)
 		);
+		// Every line is opaque, so a lit one goes last or a crossing cuts it.
+		links.filter( '.is-lit' ).raise();
 
 		const pressed = links.filter( takesPress );
 		aimed = pressed.nodes();

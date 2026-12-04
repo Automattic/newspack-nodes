@@ -16,7 +16,8 @@ const SRC = path.resolve( __dirname, '../../..' );
 const PAINT = '@newspack-nodes/shared/forceGraph/paint';
 const G = '.newspack-nodes-force-graph';
 const LINE = 'var(--ink-3, var(--np-text-secondary))';
-const PAPER = 'var(--paper-2, var(--np-surface-subtle))';
+const PAPER =
+	'var(--force-graph-ground, var(--paper-2, var(--np-surface-subtle)))';
 const INK = 'var(--ink, var(--np-text))';
 
 /**
@@ -91,12 +92,16 @@ describe( 'the colored paint', () => {
 	} );
 
 	it( 'draws a line faint at rest, stronger zoomed out, in the accent lit', () => {
-		const line = ( share ) => mix( LINE, share, 'transparent' );
+		// Opaque over the paper, so lines sharing one path paint as one.
+		const line = ( share ) => mix( LINE, share, PAPER );
 		expect( rules[ `.host ${ G }__link` ] ).toEqual( {
 			stroke: lightDark( line( 35 ), line( 50 ) ),
 		} );
 		expect( rules[ `.host ${ G }__link.is-lit` ] ).toEqual( {
-			stroke: 'var(--cyan, var(--np-primary))',
+			stroke: lightDark(
+				'var(--cyan-dark, var(--np-primary-hover))',
+				'var(--cyan, var(--np-primary))'
+			),
 		} );
 		expect( rules[ `.host ${ G }__link.is-dimmed` ] ).toEqual( {
 			stroke: lightDark( line( 10 ), line( 20 ) ),

@@ -4,19 +4,26 @@
  *
  * `$colors` maps a node's class, such as `.is-type-1`, or '' for every node,
  * to the color its circle is filled and ringed in: a tint of it over the
- * paper, ringed in a shade of it toward the ink, which holds a count to text
- * contrast on its fill and the ring to shape contrast on every skin. Lines are
- * faint enough at rest to read the names over them. A hovered circle is ringed
- * in the ink, and a selection lights its lines in the accent, rings its circle
- * in the ink and dims what it does not reach. A dark skin, which light-dark() reads by the color scheme the skin
- * sets, paints the lines brighter. While the view is too far out to draw a
- * name, a line narrows below a pixel, so it is painted stronger to stay
- * visible, and each circle is filled nearly solid.
+ * ground, ringed in a shade of it toward the ink, which holds a count to text
+ * contrast on its fill and the ring to shape contrast on every skin. The
+ * ground is `--paper-2`, unless the host's canvas sits on another and names
+ * it as `--force-graph-ground`. Lines are faint enough at rest to read the
+ * names over them, each an opaque mix over the ground, so lines sharing one
+ * path paint as one; the paint therefore assumes a host that draws no hulls,
+ * since a line inside one mixes over the ground, not the hull. A hovered
+ * circle is ringed in the ink, and a selection lights its lines in the
+ * accent, drawn over every other line, rings its circle in the ink and dims
+ * what it does not reach. A lit line takes the accent's dark shade on a light
+ * skin, so it holds 3:1 over `--paper-2` on every skin. A dark skin, which
+ * light-dark() reads by the color scheme the skin sets, paints the lines
+ * brighter. While the view is too far out to draw a name, a line narrows
+ * below a pixel, so it is painted stronger to stay visible, and each circle
+ * is filled nearly solid.
  */
 @mixin paint($colors) {
 	$graph: ".newspack-nodes-force-graph";
 	$line: var(--ink-3, var(--np-text-secondary));
-	$paper: var(--paper-2, var(--np-surface-subtle));
+	$paper: var(--force-graph-ground, var(--paper-2, var(--np-surface-subtle)));
 	$ink: var(--ink, var(--np-text));
 
 	@each $class, $color in $colors {
@@ -44,26 +51,29 @@
 
 	#{$graph}__link {
 		stroke: light-dark(
-			color-mix(in srgb, #{$line} 35%, transparent),
-			color-mix(in srgb, #{$line} 50%, transparent)
+			color-mix(in srgb, #{$line} 35%, #{$paper}),
+			color-mix(in srgb, #{$line} 50%, #{$paper})
 		);
 	}
 
 	#{$graph}__link.is-lit {
-		stroke: var(--cyan, var(--np-primary));
+		stroke: light-dark(
+			var(--cyan-dark, var(--np-primary-hover)),
+			var(--cyan, var(--np-primary))
+		);
 	}
 
 	#{$graph}__link.is-dimmed {
 		stroke: light-dark(
-			color-mix(in srgb, #{$line} 10%, transparent),
-			color-mix(in srgb, #{$line} 20%, transparent)
+			color-mix(in srgb, #{$line} 10%, #{$paper}),
+			color-mix(in srgb, #{$line} 20%, #{$paper})
 		);
 	}
 
 	#{$graph}__view.is-far #{$graph}__link:not(.is-lit, .is-dimmed) {
 		stroke: light-dark(
-			color-mix(in srgb, #{$line} 45%, transparent),
-			color-mix(in srgb, #{$line} 85%, transparent)
+			color-mix(in srgb, #{$line} 45%, #{$paper}),
+			color-mix(in srgb, #{$line} 85%, #{$paper})
 		);
 	}
 }
