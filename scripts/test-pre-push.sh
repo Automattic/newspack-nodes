@@ -66,7 +66,8 @@ if [[ -z "${HOOK_BASH:-}" ]]; then
 		"$sync/$plugin/scripts/sync-shared-scripts.sh" run >/dev/null
 	done
 	for f in tsconfig.base.json tsconfig.consumer.json eslint-typescript.cjs \
-		babel-typescript.cjs; do
+		babel-typescript.cjs eslint-plugin-local/index.js \
+		eslint-plugin-local/package.json; do
 		[[ -f "$here/$f" ]] && cmp -s "$here/$f" "$sync/consumer/scripts/$f" \
 			&& pass "the sync vendors $f" || bad "the sync does not vendor $f"
 		[[ ! -e "$sync/bare/scripts/$f" ]] \

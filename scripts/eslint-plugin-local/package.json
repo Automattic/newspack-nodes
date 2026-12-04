@@ -1,0 +1,7 @@
+{
+	"name": "eslint-plugin-local",
+	"private": true,
+	"description": "ESLint rules the plugins' TypeScript override adds.",
+	"license": "GPL-2.0-or-later",
+	"main": "index.js"
+}

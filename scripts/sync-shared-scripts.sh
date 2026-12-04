@@ -35,16 +35,23 @@ SHARED="reorder-node-methods.php reorder-node-methods.js coverage-gate-js.mjs
 	check-substrate-floor.sh phpstan-substrate-floor.php phpstan-floor.neon
 	substrate-floor-index.php
 	pre-commit commit-msg pre-push .shellcheckrc lint-docs.sh
-	render-diagram.sh autocrop.py"
+	render-diagram.sh autocrop.py
+	eslint-plugin-local/index.js eslint-plugin-local/package.json"
 
 [ -d "$SUBSTRATE_DIR/scripts" ] || exit 0
 
 # In the substrate itself there is nothing to copy.
 [ "$(cd "$SUBSTRATE_DIR" && pwd || exit 1)" != "$PLUGIN_DIR" ] || exit 0
 
-# refresh SRC DEST RELPATH — copy when different, stage it, report it.
+# refresh SRC DEST RELPATH — copy when different, stage it, report it; stage
+# an identical copy git does not track yet.
 refresh() {
-	cmp -s "$1" "$2" && return 0
+	if cmp -s "$1" "$2"; then
+		[ -n "$(git -C "$PLUGIN_DIR" ls-files -- "$3")" ] \
+			|| git -C "$PLUGIN_DIR" add "$3"
+		return 0
+	fi
+	mkdir -p "$(dirname "$2")"
 	cp -p "$1" "$2.tmp.$$"
 	mv -f "$2.tmp.$$" "$2"
 	git -C "$PLUGIN_DIR" add "$3"
@@ -65,7 +72,7 @@ for f in $SHARED; do
 	# The JS reorder twin and the TypeScript tooling serve a src/ tree alone.
 	case "$f" in
 		reorder-node-methods.js|tsconfig.base.json|tsconfig.consumer.json|\
-		eslint-typescript.cjs|babel-typescript.cjs|make-pot.mjs)
+		eslint-typescript.cjs|babel-typescript.cjs|make-pot.mjs|eslint-plugin-local/*)
 			[ -d "$PLUGIN_DIR/src" ] || continue ;;
 		# The renderer and its cropper serve docs/img sheets alone.
 		render-diagram.sh|autocrop.py)
@@ -85,7 +92,6 @@ done
 for src in "$SUBSTRATE_DIR"/scripts/Sniffs/*/*Sniff.php; do
 	[ -f "$src" ] || continue
 	f="Sniffs/$(basename "$(dirname "$src")")/$(basename "$src")"
-	mkdir -p "$SCRIPT_DIR/$(dirname "$f")"
 	refresh "$src" "$SCRIPT_DIR/$f" "scripts/$f"
 done
 

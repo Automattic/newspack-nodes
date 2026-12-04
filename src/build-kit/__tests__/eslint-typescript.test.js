@@ -5,7 +5,8 @@
  * The TypeScript override `scripts/eslint-typescript.cjs` adds to the repo's
  * ESLint config refuses each escape hatch a `.ts` or `.tsx` source could take
  * past the type checker: an explicit `any`, a non-null `!`, a `@ts-*`
- * suppression and the double cast through `unknown`.
+ * suppression and the double cast through `unknown`. It also refuses a
+ * nested `@param` naming no member of its destructured parameter.
  */
 
 const path = require( 'node:path' );
@@ -206,4 +207,287 @@ export function area( { reach, spread }: Patch ): number {
 			).toEqual( [ 'jest/no-focused-tests' ] );
 		}
 	);
+
+	describe( 'the nested @param check', () => {
+		const STALE = 'local/nested-param-names';
+
+		const staleGauge = `/**
+ * Draws a gauge.
+ *
+ * @param gauge        The gauge's settings.
+ * @param gauge.radius How round it is.
+ * @param gauge.hue    Its color.
+ * @return The radius.
+ */
+export function draw( { radius }: { radius: number } ): number {
+	return radius;
+}
+`;
+
+		const renamedKey = ( member ) => {
+			const nested = `knob.${ member }`;
+			return `/**
+ * Turns a knob.
+ *
+ * @param ${ 'knob'.padEnd( nested.length ) } The knob.
+ * @param ${ nested } The key the caller passes.
+ * @return The angle.
+ */
+export function turn( { tilt: angle }: { tilt: number } ): number {
+	return angle;
+}
+`;
+		};
+
+		const deeper = `/**
+ * Sizes a pane.
+ *
+ * @param pane             The pane.
+ * @param pane.frame       Its frame.
+ * @param pane.frame.width How wide.
+ * @param pane.frame.depth How deep.
+ * @return The width.
+ */
+export function size( {
+	frame: { width },
+}: {
+	frame: { width: number };
+} ): number {
+	return width;
+}
+`;
+
+		it.each( [
+			[
+				'a renamed key by its local name',
+				renamedKey( 'angle' ),
+				'src/lint-probe-3391.ts',
+			],
+			[
+				'an arrow function assigned to a const',
+				`/**
+ * A level meter.
+ *
+ * @param props       The meter's props.
+ * @param props.level The level drawn.
+ * @param props.peak  The peak it once drew.
+ * @return The meter.
+ */
+export const Meter = ( { level }: { level: number } ) => <i>{ level }</i>;
+`,
+				'src/lint-probe-3391.tsx',
+			],
+			[
+				'a class method',
+				`/** A dial. */
+export class Dial {
+	/**
+	 * Turns the dial.
+	 *
+	 * @param args       What to turn by.
+	 * @param args.notch The notch to land on.
+	 * @param args.click The sound it made.
+	 * @return The notch.
+	 */
+	turn( { notch }: { notch: number } ): number {
+		return notch;
+	}
+}
+`,
+				'src/lint-probe-3391.ts',
+			],
+			[
+				'a second root matched by position, its default unwrapped',
+				`/**
+ * Spans a label.
+ *
+ * @param label        The label, a plain string.
+ * @param bounds       Where it sits.
+ * @param bounds.spine The spine it once had.
+ * @return The span.
+ */
+export function span(
+	label: string,
+	{ reach }: { reach: number } = { reach: 2 }
+): number {
+	return label.length + reach;
+}
+`,
+				'src/lint-probe-3391.ts',
+			],
+			[
+				'a function owned by an object property',
+				`export const api = {
+	/**
+	 * Shifts a gear.
+	 *
+	 * @param shift      The shift.
+	 * @param shift.cog  The cog it moved.
+	 * @param shift.gear The gear it lands in.
+	 * @return The gear.
+	 */
+	run: ( { gear }: { gear: number } ): number => gear,
+};
+`,
+				'src/lint-probe-3391.ts',
+			],
+			[
+				'an arrow a call wraps, by the const that holds it',
+				`/**
+ * A heron's perch.
+ *
+ * @param props        The perch.
+ * @param props.branch Gone from the pattern.
+ * @return Its height.
+ */
+export const perch = memo( ( { height }: { height: number } ) => height );
+
+/**
+ * The function as given.
+ *
+ * @param fn The function.
+ * @return It.
+ */
+function memo< T >( fn: T ): T {
+	return fn;
+}
+`,
+				'src/lint-probe-3391.ts',
+			],
+			[
+				'a second tag on one docblock line',
+				`/** @param dive A dive. @param dive.splash Gone from the pattern. */
+export function plunge( { depth }: { depth: number } ): number {
+	return depth;
+}
+`,
+				'src/lint-probe-3391.ts',
+			],
+		] )( 'refuses %s', async ( _what, text, filePath ) => {
+			expect( await rulesBroken( text, filePath ) ).toEqual( [ STALE ] );
+		} );
+
+		it.each( [
+			[
+				'an arrow a call invokes, against the const above it',
+				`/**
+ * A fantail's flit.
+ *
+ * @param flit       The flit.
+ * @param flit.twist Not a member of the arrow's pattern.
+ */
+export const fantail = ( ( { span }: { span: number } ) => span )( {
+	span: 4,
+} );
+`,
+			],
+			[
+				'a key spelled past ASCII',
+				`/**
+ * A café's queue.
+ *
+ * @param o      The queue.
+ * @param o.café Its café.
+ * @return Its length.
+ */
+export function queue( { café }: { café: number } ): number {
+	return café;
+}
+`,
+			],
+			[
+				'declared names, optional ones included',
+				`/**
+ * Tilts a frame.
+ *
+ * @param [frame]        The frame's settings.
+ * @param frame.tilt     How far it leans.
+ * @param [frame.skew=3] How far it shears.
+ * @return The tilt.
+ */
+export function lean( {
+	tilt,
+	skew = 3,
+}: {
+	tilt: number;
+	skew?: number;
+} ): number {
+	return tilt + skew;
+}
+`,
+			],
+			[ 'a renamed key by the key it names', renamedKey( 'tilt' ) ],
+			[
+				'any name a rest element collects',
+				`/**
+ * Shades a lamp.
+ *
+ * @param lamp       The lamp.
+ * @param lamp.shade Its shade.
+ * @param lamp.glow  Collected by the rest element.
+ * @return The shade.
+ */
+export function shade( {
+	shade: s,
+	...others
+}: Record< string, number > ): number {
+	return s + Object.keys( others ).length;
+}
+`,
+			],
+			[
+				'a parameter that is not destructured',
+				`/**
+ * Reads a dial.
+ *
+ * @param dial       The dial, not destructured.
+ * @param dial.ghost A member this rule does not check.
+ * @return The dial's notch.
+ */
+export function read( dial: { notch: number } ): number {
+	return dial.notch;
+}
+`,
+			],
+		] )( 'passes %s', async ( _what, text ) => {
+			expect( await rulesBroken( text ) ).toEqual( [] );
+		} );
+
+		it( 'reports the stale @param line and names it', async () => {
+			const lint = async ( text ) => {
+				const [ result ] = await eslint.lintText( text, {
+					filePath: path.join( ROOT, 'src/lint-probe-3391.ts' ),
+				} );
+				return result.messages.map(
+					( m ) => `${ m.line }: ${ m.message }`
+				);
+			};
+			expect( await lint( staleGauge ) ).toEqual( [
+				'6: @param gauge.hue names no member of its destructured parameter',
+			] );
+			expect( await lint( deeper ) ).toEqual( [
+				'7: @param pane.frame.depth names no member of its destructured parameter',
+			] );
+		} );
+
+		it( 'leaves a .js file to check-param-names', async () => {
+			expect(
+				await rulesBroken(
+					`/**
+ * Draws a gauge.
+ *
+ * @param {Object} gauge        The gauge's settings.
+ * @param {number} gauge.radius How round it is.
+ * @param {string} gauge.hue    Its color.
+ * @return {number} The radius.
+ */
+export function draw( { radius } ) {
+	return radius;
+}
+`,
+					'src/lint-probe-3391.js'
+				)
+			).toEqual( [ 'jsdoc/check-param-names' ] );
+		} );
+	} );
 } );

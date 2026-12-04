@@ -21,6 +21,7 @@ SELF_TESTS=(
 	"test-bump-version.sh" "the version bump"
 	"test-check-substrate-floor.sh" "the substrate-floor check"
 	"test-lint-docs.sh" "the doc-drift lint"
+	"test-make-pot.sh" "the make-pot wrapper"
 )
 
 push_gates() {
