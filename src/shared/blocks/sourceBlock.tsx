@@ -173,8 +173,10 @@ const namesOf = ( named: string | string[] ): string[] => {
  *
  * @param  attributes The block's attributes.
  * @param  list       The attribute naming its fields.
- * @return The source, '' for none, and the field names.
- * @throws {TypeError} When `source` is not text or `list` names no fields.
+ * @return The source, '' for none, and the field names, none when the
+ *         block declares no `list` attribute.
+ * @throws {TypeError} When `source` is not text, or `list` is present and
+ *                     holds something other than field names.
  */
 function sourceOf(
 	attributes: BlockAttributes,
@@ -182,6 +184,9 @@ function sourceOf(
 ): { source: string; names: string[] } {
 	const { source } = attributes;
 	const named = attributes[ list ];
+	if ( 'string' === typeof source && undefined === named ) {
+		return { source, names: [] };
+	}
 	if (
 		'string' !== typeof source ||
 		! ( 'string' === typeof named || isStringList( named ) )

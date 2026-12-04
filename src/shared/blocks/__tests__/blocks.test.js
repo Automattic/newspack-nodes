@@ -655,6 +655,19 @@ describe( 'the stats block', () => {
 		).toBe( 'sourceBlock: source or fields missing' );
 	} );
 
+	it( 'shows every declared figure when its fields attribute is absent', async () => {
+		renderBlock( 'newspack-nodes/stats', {
+			source: 'pukeko-7840',
+			columns: 4,
+		} );
+		await screen.findByText( '41 m' );
+		expect(
+			[
+				...document.querySelectorAll( '.newspack-nodes-stat-label' ),
+			].map( ( label ) => label.textContent )
+		).toEqual( [ 'Height 7840', 'Wings 7840' ] );
+	} );
+
 	it( 'asks for a source while none is set', () => {
 		renderBlock( 'newspack-nodes/stats', {
 			source: '',
