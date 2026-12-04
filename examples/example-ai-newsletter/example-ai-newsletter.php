@@ -27,7 +27,7 @@ namespace Example_AI_Newsletter;
 const INSIGHTS_MENU_SLUG = 'example-ai-newsletter-insights';
 
 /**
- * The id of the element React renders into. `src/dashboard/index.js` hard-codes the same
+ * The id of the element React renders into. `src/dashboard/index.tsx` hard-codes the same
  * literal as its own `MOUNT_ID`, so nothing checks that the two agree: a mismatch leaves
  * the page blank and logs nothing. It holds the same string as the menu slug but answers
  * to a different consumer — the bundle rather than WordPress — so changing one implies

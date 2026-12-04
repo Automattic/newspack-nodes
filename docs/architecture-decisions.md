@@ -1111,7 +1111,7 @@ export const views = registerSliceViews( { ClassCatalogView: { empty, parse } } 
 
 A bundle whose views each have a module of their own imports them from those modules, and its
 `register.js` registers without exporting anything. `examples/example-ai-newsletter` is that
-shape: [`usePublisherInsightsGraph`](../examples/example-ai-newsletter/src/dashboard/hooks/usePublisherInsightsGraph.js) imports `SourceCountsViewNode` and its two siblings into
+shape: [`usePublisherInsightsGraph`](../examples/example-ai-newsletter/src/dashboard/hooks/usePublisherInsightsGraph.ts) imports `SourceCountsViewNode` and its two siblings into
 the `viewClass` entries of its `SLICES` table, and imports `../nodes/register` for the
 registration side effect alone. All three conform; what this ADR forbids is the NAME, never a
 particular import path.

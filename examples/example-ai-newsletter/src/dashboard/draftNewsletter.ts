@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { itemLabel } from './itemLabel';
+import type { TopItem } from './nodes/top-table-view-node';
 
 /**
  * Render the score-ranked items into a markdown draft, entirely in the
@@ -13,11 +14,11 @@ import { itemLabel } from './itemLabel';
  * the draft as syntax; the `newsletterPost` sibling escapes for the HTML it
  * builds.
  *
- * @param {Array<{source?:string,title?:string,score?:number}>} [items] Ranked items.
- * @return {string} A markdown document: an H1 heading, a blank line, then one
- *                  `- **title** — source` bullet per item.
+ * @param [items] Ranked items.
+ * @return A markdown document: an H1 heading, a blank line, then one
+ *         `- **title** — source` bullet per item.
  */
-export function draftNewsletter( items = [] ) {
+export function draftNewsletter( items: TopItem[] = [] ) {
 	const lines = [
 		`# ${ __( 'Publisher Newsletter', 'example-ai-newsletter' ) }`,
 		'',

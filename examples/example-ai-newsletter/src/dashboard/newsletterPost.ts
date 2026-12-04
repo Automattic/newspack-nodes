@@ -11,16 +11,15 @@
 
 import { __ } from '@wordpress/i18n';
 import { itemLabel } from './itemLabel';
+import type { TopItem } from './nodes/top-table-view-node';
 
 /**
  * The five HTML-significant characters mapped to their entities. This module
  * interpolates element text, which needs `&`, `<` and `>`; the two quote
  * characters ride along so one escape also covers an attribute value. `'`
  * maps to the numeric `&#039;` because HTML 4 defines no `&apos;`.
- *
- * @type {Object<string,string>}
  */
-const HTML_ENTITIES = {
+const HTML_ENTITIES: Record< string, string > = {
 	'&': '&amp;',
 	'<': '&lt;',
 	'>': '&gt;',
@@ -36,10 +35,10 @@ const HTML_ENTITIES = {
  * `title` or `source` through whenever it is truthy, so a numeric title hands
  * this a number, which has no `replace()`.
  *
- * @param {*} value Display text from `itemLabel`, not necessarily a string.
- * @return {string} HTML-safe text.
+ * @param value Display text from `itemLabel`, not necessarily a string.
+ * @return HTML-safe text.
  */
-function escapeHtml( value ) {
+function escapeHtml( value: unknown ) {
 	return String( value ).replace(
 		/[&<>"']/g,
 		( char ) => HTML_ENTITIES[ char ]
@@ -56,10 +55,10 @@ function escapeHtml( value ) {
  * The two returned fields are what the "Create draft post" action sends to
  * `POST /wp/v2/posts`; the caller adds `status: 'draft'`.
  *
- * @param {Array<{source?:string,title?:string,score?:number}>} [items] Ranked items.
- * @return {{title:string,content:string}} Draft-post title and HTML content.
+ * @param [items] Ranked items.
+ * @return Draft-post title and HTML content.
  */
-export function newsletterPost( items = [] ) {
+export function newsletterPost( items: TopItem[] = [] ) {
 	const rows = items
 		.map( ( item ) => {
 			const { title, source } = itemLabel( item );

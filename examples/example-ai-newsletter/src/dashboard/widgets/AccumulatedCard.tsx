@@ -25,7 +25,7 @@ import { useNodeField } from '@newspack-nodes/runtime';
  * items" label goes with the count. Both sibling cards, in contrast, keep their
  * heading above their own notice.
  *
- * @return {import('react').ReactElement} Rendered component.
+ * @return Rendered component.
  */
 export function AccumulatedCard() {
 	const slice = useNodeField( 'accumulated:view', 'view' ) || {

@@ -88,7 +88,7 @@ const alias = esbuildAlias( SUBSTRATE_SRC );
  */
 const ENTRIES = [
 	{
-		entry: 'src/dashboard/index.js',
+		entry: 'src/dashboard/index.tsx',
 		outDir: path.resolve( ROOT, 'build/dashboard' ),
 	},
 ];

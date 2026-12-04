@@ -18,7 +18,7 @@ import { SliceViewNode } from '@newspack-nodes/shared/nodes/slice-view-node';
  * The command answers this slice as a struct and nothing reshapes it, so the base
  * class's `_parse()` stands and the empty model is all this class supplies.
  *
- * `register.js` registers the class as `AccumulatedView`, the name a TSL
+ * `register.ts` registers the class as `AccumulatedView`, the name a TSL
  * `make_node` or the console palette resolves. The dashboard graph hands
  * `addSliceFetcher` the class itself instead, because that name table is a
  * per-bundle static (ADR-16).
@@ -32,9 +32,9 @@ export class AccumulatedViewNode extends SliceViewNode {
 	 * itself, which the card renders in place of the tile, and the next parsed
 	 * reply drops it when the base rebuilds the model.
 	 *
-	 * @return {{accumulated: number}} Empty render model.
+	 * @return Empty render model.
 	 */
-	emptySlice() {
+	emptySlice(): { accumulated: number } {
 		return { accumulated: 0 };
 	}
 }

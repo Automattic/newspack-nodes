@@ -104,14 +104,18 @@ const SLICES = [
 ];
 
 /**
- * Mount the Publisher Insights graph and start polling it.
+ * Mount the Publisher Insights graph and start polling it. It returns nothing:
+ * each widget reads its own slice through `useNodeField`.
  *
- * @param {Object} [opts]            Caller overrides.
- * @param {number} [opts.intervalMs] Poll cadence in ms; 1000 or greater.
- * @return {void} Each widget reads its own slice through `useNodeField`.
+ * @param  [opts] Caller overrides.
  * @throws {TypeError} When `opts.intervalMs` is below the 1000ms floor.
  */
-export function usePublisherInsightsGraph( opts = {} ) {
+export function usePublisherInsightsGraph(
+	opts: {
+		/** Poll cadence in ms; 1000 or greater. */
+		intervalMs?: number;
+	} = {}
+) {
 	useBatchedPoll( {
 		build: ( { interpreter, tee } ) =>
 			SLICES.forEach( ( slice ) =>

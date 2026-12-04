@@ -3,7 +3,7 @@
  *
  * The plugin's top-level admin menu page prints an empty
  * `#example-ai-newsletter-insights` div inside the standard `.wrap`, and
- * `index.js` roots this component into it. Nothing here fetches or renders a
+ * `index.tsx` roots this component into it. Nothing here fetches or renders a
  * number, and the three newsletter actions ride inside `TopTable`, beside the
  * rows they act on.
  */
@@ -35,7 +35,7 @@ import './styles/insights.scss';
  * null otherwise. Its `storageKey` keys the Console tab's canvas node positions
  * to this dashboard; the panel's own frame geometry is global and ignores it.
  *
- * @return {import('react').ReactElement} Rendered component.
+ * @return Rendered component.
  */
 export default function PublisherInsightsPage() {
 	usePublisherInsightsGraph();

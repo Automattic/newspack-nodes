@@ -27,6 +27,9 @@ const { pathToFileURL } = require( 'node:url' );
 /**
  * Where each alias points, relative to the substrate `src` directory. The single
  * place a path is written down; both shapes below are projections of this.
+ * Three tsconfigs restate it as `paths` and change with it: the root
+ * `tsconfig.check.json`, `scripts/tsconfig.consumer.json` and the example's
+ * `examples/example-ai-newsletter/tsconfig.check.json`.
  * A target names no extension, so esbuild and jest each resolve it to the
  * first of `SCRIPT_EXTENSIONS` that exists.
  */

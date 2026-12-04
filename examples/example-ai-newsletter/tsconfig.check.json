@@ -1,0 +1,17 @@
+{
+	"$comment": "Type-check ONLY (noEmit). Not a build config: esbuild and jest never read it. It extends the substrate's own tsconfig.check.json, so it relaxes and tightens with it. `paths` names ../../src, which scripts/build.mjs and jest.config.js anchor on, and is restated whole because adding the `react` / `react/*` pins replaces it: they point the substrate's components at this example's @types/react, as scripts/tsconfig.consumer.json does for a consumer. tsc comes from the substrate's node_modules, which npm puts on PATH. Run: npm run lint:types",
+	"extends": "../../tsconfig.check.json",
+	"compilerOptions": {
+		"paths": {
+			"@newspack-nodes/runtime": [ "../../src/runtime/index" ],
+			"@newspack-nodes/debug-overlay": [
+				"../../src/debug-overlay/DebugOverlay"
+			],
+			"@newspack-nodes/shared/*": [ "../../src/shared/*" ],
+			"@newspack-nodes/shared": [ "../../src/shared" ],
+			"react": [ "./node_modules/@types/react" ],
+			"react/*": [ "./node_modules/@types/react/*" ]
+		}
+	},
+	"include": [ "src/**/*.ts", "src/**/*.tsx", "../../types/**/*.d.ts" ]
+}

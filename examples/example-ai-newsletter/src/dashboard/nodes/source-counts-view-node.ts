@@ -19,7 +19,7 @@ import { SliceViewNode } from '@newspack-nodes/shared/nodes/slice-view-node';
  *
  * `usePublisherInsightsGraph` hands `addSliceFetcher` this class itself as the
  * slice's `viewClass`, because the name table is a per-bundle static (ADR-16).
- * `register.js` registers it as `SourceCountsView` for the text paths that have
+ * `register.ts` registers it as `SourceCountsView` for the text paths that have
  * only a name to resolve: TSL and the console palette.
  *
  * A view whose whole content is an empty-model literal is a `sliceView()`
@@ -37,9 +37,9 @@ export class SourceCountsViewNode extends SliceViewNode {
 	 * itself, which the card renders in place of the bars, and the next parsed
 	 * reply drops it when the base rebuilds the model.
 	 *
-	 * @return {{sources: Object<string,number>}} Empty render model; the map is source name to item count.
+	 * @return Empty render model; the map is source name to item count.
 	 */
-	emptySlice() {
+	emptySlice(): { sources: Record< string, number > } {
 		return { sources: {} };
 	}
 }

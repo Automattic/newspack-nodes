@@ -457,7 +457,7 @@ Three branches, three failure rules, and none of them blanks the widget. A **con
 
 > **Three more message helpers.** `@newspack-nodes/runtime` re-exports `payloadOf` alongside the field constants, and three of its siblings measure or label a message rather than parse one. `typeLabels( type )` returns one label per flag set in a TYPE bitmask, and an empty array when every known flag misses — the Dumper renders that case as `TM_UNKNOWN(0x…)` itself. `byteLength( str )` measures a string in UTF-8 bytes the way PHP's `strlen()` does, through `Blob` rather than the `TextEncoder` jsdom lacks; the command transport and `HttpOut` weigh their wire traffic with it. `valueSize( m )` measures a message's VALUE through it — UTF-8 bytes for a string, and the character length of the JSON encoding, an estimate rather than a wire-exact count, for a struct or a command object.
 
-Each subclass supplies **only** its empty slice — that is the whole subclass, `src/dashboard/nodes/source-counts-view-node.js`:
+Each subclass supplies **only** its empty slice — that is the whole subclass, `src/dashboard/nodes/source-counts-view-node.ts`:
 
 ```js
 import { SliceViewNode } from '@newspack-nodes/shared/nodes/slice-view-node';
@@ -468,7 +468,7 @@ export class SourceCountsViewNode extends SliceViewNode {
 }
 ```
 
-`top-table-view-node.js` returns `{ top: [] }`; `accumulated-view-node.js` returns `{ accumulated: 0 }`. That's it — each owns one slice and nothing else.
+`top-table-view-node.ts` returns `{ top: [] }`; `accumulated-view-node.ts` returns `{ accumulated: 0 }`. That's it — each owns one slice and nothing else.
 
 > The `errorMessage` import is a substrate helper too: **[`@newspack-nodes/shared/errorMessage`](../src/shared/errorMessage.ts)** coerces a `TM_ERROR` payload (string / `{message}` / anything) to readable text in one place every dashboard view node shares.
 
@@ -488,7 +488,7 @@ Each handler answers the struct its shape returns, so a declaration with no `par
 
 A substrate view that is only its slice is declared this way, the Topology Console's two catalogs among them. Subclass only for a view that owns more than its slice: its own `fill()`, a ring buffer, a timer, a teardown. That is what the Event Dashboards bundle writes out beside its one declaration, and the example keeps one file per view because a tutorial has to show the class before it shows the shorthand. Either way the classes are what the graph is built from, and the names are for TSL and the console palette.
 
-Register the classes so `makeNode` can find them by name (the JS analogue of the PHP classmap) — `Timer`/`Tee`/`Fetcher`/`Tap`/`HttpOut` are runtime nodes and already registered. `src/dashboard/nodes/register.js`:
+Register the classes so `makeNode` can find them by name (the JS analogue of the PHP classmap) — `Timer`/`Tee`/`Fetcher`/`Tap`/`HttpOut` are runtime nodes and already registered. `src/dashboard/nodes/register.ts`:
 
 ```js
 import { CommandInterpreterNode } from '@newspack-nodes/runtime';
@@ -511,7 +511,7 @@ CommandInterpreterNode.registerNodeClasses( {
 
 The hook builds the real graph and owns the poll loop. The shortcut it refuses is "mount one view node and fire one `poll` command" — that *is* the god pattern, the convenience behind every god-object dashboard. We're composing a graph, so we reach for the substrate's batched-poll toolkit instead: **`useBatchedPoll`** owns all the mount boilerplate, and **`addSliceFetcher`** wires one slice in one call. The hook is then its slices and nothing else.
 
-`src/dashboard/hooks/usePublisherInsightsGraph.js`:
+`src/dashboard/hooks/usePublisherInsightsGraph.ts`:
 
 ```js
 import { useBatchedPoll } from '@newspack-nodes/shared/hooks/useBatchedPoll';
@@ -574,7 +574,7 @@ The reply routing is the same TO/FROM mechanics as the PHP side; the browser add
 
 There is no "the React component" here — there are **three** thin widgets, one per slice, each reading the `view` field of *its own* view node via [`useNodeField`](../src/runtime/react.ts). That's the composition made visible in the UI: each widget owns its data, its empty state, and its error state. A widget never reads a god model, and cannot blank another.
 
-The page lays the three out, `src/dashboard/PublisherInsightsPage.js`:
+The page lays the three out, `src/dashboard/PublisherInsightsPage.tsx`:
 
 ```js
 import { __ } from '@wordpress/i18n';
@@ -605,7 +605,7 @@ export default function PublisherInsightsPage() {
 }
 ```
 
-Each widget reads exactly one node. `AccumulatedCard` is the simplest — it subscribes to `accumulated:view`, owns its own error branch, and renders one number. `src/dashboard/widgets/AccumulatedCard.js`:
+Each widget reads exactly one node. `AccumulatedCard` is the simplest — it subscribes to `accumulated:view`, owns its own error branch, and renders one number. `src/dashboard/widgets/AccumulatedCard.tsx`:
 
 ```js
 import { __ } from '@wordpress/i18n';
@@ -640,7 +640,7 @@ Read which button drives which builder, because the function name and the first 
 
 Two of the three buttons can fail, and each degrades rather than dying quietly. **Copy markdown** tests `window.navigator.clipboard` and its `writeText` before calling either — the API is absent on an insecure origin and on older browsers — and renders "Clipboard unavailable here — copy from the preview instead." where an unguarded call would leave a dead button and nothing in the console; it flags "Copied" only once the `writeText` promise resolves, since a denied permission or an unfocused document still rejects it. **Create draft post** stays `disabled` across the round trip, so a second click cannot open a second draft, and it has three outcomes rather than two: a reply carrying an `id` builds the link, a reply without one gets an error notice instead of a `post=undefined` link, and a rejection surfaces its own `message`. The link itself is `${ window.location.origin }/wp-admin/post.php?post=<id>&action=edit`, which assumes the site sits at the domain root under the default admin path — `origin` drops a subdirectory install's path, and the link 404s there.
 
-Those three actions share one tiny resolver so the preview, the markdown draft and the draft-post HTML agree on what an empty field reads as, `src/dashboard/itemLabel.js`:
+Those three actions share one tiny resolver so the preview, the markdown draft and the draft-post HTML agree on what an empty field reads as, `src/dashboard/itemLabel.ts`:
 
 ```js
 import { __ } from '@wordpress/i18n';
@@ -657,7 +657,7 @@ Three things about those four lines. It **resolves**, it does not coerce: a trut
 
 The three actions are the only consumers. `TopTable`'s own table cells print `item.source` and `item.title` straight off the slice, so an item that `shape_top()` gave an empty title renders a blank cell in the table and `(untitled)` in the preview two inches below it.
 
-`draftNewsletter` then turns the already-ranked `top` into markdown, `src/dashboard/draftNewsletter.js`:
+`draftNewsletter` then turns the already-ranked `top` into markdown, `src/dashboard/draftNewsletter.ts`:
 
 ```js
 import { __ } from '@wordpress/i18n';
@@ -673,13 +673,13 @@ export function draftNewsletter( items = [] ) {
 }
 ```
 
-Its sibling `src/dashboard/newsletterPost.js` builds the draft post's `{ title, content }` from the same items, as an HTML list. It escapes the five HTML-significant characters itself rather than leaving that to WordPress: an administrator on a single site holds `unfiltered_html` and is exempt from kses, so an item title carrying markup would be stored as markup. Its `escapeHtml()` opens with `String( value )`, and that coercion is load-bearing rather than habit — `itemLabel` hands back the item's own field whenever it is truthy, and a numeric title has no `.replace()`. `draftNewsletter` escapes nothing, because its destination is the clipboard.
+Its sibling `src/dashboard/newsletterPost.ts` builds the draft post's `{ title, content }` from the same items, as an HTML list. It escapes the five HTML-significant characters itself rather than leaving that to WordPress: an administrator on a single site holds `unfiltered_html` and is exempt from kses, so an item title carrying markup would be stored as markup. Its `escapeHtml()` opens with `String( value )`, and that coercion is load-bearing rather than habit — `itemLabel` hands back the item's own field whenever it is truthy, and a numeric title has no `.replace()`. `draftNewsletter` escapes nothing, because its destination is the clipboard.
 
 `content` is classic HTML — a plain `<ul>` of `<li><strong>title</strong> — source</li>`, with no block delimiters — so the created draft opens in the editor as one Classic block. That is the cheap shape, and it is a choice: running the text through `@wordpress/blocks`' `pasteHandler` and `serialize` stores real core blocks instead. Pick the second when the draft is meant to be edited as blocks.
 
 `PublisherInsightsPage` reads `import './styles/insights.scss'` — create that file. Style it to the **Newspack in-product design system**: Cobalt (`#003DA5`) for the primary action, neutral surfaces (`#fff` / `#f7f7f7`) and borders (`#ddd`), `#1e1e1e` / `#6c6c6c` text, Inter, the 4/8/16/24/32px spacing scale, and functional colors (error `#B32D2E` on subtle `#FCF0F1`) only for status. The example's `insights.scss` is the reference. **Lay it out in flow** — a normal block in the admin content column — *not* `position: fixed` / full-bleed: that overlay pattern belongs to the Topology Console and the station (which deliberately take over the viewport), and on a standalone admin page it hides the WP admin bar and menu.
 
-The bundle entry mounts the page into the div the PHP enqueue will render, `src/dashboard/index.js`:
+The bundle entry mounts the page into the div the PHP enqueue will render, `src/dashboard/index.tsx`:
 
 ```js
 import { createRoot } from '@wordpress/element';
@@ -738,7 +738,7 @@ const { esbuildAlias } = (
 
 buildDashboards( {
 	esbuild, sass, rtlcss, root: ROOT,
-	entries: [ { entry: 'src/dashboard/index.js', outDir: path.resolve( ROOT, 'build/dashboard' ) } ],
+	entries: [ { entry: 'src/dashboard/index.tsx', outDir: path.resolve( ROOT, 'build/dashboard' ) } ],
 	alias: esbuildAlias( SUBSTRATE_SRC ),
 	// Bare imports inside the aliased substrate sources (d3, …) resolve here.
 	nodePaths: [ path.resolve( ROOT, '../../node_modules' ) ],
@@ -875,7 +875,7 @@ The text domain is the only thing it *must* restate: the root config allows `new
 Finally, register the admin page (a menu item + a mount div) and enqueue the bundle on it. The enqueue is one substrate call. In the plugin file:
 
 ```php
-// The `?page=` slug WordPress routes on, and the element id §5's index.js looks
+// The `?page=` slug WordPress routes on, and the element id §5's index.tsx looks
 // up. They hold the same string and answer different consumers, so each is its
 // own constant: changing one implies nothing about the other.
 const INSIGHTS_MENU_SLUG = 'example-ai-newsletter-insights';

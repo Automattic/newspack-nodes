@@ -28,8 +28,6 @@ import PublisherInsightsPage from './PublisherInsightsPage';
  * constant crosses the PHP/JS boundary — the enqueue localizes `restUrl` and
  * `nonce` and nothing else — so changing one side alone leaves the page blank
  * with nothing logged.
- *
- * @type {string}
  */
 const MOUNT_ID = 'example-ai-newsletter-insights';
 

@@ -1,4 +1,5 @@
 import { __ } from '@wordpress/i18n';
+import type { TopItem } from './nodes/top-table-view-node';
 
 /**
  * Resolve a ranked item's title and source for display, applying the shared
@@ -14,10 +15,10 @@ import { __ } from '@wordpress/i18n';
  * writes for an item with no `source` key; here it catches the empty string
  * that key can still hold.
  *
- * @param {{title?:*,source?:*}} [item] A ranked item.
- * @return {{title:*,source:*}} Display title and source.
+ * @param [item] A ranked item.
+ * @return Display title and source.
  */
-export function itemLabel( item = {} ) {
+export function itemLabel( item: TopItem = {} ) {
 	return {
 		title: item.title || __( '(untitled)', 'example-ai-newsletter' ),
 		source: item.source || '?',

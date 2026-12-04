@@ -24,14 +24,15 @@ import { itemLabel } from '../itemLabel';
  * "Edit draft" link and the error notice are both exercised without touching
  * the network.
  *
- * @param {Object} draft         The post to create.
- * @param {string} draft.title   Post title.
- * @param {string} draft.content Post content, as HTML.
- * @return {Promise<Object>} Resolves with the created post, whose `id` builds
- *                           the "Edit draft" link.
+ * @param draft The post to create: its title, and its content as HTML.
+ * @return Resolves with the created post, whose `id` builds the "Edit draft"
+ *         link.
  */
-const defaultCreateDraft = ( { title, content } ) =>
-	apiFetch( {
+const defaultCreateDraft = ( {
+	title,
+	content,
+}: ReturnType< typeof newsletterPost > ) =>
+	apiFetch< { id?: number } >( {
 		path: '/wp/v2/posts',
 		method: 'POST',
 		data: { title, content, status: 'draft' },
@@ -71,14 +72,15 @@ const defaultCreateDraft = ( { title, content } ) =>
  * `(untitled)`; the table prints `title` and `source` as the reply carried
  * them, so the same item's title cell is blank.
  *
- * @param {Object}   props               Component props.
- * @param {Function} [props.createDraft] Seam for the draft-post REST call,
- *                                       taking `{ title, content }` and
- *                                       returning a promise. Defaults to
- *                                       `defaultCreateDraft`.
- * @return {import('react').ReactElement} Rendered component.
+ * @param props Component props.
+ * @return Rendered component.
  */
-export function TopTable( { createDraft = defaultCreateDraft } = {} ) {
+export function TopTable( {
+	createDraft = defaultCreateDraft,
+}: {
+	/** Seam for the draft-post REST call; defaults to `defaultCreateDraft`. */
+	createDraft?: typeof defaultCreateDraft;
+} = {} ) {
 	const slice = useNodeField( 'top-table:view', 'view' ) || { top: [] };
 	const top = slice.top ?? [];
 	const topScore = top.reduce(

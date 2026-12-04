@@ -32,13 +32,13 @@ import { useNodeField } from '@newspack-nodes/runtime';
  * summing to zero from sizing every fill `NaN%` — a slice the `counts` command
  * never produces, since each bucket starts at one.
  *
- * @return {import('react').ReactElement} Rendered component.
+ * @return Rendered component.
  */
 export function SourceCounts() {
 	const slice = useNodeField( 'source-counts:view', 'view' ) || {
 		sources: {},
 	};
-	const sources = Object.entries( slice.sources ?? {} );
+	const sources = Object.entries< number >( slice.sources ?? {} );
 	const total = sources.reduce( ( sum, [ , count ] ) => sum + count, 0 );
 
 	if ( slice.error ) {

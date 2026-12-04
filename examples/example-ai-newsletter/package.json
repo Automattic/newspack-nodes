@@ -9,7 +9,8 @@
 		"build": "npm run clean && node scripts/build.mjs",
 		"watch": "npm run clean && node scripts/build.mjs --watch",
 		"clean": "rm -rf build",
-		"test:js": "jest --passWithNoTests"
+		"test:js": "jest --passWithNoTests",
+		"lint:types": "tsc -p tsconfig.check.json --pretty false"
 	},
 	"dependencies": {
 		"@wordpress/api-fetch": "^7.0.0",
