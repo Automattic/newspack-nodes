@@ -377,9 +377,7 @@ export const createEngine = ( {
 		reach = forceLink< Leaf, Link >(
 			model.links.filter(
 				( { source, target, link } ) =>
-					! link.loose &&
-					source !== target &&
-					source.parent !== target.parent
+					! link.loose && source.parent !== target.parent
 			)
 		)
 			.distance( length )

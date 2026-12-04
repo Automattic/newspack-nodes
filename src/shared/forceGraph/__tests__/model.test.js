@@ -96,14 +96,16 @@ describe( 'buildModel scale', () => {
 } );
 
 describe( 'buildModel links and neighbors', () => {
-	it( 'a dangling link is dropped and a self link joins no neighbor', () => {
+	it( 'draws neither a dangling link nor a link from a node to itself', () => {
 		const model = buildModel( {
 			nodes: [ node( 'A' ), node( 'B' ) ],
 			links: [ link( 'A', 'B' ), link( 'A', 'gone' ), link( 'A', 'A' ) ],
 			groups: [],
 		} );
 
-		expect( model.links ).toHaveLength( 2 );
+		expect(
+			model.links.map( ( l ) => [ l.source.id, l.target.id ] )
+		).toEqual( [ [ 'A', 'B' ] ] );
 		expect( ids( model.byId.get( 'A' ).neighbors ) ).toEqual( [ 'B' ] );
 	} );
 

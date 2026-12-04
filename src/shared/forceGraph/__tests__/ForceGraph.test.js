@@ -834,7 +834,7 @@ describe( 'what it draws', () => {
 		expect( x ).toBeCloseTo( ( 10 * leaf( 'n2' ).halfH ) / 700, 6 );
 	} );
 
-	it( 'draws a line to itself, and lines between nodes at one place', () => {
+	it( 'draws no line to itself, and lines between nodes at one place', () => {
 		const { nodes } = graph();
 		const { svg } = mountSettled( {
 			nodes,
@@ -850,7 +850,7 @@ describe( 'what it draws', () => {
 		move( 409, 300 );
 		expect(
 			all( svg, 'link' ).map( ( el ) => el.getAttribute( 'd' ) )
-		).toEqual( Array( 3 ).fill( 'M123,456L123,456' ) );
+		).toEqual( Array( 2 ).fill( 'M123,456L123,456' ) );
 		up( 409, 300 );
 	} );
 

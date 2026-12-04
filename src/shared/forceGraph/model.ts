@@ -565,13 +565,16 @@ export const buildModel = ( { nodes, links, groups }: HostGraph ): Model => {
 	const drawn = links.flatMap( ( link ) => {
 		const source = byId.get( link.source );
 		const target = byId.get( link.target );
-		return source && target ? [ { source, target, link } ] : [];
+		// A line from a node to itself draws nothing and pulls nothing.
+		return source && target && source !== target
+			? [ { source, target, link } ]
+			: [];
 	} );
 
 	// A pair linked many times is one line; a loose line joins no neighbors.
 	const pairs = new Map();
 	for ( const link of drawn ) {
-		if ( ! link.link.loose && link.source !== link.target ) {
+		if ( ! link.link.loose ) {
 			const key = JSON.stringify(
 				[ link.source.id, link.target.id ].sort()
 			);
@@ -582,7 +585,7 @@ export const buildModel = ( { nodes, links, groups }: HostGraph ): Model => {
 
 	const pulls = drawn.filter(
 		( { source, target, link } ) =>
-			! link.loose && source !== target && source.parent === target.parent
+			! link.loose && source.parent === target.parent
 	);
 
 	const siblings = [

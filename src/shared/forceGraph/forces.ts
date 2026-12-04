@@ -343,9 +343,7 @@ export const forceSiblings = ( model: Model ): ( () => void ) => {
 export const forceParallel = (
 	model: Model
 ): ( ( alpha: number ) => void ) => {
-	const lines = model.links.filter(
-		( { source, target, link } ) => ! link.loose && source !== target
-	);
+	const lines = model.links.filter( ( { link } ) => ! link.loose );
 	/**
 	 * Move a line along a direction by moving both its ends, a pinned end's
 	 * share given to the other.
