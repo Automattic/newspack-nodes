@@ -42,6 +42,11 @@ export interface LocalizedComposition {
 	inline: string[];
 }
 
+/** The page's window, carrying what `Composition::editor()` localized. */
+export type CompositionWindow = Window & {
+	NewspackNodesComposition?: LocalizedComposition;
+};
+
 /** What the blocks preview with, handed the slot's props. */
 type SlotPreview< S extends SlotProps > = ( props: S ) => ReactElement | null;
 

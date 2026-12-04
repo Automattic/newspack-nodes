@@ -16,7 +16,7 @@ import { ModalShell } from '../../topology-console/components/Modal';
 const ROOT = path.resolve( __dirname, '../../..' );
 const UI_SCSS = path.join( ROOT, 'src/ui/newspack-nodes-ui.scss' );
 const THEME_SCSS = path.join( ROOT, 'src/theme/newspack-theme.scss' );
-const LOG_VIEWER = path.join( ROOT, 'src/event-dashboards/LogViewer.js' );
+const LOG_VIEWER = path.join( ROOT, 'src/event-dashboards/LogViewer.tsx' );
 const uiStylesheet = postcss.parse( sass.compile( UI_SCSS ).css, {
 	from: UI_SCSS,
 } );

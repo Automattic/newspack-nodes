@@ -91,7 +91,7 @@ const ENTRIES = [
 		outDir: path.resolve( ROOT, 'build/graph' ),
 	},
 	{
-		entry: 'src/event-dashboards/index.js',
+		entry: 'src/event-dashboards/index.ts',
 		outDir: path.resolve( ROOT, 'build/event-dashboards' ),
 	},
 	{
@@ -123,15 +123,15 @@ const ENTRIES = [
 		outDir: path.resolve( ROOT, 'build/sessions' ),
 	},
 	{
-		entry: 'src/event-aggregator/index.js',
+		entry: 'src/event-aggregator/index.ts',
 		outDir: path.resolve( ROOT, 'build/event-aggregator' ),
 	},
 	{
-		entry: 'src/event-dashboards/layout-editor.js',
+		entry: 'src/event-dashboards/layout-editor.ts',
 		outDir: path.resolve( ROOT, 'build/station-editor' ),
 	},
 	{
-		entry: 'src/event-aggregator/layout-editor.js',
+		entry: 'src/event-aggregator/layout-editor.ts',
 		outDir: path.resolve( ROOT, 'build/aggregator-editor' ),
 	},
 	{

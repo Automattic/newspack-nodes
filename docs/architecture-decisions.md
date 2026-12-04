@@ -1094,7 +1094,7 @@ A programmatic builder hands `makeNode` the **class itself**.
 
 Where the class is imported from is the bundle's business, and three shapes conform. Views
 written out as classes register the map and export it
-([`src/event-dashboards/nodes/register.js`](../src/event-dashboards/nodes/register.js)):
+([`src/event-dashboards/nodes/register.ts`](../src/event-dashboards/nodes/register.ts)):
 
 ```js
 const OWN_CLASSES = { JobstatsView: JobstatsViewNode /* … */ };

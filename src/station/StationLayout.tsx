@@ -32,6 +32,12 @@ type StationLayoutProps = Pick<
 >;
 
 /**
+ * What the station hands a tab: the header's slot, which null withholds the
+ * controls from and undefined renders them inline.
+ */
+export type StationTabProps = Pick< StationLayoutProps, 'headerControlsSlot' >;
+
+/**
  * @param props What the tab draws its page with.
  * @return The tab.
  */
