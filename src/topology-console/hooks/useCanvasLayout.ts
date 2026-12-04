@@ -17,7 +17,6 @@
 
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { autoLayout, placeBelow } from '../utils/autoLayout';
-// The canvas shapes, so what this hook stores and the canvas draws agree.
 import type { Position, ViewportDelta } from '../LayoutContext';
 import type { Box } from '@newspack-nodes/shared/utils/keyboardNav';
 import type { Wire } from '../utils/autoLayout';

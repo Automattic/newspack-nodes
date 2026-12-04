@@ -12,7 +12,7 @@ import {
 import names from '../../runtime/reserved-node-names.json';
 import type { MutableRefObject } from 'react';
 import type { GraphLink } from '@newspack-nodes/shared/forceGraph/model';
-import type { ConsoleGraph, Hull } from '../utils/forceGraphModel';
+import type { ForceGraphInput, Hull } from '../utils/forceGraphModel';
 import type { RateEntry } from '../hooks/useGraphRates';
 import type { IncludeMap } from './IncludeTree';
 import type { EdgeEnds } from './SchematicCanvas';
@@ -89,7 +89,7 @@ export default function ForceCanvas( {
 	svgRef,
 }: {
 	/** The graph to draw. */
-	parsed: ConsoleGraph;
+	parsed: ForceGraphInput;
 	/**
 	 * Whether it is the seed, with no snapshot yet to sample or to ask about
 	 * sidecars.

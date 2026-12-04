@@ -48,7 +48,7 @@ export function edgeHasConnectRole( edge ) {
 }
 
 /** A whole-argument `<ns:key>` token; char classes mirror PHP Core::resolve_config_tokens. */
-const CONFIG_TOKEN_RE = /^<[a-zA-Z_]\w*:[a-zA-Z_]\w*>$/;
+export const CONFIG_TOKEN_RE = /^<[a-zA-Z_]\w*:[a-zA-Z_]\w*>$/;
 
 /** The commands whose argument names a config TARGET, so it folds into an edge. */
 export const CONFIG_TARGET_VERB_RE = /^set_\w*target$/;
@@ -165,7 +165,7 @@ export function withReplAnchor( graph ) {
  * @param edge Any edge, its slots read only when it holds an array.
  * @return The slot list, empty on an edge with no config role.
  */
-const configSlotsOf = ( edge ): string[] =>
+export const configSlotsOf = ( edge ): string[] =>
 	Array.isArray( edge?.config_slots ) ? edge.config_slots : [];
 
 /**

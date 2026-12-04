@@ -79,7 +79,8 @@ import {
 } from './NodeCard';
 import type { ReactElement, ReactNode, MutableRefObject } from 'react';
 import type { Box } from '../../shared/utils/keyboardNav';
-import type { Edge, Hull } from '../utils/forceGraphModel';
+import type { Hull } from '../utils/forceGraphModel';
+import type { MetadataGraphEdge } from '../../runtime/metadata-node';
 import type { RateEntry } from '../hooks/useGraphRates';
 import type { Position, ViewportDelta } from '../LayoutContext';
 
@@ -92,7 +93,7 @@ interface Positioned {
 type CanvasPx = Pick< Box, 'w' | 'h' >;
 
 /** An edge by its two ends. */
-export type EdgeEnds = Pick< Edge, 'from' | 'to' >;
+export type EdgeEnds = Pick< MetadataGraphEdge, 'from' | 'to' >;
 
 /**
  * Movement before a pointer-down counts as a drag rather than a click, in

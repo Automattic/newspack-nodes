@@ -53,6 +53,7 @@ import type {
 	MetadataGraphEdge,
 	MetadataGraphNode,
 } from '../../runtime/metadata-node';
+import type { CanvasGraph } from './consoleGraph';
 import type { IncludeTree } from '../hooks/useExpandedIncludes';
 
 /** Radius the layout keeps for every circle, so a rate never moves a node. */
@@ -81,13 +82,8 @@ export interface Hull {
 type Body = Pick< MetadataGraphNode, 'id' | 'class' > &
 	Partial< Pick< MetadataGraphNode, 'sink' | 'sidecars' > >;
 
-/** An edge of the console's graph. */
-export type Edge = MetadataGraphEdge;
-
-export interface ConsoleGraph {
-	nodes: Body[];
-	edges: Edge[];
-}
+/** A canvas graph as the force graph reads it: edges, and nodes as bodies. */
+export type ForceGraphInput = Pick< CanvasGraph, 'edges' > & { nodes: Body[] };
 
 /** The canvas state that classes read. */
 interface CanvasState {
@@ -238,7 +234,7 @@ const bodiesOf = ( nodes: Body[], rows: Body[] | null, showSinks: boolean ) => {
  * @param edge Any edge; only its ends are read.
  * @return `<from>/<to>`.
  */
-const pathOf = ( { from, to }: Edge ) => `${ from }/${ to }`;
+const pathOf = ( { from, to }: MetadataGraphEdge ) => `${ from }/${ to }`;
 
 /**
  * The id of the line an edge to a target draws.
@@ -246,7 +242,8 @@ const pathOf = ( { from, to }: Edge ) => `${ from }/${ to }`;
  * @param edge An edge to a target, neither a registration nor an edge from a patron.
  * @return The id.
  */
-export const targetLinkId = ( edge: Edge ) => `target:${ pathOf( edge ) }`;
+export const targetLinkId = ( edge: MetadataGraphEdge ) =>
+	`target:${ pathOf( edge ) }`;
 
 /**
  * The pairs a connection joins, and those whose target a command argument
@@ -255,7 +252,7 @@ export const targetLinkId = ( edge: Edge ) => `target:${ pathOf( edge ) }`;
  * @param edges The edges drawn.
  * @return Their paths.
  */
-const pairsOf = ( edges: Edge[] ) => {
+const pairsOf = ( edges: MetadataGraphEdge[] ) => {
 	const connected = new Set< string >();
 	const named = new Set< string >();
 	for ( const edge of edges ) {
@@ -367,9 +364,9 @@ export const toForceGraph = ( {
 	state,
 }: {
 	/** The graph on the canvas. */
-	graph: ConsoleGraph;
+	graph: ForceGraphInput;
 	/** The `dump_metadata -s` graph, or null before it answers. */
-	rows: ConsoleGraph | null;
+	rows: ForceGraphInput | null;
 	hulls: Hull[];
 	/** The include each node sits in, as `placeHulls` answers. */
 	seats: Map< string, string >;
@@ -438,7 +435,7 @@ export const toForceGraph = ( {
 			tight: true,
 		} );
 	const eventsOf = new Map< string, Set< string > >();
-	const fold = ( sidecar: string, edge: Edge ) => {
+	const fold = ( sidecar: string, edge: MetadataGraphEdge ) => {
 		const { from, to, event } = edge;
 		drawPatron( sidecar, from, to, true );
 		const line = links.get( `patron:${ sidecar }` );
@@ -450,7 +447,7 @@ export const toForceGraph = ( {
 	};
 	const owns = ( owner, id ) => patronOf.get( id )?.owner === owner;
 	/** @param edge The edge to draw. */
-	const drawEdge = ( edge: Edge ) => {
+	const drawEdge = ( edge: MetadataGraphEdge ) => {
 		const { from, to, registration, event } = edge;
 		const rate = 0 === liveRate( to ) ? 0 : liveRate( from );
 		const path = pathOf( edge );

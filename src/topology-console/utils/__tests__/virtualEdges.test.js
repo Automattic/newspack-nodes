@@ -1,4 +1,5 @@
 import { augmentWithVirtualEdges } from '../virtualEdges';
+import { CONFIG_TOKEN_RE } from '../consoleGraph';
 
 // Re-derives edges from 'node_name' command args a document doesn't emit.
 const CLASSES = [
@@ -54,6 +55,70 @@ describe( 'augmentWithVirtualEdges', () => {
 			],
 			edges: [],
 			resolvedConfigEdges: [],
+		};
+
+		expect( augmentWithVirtualEdges( graph, CLASSES ) ).toBe( graph );
+	} );
+
+	it( 'reads a resolved edge as a config token only where CONFIG_TOKEN_RE does', () => {
+		const accepted = '<_heron9:_slot_7>';
+		const refused = '<9heron:slot>';
+		const graphOf = ( arg ) => ( {
+			nodes: [
+				{
+					id: 'request-builder',
+					class: 'Request_Builder',
+					commandInvocations: [
+						{ verb: 'set_errors_target', args: [ arg ] },
+					],
+				},
+			],
+			edges: [],
+			resolvedConfigEdges: [
+				{
+					from: 'request-builder',
+					to: 'heron-sink',
+					config_slots: [ 'set_errors_target' ],
+				},
+			],
+		} );
+
+		expect( CONFIG_TOKEN_RE.test( accepted ) ).toBe( true );
+		expect( CONFIG_TOKEN_RE.test( refused ) ).toBe( false );
+		expect(
+			augmentWithVirtualEdges( graphOf( accepted ), CLASSES ).edges
+		).toEqual( [
+			{ from: 'request-builder', to: 'heron-sink', virtual: true },
+		] );
+		expect(
+			augmentWithVirtualEdges( graphOf( refused ), CLASSES ).edges
+		).toEqual( [
+			{ from: 'request-builder', to: refused, virtual: true },
+		] );
+	} );
+
+	it( 'reads a resolved edge slot list only when it is an array', () => {
+		const graph = {
+			nodes: [
+				{
+					id: 'request-builder',
+					class: 'Request_Builder',
+					commandInvocations: [
+						{
+							verb: 'set_errors_target',
+							args: [ '<kestrel:errors_sink>' ],
+						},
+					],
+				},
+			],
+			edges: [],
+			resolvedConfigEdges: [
+				{
+					from: 'request-builder',
+					to: 'kestrel-sink',
+					config_slots: 'set_errors_target_legacy',
+				},
+			],
 		};
 
 		expect( augmentWithVirtualEdges( graph, CLASSES ) ).toBe( graph );

@@ -68,7 +68,7 @@ import { useCatalog } from '../CatalogContext';
 import type { ReactNode } from 'react';
 import type { ComposeForm, InspectorAction } from '../hooks/useGraphHandlers';
 import type { Invocation } from '../../runtime/draft-interpreter-node';
-import type { Edge } from '../utils/forceGraphModel';
+import type { MetadataGraphEdge } from '../../runtime/metadata-node';
 import type { CtorArgSpec } from './CtorField';
 import type { ArgCatalogs } from '../CatalogContext';
 import type { IncludeMap } from './IncludeTree';
@@ -596,7 +596,7 @@ interface RoutingProps {
 	/** Every other node, suggested as a target. */
 	nodeNames: string[];
 	/** This node's outbound edges. */
-	targets: Array< Pick< Edge, 'from' | 'to' | 'virtual' > >;
+	targets: Array< Pick< MetadataGraphEdge, 'from' | 'to' | 'virtual' > >;
 	/** Adds, or points the node at, a target. */
 	onConnect?: ( from: string, to: string ) => void;
 	/** Drops a physical edge. */

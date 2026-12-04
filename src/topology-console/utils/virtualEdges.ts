@@ -1,4 +1,5 @@
 import type { NodeSchemaRecord } from '../../runtime/node';
+import { CONFIG_TOKEN_RE, configSlotsOf } from './consoleGraph';
 import type { CanvasGraph } from './consoleGraph';
 
 /**
@@ -69,11 +70,11 @@ export function augmentWithVirtualEdges< G extends CanvasGraph >(
 					return;
 				}
 				let targetName = inv.args && inv.args[ i ];
-				if ( /^<[a-zA-Z_]\w*:[a-zA-Z_]\w*>$/.test( targetName ) ) {
+				if ( CONFIG_TOKEN_RE.test( targetName ) ) {
 					const resolved = ( graph.resolvedConfigEdges || [] ).find(
 						( edge ) =>
 							edge.from === node.id &&
-							( edge.config_slots || [] ).includes( inv.verb )
+							configSlotsOf( edge ).includes( inv.verb )
 					);
 					targetName = resolved?.to || '';
 				}
