@@ -57,3 +57,33 @@ it( 'hands back a string option as the string it declares', () => {
 	fireEvent.change( select, { target: { value: '45000' } } );
 	expect( onChange ).toHaveBeenCalledWith( '45000' );
 } );
+
+it( 'refuses a pick that no offered option carries, handing nothing back', () => {
+	const onChange = jest.fn();
+	const errors = [];
+	const onError = ( event ) => {
+		event.preventDefault();
+		errors.push( event.error.message );
+	};
+	const quiet = jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+	window.addEventListener( 'error', onError );
+	try {
+		render(
+			<RefreshPicker
+				value={ 3 }
+				options={ SECONDS }
+				onChange={ onChange }
+			/>
+		);
+		fireEvent.change( screen.getByRole( 'combobox' ), {
+			target: { value: '7892' },
+		} );
+		expect( [ ...new Set( errors ) ] ).toEqual( [
+			'RefreshPicker: picked option missing',
+		] );
+		expect( onChange ).not.toHaveBeenCalled();
+	} finally {
+		window.removeEventListener( 'error', onError );
+		quiet.mockRestore();
+	}
+} );
