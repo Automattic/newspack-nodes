@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Newspack Nodes 2.171.0\n"
+"Project-Id-Version: Newspack Nodes 2.172.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/newspack-nodes\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-03T23:36:01+00:00\n"
+"POT-Creation-Date: 2026-12-05T03:37:48+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: newspack-nodes\n"
@@ -18,153 +18,1389 @@ msgstr ""
 msgid "Toggle node debugger"
 msgstr ""
 
-#: src/debug-overlay/DebugPanel.tsx:152
+#: src/debug-overlay/DebugPanel.tsx:157
 msgid "Debug Overlay"
 msgstr ""
 
 #: src/debug-overlay/tabs/index.ts:28
-#: src/event-dashboards/tabs.js:35
+#: src/event-dashboards/tabs.ts:35
 msgid "Overview"
 msgstr ""
 
 #: src/debug-overlay/tabs/index.ts:38
-#: src/topology-console/tabMeta.js:38
+#: src/topology-console/tabMeta.ts:38
 msgid "Console"
 msgstr ""
 
-#: src/debug-overlay/tabs/InspectorTab.tsx:297
+#: src/debug-overlay/tabs/InspectorTab.tsx:303
 msgid "The graph and REPL live in this page's own Console tab. Switch to Overview to watch this browser's <nb>I/O</nb>."
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:121
+#: src/debug-overlay/tabs/OverviewTab.tsx:122
 msgid "Messages (this browser)"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:182
-#: src/debug-overlay/tabs/OverviewTab.tsx:249
+#: src/debug-overlay/tabs/OverviewTab.tsx:183
+#: src/debug-overlay/tabs/OverviewTab.tsx:250
 msgid "Byte Rate"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:190
-#: src/debug-overlay/tabs/OverviewTab.tsx:242
+#: src/debug-overlay/tabs/OverviewTab.tsx:191
+#: src/debug-overlay/tabs/OverviewTab.tsx:243
 msgid "Message Rate"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:198
+#: src/debug-overlay/tabs/OverviewTab.tsx:199
 msgid "Total Messages"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:206
+#: src/debug-overlay/tabs/OverviewTab.tsx:207
 msgid "Total Bytes"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:214
+#: src/debug-overlay/tabs/OverviewTab.tsx:215
 msgid "Warnings"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:219
-#: src/event-dashboards/blocks/probe-table.js:178
-#: src/event-dashboards/views.js:251
+#: src/debug-overlay/tabs/OverviewTab.tsx:220
+#: src/event-dashboards/blocks/probe-table.tsx:199
+#: src/event-dashboards/views.ts:284
 msgid "Errors"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:224
-#: src/shared/components/LogStreamViewer.js:391
+#: src/debug-overlay/tabs/OverviewTab.tsx:225
+#: src/shared/components/LogStreamViewer.tsx:460
 msgid "Debug"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:229
+#: src/debug-overlay/tabs/OverviewTab.tsx:230
 msgid "Client Uptime"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:234
+#: src/debug-overlay/tabs/OverviewTab.tsx:235
 msgid "SSE Uptime"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:243
-#: src/event-dashboards/views.js:166
-#: src/topology-console/components/Inspector.js:2686
+#: src/debug-overlay/tabs/OverviewTab.tsx:244
+#: src/event-dashboards/views.ts:195
+#: src/topology-console/components/Inspector.tsx:2917
 msgid "Messages"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:250
-#: src/event-dashboards/views.js:174
+#: src/debug-overlay/tabs/OverviewTab.tsx:251
+#: src/event-dashboards/views.ts:203
 msgid "Bytes"
 msgstr ""
 
-#: src/debug-overlay/tabs/OverviewTab.tsx:262
+#: src/debug-overlay/tabs/OverviewTab.tsx:263
 msgid "Reset stats"
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:346
+#: src/event-aggregator/aggregatorSources.ts:53
+msgid "Aggregator summary"
+msgstr ""
+
+#: src/event-aggregator/aggregatorSources.ts:63
+msgid "Spokes connected"
+msgstr ""
+
+#: src/event-aggregator/aggregatorSources.ts:68
+msgid "Spokes idle"
+msgstr ""
+
+#: src/event-aggregator/aggregatorSources.ts:73
+msgid "Spokes"
+msgstr ""
+
+#: src/event-aggregator/aggregatorSources.ts:81
+msgid "Aggregator servers"
+msgstr ""
+
+#. translators: %s: formatted time of the last update.
+#: src/event-aggregator/AggregatorTab.tsx:58
+#, js-format
+msgid "Updated %s"
+msgstr ""
+
+#: src/event-aggregator/AggregatorTab.tsx:61
+#: src/topology-console/components/Inspector.tsx:2582
+#: src/topology-console/components/TriageView.tsx:396
+msgid "Loading…"
+msgstr ""
+
+#: src/event-aggregator/AggregatorTab.tsx:68
+msgid "up"
+msgstr ""
+
+#. translators: %d: number of spokes between streams.
+#: src/event-aggregator/AggregatorTab.tsx:73
+#, js-format
+msgid "%d idle"
+msgstr ""
+
+#. translators: %d: number of seconds since the last update.
+#: src/event-aggregator/blocks/server-cards.tsx:86
+#, js-format
+msgid "%ds ago"
+msgstr ""
+
+#. translators: %d: number of minutes since the last update.
+#. translators: %d: minutes since last activity.
+#: src/event-aggregator/blocks/server-cards.tsx:93
+#: src/topology-console/components/Inspector.tsx:404
+#, js-format
+msgid "%dm ago"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:177
+msgid "timed out"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:180
+msgid "stream ended"
+msgstr ""
+
+#. translators: %d: seconds until the stream reopens.
+#: src/event-aggregator/blocks/server-cards.tsx:204
+#, js-format
+msgid "in %ds"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:277
+msgid "Reconnects"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:280
+#: src/topology-console/utils/streamStatus.ts:14
+msgid "Connected"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:281
+msgid "Attempt"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:391
+msgid "Server HB"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:397
+msgid "Round trip"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:418
+#: src/event-dashboards/blocks/probe-table.tsx:77
+#: src/vault/VaultAdmin.tsx:680
+msgid "Status"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:441
+msgid "HTTP"
+msgstr ""
+
+#. translators: 1: live, 2: stale, 3: held, 4: idle, 5: down workers.
+#: src/event-aggregator/blocks/server-cards.tsx:489
+#, js-format
+msgid "Workers %1$d live / %2$d stale / %3$d held / %4$d idle / %5$d down"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:502
+msgid "Worst lag unknown"
+msgstr ""
+
+#. translators: %d: worst consumer lag in bytes.
+#: src/event-aggregator/blocks/server-cards.tsx:505
+#, js-format
+msgid "Worst lag %d B"
+msgstr ""
+
+#. translators: %d: number of quarantined dead-letter segments.
+#: src/event-aggregator/blocks/server-cards.tsx:512
+#, js-format
+msgid "DLQ %d"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:548
+msgid "lag unknown"
+msgstr ""
+
+#. translators: 1: partitions up (idle counts), 2: all partitions.
+#. translators: %1$d: live partitions; %2$d: total.
+#: src/event-aggregator/blocks/server-cards.tsx:625
+#: src/event-dashboards/TopologyRow.tsx:365
+#, js-format
+msgid "%1$d/%2$d up"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:657
+msgid "Probing…"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:658
+#: src/event-dashboards/blocks/probe-table.tsx:354
+msgid "Probe"
+msgstr ""
+
+#. translators: 1: topology name, 2: why it will not read.
+#: src/event-aggregator/blocks/server-cards.tsx:706
+#, js-format
+msgid "Topology %1$s will not read, so its servers are not listed: %2$s"
+msgstr ""
+
+#: src/event-aggregator/blocks/server-cards.tsx:736
+msgid "No servers configured. Add a server in the Vault tab, then wire a Remote_Source into an active topology."
+msgstr ""
+
+#: src/event-aggregator/tabMeta.ts:21
+msgid "Aggregator"
+msgstr ""
+
+#: src/event-dashboards/AlertModal.tsx:73
+msgid "OK"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:51
+msgid "Job"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:56
+#: src/event-dashboards/views.ts:277
+msgid "Runs"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:59
+msgid "Failures"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:61
+#: src/event-dashboards/blocks/probe-table.tsx:177
+msgid "Avg"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:65
+#: src/event-dashboards/blocks/probe-table.tsx:181
+msgid "Max"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:69
+msgid "Last"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:73
+msgid "Queued"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:87
+msgid "Message"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:95
+msgid "Last run"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:124
+#: src/event-dashboards/TopologyRow.tsx:105
+#: src/shared/utils/formatters.ts:225
+msgid "stalled"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:148
+#: src/event-dashboards/TopologyRow.tsx:104
+msgid "behind"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:149
+msgid "no"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:160
+msgid "Table"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:164
+msgid "Backend"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:166
+#: src/event-dashboards/views.ts:310
+#: src/event-dashboards/views.ts:318
+msgid "Ops"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:170
+msgid "Hit %"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:185
+#: src/event-dashboards/views.ts:231
+#: src/event-dashboards/views.ts:340
+msgid "Size"
+msgstr ""
+
+#. translators: 1: bytes the files hold, 2: disk they take.
+#: src/event-dashboards/blocks/probe-table.tsx:193
+#, js-format
+msgid "%1$s (%2$s on disk)"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:201
+msgid "Purged"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:208
+msgid "Purge behind"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:213
+msgid "WAL"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:283
+#: src/event-dashboards/tabs.ts:46
+msgid "Jobs"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:290
+msgid "No job activity yet."
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:293
+#: src/event-dashboards/tabs.ts:57
+msgid "Tables"
+msgstr ""
+
+#: src/event-dashboards/blocks/probe-table.tsx:300
+msgid "No Table has reported yet."
+msgstr ""
+
+#: src/event-dashboards/blocks/topology-rows.tsx:286
+msgid "Fold all"
+msgstr ""
+
+#: src/event-dashboards/blocks/topology-rows.tsx:293
+msgid "Unfold all"
+msgstr ""
+
+#: src/event-dashboards/blocks/topology-rows.tsx:320
+#: src/event-dashboards/TopologyRow.tsx:433
+msgid "Stopped"
+msgstr ""
+
+#. translators: %s: topology name.
+#: src/event-dashboards/blocks/topology-rows.tsx:350
+#, js-format
+msgid "Activated “%s”, with a warning"
+msgstr ""
+
+#. translators: %s: topology name.
+#: src/event-dashboards/blocks/topology-rows.tsx:358
+#, js-format
+msgid "Couldn’t update “%s”"
+msgstr ""
+
+#. translators: 1: matching changes, 2: total changes.
+#: src/event-dashboards/ConfigAudit.tsx:112
+#, js-format
+msgid "%1$d / %2$d change"
+msgid_plural "%1$d / %2$d changes"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of recorded changes.
+#: src/event-dashboards/ConfigAudit.tsx:123
+#, js-format
+msgid "%d change"
+msgid_plural "%d changes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/event-dashboards/ConfigAudit.tsx:135
+msgid "Filter option names"
+msgstr ""
+
+#: src/event-dashboards/ConfigAudit.tsx:136
+msgid "Filter option names…"
+msgstr ""
+
+#: src/event-dashboards/ConfigAudit.tsx:154
+#: src/event-dashboards/tabs.ts:79
+msgid "Config Audit"
+msgstr ""
+
+#: src/event-dashboards/ConfigAudit.tsx:161
+msgid "Values are recorded only for allowlisted options; other changes record the option name only."
+msgstr ""
+
+#: src/event-dashboards/ConfigAudit.tsx:170
+msgid "No option names match the filter."
+msgstr ""
+
+#: src/event-dashboards/ConfigAudit.tsx:174
+msgid "No configuration changes recorded yet."
+msgstr ""
+
+#: src/event-dashboards/ConfigAudit.tsx:183
+msgid "Time (UTC)"
+msgstr ""
+
+#: src/event-dashboards/ConfigAudit.tsx:184
+msgid "Option"
+msgstr ""
+
+#: src/event-dashboards/ConfigAudit.tsx:185
+msgid "Old"
+msgstr ""
+
+#: src/event-dashboards/ConfigAudit.tsx:186
+msgid "New"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:87
+#: src/topology-console/components/Inspector.tsx:1946
+msgid "Type"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:88
+msgid "Message type flags"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:92
+#: src/topology-console/components/TimelineView.tsx:155
+msgid "Time"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:93
+msgid "When the message was minted"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:97
+msgid "From"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:98
+msgid "Origin breadcrumb path"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:102
+msgid "To"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:103
+msgid "Destination path"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:107
+#: src/shared/components/LogStreamViewer.tsx:119
+#: src/topology-console/components/Inspector.tsx:2006
+#: src/vault/VaultAdmin.tsx:375
+#: src/vault/VaultAdmin.tsx:671
+msgid "ID"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:108
+msgid "Segment:offset:length"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:112
+#: src/shared/components/LogStreamViewer.tsx:124
+#: src/topology-console/components/Inspector.tsx:2007
+msgid "Key"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:113
+msgid "Partition routing key"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:117
+#: src/shared/components/LogStreamViewer.tsx:129
+#: src/topology-console/components/Inspector.tsx:2018
+msgid "Value"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:118
+msgid "Record payload"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:310
+#: src/event-dashboards/tabs.ts:68
+msgid "Log Viewer"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:315
+msgid "No logs available"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:316
+msgid "Browse a log"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:339
+#: src/shared/blocks/log-stream.tsx:281
+msgid "Select columns"
+msgstr ""
+
+#: src/event-dashboards/LogViewer.tsx:341
+#: src/shared/blocks/log-stream.tsx:283
+msgid "Cols"
+msgstr ""
+
+#. translators: 1: segment id, 2: formatted segment size.
+#: src/event-dashboards/SegmentBar.tsx:230
+#, js-format
+msgid "Segment %1$d: %2$s"
+msgstr ""
+
+#: src/event-dashboards/stationTabs.tsx:34
+msgid "Disconnected — retrying…"
+msgstr ""
+
+#. translators: 1: topology name, 2: why it will not read.
+#: src/event-dashboards/stationTabs.tsx:41
+#, js-format
+msgid "Topology %1$s will not read, so this board leaves it out: %2$s"
+msgstr ""
+
+#. translators: 1: log producer template, 2: why it was refused.
+#: src/event-dashboards/stationTabs.tsx:55
+#, js-format
+msgid "The log catalog leaves out %1$s, and the log sweep refuses to run: %2$s"
+msgstr ""
+
+#: src/event-dashboards/stationTabs.tsx:65
+msgid "Consumer rows"
+msgstr ""
+
+#: src/event-dashboards/stationTabs.tsx:69
+msgid "Topics charts"
+msgstr ""
+
+#: src/event-dashboards/stationTabs.tsx:93
+msgid "+ New Topology"
+msgstr ""
+
+#: src/event-dashboards/stationTabs.tsx:116
+#: src/event-dashboards/views.ts:270
+msgid "Job statistics"
+msgstr ""
+
+#: src/event-dashboards/stationTabs.tsx:120
+msgid "Job backlog"
+msgstr ""
+
+#: src/event-dashboards/stationTabs.tsx:141
+#: src/event-dashboards/views.ts:302
+msgid "Table statistics"
+msgstr ""
+
+#: src/event-dashboards/TopologyControls.tsx:69
+msgid "Deactivate"
+msgstr ""
+
+#: src/event-dashboards/TopologyControls.tsx:70
+#: src/topology-console/TopologyConsole.tsx:2200
+msgid "Activate"
+msgstr ""
+
+#: src/event-dashboards/TopologyControls.tsx:78
+msgid "Restart fleet"
+msgstr ""
+
+#: src/event-dashboards/TopologyControls.tsx:87
+msgid "Edit this topology in the console"
+msgstr ""
+
+#: src/event-dashboards/TopologyControls.tsx:92
+#: src/vault/VaultAdmin.tsx:228
+msgid "Edit"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:86
+msgid "stock"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:87
+msgid "user"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:103
+#: src/event-dashboards/views.ts:150
+msgid "ok"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:253
+#: src/event-dashboards/TopologyRow.tsx:254
+msgid "Drag to reorder"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:272
+msgid "Expand"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:273
+msgid "Collapse"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:328
+#: src/event-dashboards/TreeEntity.tsx:133
+msgid "Restart pending"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:343
+msgid "ALL LIVE"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:348
+msgid "IDLE"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:353
+msgid "HELD"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:358
+msgid "ALL DOWN"
+msgstr ""
+
+#: src/event-dashboards/TopologyRow.tsx:384
+msgid "Estimated time to catch up"
+msgstr ""
+
+#. translators: %s: ETA duration, e.g. "10m".
+#: src/event-dashboards/TopologyRow.tsx:392
+#, js-format
+msgid "ETA %s"
+msgstr ""
+
+#: src/event-dashboards/TreeEntity.tsx:474
+#: src/shared/hooks/useLogPositions.tsx:430
+msgid "No segments"
+msgstr ""
+
+#. translators: %d: number of stalled topologies.
+#: src/event-dashboards/views.ts:134
+#, js-format
+msgid "%d stalled"
+msgid_plural "%d stalled"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of lagging topologies.
+#: src/event-dashboards/views.ts:146
+#, js-format
+msgid "%d behind"
+msgid_plural "%d behind"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/event-dashboards/views.ts:166
+msgid "Worker status"
+msgstr ""
+
+#: src/event-dashboards/views.ts:177
+#: src/event-dashboards/views.ts:381
+msgid "Topologies"
+msgstr ""
+
+#: src/event-dashboards/views.ts:187
+msgid "Topic probe"
+msgstr ""
+
+#: src/event-dashboards/views.ts:194
+msgid "Messages read"
+msgstr ""
+
+#: src/event-dashboards/views.ts:202
+msgid "Bytes read"
+msgstr ""
+
+#: src/event-dashboards/views.ts:210
+#: src/event-dashboards/views.ts:247
+#: src/event-dashboards/views.ts:437
+msgid "Backlog"
+msgstr ""
+
+#: src/event-dashboards/views.ts:217
+msgid "Cache size"
+msgstr ""
+
+#: src/event-dashboards/views.ts:218
+msgid "Cache Size"
+msgstr ""
+
+#: src/event-dashboards/views.ts:230
+msgid "Partition size"
+msgstr ""
+
+#: src/event-dashboards/views.ts:238
+msgid "Partition on disk"
+msgstr ""
+
+#: src/event-dashboards/views.ts:239
+msgid "Disk"
+msgstr ""
+
+#: src/event-dashboards/views.ts:246
+msgid "Jobs backlog"
+msgstr ""
+
+#: src/event-dashboards/views.ts:291
+msgid "Queue latency"
+msgstr ""
+
+#: src/event-dashboards/views.ts:292
+#: src/event-dashboards/views.ts:331
+msgid "Latency"
+msgstr ""
+
+#: src/event-dashboards/views.ts:309
+msgid "Ops per Table"
+msgstr ""
+
+#: src/event-dashboards/views.ts:317
+msgid "Ops per operation"
+msgstr ""
+
+#: src/event-dashboards/views.ts:324
+msgid "Misses"
+msgstr ""
+
+#: src/event-dashboards/views.ts:347
+msgid "On Disk"
+msgstr ""
+
+#: src/event-dashboards/views.ts:357
+msgid "Fleet board"
+msgstr ""
+
+#: src/event-dashboards/views.ts:368
+msgid "Fleet"
+msgstr ""
+
+#. translators: %1$d: total topologies; %2$d: active count.
+#: src/event-dashboards/views.ts:387
+#, js-format
+msgid "%1$d · %2$d active"
+msgstr ""
+
+#: src/event-dashboards/views.ts:393
+msgid "Workers"
+msgstr ""
+
+#. translators: %1$d: running workers; %2$d: expected workers.
+#: src/event-dashboards/views.ts:399
+#, js-format
+msgid "%1$d / %2$d up"
+msgstr ""
+
+#: src/event-dashboards/views.ts:405
+#: src/topology-console/components/TopologySettingsPanel.tsx:349
+msgid "Partitions"
+msgstr ""
+
+#: src/event-dashboards/views.ts:411
+msgid "Health"
+msgstr ""
+
+#: src/event-dashboards/views.ts:419
+msgid "Read"
+msgstr ""
+
+#: src/event-dashboards/views.ts:425
+msgid "Write"
+msgstr ""
+
+#: src/event-dashboards/views.ts:431
+msgid "Msgs read/s"
+msgstr ""
+
+#: src/event-dashboards/views.ts:443
+msgid "Msgs read · 24h"
+msgstr ""
+
+#: src/event-dashboards/views.ts:450
+msgid "Bytes read · 24h"
+msgstr ""
+
+#: src/event-dashboards/views.ts:457
+msgid "Total Cache"
+msgstr ""
+
+#: src/event-dashboards/views.ts:463
+msgid "Total Size"
+msgstr ""
+
+#: src/event-dashboards/views.ts:469
+msgid "Total On Disk"
+msgstr ""
+
+#. translators: %s: revocation error message.
+#: src/sessions/SessionsAdmin.tsx:90
+#, js-format
+msgid "Revoke failed: %s"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:101
+msgid "Issuing…"
+msgstr ""
+
+#. translators: %s: error message.
+#: src/sessions/SessionsAdmin.tsx:104
+#: src/vault/VaultAdmin.tsx:112
+#, js-format
+msgid "Error: %s"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:183
+#: src/sessions/SessionsAdmin.tsx:208
+msgid "Revoke"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:201
+#: src/sessions/SessionsAdmin.tsx:502
+#: src/shared/composition/CompositionEditor.tsx:429
+#: src/shared/composition/CompositionEditor.tsx:478
+#: src/shared/composition/page/ComposedLayout.tsx:109
+#: src/topology-console/components/Inspector.tsx:1586
+#: src/topology-console/components/Inspector.tsx:1792
+#: src/topology-console/components/Inspector.tsx:2037
+#: src/topology-console/components/Modal.tsx:334
+#: src/topology-console/components/Modal.tsx:411
+#: src/topology-console/components/Modal.tsx:614
+#: src/topology-console/components/OpenTopologyModal.tsx:130
+#: src/topology-console/TopologyConsole.tsx:2150
+#: src/topology-console/TopologyConsole.tsx:2226
+#: src/vault/VaultAdmin.tsx:86
+#: src/vault/VaultAdmin.tsx:566
+msgid "Cancel"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:239
+msgid "(unlabelled)"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:251
+msgid "Revoke session"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:252
+msgid "Revoking stops this key verifying immediately. Anything holding it will need a new one."
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:294
+msgid "Revoke connection"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:295
+msgid "Revoking ends this connection and every session it minted. The client must sign in again to reconnect."
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:405
+msgid "A label is required — it is how you will recognise this later."
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:423
+msgid "Issue a Session"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:429
+#: src/sessions/SessionsAdmin.tsx:654
+msgid "Label"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:446
+#: src/sessions/SessionsAdmin.tsx:655
+#: src/sessions/SessionsAdmin.tsx:677
+msgid "Scope"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:463
+msgid "A scope is a ceiling: it can only subtract from what your own account may do."
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:473
+msgid "Lifetime (seconds)"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:486
+msgid "The key stays recoverable while it lives — verification recomputes an HMAC from it — so keep this short."
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:510
+msgid "Issue Session"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:541
+msgid "Session key"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:543
+msgid "Copy this now. It is shown once and cannot be recovered from the listing."
+msgstr ""
+
+#. translators: 1: scope name, 2: lifetime in seconds.
+#: src/sessions/SessionsAdmin.tsx:556
+#, js-format
+msgid "Scope %1$s, expires in %2$d seconds."
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:570
+msgid "Done"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:638
+msgid "+ Issue Session"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:650
+msgid "Issued sessions"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:656
+msgid "Issued"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:657
+#: src/sessions/SessionsAdmin.tsx:679
+msgid "Expires"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:658
+#: src/sessions/SessionsAdmin.tsx:680
+#: src/vault/VaultAdmin.tsx:683
+msgid "Actions"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:660
+msgid "No sessions issued."
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:671
+msgid "Connections"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:675
+msgid "Connection"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:676
+msgid "Client"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:678
+msgid "Approved"
+msgstr ""
+
+#: src/sessions/SessionsAdmin.tsx:682
+msgid "No connections approved."
+msgstr ""
+
+#: src/sessions/tabMeta.ts:31
+msgid "Sessions"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:133
+msgid "Title"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:134
+msgid "Description"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:135
+msgid "Tiles per row"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:136
+msgid "Rows per page"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:137
+#: src/shared/components/AreaTimeChart.tsx:691
+msgid "Stack the series"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:138
+msgid "Toolbar"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:146
+msgid "In the block"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:147
+msgid "In the page header"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:525
+msgid "Choose a source in the block settings."
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:561
+msgid "Source"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:565
+msgid "Choose a source"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:580
+msgid "Fields"
+msgstr ""
+
+#: src/shared/blocks/sourceBlock.tsx:603
+msgid "Field"
+msgstr ""
+
+#. translators: %s: the first field's label.
+#: src/shared/blocks/sourceBlock.tsx:609
+#, js-format
+msgid "The first: %s"
+msgstr ""
+
+#: src/shared/blocks/table.tsx:153
+msgid "Nothing to show yet."
+msgstr ""
+
+#: src/shared/blocks/time-chart.tsx:150
+msgid "Total"
+msgstr ""
+
+#. translators: 1: the caller's label for the bucket, 2: its count.
+#: src/shared/components/AreaTimeChart.tsx:209
+#, js-format
+msgid "%1$s: %2$s"
+msgstr ""
+
+#. translators: %s: the chart's title.
+#: src/shared/components/AreaTimeChart.tsx:685
+#, js-format
+msgid "Stack %s"
+msgstr ""
+
+#: src/shared/components/AreaTimeChart.tsx:690
+msgid "Overlay the series"
+msgstr ""
+
+#. translators: 1: this page, 2: the pages there are.
+#: src/shared/components/DataViewsList.tsx:208
+#, js-format
+msgid "Page %1$d of %2$d"
+msgstr ""
+
+#: src/shared/components/DataViewsList.tsx:219
+msgid "Previous"
+msgstr ""
+
+#: src/shared/components/DataViewsList.tsx:228
+msgid "Next"
+msgstr ""
+
+#. translators: 1: how many items the checked run holds, 2: how many of them are on this page.
+#: src/shared/components/DataViewsList.tsx:261
+#, js-format
+msgid "%1$d Item selected, %2$d on this page"
+msgid_plural "%1$d Items selected, %2$d on this page"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: how many items the checked run holds.
+#: src/shared/components/DataViewsList.tsx:274
+#, js-format
+msgid "%d Item selected"
+msgid_plural "%d Items selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: the items on this page, 2: the items on every page.
+#: src/shared/components/DataViewsList.tsx:286
+#, js-format
+msgid "%1$d of %2$d Item"
+msgid_plural "%1$d of %2$d Items"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: the items on this page.
+#: src/shared/components/DataViewsList.tsx:298
+#, js-format
+msgid "%d Item"
+msgid_plural "%d Items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/shared/components/DataViewsList.tsx:380
+msgid "Deselect all"
+msgstr ""
+
+#: src/shared/components/DataViewsList.tsx:381
+msgid "Select all"
+msgstr ""
+
+#: src/shared/components/DataViewsList.tsx:425
+msgid "Clear selection"
+msgstr ""
+
+#: src/shared/components/DataViewsList.tsx:797
+msgid "Item"
+msgstr ""
+
+#: src/shared/components/Header.tsx:133
+msgid "Path"
+msgstr ""
+
+#: src/shared/components/Header.tsx:160
+#: src/shared/components/Header.tsx:161
+#: src/shared/components/Modal.tsx:107
+#: src/topology-console/components/TopologySettingsPanel.tsx:339
+msgid "Close"
+msgstr ""
+
+#: src/shared/components/Header.tsx:178
+msgid "NEW"
+msgstr ""
+
+#: src/shared/components/Header.tsx:185
+msgid "OPEN"
+msgstr ""
+
+#: src/shared/components/Header.tsx:197
+msgid "SAVE"
+msgstr ""
+
+#: src/shared/components/Header.tsx:205
+msgid "Download the editor topology as a .tsl file"
+msgstr ""
+
+#: src/shared/components/Header.tsx:210
+msgid "DOWNLOAD"
+msgstr ""
+
+#: src/shared/components/Header.tsx:222
+msgid "Load a .tsl file into the editor (replaces the draft)"
+msgstr ""
+
+#: src/shared/components/Header.tsx:227
+msgid "UPLOAD"
+msgstr ""
+
+#: src/shared/components/Header.tsx:251
+msgid "Delete this user-saved topology (stock copies are protected)"
+msgstr ""
+
+#: src/shared/components/Header.tsx:256
+msgid "DELETE"
+msgstr ""
+
+#: src/shared/components/Header.tsx:266
+msgid "Topology settings (partitions and other frontmatter)"
+msgstr ""
+
+#: src/shared/components/Header.tsx:271
+msgid "SETTINGS"
+msgstr ""
+
+#: src/shared/components/Header.tsx:284
+#: src/topology-console/components/Inspector.tsx:1357
+msgid "EDIT"
+msgstr ""
+
+#: src/shared/components/Header.tsx:306
+msgid "LIVE"
+msgstr ""
+
+#: src/shared/components/LogBrowser.tsx:94
+#: src/topology-console/components/Inspector.tsx:2284
+#: src/topology-console/components/Inspector.tsx:2646
+msgid "Live"
+msgstr ""
+
+#: src/shared/components/LogBrowser.tsx:104
+msgid "Replay"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:54
+msgid "Paste a message ID (seg:offset:len) or a bare offset."
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:151
+msgid "Browse a source"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:309
+msgid "Paused"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:310
+msgid "Waiting for log lines…"
+msgstr ""
+
+#. translators: 1: number of lines shown, 2: total number of lines.
+#: src/shared/components/LogStreamViewer.tsx:321
+#, js-format
+msgid "%1$d / %2$d line"
+msgid_plural "%1$d / %2$d lines"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of lines.
+#: src/shared/components/LogStreamViewer.tsx:333
+#, js-format
+msgid "%d line"
+msgid_plural "%d lines"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: lines-per-second rate (one decimal place).
+#: src/shared/components/LogStreamViewer.tsx:347
+#, js-format
+msgid "%s lines/s"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:396
+msgid "Filter the stream"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:398
+msgid "Filter…"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:411
+msgid "Jump to an offset"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:412
+msgid "seg:offset"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:418
+msgid "Jump: paste a message ID (seg:off:len) or a bare offset, Enter pauses and steps that message"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:430
+msgid "Resume streaming"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:431
+msgid "Pause streaming"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:442
+#: src/topology-console/components/TimeTravelPanel.tsx:399
+msgid "Step one message"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:443
+msgid "Step one message (paused only)"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:455
+msgid "Debug rows: ID · KEY · VALUE, pretty structs, full lines"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:468
+msgid "Clear all lines"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:470
+msgid "Clear"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:481
+msgid "Hide the browse rail"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:482
+msgid "Show the browse rail"
+msgstr ""
+
+#: src/shared/components/LogStreamViewer.tsx:503
+msgid "Connection lost. Reconnecting…"
+msgstr ""
+
+#: src/shared/components/RefreshPicker.tsx:51
+msgid "Refresh interval"
+msgstr ""
+
+#: src/shared/components/Skeleton.tsx:42
+msgid "Loading"
+msgstr ""
+
+#. translators: 1: the reader, 2: number of log lines skipped.
+#: src/shared/components/UnparseableLinesNotice.tsx:80
+#, js-format
+msgid "%1$s: %2$d line would not parse and was skipped."
+msgid_plural "%1$s: %2$d lines would not parse and were skipped."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of log lines skipped.
+#: src/shared/components/UnparseableLinesNotice.tsx:91
+#, js-format
+msgid "%d line would not parse and was skipped."
+msgid_plural "%d lines would not parse and were skipped."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/shared/components/Unread.tsx:41
+msgid "This could not be read just now. Try again."
+msgstr ""
+
+#: src/shared/components/Unread.tsx:50
+msgid "Try again"
+msgstr ""
+
+#: src/shared/components/Unread.tsx:54
+msgid "This could not be read just now."
+msgstr ""
+
+#: src/shared/composition/CompositionEditor.tsx:345
 msgid "Edit the layout on a wider screen."
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:357
+#: src/shared/composition/CompositionEditor.tsx:356
 msgid "Back"
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:395
+#: src/shared/composition/CompositionEditor.tsx:394
 msgid "Start from"
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:402
+#: src/shared/composition/CompositionEditor.tsx:401
 msgid "Choose a pattern"
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:422
-#: src/shared/composition/CompositionEditor.tsx:476
+#: src/shared/composition/CompositionEditor.tsx:421
+#: src/shared/composition/CompositionEditor.tsx:477
 #: src/shared/composition/page/ComposedLayout.tsx:90
 #: src/shared/composition/page/ComposedLayout.tsx:108
 msgid "Restore default"
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:430
-#: src/shared/composition/CompositionEditor.tsx:477
-#: src/shared/composition/page/ComposedLayout.tsx:109
-#: src/sessions/SessionsAdmin.js:150
-#: src/sessions/SessionsAdmin.js:434
-#: src/topology-console/components/Inspector.js:1442
-#: src/topology-console/components/Inspector.js:1635
-#: src/topology-console/components/Inspector.js:1859
-#: src/topology-console/components/Modal.js:297
-#: src/topology-console/components/Modal.js:363
-#: src/topology-console/components/Modal.js:531
-#: src/topology-console/components/OpenTopologyModal.js:123
-#: src/topology-console/TopologyConsole.js:1959
-#: src/topology-console/TopologyConsole.js:2035
-#: src/vault/VaultAdmin.js:71
-#: src/vault/VaultAdmin.js:526
-msgid "Cancel"
-msgstr ""
-
-#: src/shared/composition/CompositionEditor.tsx:438
-#: src/topology-console/components/CanvasFrame.js:111
+#: src/shared/composition/CompositionEditor.tsx:439
+#: src/topology-console/components/CanvasFrame.tsx:132
 msgid "Save layout"
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:454
-#: src/shared/composition/page/ComposedPageFrame.tsx:178
+#: src/shared/composition/CompositionEditor.tsx:455
+#: src/shared/composition/page/ComposedPageFrame.tsx:184
 msgid "Discard your changes to this layout?"
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:458
-#: src/shared/composition/page/ComposedPageFrame.tsx:182
+#: src/shared/composition/CompositionEditor.tsx:459
+#: src/shared/composition/page/ComposedPageFrame.tsx:188
 msgid "Discard changes"
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:459
-#: src/shared/composition/page/ComposedPageFrame.tsx:183
-#: src/topology-console/TopologyConsole.js:1932
+#: src/shared/composition/CompositionEditor.tsx:460
+#: src/shared/composition/page/ComposedPageFrame.tsx:189
+#: src/topology-console/TopologyConsole.tsx:2123
 msgid "Keep editing"
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:468
+#: src/shared/composition/CompositionEditor.tsx:469
 #: src/shared/composition/page/ComposedLayout.tsx:100
 msgid "Restore the default layout?"
 msgstr ""
 
-#: src/shared/composition/CompositionEditor.tsx:472
+#: src/shared/composition/CompositionEditor.tsx:473
 #: src/shared/composition/page/ComposedLayout.tsx:104
 msgid "Everyone who opens this page will see the default."
 msgstr ""
@@ -177,12 +1413,59 @@ msgstr ""
 msgid "A plugin’s composition declaration was refused. The server log says why."
 msgstr ""
 
-#: src/shared/composition/page/ComposedPageFrame.tsx:141
+#: src/shared/composition/page/ComposedPageFrame.tsx:147
 msgid "Layout actions"
 msgstr ""
 
 #: src/shared/composition/page/editMode.ts:110
 msgid "Edit layout"
+msgstr ""
+
+#. translators: %s: the chart's title.
+#: src/shared/hooks/useChartExpand.ts:31
+#, js-format
+msgid "Shrink %s"
+msgstr ""
+
+#. translators: %s: the chart's title.
+#: src/shared/hooks/useChartExpand.ts:33
+#, js-format
+msgid "Expand %s"
+msgstr ""
+
+#: src/shared/hooks/useLogPositions.tsx:378
+msgid "Pick a source to jump within."
+msgstr ""
+
+#: src/shared/hooks/useLogPositions.tsx:386
+msgid "Nothing to jump to: paste a message ID (seg:offset:len), or a bare offset once a segment is streaming."
+msgstr ""
+
+#. translators: %d: log segment number.
+#: src/shared/hooks/useLogPositions.tsx:424
+#, js-format
+msgid "Segment %d"
+msgstr ""
+
+#: src/shared/hooks/useLogPositions.tsx:429
+msgid "Segments"
+msgstr ""
+
+#: src/shared/hooks/useStreamGraph.ts:706
+msgid "All partitions (live)"
+msgstr ""
+
+#: src/shared/hooks/useStreamGraph.ts:726
+msgid "Browse a partition"
+msgstr ""
+
+#: src/shared/tabs/TabBar.tsx:170
+#: src/topology-console/components/TriageView.tsx:515
+msgid "View"
+msgstr ""
+
+#: src/shared/tabs/TabHost.tsx:252
+msgid "Developer tools"
 msgstr ""
 
 #: src/shared/theme.ts:51
@@ -249,15 +1532,1400 @@ msgstr ""
 msgid "Control-Room SCADA"
 msgstr ""
 
-#: src/shared/utils/formatters.ts:221
-#: src/event-dashboards/blocks/probe-table.js:109
-#: src/event-dashboards/TopologyRow.js:99
-msgid "stalled"
+#: src/station/Station.tsx:60
+msgid "Station"
+msgstr ""
+
+#: src/station/Station.tsx:80
+msgid "No tools registered yet."
+msgstr ""
+
+#: src/station/stationEditor.tsx:21
+msgid "Edit the Overview layout"
+msgstr ""
+
+#: src/station/stationEditor.tsx:22
+msgid "Edit the Jobs layout"
+msgstr ""
+
+#: src/station/stationEditor.tsx:23
+msgid "Edit the Tables layout"
+msgstr ""
+
+#: src/station/stationEditor.tsx:25
+msgid "Edit the Aggregator layout"
+msgstr ""
+
+#: src/topology-console/components/CanvasFrame.tsx:127
+msgid "Save current node positions as this topology's default layout"
+msgstr ""
+
+#: src/topology-console/components/CanvasFrame.tsx:140
+msgid "Revert to this topology's saved layout (or auto-layout if none)"
+msgstr ""
+
+#: src/topology-console/components/CanvasFrame.tsx:145
+msgid "Reset layout"
+msgstr ""
+
+#: src/topology-console/components/CanvasFrame.tsx:153
+msgid "Tear down + rebuild the browser console graph (recover from a self-inflicted edit) — does not reload the page"
+msgstr ""
+
+#: src/topology-console/components/CanvasFrame.tsx:158
+msgid "Reset graph"
+msgstr ""
+
+#: src/topology-console/components/CanvasFrame.tsx:168
+msgid "Project"
+msgstr ""
+
+#: src/topology-console/components/CanvasFrame.tsx:173
+msgid "Drawn"
+msgstr ""
+
+#: src/topology-console/components/CanvasFrame.tsx:177
+msgid "Sheet"
+msgstr ""
+
+#: src/topology-console/components/CanvasFrame.tsx:185
+msgid "Scale"
+msgstr ""
+
+#: src/topology-console/components/CanvasFrame.tsx:186
+msgid "do not detail"
+msgstr ""
+
+#: src/topology-console/components/CanvasToggles.tsx:46
+msgid "Force canvas"
+msgstr ""
+
+#: src/topology-console/components/CanvasToggles.tsx:51
+msgid "Show sinks"
+msgstr ""
+
+#: src/topology-console/components/CanvasToggles.tsx:54
+msgid "Keep warm"
+msgstr ""
+
+#: src/topology-console/components/CtorField.tsx:271
+msgid "(no formatters registered)"
+msgstr ""
+
+#: src/topology-console/components/CtorField.tsx:275
+msgid "(pick a formatter)"
+msgstr ""
+
+#: src/topology-console/components/CtorField.tsx:290
+msgid "(no vault entries)"
+msgstr ""
+
+#: src/topology-console/components/CtorField.tsx:291
+msgid "(pick a vault)"
+msgstr ""
+
+#: src/topology-console/components/CtorField.tsx:310
+msgid "(no vault groups)"
+msgstr ""
+
+#: src/topology-console/components/CtorField.tsx:311
+msgid "(pick a vault group)"
+msgstr ""
+
+#: src/topology-console/components/CtorField.tsx:331
+msgid "(node or path)"
+msgstr ""
+
+#. translators: %s: constructor-argument name.
+#: src/topology-console/components/CtorField.tsx:389
+#, js-format
+msgid "Reset %s to its default"
+msgstr ""
+
+#: src/topology-console/components/ForceCanvas.tsx:239
+#: src/topology-console/components/SchematicCanvas.tsx:1938
+msgid "Topology canvas"
+msgstr ""
+
+#: src/topology-console/components/GraphView.tsx:811
+msgid "Expand inspector"
+msgstr ""
+
+#: src/topology-console/components/GraphView.tsx:812
+msgid "Collapse inspector"
+msgstr ""
+
+#: src/topology-console/components/HullPanel.tsx:307
+msgid "Untitled topology"
+msgstr ""
+
+#. translators: %d: number of nodes the include provides.
+#: src/topology-console/components/HullPanel.tsx:324
+#, js-format
+msgid "%d node"
+msgid_plural "%d nodes"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: topology name.
+#: src/topology-console/components/HullPanel.tsx:339
+#, js-format
+msgid "Open %s.tsl"
+msgstr ""
+
+#: src/topology-console/components/HullPanel.tsx:356
+msgid "Remove include"
+msgstr ""
+
+#: src/topology-console/components/HullPanel.tsx:371
+msgid "Provides"
+msgstr ""
+
+#: src/topology-console/components/HullPanel.tsx:392
+msgid "Shared"
+msgstr ""
+
+#: src/topology-console/components/HullPanel.tsx:415
+msgid "Interface"
+msgstr ""
+
+#: src/topology-console/components/IncludeTree.tsx:160
+msgid "Includes"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:164
+msgid "Owned by <owner />, which builds it, so it cannot be deleted or renamed here."
+msgstr ""
+
+#. translators: %d: minutes of accumulated history.
+#. translators: %d: trailing activity window length in minutes.
+#: src/topology-console/components/Inspector.tsx:288
+#: src/topology-console/components/ProcessStats.tsx:78
+#, js-format
+msgid "last ~%dm"
+msgstr ""
+
+#. translators: %d: seconds of accumulated history.
+#. translators: %d: trailing activity window length in seconds.
+#: src/topology-console/components/Inspector.tsx:295
+#: src/topology-console/components/ProcessStats.tsx:72
+#, js-format
+msgid "last ~%ds"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:299
+msgid "live"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:388
+msgid "streaming"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:392
+msgid "just now"
+msgstr ""
+
+#. translators: %s: seconds since last activity.
+#: src/topology-console/components/Inspector.tsx:397
+#, js-format
+msgid "%ss ago"
+msgstr ""
+
+#. translators: %d: hours since last activity.
+#: src/topology-console/components/Inspector.tsx:410
+#, js-format
+msgid "%dh ago"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:442
+msgid "Name cannot be empty."
+msgstr ""
+
+#. translators: %s: the node name the user tried to use.
+#: src/topology-console/components/Inspector.tsx:447
+#, js-format
+msgid "Name '%s' already in use."
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:452
+msgid "Letters, digits, dot, dash, underscore, colon only."
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:477
+msgid "Rename refused — name already taken."
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:737
+msgid "+ add target…"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:798
+#: includes/config-system/class-settings-renderer.php:238
+msgid "(none)"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:803
+msgid "Plus virtual edge(s) from command args — manage in Class Commands."
+msgstr ""
+
+#. translators: %s: target node name to remove.
+#. translators: %s: variable name.
+#: src/topology-console/components/Inspector.tsx:848
+#: src/topology-console/components/TopologySettingsPanel.tsx:521
+#, js-format
+msgid "Remove %s"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1054
+msgid "BORROWED"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1062
+#: src/topology-console/components/Inspector.tsx:1388
+#: src/topology-console/components/Inspector.tsx:2654
+msgid "Routing"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1078
+#: src/topology-console/components/Inspector.tsx:1404
+#: src/topology-console/components/Inspector.tsx:2700
+msgid "Constructor"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1081
+#: src/topology-console/components/Inspector.tsx:1407
+msgid "No constructor arguments."
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1152
+msgid "Class Commands"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1155
+msgid "No commands registered."
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1366
+msgid "Delete node"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1372
+msgid "Identity"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1593
+msgid "Run"
+msgstr ""
+
+#. translators: %s: verb name (TM_REQUEST-prefixed for requests).
+#. translators: %s: payload noun (bytes / info / JSON).
+#: src/topology-console/components/Inspector.tsx:1651
+#: src/topology-console/components/Inspector.tsx:3172
+#, js-format
+msgid "Send %s"
+msgstr ""
+
+#. translators: %s: the source node id.
+#: src/topology-console/components/Inspector.tsx:1746
+#, js-format
+msgid "Register a listener on %s"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1755
+#: src/topology-console/components/TimelineView.tsx:161
+msgid "Event"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1771
+msgid "Listener node"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1804
+#: src/topology-console/components/Inspector.tsx:2997
+msgid "Register"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1938
+msgid "Compose a message"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1962
+msgid "Timestamp"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1963
+msgid "now (default)"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1984
+msgid "From (reply path)"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1985
+msgid "this session (default)"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:1992
+msgid "To (node)"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2008
+msgid "Name"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2010
+msgid "Arguments"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2012
+#: src/topology-console/components/TimelineView.tsx:164
+msgid "Payload"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2044
+#: src/topology-console/components/Inspector.tsx:2939
+msgid "Send"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2294
+msgid "Views"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2300
+msgid "Current-scope timers + handles as live sortable grids"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2305
+#: src/topology-console/components/InspectorViewModal.tsx:49
+msgid "Runtime"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2311
+msgid "Per-node throughput + Router profiling as a sortable grid"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2316
+#: src/topology-console/components/InspectorViewModal.tsx:50
+msgid "Profiler"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2322
+msgid "DEBUG traces from the transcript as a filterable timeline"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2327
+msgid "Timeline"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2333
+msgid "Compose a message — pick its type, target and every envelope field"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2338
+msgid "Compose"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2343
+#: src/topology-console/components/Inspector.tsx:3003
+msgid "Toggles"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2356
+#: src/topology-console/components/InspectorViewModal.tsx:123
+msgid "Stop tracing every node — `trace * 0`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2360
+#: src/topology-console/components/InspectorViewModal.tsx:127
+msgid "Trace every node — `trace * 1`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2367
+#: src/topology-console/components/InspectorViewModal.tsx:134
+msgid "stop trace"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2368
+#: src/topology-console/components/InspectorViewModal.tsx:135
+msgid "trace"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2390
+msgid "Stop _router profiling — `profile off`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2394
+msgid "Profile every _router dispatch — `profile on`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2401
+#: src/topology-console/components/ProfilerView.tsx:190
+msgid "stop profiling"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2402
+#: src/topology-console/components/ProfilerView.tsx:191
+msgid "profile"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2421
+#: src/topology-console/components/Inspector.tsx:2452
+msgid "Quiet the Dumper — `debug_level 0`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2425
+msgid "Per-message Dumper header — `debug_level 1`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2432
+msgid "stop debug"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2433
+msgid "debug"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2456
+msgid "Verbose Dumper trace — `debug_level 2`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2463
+msgid "stop verbose"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2464
+msgid "verbose"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2469
+#: src/topology-console/components/Inspector.tsx:2886
+msgid "Commands"
+msgstr ""
+
+#. translators: %s: the node id that is no longer present.
+#. translators: %s: the node that is no longer present.
+#: src/topology-console/components/Inspector.tsx:2514
+#: src/topology-console/components/Inspector.tsx:2579
+#, js-format
+msgid "%s no longer present"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2564
+msgid "Opened from <owner />."
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2738
+#: src/topology-console/components/ProcessStats.tsx:271
+msgid "Activity"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2743
+msgid "messages /s"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2751
+#: src/topology-console/components/ProcessStats.tsx:221
+msgid "bytes read /s"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2759
+#: src/topology-console/components/ProcessStats.tsx:226
+msgid "bytes written /s"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2769
+#: src/topology-console/components/ProcessStats.tsx:285
+msgid "Throughput"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2770
+#: src/topology-console/components/ProcessStats.tsx:286
+msgid "cumulative"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2826
+msgid "Stats"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2827
+msgid "per verb"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2834
+msgid "Time Travel"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2856
+msgid "Dead-Letter Queue"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2861
+msgid "Inspect, requeue, and purge this node’s quarantined records"
+msgstr ""
+
+#. translators: %d: dead-letter segment count.
+#: src/topology-console/components/Inspector.tsx:2869
+#, js-format
+msgid "Triage (%d)"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2872
+#: src/topology-console/components/InspectorViewModal.tsx:52
+msgid "Triage"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2876
+#: src/topology-console/components/TriageView.tsx:438
+msgid "No quarantined records."
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2894
+msgid "Send `dump_node <name>` to the worker"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2899
+msgid "Dump"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2907
+msgid "Send `dump_config <name>` — the node's make_node config line"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2912
+msgid "Config"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2923
+msgid "Send a TM_COMMAND payload to this node via `command_node <name> <phrase>`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2928
+msgid "Command"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2934
+msgid "Send a TM_BYTESTREAM payload to this node via `send_node <name> <bytes>`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2945
+msgid "Send a TM_REQUEST payload — `request_node <name> <payload>`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2950
+msgid "Request"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2956
+msgid "Send a TM_INFO payload — `tell_node <name> <info>`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2961
+msgid "Tell"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2967
+msgid "Send a TM_STRUCT JSON payload — `send_struct <name> <json>`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2972
+msgid "Struct"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2980
+msgid "Send end-of-stream — `send_eof <name>` (TM_EOF)"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2985
+msgid "EOF"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:2992
+msgid "Register a listener for one of this node’s events — `register <source> <target> <event>`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:3016
+msgid "Stop tracing — `trace <name> 0`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:3020
+msgid "Start tracing — `trace <name> 1`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:3027
+msgid "Stop Trace"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:3028
+msgid "Trace"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:3045
+msgid "Disconnect this session from the Tee — `disconnect_node <name>`"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:3049
+msgid "Connect this session to the Tee — `connect_node <name>` (its output then flows into the transcript)"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:3056
+msgid "Disconnect"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:3057
+msgid "Connect"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:3089
+msgid "Class Commands and Requests"
+msgstr ""
+
+#: src/topology-console/components/Inspector.tsx:3127
+msgid "Listeners"
+msgstr ""
+
+#. translators: %1$s: listener node; %2$s: event.
+#: src/topology-console/components/Inspector.tsx:3145
+#, js-format
+msgid "Unregister %1$s from %2$s"
+msgstr ""
+
+#. translators: %1$s: payload noun; %2$s: the node id.
+#: src/topology-console/components/Inspector.tsx:3177
+#, js-format
+msgid "Send %1$s to %2$s:"
+msgstr ""
+
+#: src/topology-console/components/InspectorViewModal.tsx:51
+msgid "Event Timeline"
+msgstr ""
+
+#: src/topology-console/components/Modal.tsx:333
+msgid "Confirm"
+msgstr ""
+
+#: src/topology-console/components/Modal.tsx:410
+#: src/topology-console/TopologyConsole.tsx:2178
+msgid "Save"
+msgstr ""
+
+#. translators: %s: the regular expression the input must match.
+#: src/topology-console/components/Modal.tsx:467
+#, js-format
+msgid "Invalid: must match %s"
+msgstr ""
+
+#. translators: %s: class shell name (e.g. "Partition").
+#: src/topology-console/components/Modal.tsx:562
+#, js-format
+msgid "Add %s"
+msgstr ""
+
+#: src/topology-console/components/Modal.tsx:577
+#: src/topology-console/components/TopologySettingsPanel.tsx:533
+msgid "name"
+msgstr ""
+
+#: src/topology-console/components/Modal.tsx:621
+#: src/topology-console/components/TopologySettingsPanel.tsx:555
+msgid "Add"
+msgstr ""
+
+#. translators: %s: the node that owns them.
+#: src/topology-console/components/NodeCard.tsx:360
+#, js-format
+msgid "Owned nodes of %s"
+msgstr ""
+
+#. translators: 1: a node's name, 2: its class.
+#: src/topology-console/components/NodeCard.tsx:511
+#: src/topology-console/components/SidecarsPopover.tsx:314
+#, js-format
+msgid "%1$s (%2$s)"
+msgstr ""
+
+#: src/topology-console/components/NodePathInput.tsx:23
+msgid "A node path cannot hold a space."
+msgstr ""
+
+#: src/topology-console/components/OpenTopologyModal.tsx:63
+msgid "Open topology"
+msgstr ""
+
+#: src/topology-console/components/OpenTopologyModal.tsx:73
+msgid "Failed to load list."
+msgstr ""
+
+#: src/topology-console/components/OpenTopologyModal.tsx:78
+msgid "No topologies registered."
+msgstr ""
+
+#: src/topology-console/components/OpenTopologyModal.tsx:109
+msgid "active"
+msgstr ""
+
+#: src/topology-console/components/Palette.tsx:282
+msgid "Expand palette"
+msgstr ""
+
+#: src/topology-console/components/Palette.tsx:283
+msgid "Collapse palette"
+msgstr ""
+
+#: src/topology-console/components/ProcessStats.tsx:158
+msgid "peak"
+msgstr ""
+
+#: src/topology-console/components/ProcessStats.tsx:218
+msgid "messages in /s"
+msgstr ""
+
+#: src/topology-console/components/ProcessStats.tsx:219
+msgid "messages out /s"
+msgstr ""
+
+#. translators: %d: error line count.
+#: src/topology-console/components/ProcessStats.tsx:314
+#, js-format
+msgid "%d err"
+msgstr ""
+
+#. translators: %d: warning line count.
+#: src/topology-console/components/ProcessStats.tsx:321
+#, js-format
+msgid "%d warn"
+msgstr ""
+
+#. translators: %d: debug line count.
+#: src/topology-console/components/ProcessStats.tsx:328
+#, js-format
+msgid "%d dbg"
+msgstr ""
+
+#: src/topology-console/components/ReplFooter.tsx:553
+msgid "Drag to resize transcript"
+msgstr ""
+
+#: src/topology-console/components/ReplFooter.tsx:557
+msgid "Resize transcript"
+msgstr ""
+
+#: src/topology-console/components/ReplFooter.tsx:585
+#: src/topology-console/components/ReplFooter.tsx:589
+msgid "Minimize transcript"
+msgstr ""
+
+#: src/topology-console/components/ReplFooter.tsx:605
+msgid "Clear and minimize transcript (Ctrl+L clears only)"
+msgstr ""
+
+#: src/topology-console/components/ReplFooter.tsx:609
+msgid "Clear and minimize transcript"
+msgstr ""
+
+#: src/topology-console/components/ReplFooter.tsx:641
+msgid "Connecting…"
+msgstr ""
+
+#: src/topology-console/components/ReplFooter.tsx:671
+#: src/topology-console/components/ReplFooter.tsx:672
+msgid "Restore transcript"
+msgstr ""
+
+#: src/topology-console/components/RuntimeView.tsx:150
+msgid "Timers"
+msgstr ""
+
+#: src/topology-console/components/RuntimeView.tsx:164
+msgid "Handles"
+msgstr ""
+
+#. translators: %s: the node that owns the listed nodes.
+#: src/topology-console/components/SidecarsPopover.tsx:288
+#, js-format
+msgid "Owned by %s"
+msgstr ""
+
+#: src/topology-console/components/TimelineView.tsx:137
+msgid "filter node…"
+msgstr ""
+
+#: src/topology-console/components/TimelineView.tsx:140
+msgid "Filter timeline by node"
+msgstr ""
+
+#: src/topology-console/components/TimelineView.tsx:144
+msgid "filter event…"
+msgstr ""
+
+#: src/topology-console/components/TimelineView.tsx:147
+msgid "Filter timeline by event"
+msgstr ""
+
+#: src/topology-console/components/TimelineView.tsx:158
+msgid "Node"
+msgstr ""
+
+#: src/topology-console/components/TimelineView.tsx:188
+msgid "No traces yet — toggle Trace on a node (the Inspector’s Trace button) to populate the timeline."
+msgstr ""
+
+#: src/topology-console/components/TimeTravelPanel.tsx:79
+msgid "cursor"
+msgstr ""
+
+#: src/topology-console/components/TimeTravelPanel.tsx:114
+msgid "No keyframes yet."
+msgstr ""
+
+#. translators: %d is an offsetlog frame id.
+#: src/topology-console/components/TimeTravelPanel.tsx:209
+#, js-format
+msgid "on frame %d"
+msgstr ""
+
+#. translators: %1$d and %2$d are adjacent offsetlog frame ids.
+#: src/topology-console/components/TimeTravelPanel.tsx:217
+#, js-format
+msgid "between frame %1$d and %2$d"
+msgstr ""
+
+#. translators: %d is an offsetlog frame id.
+#: src/topology-console/components/TimeTravelPanel.tsx:224
+#, js-format
+msgid "after frame %d"
+msgstr ""
+
+#: src/topology-console/components/TimeTravelPanel.tsx:387
+msgid "Rewind to previous frame"
+msgstr ""
+
+#: src/topology-console/components/TimeTravelPanel.tsx:393
+msgid "Pause"
+msgstr ""
+
+#: src/topology-console/components/TimeTravelPanel.tsx:405
+msgid "Play"
+msgstr ""
+
+#: src/topology-console/components/TimeTravelPanel.tsx:411
+msgid "Fast-forward to next frame"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:280
+msgid "Name must start with a letter or underscore and use only letters, numbers, and underscores."
+msgstr ""
+
+#. translators: %s: variable name.
+#: src/topology-console/components/TopologySettingsPanel.tsx:294
+#, js-format
+msgid "\"%s\" is already in use."
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:302
+msgid "Value cannot be empty."
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:331
+#: src/topology-console/components/TopologySettingsPanel.tsx:334
+msgid "Topology settings"
+msgstr ""
+
+#. translators: 1: default partition count, 2: partition ceiling.
+#: src/topology-console/components/TopologySettingsPanel.tsx:367
+#, js-format
+msgid "Empty = config default (%1$d). Max %2$d."
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:381
+msgid "Stale timeout (s)"
+msgstr ""
+
+#. translators: %d: default stale timeout in seconds.
+#: src/topology-console/components/TopologySettingsPanel.tsx:398
+#, js-format
+msgid "Empty = default (%d)."
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:408
+msgid "Idle window (s)"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:423
+msgid "0 = resident. Above 0, the worker exits after that long with every reporter idle, and a write to a partition it tails brings it back."
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:431
+msgid "Max runtime (s)"
+msgstr ""
+
+#. translators: %d: default worker lifetime in seconds.
+#: src/topology-console/components/TopologySettingsPanel.tsx:445
+#, js-format
+msgid "Empty = default (%d). 0 = the worker never recycles, so new code reaches it on a restart or `shutdown`."
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:458
+msgid "Secure level"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:465
+msgid "Not declared"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:468
+msgid "insecure — no restrictions"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:471
+msgid "secure — climb one level"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:474
+msgid "1 — no graph construction"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:477
+msgid "2 — also no reply_to"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:480
+msgid "3 — also no re-wiring"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:484
+msgid "Written as the last line. Undeclared logs a warning each tick."
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:493
+msgid "Other variables"
+msgstr ""
+
+#. translators: %s: variable name.
+#: src/topology-console/components/TopologySettingsPanel.tsx:505
+#, js-format
+msgid "Value for %s"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:534
+msgid "New variable name"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:543
+msgid "value"
+msgstr ""
+
+#: src/topology-console/components/TopologySettingsPanel.tsx:544
+msgid "New variable value"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:324
+msgid "The record came back in an unexpected shape."
+msgstr ""
+
+#. translators: %d: number of quarantined records.
+#: src/topology-console/components/TriageView.tsx:399
+#, js-format
+msgid "%d quarantined"
+msgstr ""
+
+#. translators: %d: count of records predating indexing.
+#: src/topology-console/components/TriageView.tsx:407
+#, js-format
+msgid "%d older records predate indexing — replay via wp nodes ingest"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:419
+msgid "Could not read the dead-letter queue."
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:454
+msgid "TIME"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:457
+msgid "REASON"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:460
+msgid "STATUS"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:463
+msgid "ATTEMPTS"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:466
+msgid "SOURCE"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:469
+msgid "LOCATOR"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:511
+msgid "Hide"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:531
+msgid "Requeue"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:547
+#: src/vault/VaultAdmin.tsx:97
+#: src/vault/VaultAdmin.tsx:237
+msgid "Remove"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:582
+msgid "Refresh"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:592
+msgid "Confirm purge"
+msgstr ""
+
+#: src/topology-console/components/TriageView.tsx:593
+msgid "Purge"
+msgstr ""
+
+#: src/topology-console/components/VerbStats.tsx:98
+msgid "No calls since the Table was built or reset."
+msgstr ""
+
+#: src/topology-console/core/outgoingGate.ts:35
+msgid "[no SSE session yet] retry once CONNECTED"
+msgstr ""
+
+#: src/topology-console/hooks/useGraphHandlers.ts:48
+msgid "No console session yet; retry once connected."
+msgstr ""
+
+#: src/topology-console/hooks/useGraphHandlers.ts:240
+msgid "Arguments: unclosed quote"
+msgstr ""
+
+#. translators: %s: the JSON parser's message.
+#: src/topology-console/hooks/useGraphHandlers.ts:257
+#, js-format
+msgid "Value is not JSON: %s"
+msgstr ""
+
+#. translators: %s: what the send raised.
+#: src/topology-console/hooks/useGraphHandlers.ts:432
+#, js-format
+msgid "Sent; the send raised: %s"
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:607
+msgid "Failed to load the PHP class catalog."
+msgstr ""
+
+#. translators: 1: source line, 2: the statement, 3: why it was refused.
+#: src/topology-console/TopologyConsole.tsx:711
+#, js-format
+msgid "line %1$d: %2$s — %3$s"
+msgstr ""
+
+#. translators: 1: topology name, 2: source (stock or user).
+#: src/topology-console/TopologyConsole.tsx:875
+#, js-format
+msgid "Loaded %1$s (%2$s)."
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:890
+msgid "Failed to load topology."
+msgstr ""
+
+#. translators: %s: topology name.
+#: src/topology-console/TopologyConsole.tsx:950
+#, js-format
+msgid "Saved layout for %s."
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:1366
+msgid "Leaving edit mode drops the draft topology. This cannot be undone."
+msgstr ""
+
+#. translators: %s: topology name.
+#: src/topology-console/TopologyConsole.tsx:1591
+#, js-format
+msgid "Deleted %s."
+msgstr ""
+
+#. translators: %s: topology name being opened.
+#: src/topology-console/TopologyConsole.tsx:1698
+#, js-format
+msgid "Opening %s replaces the draft topology. This cannot be undone."
+msgstr ""
+
+#. translators: %s: uploaded file name.
+#: src/topology-console/TopologyConsole.tsx:1797
+#, js-format
+msgid "Loaded %s into the editor."
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:1818
+msgid "Upload failed"
+msgstr ""
+
+#. translators: %d: line number in the topology source.
+#: src/topology-console/TopologyConsole.tsx:1840
+#, js-format
+msgid "(line %d)"
+msgstr ""
+
+#. translators: %d: number of restarted fleets.
+#: src/topology-console/TopologyConsole.tsx:1856
+#, js-format
+msgid "Restarted %d fleet."
+msgid_plural "Restarted %d fleets."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: topology name, 2: "Restarted N fleet(s)." phrase.
+#: src/topology-console/TopologyConsole.tsx:1868
+#, js-format
+msgid "Saved %1$s. %2$s"
+msgstr ""
+
+#. translators: %s: topology name.
+#: src/topology-console/TopologyConsole.tsx:1924
+#, js-format
+msgid "Activated %s."
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2114
+msgid "Discard unsaved changes?"
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2119
+msgid "Discard"
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2134
+msgid "Delete topology?"
+msgstr ""
+
+#. translators: %s: topology name.
+#: src/topology-console/TopologyConsole.tsx:2140
+#, js-format
+msgid "Delete user-saved topology \"%s\"? This cannot be undone."
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2146
+msgid "Delete"
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2161
+msgid "Save topology"
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2165
+msgid "Choose a name. Letters, numbers, dash, underscore."
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2169
+msgid "my-topology"
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2188
+msgid "Activate now?"
+msgstr ""
+
+#. translators: %s: topology name.
+#: src/topology-console/TopologyConsole.tsx:2194
+#, js-format
+msgid "Topology \"%s\" was saved but is not running. Activate it now to spawn its workers?"
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2204
+msgid "Not now"
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2214
+msgid "Reset to saved layout?"
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2218
+msgid "This replaces your current customizations with the last saved layout (or auto-layout if none). You'll need to Save Layout to make changes permanent."
+msgstr ""
+
+#: src/topology-console/TopologyConsole.tsx:2222
+msgid "Reset"
+msgstr ""
+
+#: src/topology-console/utils/streamStatus.ts:13
+msgid "Connecting"
+msgstr ""
+
+#: src/topology-console/utils/streamStatus.ts:15
+msgid "Disconnected"
+msgstr ""
+
+#: src/topology-console/utils/streamStatus.ts:16
+msgid "Closed"
+msgstr ""
+
+#: src/vault/tabMeta.ts:30
+msgid "Vault"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:69
+msgid "Remove server"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:75
+msgid "Are you sure you want to remove this server?"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:123
+msgid "Adding…"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:124
+msgid "Saving…"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:126
+msgid "Testing…"
+msgstr ""
+
+#. translators: %s: connection error message.
+#: src/vault/VaultAdmin.tsx:129
+#, js-format
+msgid "Failed: %s"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:130
+msgid "Connected!"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:133
+msgid "Working…"
+msgstr ""
+
+#. translators: %s: removal error message.
+#: src/vault/VaultAdmin.tsx:136
+#, js-format
+msgid "Remove failed: %s"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:219
+msgid "Test"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:264
+msgid "ID is required"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:267
+msgid "ID may hold only letters, digits, - and _ (at most 64)"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:273
+msgid "Server URL is required"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:276
+msgid "URL must start with https://"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:279
+msgid "Group may hold only letters, digits, - and _ (at most 64)"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:325
+msgid "Add New Server"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:326
+msgid "Edit Server"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:388
+msgid "Letters, digits, hyphen, underscore."
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:393
+msgid "Renaming unlinks topologies that name it."
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:403
+msgid "Server URL"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:416
+msgid "HTTPS URL the credential goes to."
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:426
+#: src/vault/VaultAdmin.tsx:677
+msgid "Group"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:439
+msgid "Topologies reach servers by group."
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:449
+msgid "Username"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:463
+msgid "Set it for Basic auth."
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:473
+msgid "Application Password"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:491
+msgid "Application Password or API token."
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:495
+msgid "Blank keeps the stored one."
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:505
+msgid "Credential header"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:520
+msgid "Token header when Username is blank."
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:530
+msgid "Scheme"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:545
+msgid "Token prefix, or blank for none."
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:575
+msgid "Add Server"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:576
+msgid "Save Changes"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:655
+msgid "+ Add Server"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:674
+msgid "URL"
+msgstr ""
+
+#: src/vault/VaultAdmin.tsx:703
+msgid "No servers configured."
 msgstr ""
 
 #. Plugin Name of the plugin
 #: newspack-nodes.php
-#: includes/class-bootstrap.php:1711
+#: includes/class-bootstrap.php:1721
 msgid "Newspack Nodes"
 msgstr ""
 
@@ -552,20 +3220,20 @@ msgid "Approve a connection"
 msgstr ""
 
 #. translators: 1: consumer plugin name, 2: required version, 3: installed version.
-#: includes/class-bootstrap.php:1648
+#: includes/class-bootstrap.php:1658
 #, php-format
 msgid "%1$s requires Newspack Nodes %2$s or newer (found %3$s) and is dormant until Newspack Nodes is updated."
 msgstr ""
 
-#: includes/class-bootstrap.php:1671
+#: includes/class-bootstrap.php:1681
 msgid "Newspack Nodes health"
 msgstr ""
 
-#: includes/class-bootstrap.php:1707
+#: includes/class-bootstrap.php:1717
 msgid "Newspack Nodes is healthy"
 msgstr ""
 
-#: includes/class-bootstrap.php:1708
+#: includes/class-bootstrap.php:1718
 msgid "Newspack Nodes has health alerts"
 msgstr ""
 
@@ -743,11 +3411,6 @@ msgstr ""
 msgid "Restarts: %s"
 msgstr ""
 
-#: includes/config-system/class-settings-renderer.php:238
-#: src/topology-console/components/Inspector.js:706
-msgid "(none)"
-msgstr ""
-
 #. translators: 1: total count, 2: comma-separated sample of the first values, 3: count of remaining values.
 #: includes/config-system/class-settings-renderer.php:248
 #, php-format
@@ -756,2668 +3419,4 @@ msgstr ""
 
 #: includes/config-system/class-settings-renderer.php:514
 msgid "Reset to default (toggle, then Save)"
-msgstr ""
-
-#: src/event-aggregator/aggregatorSources.js:52
-msgid "Aggregator summary"
-msgstr ""
-
-#: src/event-aggregator/aggregatorSources.js:62
-msgid "Spokes connected"
-msgstr ""
-
-#: src/event-aggregator/aggregatorSources.js:67
-msgid "Spokes idle"
-msgstr ""
-
-#: src/event-aggregator/aggregatorSources.js:72
-msgid "Spokes"
-msgstr ""
-
-#: src/event-aggregator/aggregatorSources.js:80
-msgid "Aggregator servers"
-msgstr ""
-
-#. translators: %s: formatted time of the last update.
-#: src/event-aggregator/AggregatorTab.js:54
-#, js-format
-msgid "Updated %s"
-msgstr ""
-
-#: src/event-aggregator/AggregatorTab.js:57
-#: src/topology-console/components/Inspector.js:2352
-#: src/topology-console/components/TriageView.js:326
-msgid "Loading…"
-msgstr ""
-
-#: src/event-aggregator/AggregatorTab.js:64
-msgid "up"
-msgstr ""
-
-#. translators: %d: number of spokes between streams.
-#: src/event-aggregator/AggregatorTab.js:69
-#, js-format
-msgid "%d idle"
-msgstr ""
-
-#. translators: %d: number of seconds since the last update.
-#: src/event-aggregator/blocks/server-cards.js:71
-#, js-format
-msgid "%ds ago"
-msgstr ""
-
-#. translators: %d: number of minutes since the last update.
-#. translators: %d: minutes since last activity.
-#: src/event-aggregator/blocks/server-cards.js:78
-#: src/topology-console/components/Inspector.js:338
-#, js-format
-msgid "%dm ago"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:162
-msgid "timed out"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:165
-msgid "stream ended"
-msgstr ""
-
-#. translators: %d: seconds until the stream reopens.
-#: src/event-aggregator/blocks/server-cards.js:189
-#, js-format
-msgid "in %ds"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:248
-msgid "Reconnects"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:251
-#: src/topology-console/utils/streamStatus.js:15
-msgid "Connected"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:252
-msgid "Attempt"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:353
-msgid "Server HB"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:359
-msgid "Round trip"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:380
-#: src/event-dashboards/blocks/probe-table.js:65
-#: src/vault/VaultAdmin.js:624
-msgid "Status"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:403
-msgid "HTTP"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:427
-#: src/event-aggregator/blocks/server-cards.js:605
-msgid "Probing…"
-msgstr ""
-
-#. translators: 1: live, 2: stale, 3: held, 4: idle, 5: down workers.
-#: src/event-aggregator/blocks/server-cards.js:451
-#, js-format
-msgid "Workers %1$d live / %2$d stale / %3$d held / %4$d idle / %5$d down"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:464
-msgid "Worst lag unknown"
-msgstr ""
-
-#. translators: %d: worst consumer lag in bytes.
-#: src/event-aggregator/blocks/server-cards.js:467
-#, js-format
-msgid "Worst lag %d B"
-msgstr ""
-
-#. translators: %d: number of quarantined dead-letter segments.
-#: src/event-aggregator/blocks/server-cards.js:474
-#, js-format
-msgid "DLQ %d"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:506
-msgid "lag unknown"
-msgstr ""
-
-#. translators: 1: partitions up (idle counts), 2: all partitions.
-#. translators: %1$d: live partitions; %2$d: total.
-#: src/event-aggregator/blocks/server-cards.js:573
-#: src/event-dashboards/TopologyRow.js:339
-#, js-format
-msgid "%1$d/%2$d up"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:606
-#: src/event-dashboards/blocks/probe-table.js:282
-msgid "Probe"
-msgstr ""
-
-#. translators: 1: topology name, 2: why it will not read.
-#: src/event-aggregator/blocks/server-cards.js:648
-#, js-format
-msgid "Topology %1$s will not read, so its servers are not listed: %2$s"
-msgstr ""
-
-#: src/event-aggregator/blocks/server-cards.js:678
-msgid "No servers configured. Add a server in the Vault tab, then wire a Remote_Source into an active topology."
-msgstr ""
-
-#: src/event-aggregator/tabMeta.js:21
-msgid "Aggregator"
-msgstr ""
-
-#: src/event-dashboards/AlertModal.js:60
-msgid "OK"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:39
-msgid "Job"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:44
-#: src/event-dashboards/views.js:244
-msgid "Runs"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:47
-msgid "Failures"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:49
-#: src/event-dashboards/blocks/probe-table.js:159
-msgid "Avg"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:53
-#: src/event-dashboards/blocks/probe-table.js:163
-msgid "Max"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:57
-msgid "Last"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:61
-msgid "Queued"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:75
-msgid "Message"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:83
-msgid "Last run"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:130
-#: src/event-dashboards/TopologyRow.js:98
-msgid "behind"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:131
-msgid "no"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:142
-msgid "Table"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:146
-msgid "Backend"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:148
-#: src/event-dashboards/views.js:277
-#: src/event-dashboards/views.js:285
-msgid "Ops"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:152
-msgid "Hit %"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:167
-#: src/event-dashboards/views.js:202
-#: src/event-dashboards/views.js:307
-msgid "Size"
-msgstr ""
-
-#. translators: 1: bytes the files hold, 2: disk they take.
-#: src/event-dashboards/blocks/probe-table.js:172
-#, js-format
-msgid "%1$s (%2$s on disk)"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:180
-msgid "Purged"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:187
-msgid "Purge behind"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:192
-msgid "WAL"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:220
-#: src/event-dashboards/tabs.js:46
-msgid "Jobs"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:225
-msgid "No job activity yet."
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:228
-#: src/event-dashboards/tabs.js:57
-msgid "Tables"
-msgstr ""
-
-#: src/event-dashboards/blocks/probe-table.js:233
-msgid "No Table has reported yet."
-msgstr ""
-
-#: src/event-dashboards/blocks/topology-rows.js:273
-msgid "Fold all"
-msgstr ""
-
-#: src/event-dashboards/blocks/topology-rows.js:280
-msgid "Unfold all"
-msgstr ""
-
-#: src/event-dashboards/blocks/topology-rows.js:307
-#: src/event-dashboards/TopologyRow.js:407
-msgid "Stopped"
-msgstr ""
-
-#. translators: %s: topology name.
-#: src/event-dashboards/blocks/topology-rows.js:337
-#, js-format
-msgid "Activated “%s”, with a warning"
-msgstr ""
-
-#. translators: %s: topology name.
-#: src/event-dashboards/blocks/topology-rows.js:345
-#, js-format
-msgid "Couldn’t update “%s”"
-msgstr ""
-
-#. translators: 1: matching changes, 2: total changes.
-#: src/event-dashboards/ConfigAudit.js:113
-#, js-format
-msgid "%1$d / %2$d change"
-msgid_plural "%1$d / %2$d changes"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %d: number of recorded changes.
-#: src/event-dashboards/ConfigAudit.js:124
-#, js-format
-msgid "%d change"
-msgid_plural "%d changes"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/event-dashboards/ConfigAudit.js:136
-msgid "Filter option names"
-msgstr ""
-
-#: src/event-dashboards/ConfigAudit.js:137
-msgid "Filter option names…"
-msgstr ""
-
-#: src/event-dashboards/ConfigAudit.js:155
-#: src/event-dashboards/tabs.js:79
-msgid "Config Audit"
-msgstr ""
-
-#: src/event-dashboards/ConfigAudit.js:162
-msgid "Values are recorded only for allowlisted options; other changes record the option name only."
-msgstr ""
-
-#: src/event-dashboards/ConfigAudit.js:171
-msgid "No option names match the filter."
-msgstr ""
-
-#: src/event-dashboards/ConfigAudit.js:175
-msgid "No configuration changes recorded yet."
-msgstr ""
-
-#: src/event-dashboards/ConfigAudit.js:184
-msgid "Time (UTC)"
-msgstr ""
-
-#: src/event-dashboards/ConfigAudit.js:185
-msgid "Option"
-msgstr ""
-
-#: src/event-dashboards/ConfigAudit.js:186
-msgid "Old"
-msgstr ""
-
-#: src/event-dashboards/ConfigAudit.js:187
-msgid "New"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:91
-#: src/topology-console/components/Inspector.js:1768
-msgid "Type"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:92
-msgid "Message type flags"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:96
-#: src/topology-console/components/TimelineView.js:138
-msgid "Time"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:97
-msgid "When the message was minted"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:101
-msgid "From"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:102
-msgid "Origin breadcrumb path"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:106
-msgid "To"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:107
-msgid "Destination path"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:111
-#: src/shared/components/LogStreamViewer.js:118
-#: src/topology-console/components/Inspector.js:1828
-#: src/vault/VaultAdmin.js:335
-#: src/vault/VaultAdmin.js:615
-msgid "ID"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:112
-msgid "Segment:offset:length"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:116
-#: src/shared/components/LogStreamViewer.js:123
-#: src/topology-console/components/Inspector.js:1829
-msgid "Key"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:117
-msgid "Partition routing key"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:121
-#: src/shared/components/LogStreamViewer.js:128
-#: src/topology-console/components/Inspector.js:1840
-msgid "Value"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:122
-msgid "Record payload"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:312
-#: src/event-dashboards/tabs.js:68
-msgid "Log Viewer"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:317
-msgid "No logs available"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:318
-msgid "Browse a log"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:341
-#: src/shared/blocks/log-stream.js:234
-msgid "Select columns"
-msgstr ""
-
-#: src/event-dashboards/LogViewer.js:343
-#: src/shared/blocks/log-stream.js:236
-msgid "Cols"
-msgstr ""
-
-#. translators: 1: segment id, 2: formatted segment size.
-#: src/event-dashboards/SegmentBar.js:212
-#, js-format
-msgid "Segment %1$d: %2$s"
-msgstr ""
-
-#: src/event-dashboards/stationTabs.js:33
-msgid "Disconnected — retrying…"
-msgstr ""
-
-#. translators: 1: topology name, 2: why it will not read.
-#: src/event-dashboards/stationTabs.js:40
-#, js-format
-msgid "Topology %1$s will not read, so this board leaves it out: %2$s"
-msgstr ""
-
-#. translators: 1: log producer template, 2: why it was refused.
-#: src/event-dashboards/stationTabs.js:54
-#, js-format
-msgid "The log catalog leaves out %1$s, and the log sweep refuses to run: %2$s"
-msgstr ""
-
-#: src/event-dashboards/stationTabs.js:64
-msgid "Consumer rows"
-msgstr ""
-
-#: src/event-dashboards/stationTabs.js:68
-msgid "Topics charts"
-msgstr ""
-
-#: src/event-dashboards/stationTabs.js:93
-msgid "+ New Topology"
-msgstr ""
-
-#: src/event-dashboards/stationTabs.js:117
-#: src/event-dashboards/views.js:237
-msgid "Job statistics"
-msgstr ""
-
-#: src/event-dashboards/stationTabs.js:121
-msgid "Job backlog"
-msgstr ""
-
-#: src/event-dashboards/stationTabs.js:143
-#: src/event-dashboards/views.js:269
-msgid "Table statistics"
-msgstr ""
-
-#: src/event-dashboards/TopologyControls.js:57
-msgid "Deactivate"
-msgstr ""
-
-#: src/event-dashboards/TopologyControls.js:58
-#: src/topology-console/TopologyConsole.js:2009
-msgid "Activate"
-msgstr ""
-
-#: src/event-dashboards/TopologyControls.js:66
-msgid "Restart fleet"
-msgstr ""
-
-#: src/event-dashboards/TopologyControls.js:75
-msgid "Edit this topology in the console"
-msgstr ""
-
-#: src/event-dashboards/TopologyControls.js:80
-#: src/vault/VaultAdmin.js:202
-msgid "Edit"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:74
-msgid "stock"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:75
-msgid "user"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:97
-#: src/event-dashboards/views.js:121
-msgid "ok"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:227
-#: src/event-dashboards/TopologyRow.js:228
-msgid "Drag to reorder"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:246
-msgid "Expand"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:247
-msgid "Collapse"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:302
-#: src/event-dashboards/TreeEntity.js:106
-msgid "Restart pending"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:317
-msgid "ALL LIVE"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:322
-msgid "IDLE"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:327
-msgid "HELD"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:332
-msgid "ALL DOWN"
-msgstr ""
-
-#: src/event-dashboards/TopologyRow.js:358
-msgid "Estimated time to catch up"
-msgstr ""
-
-#. translators: %s: ETA duration, e.g. "10m".
-#: src/event-dashboards/TopologyRow.js:366
-#, js-format
-msgid "ETA %s"
-msgstr ""
-
-#: src/event-dashboards/TreeEntity.js:455
-#: src/shared/hooks/useLogPositions.js:369
-msgid "No segments"
-msgstr ""
-
-#. translators: %d: number of stalled topologies.
-#: src/event-dashboards/views.js:105
-#, js-format
-msgid "%d stalled"
-msgid_plural "%d stalled"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %d: number of lagging topologies.
-#: src/event-dashboards/views.js:117
-#, js-format
-msgid "%d behind"
-msgid_plural "%d behind"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/event-dashboards/views.js:137
-msgid "Worker status"
-msgstr ""
-
-#: src/event-dashboards/views.js:148
-#: src/event-dashboards/views.js:341
-msgid "Topologies"
-msgstr ""
-
-#: src/event-dashboards/views.js:158
-msgid "Topic probe"
-msgstr ""
-
-#: src/event-dashboards/views.js:165
-msgid "Messages read"
-msgstr ""
-
-#: src/event-dashboards/views.js:173
-msgid "Bytes read"
-msgstr ""
-
-#: src/event-dashboards/views.js:181
-#: src/event-dashboards/views.js:218
-#: src/event-dashboards/views.js:396
-msgid "Backlog"
-msgstr ""
-
-#: src/event-dashboards/views.js:188
-msgid "Cache size"
-msgstr ""
-
-#: src/event-dashboards/views.js:189
-msgid "Cache Size"
-msgstr ""
-
-#: src/event-dashboards/views.js:201
-msgid "Partition size"
-msgstr ""
-
-#: src/event-dashboards/views.js:209
-msgid "Partition on disk"
-msgstr ""
-
-#: src/event-dashboards/views.js:210
-msgid "Disk"
-msgstr ""
-
-#: src/event-dashboards/views.js:217
-msgid "Jobs backlog"
-msgstr ""
-
-#: src/event-dashboards/views.js:258
-msgid "Queue latency"
-msgstr ""
-
-#: src/event-dashboards/views.js:259
-#: src/event-dashboards/views.js:298
-msgid "Latency"
-msgstr ""
-
-#: src/event-dashboards/views.js:276
-msgid "Ops per Table"
-msgstr ""
-
-#: src/event-dashboards/views.js:284
-msgid "Ops per operation"
-msgstr ""
-
-#: src/event-dashboards/views.js:291
-msgid "Misses"
-msgstr ""
-
-#: src/event-dashboards/views.js:314
-msgid "On Disk"
-msgstr ""
-
-#: src/event-dashboards/views.js:324
-msgid "Fleet board"
-msgstr ""
-
-#: src/event-dashboards/views.js:331
-msgid "Fleet"
-msgstr ""
-
-#. translators: %1$d: total topologies; %2$d: active count.
-#: src/event-dashboards/views.js:347
-#, js-format
-msgid "%1$d · %2$d active"
-msgstr ""
-
-#: src/event-dashboards/views.js:353
-msgid "Workers"
-msgstr ""
-
-#. translators: %1$d: running workers; %2$d: expected workers.
-#: src/event-dashboards/views.js:359
-#, js-format
-msgid "%1$d / %2$d up"
-msgstr ""
-
-#: src/event-dashboards/views.js:365
-#: src/topology-console/components/TopologySettingsPanel.js:331
-msgid "Partitions"
-msgstr ""
-
-#: src/event-dashboards/views.js:371
-msgid "Health"
-msgstr ""
-
-#: src/event-dashboards/views.js:378
-msgid "Read"
-msgstr ""
-
-#: src/event-dashboards/views.js:384
-msgid "Write"
-msgstr ""
-
-#: src/event-dashboards/views.js:390
-msgid "Msgs read/s"
-msgstr ""
-
-#: src/event-dashboards/views.js:402
-msgid "Msgs read · 24h"
-msgstr ""
-
-#: src/event-dashboards/views.js:408
-msgid "Bytes read · 24h"
-msgstr ""
-
-#: src/event-dashboards/views.js:414
-msgid "Total Cache"
-msgstr ""
-
-#: src/event-dashboards/views.js:420
-msgid "Total Size"
-msgstr ""
-
-#: src/event-dashboards/views.js:426
-msgid "Total On Disk"
-msgstr ""
-
-#. translators: %s: revocation error message.
-#: src/sessions/SessionsAdmin.js:51
-#, js-format
-msgid "Revoke failed: %s"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:62
-msgid "Issuing…"
-msgstr ""
-
-#. translators: %s: error message.
-#: src/sessions/SessionsAdmin.js:65
-#: src/vault/VaultAdmin.js:97
-#, js-format
-msgid "Error: %s"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:132
-#: src/sessions/SessionsAdmin.js:157
-msgid "Revoke"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:184
-msgid "(unlabelled)"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:196
-msgid "Revoke session"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:197
-msgid "Revoking stops this key verifying immediately. Anything holding it will need a new one."
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:235
-msgid "Revoke connection"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:236
-msgid "Revoking ends this connection and every session it minted. The client must sign in again to reconnect."
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:337
-msgid "A label is required — it is how you will recognise this later."
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:355
-msgid "Issue a Session"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:361
-#: src/sessions/SessionsAdmin.js:568
-msgid "Label"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:378
-#: src/sessions/SessionsAdmin.js:569
-#: src/sessions/SessionsAdmin.js:591
-msgid "Scope"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:395
-msgid "A scope is a ceiling: it can only subtract from what your own account may do."
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:405
-msgid "Lifetime (seconds)"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:418
-msgid "The key stays recoverable while it lives — verification recomputes an HMAC from it — so keep this short."
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:442
-msgid "Issue Session"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:468
-msgid "Session key"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:470
-msgid "Copy this now. It is shown once and cannot be recovered from the listing."
-msgstr ""
-
-#. translators: 1: scope name, 2: lifetime in seconds.
-#: src/sessions/SessionsAdmin.js:483
-#, js-format
-msgid "Scope %1$s, expires in %2$d seconds."
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:497
-msgid "Done"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:552
-msgid "+ Issue Session"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:564
-msgid "Issued sessions"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:570
-msgid "Issued"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:571
-#: src/sessions/SessionsAdmin.js:593
-msgid "Expires"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:572
-#: src/sessions/SessionsAdmin.js:594
-#: src/vault/VaultAdmin.js:627
-msgid "Actions"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:574
-msgid "No sessions issued."
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:585
-msgid "Connections"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:589
-msgid "Connection"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:590
-msgid "Client"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:592
-msgid "Approved"
-msgstr ""
-
-#: src/sessions/SessionsAdmin.js:596
-msgid "No connections approved."
-msgstr ""
-
-#: src/sessions/tabMeta.js:31
-msgid "Sessions"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:63
-msgid "Title"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:64
-msgid "Description"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:65
-msgid "Tiles per row"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:66
-msgid "Rows per page"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:67
-#: src/shared/components/AreaTimeChart.js:572
-msgid "Stack the series"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:68
-msgid "Toolbar"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:74
-msgid "In the block"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:75
-msgid "In the page header"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:368
-msgid "Choose a source in the block settings."
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:402
-msgid "Source"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:406
-msgid "Choose a source"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:421
-msgid "Fields"
-msgstr ""
-
-#: src/shared/blocks/sourceBlock.js:446
-msgid "Field"
-msgstr ""
-
-#. translators: %s: the first field's label.
-#: src/shared/blocks/sourceBlock.js:452
-#, js-format
-msgid "The first: %s"
-msgstr ""
-
-#: src/shared/blocks/table.js:91
-msgid "Nothing to show yet."
-msgstr ""
-
-#: src/shared/blocks/time-chart.js:122
-msgid "Total"
-msgstr ""
-
-#. translators: 1: the caller's label for the bucket, 2: its count.
-#: src/shared/components/AreaTimeChart.js:174
-#, js-format
-msgid "%1$s: %2$s"
-msgstr ""
-
-#. translators: %s: the chart's title.
-#: src/shared/components/AreaTimeChart.js:566
-#, js-format
-msgid "Stack %s"
-msgstr ""
-
-#: src/shared/components/AreaTimeChart.js:571
-msgid "Overlay the series"
-msgstr ""
-
-#. translators: 1: this page, 2: the pages there are.
-#: src/shared/components/DataViewsList.js:102
-#, js-format
-msgid "Page %1$d of %2$d"
-msgstr ""
-
-#: src/shared/components/DataViewsList.js:113
-msgid "Previous"
-msgstr ""
-
-#: src/shared/components/DataViewsList.js:122
-msgid "Next"
-msgstr ""
-
-#. translators: 1: how many items the checked run holds, 2: how many of them are on this page.
-#: src/shared/components/DataViewsList.js:155
-#, js-format
-msgid "%1$d Item selected, %2$d on this page"
-msgid_plural "%1$d Items selected, %2$d on this page"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %d: how many items the checked run holds.
-#: src/shared/components/DataViewsList.js:168
-#, js-format
-msgid "%d Item selected"
-msgid_plural "%d Items selected"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: 1: the items on this page, 2: the items on every page.
-#: src/shared/components/DataViewsList.js:180
-#, js-format
-msgid "%1$d of %2$d Item"
-msgid_plural "%1$d of %2$d Items"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %d: the items on this page.
-#: src/shared/components/DataViewsList.js:192
-#, js-format
-msgid "%d Item"
-msgid_plural "%d Items"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/shared/components/DataViewsList.js:266
-msgid "Deselect all"
-msgstr ""
-
-#: src/shared/components/DataViewsList.js:267
-msgid "Select all"
-msgstr ""
-
-#: src/shared/components/DataViewsList.js:311
-msgid "Clear selection"
-msgstr ""
-
-#: src/shared/components/DataViewsList.js:619
-msgid "Item"
-msgstr ""
-
-#: src/shared/components/Header.js:114
-msgid "Path"
-msgstr ""
-
-#: src/shared/components/Header.js:141
-#: src/shared/components/Header.js:142
-#: src/shared/components/Modal.js:103
-#: src/topology-console/components/TopologySettingsPanel.js:321
-msgid "Close"
-msgstr ""
-
-#: src/shared/components/Header.js:159
-msgid "NEW"
-msgstr ""
-
-#: src/shared/components/Header.js:166
-msgid "OPEN"
-msgstr ""
-
-#: src/shared/components/Header.js:178
-msgid "SAVE"
-msgstr ""
-
-#: src/shared/components/Header.js:186
-msgid "Download the editor topology as a .tsl file"
-msgstr ""
-
-#: src/shared/components/Header.js:191
-msgid "DOWNLOAD"
-msgstr ""
-
-#: src/shared/components/Header.js:203
-msgid "Load a .tsl file into the editor (replaces the draft)"
-msgstr ""
-
-#: src/shared/components/Header.js:208
-msgid "UPLOAD"
-msgstr ""
-
-#: src/shared/components/Header.js:232
-msgid "Delete this user-saved topology (stock copies are protected)"
-msgstr ""
-
-#: src/shared/components/Header.js:237
-msgid "DELETE"
-msgstr ""
-
-#: src/shared/components/Header.js:247
-msgid "Topology settings (partitions and other frontmatter)"
-msgstr ""
-
-#: src/shared/components/Header.js:252
-msgid "SETTINGS"
-msgstr ""
-
-#: src/shared/components/Header.js:265
-#: src/topology-console/components/Inspector.js:1225
-msgid "EDIT"
-msgstr ""
-
-#: src/shared/components/Header.js:287
-msgid "LIVE"
-msgstr ""
-
-#: src/shared/components/LogBrowser.js:62
-#: src/topology-console/components/Inspector.js:2054
-#: src/topology-console/components/Inspector.js:2415
-msgid "Live"
-msgstr ""
-
-#: src/shared/components/LogBrowser.js:72
-msgid "Replay"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:51
-msgid "Paste a message ID (seg:offset:len) or a bare offset."
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:186
-msgid "Browse a source"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:247
-msgid "Paused"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:248
-msgid "Waiting for log lines…"
-msgstr ""
-
-#. translators: 1: number of lines shown, 2: total number of lines.
-#: src/shared/components/LogStreamViewer.js:259
-#, js-format
-msgid "%1$d / %2$d line"
-msgid_plural "%1$d / %2$d lines"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %d: number of lines.
-#: src/shared/components/LogStreamViewer.js:271
-#, js-format
-msgid "%d line"
-msgid_plural "%d lines"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %s: lines-per-second rate (one decimal place).
-#: src/shared/components/LogStreamViewer.js:285
-#, js-format
-msgid "%s lines/s"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:327
-msgid "Filter the stream"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:329
-msgid "Filter…"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:342
-msgid "Jump to an offset"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:343
-msgid "seg:offset"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:349
-msgid "Jump: paste a message ID (seg:off:len) or a bare offset, Enter pauses and steps that message"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:361
-msgid "Resume streaming"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:362
-msgid "Pause streaming"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:373
-#: src/topology-console/components/TimeTravelPanel.js:331
-msgid "Step one message"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:374
-msgid "Step one message (paused only)"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:386
-msgid "Debug rows: ID · KEY · VALUE, pretty structs, full lines"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:399
-msgid "Clear all lines"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:401
-msgid "Clear"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:412
-msgid "Hide the browse rail"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:413
-msgid "Show the browse rail"
-msgstr ""
-
-#: src/shared/components/LogStreamViewer.js:434
-msgid "Connection lost. Reconnecting…"
-msgstr ""
-
-#: src/shared/components/RefreshPicker.js:38
-msgid "Refresh interval"
-msgstr ""
-
-#: src/shared/components/Skeleton.js:32
-msgid "Loading"
-msgstr ""
-
-#. translators: 1: the reader, 2: number of log lines skipped.
-#: src/shared/components/UnparseableLinesNotice.js:57
-#, js-format
-msgid "%1$s: %2$d line would not parse and was skipped."
-msgid_plural "%1$s: %2$d lines would not parse and were skipped."
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %d: number of log lines skipped.
-#: src/shared/components/UnparseableLinesNotice.js:68
-#, js-format
-msgid "%d line would not parse and was skipped."
-msgid_plural "%d lines would not parse and were skipped."
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/shared/components/Unread.js:30
-msgid "This could not be read just now. Try again."
-msgstr ""
-
-#: src/shared/components/Unread.js:39
-msgid "Try again"
-msgstr ""
-
-#: src/shared/components/Unread.js:43
-msgid "This could not be read just now."
-msgstr ""
-
-#. translators: %s: the chart's title.
-#: src/shared/hooks/useChartExpand.js:27
-#, js-format
-msgid "Shrink %s"
-msgstr ""
-
-#. translators: %s: the chart's title.
-#: src/shared/hooks/useChartExpand.js:29
-#, js-format
-msgid "Expand %s"
-msgstr ""
-
-#: src/shared/hooks/useLogPositions.js:317
-msgid "Pick a source to jump within."
-msgstr ""
-
-#: src/shared/hooks/useLogPositions.js:325
-msgid "Nothing to jump to: paste a message ID (seg:offset:len), or a bare offset once a segment is streaming."
-msgstr ""
-
-#. translators: %d: log segment number.
-#: src/shared/hooks/useLogPositions.js:363
-#, js-format
-msgid "Segment %d"
-msgstr ""
-
-#: src/shared/hooks/useLogPositions.js:368
-msgid "Segments"
-msgstr ""
-
-#: src/shared/hooks/useStreamGraph.js:581
-msgid "All partitions (live)"
-msgstr ""
-
-#: src/shared/hooks/useStreamGraph.js:601
-msgid "Browse a partition"
-msgstr ""
-
-#: src/shared/tabs/TabBar.js:153
-#: src/topology-console/components/TriageView.js:445
-msgid "View"
-msgstr ""
-
-#: src/shared/tabs/TabHost.js:226
-msgid "Developer tools"
-msgstr ""
-
-#: src/station/Station.js:57
-msgid "Station"
-msgstr ""
-
-#: src/station/Station.js:77
-msgid "No tools registered yet."
-msgstr ""
-
-#: src/station/stationEditor.js:19
-msgid "Edit the Overview layout"
-msgstr ""
-
-#: src/station/stationEditor.js:20
-msgid "Edit the Jobs layout"
-msgstr ""
-
-#: src/station/stationEditor.js:21
-msgid "Edit the Tables layout"
-msgstr ""
-
-#: src/station/stationEditor.js:23
-msgid "Edit the Aggregator layout"
-msgstr ""
-
-#: src/topology-console/components/CanvasFrame.js:106
-msgid "Save current node positions as this topology's default layout"
-msgstr ""
-
-#: src/topology-console/components/CanvasFrame.js:119
-msgid "Revert to this topology's saved layout (or auto-layout if none)"
-msgstr ""
-
-#: src/topology-console/components/CanvasFrame.js:124
-msgid "Reset layout"
-msgstr ""
-
-#: src/topology-console/components/CanvasFrame.js:132
-msgid "Tear down + rebuild the browser console graph (recover from a self-inflicted edit) — does not reload the page"
-msgstr ""
-
-#: src/topology-console/components/CanvasFrame.js:137
-msgid "Reset graph"
-msgstr ""
-
-#: src/topology-console/components/CanvasFrame.js:147
-msgid "Project"
-msgstr ""
-
-#: src/topology-console/components/CanvasFrame.js:152
-msgid "Drawn"
-msgstr ""
-
-#: src/topology-console/components/CanvasFrame.js:156
-msgid "Sheet"
-msgstr ""
-
-#: src/topology-console/components/CanvasFrame.js:160
-msgid "Scale"
-msgstr ""
-
-#: src/topology-console/components/CanvasFrame.js:161
-msgid "do not detail"
-msgstr ""
-
-#: src/topology-console/components/CanvasToggles.js:38
-msgid "Force canvas"
-msgstr ""
-
-#: src/topology-console/components/CanvasToggles.js:43
-msgid "Show sinks"
-msgstr ""
-
-#: src/topology-console/components/CanvasToggles.js:46
-msgid "Keep warm"
-msgstr ""
-
-#: src/topology-console/components/CtorField.js:235
-msgid "(no formatters registered)"
-msgstr ""
-
-#: src/topology-console/components/CtorField.js:239
-msgid "(pick a formatter)"
-msgstr ""
-
-#: src/topology-console/components/CtorField.js:254
-msgid "(no vault entries)"
-msgstr ""
-
-#: src/topology-console/components/CtorField.js:255
-msgid "(pick a vault)"
-msgstr ""
-
-#: src/topology-console/components/CtorField.js:270
-msgid "(no vault groups)"
-msgstr ""
-
-#: src/topology-console/components/CtorField.js:271
-msgid "(pick a vault group)"
-msgstr ""
-
-#: src/topology-console/components/CtorField.js:291
-msgid "(node or path)"
-msgstr ""
-
-#. translators: %s: constructor-argument name.
-#: src/topology-console/components/CtorField.js:353
-#, js-format
-msgid "Reset %s to its default"
-msgstr ""
-
-#: src/topology-console/components/ForceCanvas.js:191
-#: src/topology-console/components/SchematicCanvas.js:1652
-msgid "Topology canvas"
-msgstr ""
-
-#: src/topology-console/components/GraphView.js:680
-msgid "Expand inspector"
-msgstr ""
-
-#: src/topology-console/components/GraphView.js:681
-msgid "Collapse inspector"
-msgstr ""
-
-#: src/topology-console/components/HullPanel.js:249
-msgid "Untitled topology"
-msgstr ""
-
-#. translators: %d: number of nodes the include provides.
-#: src/topology-console/components/HullPanel.js:266
-#, js-format
-msgid "%d node"
-msgid_plural "%d nodes"
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %s: topology name.
-#: src/topology-console/components/HullPanel.js:281
-#, js-format
-msgid "Open %s.tsl"
-msgstr ""
-
-#: src/topology-console/components/HullPanel.js:298
-msgid "Remove include"
-msgstr ""
-
-#: src/topology-console/components/HullPanel.js:313
-msgid "Provides"
-msgstr ""
-
-#: src/topology-console/components/HullPanel.js:334
-msgid "Shared"
-msgstr ""
-
-#: src/topology-console/components/HullPanel.js:357
-msgid "Interface"
-msgstr ""
-
-#: src/topology-console/components/IncludeTree.js:113
-msgid "Includes"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:126
-msgid "Owned by <owner />, which builds it, so it cannot be deleted or renamed here."
-msgstr ""
-
-#. translators: %d: minutes of accumulated history.
-#. translators: %d: trailing activity window length in minutes.
-#: src/topology-console/components/Inspector.js:231
-#: src/topology-console/components/ProcessStats.js:68
-#, js-format
-msgid "last ~%dm"
-msgstr ""
-
-#. translators: %d: seconds of accumulated history.
-#. translators: %d: trailing activity window length in seconds.
-#: src/topology-console/components/Inspector.js:238
-#: src/topology-console/components/ProcessStats.js:62
-#, js-format
-msgid "last ~%ds"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:242
-msgid "live"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:322
-msgid "streaming"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:326
-msgid "just now"
-msgstr ""
-
-#. translators: %s: seconds since last activity.
-#: src/topology-console/components/Inspector.js:331
-#, js-format
-msgid "%ss ago"
-msgstr ""
-
-#. translators: %d: hours since last activity.
-#: src/topology-console/components/Inspector.js:344
-#, js-format
-msgid "%dh ago"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:368
-msgid "Name cannot be empty."
-msgstr ""
-
-#. translators: %s: the node name the user tried to use.
-#: src/topology-console/components/Inspector.js:373
-#, js-format
-msgid "Name '%s' already in use."
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:378
-msgid "Letters, digits, dot, dash, underscore, colon only."
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:403
-msgid "Rename refused — name already taken."
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:640
-msgid "+ add target…"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:711
-msgid "Plus virtual edge(s) from command args — manage in Class Commands."
-msgstr ""
-
-#. translators: %s: target node name to remove.
-#. translators: %s: variable name.
-#: src/topology-console/components/Inspector.js:744
-#: src/topology-console/components/TopologySettingsPanel.js:503
-#, js-format
-msgid "Remove %s"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:913
-msgid "BORROWED"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:921
-#: src/topology-console/components/Inspector.js:1256
-#: src/topology-console/components/Inspector.js:2423
-msgid "Routing"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:937
-#: src/topology-console/components/Inspector.js:1272
-#: src/topology-console/components/Inspector.js:2469
-msgid "Constructor"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:940
-#: src/topology-console/components/Inspector.js:1275
-msgid "No constructor arguments."
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1009
-msgid "Class Commands"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1012
-msgid "No commands registered."
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1234
-msgid "Delete node"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1240
-msgid "Identity"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1449
-msgid "Run"
-msgstr ""
-
-#. translators: %s: verb name (TM_REQUEST-prefixed for requests).
-#. translators: %s: payload noun (bytes / info / JSON).
-#: src/topology-console/components/Inspector.js:1509
-#: src/topology-console/components/Inspector.js:2940
-#, js-format
-msgid "Send %s"
-msgstr ""
-
-#. translators: %s: the source node id.
-#: src/topology-console/components/Inspector.js:1589
-#, js-format
-msgid "Register a listener on %s"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1598
-#: src/topology-console/components/TimelineView.js:144
-msgid "Event"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1614
-msgid "Listener node"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1647
-#: src/topology-console/components/Inspector.js:2766
-msgid "Register"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1760
-msgid "Compose a message"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1784
-msgid "Timestamp"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1785
-msgid "now (default)"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1806
-msgid "From (reply path)"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1807
-msgid "this session (default)"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1814
-msgid "To (node)"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1830
-msgid "Name"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1832
-msgid "Arguments"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1834
-#: src/topology-console/components/TimelineView.js:147
-msgid "Payload"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:1866
-#: src/topology-console/components/Inspector.js:2708
-msgid "Send"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2064
-msgid "Views"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2070
-msgid "Current-scope timers + handles as live sortable grids"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2075
-#: src/topology-console/components/InspectorViewModal.js:42
-msgid "Runtime"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2081
-msgid "Per-node throughput + Router profiling as a sortable grid"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2086
-#: src/topology-console/components/InspectorViewModal.js:43
-msgid "Profiler"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2092
-msgid "DEBUG traces from the transcript as a filterable timeline"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2097
-msgid "Timeline"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2103
-msgid "Compose a message — pick its type, target and every envelope field"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2108
-msgid "Compose"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2113
-#: src/topology-console/components/Inspector.js:2772
-msgid "Toggles"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2126
-#: src/topology-console/components/InspectorViewModal.js:112
-msgid "Stop tracing every node — `trace * 0`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2130
-#: src/topology-console/components/InspectorViewModal.js:116
-msgid "Trace every node — `trace * 1`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2137
-#: src/topology-console/components/InspectorViewModal.js:123
-msgid "stop trace"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2138
-#: src/topology-console/components/InspectorViewModal.js:124
-msgid "trace"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2160
-msgid "Stop _router profiling — `profile off`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2164
-msgid "Profile every _router dispatch — `profile on`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2171
-#: src/topology-console/components/ProfilerView.js:179
-msgid "stop profiling"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2172
-#: src/topology-console/components/ProfilerView.js:180
-msgid "profile"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2191
-#: src/topology-console/components/Inspector.js:2222
-msgid "Quiet the Dumper — `debug_level 0`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2195
-msgid "Per-message Dumper header — `debug_level 1`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2202
-msgid "stop debug"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2203
-msgid "debug"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2226
-msgid "Verbose Dumper trace — `debug_level 2`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2233
-msgid "stop verbose"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2234
-msgid "verbose"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2239
-#: src/topology-console/components/Inspector.js:2655
-msgid "Commands"
-msgstr ""
-
-#. translators: %s: the node id that is no longer present.
-#. translators: %s: the node that is no longer present.
-#: src/topology-console/components/Inspector.js:2284
-#: src/topology-console/components/Inspector.js:2349
-#, js-format
-msgid "%s no longer present"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2334
-msgid "Opened from <owner />."
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2507
-#: src/topology-console/components/ProcessStats.js:219
-msgid "Activity"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2512
-msgid "messages /s"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2520
-#: src/topology-console/components/ProcessStats.js:184
-msgid "bytes read /s"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2528
-#: src/topology-console/components/ProcessStats.js:189
-msgid "bytes written /s"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2538
-#: src/topology-console/components/ProcessStats.js:233
-msgid "Throughput"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2539
-#: src/topology-console/components/ProcessStats.js:234
-msgid "cumulative"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2595
-msgid "Stats"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2596
-msgid "per verb"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2603
-msgid "Time Travel"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2625
-msgid "Dead-Letter Queue"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2630
-msgid "Inspect, requeue, and purge this node’s quarantined records"
-msgstr ""
-
-#. translators: %d: dead-letter segment count.
-#: src/topology-console/components/Inspector.js:2638
-#, js-format
-msgid "Triage (%d)"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2641
-#: src/topology-console/components/InspectorViewModal.js:45
-msgid "Triage"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2645
-#: src/topology-console/components/TriageView.js:368
-msgid "No quarantined records."
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2663
-msgid "Send `dump_node <name>` to the worker"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2668
-msgid "Dump"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2676
-msgid "Send `dump_config <name>` — the node's make_node config line"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2681
-msgid "Config"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2692
-msgid "Send a TM_COMMAND payload to this node via `command_node <name> <phrase>`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2697
-msgid "Command"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2703
-msgid "Send a TM_BYTESTREAM payload to this node via `send_node <name> <bytes>`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2714
-msgid "Send a TM_REQUEST payload — `request_node <name> <payload>`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2719
-msgid "Request"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2725
-msgid "Send a TM_INFO payload — `tell_node <name> <info>`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2730
-msgid "Tell"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2736
-msgid "Send a TM_STRUCT JSON payload — `send_struct <name> <json>`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2741
-msgid "Struct"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2749
-msgid "Send end-of-stream — `send_eof <name>` (TM_EOF)"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2754
-msgid "EOF"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2761
-msgid "Register a listener for one of this node’s events — `register <source> <target> <event>`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2785
-msgid "Stop tracing — `trace <name> 0`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2789
-msgid "Start tracing — `trace <name> 1`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2796
-msgid "Stop Trace"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2797
-msgid "Trace"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2814
-msgid "Disconnect this session from the Tee — `disconnect_node <name>`"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2818
-msgid "Connect this session to the Tee — `connect_node <name>` (its output then flows into the transcript)"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2825
-msgid "Disconnect"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2826
-msgid "Connect"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2858
-msgid "Class Commands and Requests"
-msgstr ""
-
-#: src/topology-console/components/Inspector.js:2896
-msgid "Listeners"
-msgstr ""
-
-#. translators: %1$s: listener node; %2$s: event.
-#: src/topology-console/components/Inspector.js:2913
-#, js-format
-msgid "Unregister %1$s from %2$s"
-msgstr ""
-
-#. translators: %1$s: payload noun; %2$s: the node id.
-#: src/topology-console/components/Inspector.js:2945
-#, js-format
-msgid "Send %1$s to %2$s:"
-msgstr ""
-
-#: src/topology-console/components/InspectorViewModal.js:44
-msgid "Event Timeline"
-msgstr ""
-
-#: src/topology-console/components/Modal.js:296
-msgid "Confirm"
-msgstr ""
-
-#: src/topology-console/components/Modal.js:362
-#: src/topology-console/TopologyConsole.js:1987
-msgid "Save"
-msgstr ""
-
-#. translators: %s: the regular expression the input must match.
-#: src/topology-console/components/Modal.js:397
-#, js-format
-msgid "Invalid: must match %s"
-msgstr ""
-
-#. translators: %s: class shell name (e.g. "Partition").
-#: src/topology-console/components/Modal.js:479
-#, js-format
-msgid "Add %s"
-msgstr ""
-
-#: src/topology-console/components/Modal.js:494
-#: src/topology-console/components/TopologySettingsPanel.js:515
-msgid "name"
-msgstr ""
-
-#: src/topology-console/components/Modal.js:538
-#: src/topology-console/components/TopologySettingsPanel.js:537
-msgid "Add"
-msgstr ""
-
-#. translators: %s: the node that owns them.
-#: src/topology-console/components/NodeCard.js:301
-#, js-format
-msgid "Owned nodes of %s"
-msgstr ""
-
-#. translators: 1: a node's name, 2: its class.
-#: src/topology-console/components/NodeCard.js:410
-#: src/topology-console/components/SidecarsPopover.js:275
-#, js-format
-msgid "%1$s (%2$s)"
-msgstr ""
-
-#: src/topology-console/components/NodePathInput.js:23
-msgid "A node path cannot hold a space."
-msgstr ""
-
-#: src/topology-console/components/OpenTopologyModal.js:56
-msgid "Open topology"
-msgstr ""
-
-#: src/topology-console/components/OpenTopologyModal.js:66
-msgid "Failed to load list."
-msgstr ""
-
-#: src/topology-console/components/OpenTopologyModal.js:71
-msgid "No topologies registered."
-msgstr ""
-
-#: src/topology-console/components/OpenTopologyModal.js:102
-msgid "active"
-msgstr ""
-
-#: src/topology-console/components/Palette.js:213
-msgid "Expand palette"
-msgstr ""
-
-#: src/topology-console/components/Palette.js:214
-msgid "Collapse palette"
-msgstr ""
-
-#: src/topology-console/components/ProcessStats.js:131
-msgid "peak"
-msgstr ""
-
-#: src/topology-console/components/ProcessStats.js:181
-msgid "messages in /s"
-msgstr ""
-
-#: src/topology-console/components/ProcessStats.js:182
-msgid "messages out /s"
-msgstr ""
-
-#. translators: %d: error line count.
-#: src/topology-console/components/ProcessStats.js:262
-#, js-format
-msgid "%d err"
-msgstr ""
-
-#. translators: %d: warning line count.
-#: src/topology-console/components/ProcessStats.js:269
-#, js-format
-msgid "%d warn"
-msgstr ""
-
-#. translators: %d: debug line count.
-#: src/topology-console/components/ProcessStats.js:276
-#, js-format
-msgid "%d dbg"
-msgstr ""
-
-#: src/topology-console/components/ReplFooter.js:508
-msgid "Drag to resize transcript"
-msgstr ""
-
-#: src/topology-console/components/ReplFooter.js:512
-msgid "Resize transcript"
-msgstr ""
-
-#: src/topology-console/components/ReplFooter.js:540
-#: src/topology-console/components/ReplFooter.js:544
-msgid "Minimize transcript"
-msgstr ""
-
-#: src/topology-console/components/ReplFooter.js:560
-msgid "Clear and minimize transcript (Ctrl+L clears only)"
-msgstr ""
-
-#: src/topology-console/components/ReplFooter.js:564
-msgid "Clear and minimize transcript"
-msgstr ""
-
-#: src/topology-console/components/ReplFooter.js:596
-msgid "Connecting…"
-msgstr ""
-
-#: src/topology-console/components/ReplFooter.js:626
-#: src/topology-console/components/ReplFooter.js:627
-msgid "Restore transcript"
-msgstr ""
-
-#: src/topology-console/components/RuntimeView.js:144
-msgid "Timers"
-msgstr ""
-
-#: src/topology-console/components/RuntimeView.js:158
-msgid "Handles"
-msgstr ""
-
-#. translators: %s: the node that owns the listed nodes.
-#: src/topology-console/components/SidecarsPopover.js:249
-#, js-format
-msgid "Owned by %s"
-msgstr ""
-
-#: src/topology-console/components/TimelineView.js:120
-msgid "filter node…"
-msgstr ""
-
-#: src/topology-console/components/TimelineView.js:123
-msgid "Filter timeline by node"
-msgstr ""
-
-#: src/topology-console/components/TimelineView.js:127
-msgid "filter event…"
-msgstr ""
-
-#: src/topology-console/components/TimelineView.js:130
-msgid "Filter timeline by event"
-msgstr ""
-
-#: src/topology-console/components/TimelineView.js:141
-msgid "Node"
-msgstr ""
-
-#: src/topology-console/components/TimelineView.js:171
-msgid "No traces yet — toggle Trace on a node (the Inspector’s Trace button) to populate the timeline."
-msgstr ""
-
-#: src/topology-console/components/TimeTravelPanel.js:62
-msgid "cursor"
-msgstr ""
-
-#: src/topology-console/components/TimeTravelPanel.js:89
-msgid "No keyframes yet."
-msgstr ""
-
-#. translators: %d is an offsetlog frame id.
-#: src/topology-console/components/TimeTravelPanel.js:164
-#, js-format
-msgid "on frame %d"
-msgstr ""
-
-#. translators: %1$d and %2$d are adjacent offsetlog frame ids.
-#: src/topology-console/components/TimeTravelPanel.js:172
-#, js-format
-msgid "between frame %1$d and %2$d"
-msgstr ""
-
-#. translators: %d is an offsetlog frame id.
-#: src/topology-console/components/TimeTravelPanel.js:179
-#, js-format
-msgid "after frame %d"
-msgstr ""
-
-#: src/topology-console/components/TimeTravelPanel.js:319
-msgid "Rewind to previous frame"
-msgstr ""
-
-#: src/topology-console/components/TimeTravelPanel.js:325
-msgid "Pause"
-msgstr ""
-
-#: src/topology-console/components/TimeTravelPanel.js:337
-msgid "Play"
-msgstr ""
-
-#: src/topology-console/components/TimeTravelPanel.js:343
-msgid "Fast-forward to next frame"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:262
-msgid "Name must start with a letter or underscore and use only letters, numbers, and underscores."
-msgstr ""
-
-#. translators: %s: variable name.
-#: src/topology-console/components/TopologySettingsPanel.js:276
-#, js-format
-msgid "\"%s\" is already in use."
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:284
-msgid "Value cannot be empty."
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:313
-#: src/topology-console/components/TopologySettingsPanel.js:316
-msgid "Topology settings"
-msgstr ""
-
-#. translators: 1: default partition count, 2: partition ceiling.
-#: src/topology-console/components/TopologySettingsPanel.js:349
-#, js-format
-msgid "Empty = config default (%1$d). Max %2$d."
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:363
-msgid "Stale timeout (s)"
-msgstr ""
-
-#. translators: %d: default stale timeout in seconds.
-#: src/topology-console/components/TopologySettingsPanel.js:380
-#, js-format
-msgid "Empty = default (%d)."
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:390
-msgid "Idle window (s)"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:405
-msgid "0 = resident. Above 0, the worker exits after that long with every reporter idle, and a write to a partition it tails brings it back."
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:413
-msgid "Max runtime (s)"
-msgstr ""
-
-#. translators: %d: default worker lifetime in seconds.
-#: src/topology-console/components/TopologySettingsPanel.js:427
-#, js-format
-msgid "Empty = default (%d). 0 = the worker never recycles, so new code reaches it on a restart or `shutdown`."
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:440
-msgid "Secure level"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:447
-msgid "Not declared"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:450
-msgid "insecure — no restrictions"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:453
-msgid "secure — climb one level"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:456
-msgid "1 — no graph construction"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:459
-msgid "2 — also no reply_to"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:462
-msgid "3 — also no re-wiring"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:466
-msgid "Written as the last line. Undeclared logs a warning each tick."
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:475
-msgid "Other variables"
-msgstr ""
-
-#. translators: %s: variable name.
-#: src/topology-console/components/TopologySettingsPanel.js:487
-#, js-format
-msgid "Value for %s"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:516
-msgid "New variable name"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:525
-msgid "value"
-msgstr ""
-
-#: src/topology-console/components/TopologySettingsPanel.js:526
-msgid "New variable value"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:254
-msgid "The record came back in an unexpected shape."
-msgstr ""
-
-#. translators: %d: number of quarantined records.
-#: src/topology-console/components/TriageView.js:329
-#, js-format
-msgid "%d quarantined"
-msgstr ""
-
-#. translators: %d: count of records predating indexing.
-#: src/topology-console/components/TriageView.js:337
-#, js-format
-msgid "%d older records predate indexing — replay via wp nodes ingest"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:349
-msgid "Could not read the dead-letter queue."
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:384
-msgid "TIME"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:387
-msgid "REASON"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:390
-msgid "STATUS"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:393
-msgid "ATTEMPTS"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:396
-msgid "SOURCE"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:399
-msgid "LOCATOR"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:441
-msgid "Hide"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:461
-msgid "Requeue"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:477
-#: src/vault/VaultAdmin.js:82
-#: src/vault/VaultAdmin.js:211
-msgid "Remove"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:512
-msgid "Refresh"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:522
-msgid "Confirm purge"
-msgstr ""
-
-#: src/topology-console/components/TriageView.js:523
-msgid "Purge"
-msgstr ""
-
-#: src/topology-console/components/VerbStats.js:93
-msgid "No calls since the Table was built or reset."
-msgstr ""
-
-#: src/topology-console/core/outgoingGate.js:33
-msgid "[no SSE session yet] retry once CONNECTED"
-msgstr ""
-
-#: src/topology-console/hooks/useGraphHandlers.js:40
-msgid "No console session yet; retry once connected."
-msgstr ""
-
-#: src/topology-console/hooks/useGraphHandlers.js:171
-msgid "Arguments: unclosed quote"
-msgstr ""
-
-#. translators: %s: the JSON parser's message.
-#: src/topology-console/hooks/useGraphHandlers.js:188
-#, js-format
-msgid "Value is not JSON: %s"
-msgstr ""
-
-#. translators: %s: what the send raised.
-#: src/topology-console/hooks/useGraphHandlers.js:350
-#, js-format
-msgid "Sent; the send raised: %s"
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:489
-msgid "Failed to load the PHP class catalog."
-msgstr ""
-
-#. translators: 1: source line, 2: the statement, 3: why it was refused.
-#: src/topology-console/TopologyConsole.js:587
-#, js-format
-msgid "line %1$d: %2$s — %3$s"
-msgstr ""
-
-#. translators: 1: topology name, 2: source (stock/user/both).
-#: src/topology-console/TopologyConsole.js:740
-#, js-format
-msgid "Loaded %1$s (%2$s)."
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:751
-msgid "Failed to load topology."
-msgstr ""
-
-#. translators: %s: topology name.
-#: src/topology-console/TopologyConsole.js:794
-#, js-format
-msgid "Saved layout for %s."
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:1200
-msgid "Leaving edit mode drops the draft topology. This cannot be undone."
-msgstr ""
-
-#. translators: %s: topology name.
-#: src/topology-console/TopologyConsole.js:1414
-#, js-format
-msgid "Deleted %s."
-msgstr ""
-
-#. translators: %s: topology name being opened.
-#: src/topology-console/TopologyConsole.js:1521
-#, js-format
-msgid "Opening %s replaces the draft topology. This cannot be undone."
-msgstr ""
-
-#. translators: %s: uploaded file name.
-#: src/topology-console/TopologyConsole.js:1620
-#, js-format
-msgid "Loaded %s into the editor."
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:1638
-msgid "Upload failed"
-msgstr ""
-
-#. translators: %d: line number in the topology source.
-#: src/topology-console/TopologyConsole.js:1658
-#, js-format
-msgid "(line %d)"
-msgstr ""
-
-#. translators: %d: number of restarted fleets.
-#: src/topology-console/TopologyConsole.js:1668
-#, js-format
-msgid "Restarted %d fleet."
-msgid_plural "Restarted %d fleets."
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: 1: topology name, 2: "Restarted N fleet(s)." phrase.
-#: src/topology-console/TopologyConsole.js:1680
-#, js-format
-msgid "Saved %1$s. %2$s"
-msgstr ""
-
-#. translators: %s: topology name.
-#: src/topology-console/TopologyConsole.js:1736
-#, js-format
-msgid "Activated %s."
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:1923
-msgid "Discard unsaved changes?"
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:1928
-msgid "Discard"
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:1943
-msgid "Delete topology?"
-msgstr ""
-
-#. translators: %s: topology name.
-#: src/topology-console/TopologyConsole.js:1949
-#, js-format
-msgid "Delete user-saved topology \"%s\"? This cannot be undone."
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:1955
-msgid "Delete"
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:1970
-msgid "Save topology"
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:1974
-msgid "Choose a name. Letters, numbers, dash, underscore."
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:1978
-msgid "my-topology"
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:1997
-msgid "Activate now?"
-msgstr ""
-
-#. translators: %s: topology name.
-#: src/topology-console/TopologyConsole.js:2003
-#, js-format
-msgid "Topology \"%s\" was saved but is not running. Activate it now to spawn its workers?"
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:2013
-msgid "Not now"
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:2023
-msgid "Reset to saved layout?"
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:2027
-msgid "This replaces your current customizations with the last saved layout (or auto-layout if none). You'll need to Save Layout to make changes permanent."
-msgstr ""
-
-#: src/topology-console/TopologyConsole.js:2031
-msgid "Reset"
-msgstr ""
-
-#: src/topology-console/utils/streamStatus.js:14
-msgid "Connecting"
-msgstr ""
-
-#: src/topology-console/utils/streamStatus.js:16
-msgid "Disconnected"
-msgstr ""
-
-#: src/topology-console/utils/streamStatus.js:17
-msgid "Closed"
-msgstr ""
-
-#: src/vault/tabMeta.js:30
-msgid "Vault"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:54
-msgid "Remove server"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:60
-msgid "Are you sure you want to remove this server?"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:108
-msgid "Adding…"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:109
-msgid "Saving…"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:111
-msgid "Testing…"
-msgstr ""
-
-#. translators: %s: connection error message.
-#: src/vault/VaultAdmin.js:114
-#, js-format
-msgid "Failed: %s"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:115
-msgid "Connected!"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:118
-msgid "Working…"
-msgstr ""
-
-#. translators: %s: removal error message.
-#: src/vault/VaultAdmin.js:121
-#, js-format
-msgid "Remove failed: %s"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:193
-msgid "Test"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:238
-msgid "ID is required"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:241
-msgid "ID may hold only letters, digits, - and _ (at most 64)"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:247
-msgid "Server URL is required"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:250
-msgid "URL must start with https://"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:253
-msgid "Group may hold only letters, digits, - and _ (at most 64)"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:285
-msgid "Add New Server"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:286
-msgid "Edit Server"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:348
-msgid "Letters, digits, hyphen, underscore."
-msgstr ""
-
-#: src/vault/VaultAdmin.js:353
-msgid "Renaming unlinks topologies that name it."
-msgstr ""
-
-#: src/vault/VaultAdmin.js:363
-msgid "Server URL"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:376
-msgid "HTTPS URL the credential goes to."
-msgstr ""
-
-#: src/vault/VaultAdmin.js:386
-#: src/vault/VaultAdmin.js:621
-msgid "Group"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:399
-msgid "Topologies reach servers by group."
-msgstr ""
-
-#: src/vault/VaultAdmin.js:409
-msgid "Username"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:423
-msgid "Set it for Basic auth."
-msgstr ""
-
-#: src/vault/VaultAdmin.js:433
-msgid "Application Password"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:451
-msgid "Application Password or API token."
-msgstr ""
-
-#: src/vault/VaultAdmin.js:455
-msgid "Blank keeps the stored one."
-msgstr ""
-
-#: src/vault/VaultAdmin.js:465
-msgid "Credential header"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:480
-msgid "Token header when Username is blank."
-msgstr ""
-
-#: src/vault/VaultAdmin.js:490
-msgid "Scheme"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:505
-msgid "Token prefix, or blank for none."
-msgstr ""
-
-#: src/vault/VaultAdmin.js:535
-msgid "Add Server"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:536
-msgid "Save Changes"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:599
-msgid "+ Add Server"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:618
-msgid "URL"
-msgstr ""
-
-#: src/vault/VaultAdmin.js:647
-msgid "No servers configured."
 msgstr ""

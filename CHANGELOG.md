@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.172.0] - 2026-12-04
+
 ### Changed
 
 - **`Core.node()` returns `Node | null`.** `Core` is typed, where it was `any`, so a caller that drives a member a subclass declares looks the node up with `Core.nodeOf( name, guard )`: it answers the node, null while the name is free, and throws `<name> is not the kind of node its caller drives` when the name holds a node of another kind.
