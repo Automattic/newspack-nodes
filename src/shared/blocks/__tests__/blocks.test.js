@@ -8,7 +8,13 @@
  */
 
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { Core, VALUE } from '@newspack-nodes/runtime';
+import {
+	Core,
+	newMessage,
+	TM_BYTESTREAM,
+	TYPE,
+	VALUE,
+} from '@newspack-nodes/runtime';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
 import { steppedClock } from '@newspack-nodes/shared/test-utils/steppedClock';
 import { registerSource, SourcesProvider } from '../../sources';
@@ -1048,6 +1054,25 @@ describe( 'the log-stream block', () => {
 		expect( labels.indexOf( 'Tide 7972' ) ).toBe(
 			labels.indexOf( 'Cols' ) - 1
 		);
+	} );
+
+	it( 'draws a line its view takes in as a row of the stream', async () => {
+		renderBlock( 'newspack-nodes/log-stream', {
+			source: 'tui-7844',
+			columns: [],
+			title: 'Tail 7976',
+		} );
+		await act( async () => {} );
+		const view = Core.node(
+			[ ...Core.nodes.keys() ].find( ( name ) =>
+				/^tui-7844:\d+:view$/.test( name )
+			)
+		);
+		const line = newMessage();
+		line[ TYPE ] = TM_BYTESTREAM;
+		line[ VALUE ] = 'kakapo-7976';
+		act( () => view.fill( line ) );
+		expect( await screen.findByText( 'kakapo-7976' ) ).toBeTruthy();
 	} );
 
 	it( 'filters only a source that names its filter', async () => {
