@@ -25,13 +25,13 @@ class TopicProbeNamingTest extends TestCase {
 	private const HISTORY = [ 'CHANGELOG.md', 'docs/upgrading.md', 'docs/stability.md', 'tests/unit/SpawnCoordinatorNamingTest.php' ];
 
 	/**
-	 * `TopicProbe` survives only in these continuations: `.pm` / `ToGraphite` name
-	 * Tachikoma's Perl modules, `View` / `Stream` are JS identifiers (JS renders
-	 * `Topic_Probe` as `TopicProbe`), and `Test` is the class name in
-	 * `tests/unit/TopicProbeTest.php` — a DIFFERENT file, so the `__FILE__`
-	 * guard in `scan()` does not cover it. Drop `Test` and that file trips this.
+	 * `TopicProbe` survives only in two continuations: `.pm` names Tachikoma's
+	 * Perl module, and a capital letter begins a camel-cased identifier, as JS
+	 * renders `Topic_Probe` (`TopicProbeView`, `TopicProbeMap`), Tachikoma's
+	 * `TopicProbeToGraphite` and the `TopicProbeTest` class do. `TopicProbeNode`
+	 * is the retired class spelled without its underscore, so it still trips.
 	 */
-	private const RETIRED = '/TopicProbe(?!ToGraphite|\.pm|View|Stream|Test)/';
+	private const RETIRED = '/TopicProbe(?!\.pm|(?!Node)[A-Z])/';
 
 	public function test_no_source_file_still_names_the_retired_class(): void {
 		$root  = \dirname( __DIR__, 2 );
