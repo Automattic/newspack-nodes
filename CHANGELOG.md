@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.173.1] - 2026-12-07
+
 ### Added
 
 - **`attributeless( View )` declares a block that reads no attribute.** Exported from `@newspack-nodes/shared/composition/CompositionView` beside `CompositionBlockView`, it returns the views-map entry `{ attributes: isRecord, View }`, so any attributes the block holds pass. The aggregator's server cards and the topology rows declare themselves through it.
