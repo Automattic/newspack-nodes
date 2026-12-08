@@ -277,6 +277,81 @@ function held() {
 	return { reply: () => reply, answer: ( value ) => answer( value ) };
 }
 
+describe( 'useCommandRead refresh', () => {
+	/**
+	 * One read of `lamp`, which records every state it shows and asks again on
+	 * a click.
+	 *
+	 * @param {Object}   props         Props.
+	 * @param {Function} props.onState Takes each state the read returns.
+	 * @return {Object} What it shows, and its asking-again button.
+	 */
+	function Lamp( { onState } ) {
+		const read = useCommandRead( {
+			group: GROUP,
+			ci: CI,
+			scope: 'probe:lamp',
+			command: 'lamp',
+			args: [ 'lamp-7861' ],
+			guard: anyValue,
+		} );
+		onState( read );
+		let shown = 'nothing asked';
+		if ( read.error ) {
+			shown = `refused: ${ read.error }`;
+		} else if ( read.loading ) {
+			shown = 'loading';
+		} else if ( read.answer ) {
+			shown = `answer: ${ read.answer.name }`;
+		}
+		return (
+			<>
+				<p>{ shown }</p>
+				<button type="button" onClick={ read.refresh }>
+					again
+				</button>
+			</>
+		);
+	}
+
+	it( 'shows a refused read loading while it is asked again, then the next refusal', async () => {
+		wire.replies.lamp = () => new Error( 'dark lamp-7861' );
+		render( <Lamp onState={ () => {} } /> );
+		await screen.findByText( 'refused: dark lamp-7861' );
+
+		const later = held();
+		wire.replies.lamp = later.reply;
+		await act( async () => fireEvent.click( screen.getByText( 'again' ) ) );
+		expect( screen.getByText( 'loading' ) ).toBeTruthy();
+
+		await act( async () => later.answer( new Error( 'dark lamp-7861' ) ) );
+		expect(
+			await screen.findByText( 'refused: dark lamp-7861' )
+		).toBeTruthy();
+		expect( wire.sent( 'lamp' ) ).toHaveLength( 2 );
+	} );
+
+	it( 'keeps an answered read current while it is asked again, then shows the next answer', async () => {
+		wire.replies.lamp = { name: 'lit 7862' };
+		const states = [];
+		render( <Lamp onState={ ( state ) => states.push( state ) } /> );
+		await screen.findByText( 'answer: lit 7862' );
+
+		const later = held();
+		wire.replies.lamp = later.reply;
+		const from = states.length;
+		await act( async () => fireEvent.click( screen.getByText( 'again' ) ) );
+		expect( screen.getByText( 'answer: lit 7862' ) ).toBeTruthy();
+
+		await act( async () => later.answer( { name: 'lit 7863' } ) );
+		expect( await screen.findByText( 'answer: lit 7863' ) ).toBeTruthy();
+		const since = states.slice( from );
+		expect( since.some( ( state ) => state.loading ) ).toBe( false );
+		expect( since.some( ( state ) => state.stale ) ).toBe( false );
+		expect( wire.sent( 'lamp' ) ).toHaveLength( 2 );
+	} );
+} );
+
 describe( 'refusals', () => {
 	beforeEach( () => {
 		jest.spyOn( console, 'error' ).mockImplementation( () => {} );

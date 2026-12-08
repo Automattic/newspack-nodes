@@ -213,7 +213,8 @@ function dirty( group: string, prefixes: string[] ): void {
  * @return The answer to `args`, or the refusal alone; `loading` while it is
  *   owed with nothing remembered; `stale` while a remembered answer stands
  *   in, received at `updatedAt` (epoch seconds); and `refresh()`, which asks
- *   the same question again.
+ *   the same question again, an answer staying current until the next lands
+ *   and a refusal giving way to `loading`.
  * @throws {TypeError} On an option it does not take, no guard, or a group,
  *   CI, scope or command other than its first render's; remount under a
  *   React key instead.
@@ -321,13 +322,6 @@ export function useCommandRead< T >( {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ key, command, run, abandon ] );
 
-	const refresh = useCallback( () => {
-		const question = JSON.parse( key );
-		if ( null !== question ) {
-			run( question );
-		}
-	}, [ key, run ] );
-
 	const answersKey =
 		null !== answeredArgs && JSON.stringify( answeredArgs ) === key;
 	// A bare refusal, such as a Router's NOT_AVAILABLE, answers this ask.
@@ -348,11 +342,24 @@ export function useCommandRead< T >( {
 	const answer = misshaped ? null : shown;
 	const recalled = undefined !== remembered && ! misshaped;
 	const recalledAt = recalled ? remembered.at : null;
+	const refused = current
+		? error ?? ( misshaped ? misshapen( command ) : null )
+		: null;
+	const refresh = useCallback( () => {
+		const question = JSON.parse( key );
+		if ( null === question ) {
+			return;
+		}
+		// A refusal clears while it is asked again, so the next one is news.
+		if ( null !== refused && key === freshRef.current ) {
+			freshRef.current = null;
+			bump( ( n ) => n + 1 );
+		}
+		run( question );
+	}, [ key, run, refused ] );
 	return {
 		answer,
-		error: current
-			? error ?? ( misshaped ? misshapen( command ) : null )
-			: null,
+		error: refused,
 		loading: null !== args && ! current && ! held && ! recalled,
 		stale: held || recalled,
 		updatedAt: held ? freshAtRef.current : recalledAt,
