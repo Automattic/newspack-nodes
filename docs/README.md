@@ -1,6 +1,6 @@
 # Newspack Nodes — Documentation Map
 
-Twenty-four docs in three groups, in reading order. New here? Read **Understand it** top to bottom. Building something? Go to **Build with it**. Need a fact? Go straight to **Reference**.
+Twenty-five docs in three groups, in reading order. New here? Read **Understand it** top to bottom. Building something? Go to **Build with it**. Need a fact? Go straight to **Reference**.
 
 ## Understand it
 
@@ -31,6 +31,7 @@ Tutorials, each run after every step. The first three stop at "works on my page"
 Facts, not tutorials. The chapters above tell the same story once; come here for the field-by-field detail.
 
 - **[architecture-guide.md](architecture-guide.md)**: read when you need the full substrate design: message format, node contracts, drain loop, REPL. [vocabulary.md](vocabulary.md) and [logs-on-disk.md](logs-on-disk.md) cover its first half at story depth; read those first.
+- **[layout.md](layout.md)**: read before you change or add a file: what each file holds, and the rules a change to it must keep.
 - **[architecture-decisions.md](architecture-decisions.md)**: read when you want to change a load-bearing behavior: the ADRs, why each was chosen, and the condition that would reopen it. The chapters cite them by number.
 - **[security-model.md](security-model.md)**: read when you need the trust boundaries in one place: the signing model, the three roles, the reply gate, the Vault's cryptography and what the runtime chooses to live with. It assumes [commands-capabilities-and-sessions.md](commands-capabilities-and-sessions.md) and [hub-and-spoke.md](hub-and-spoke.md); read both first.
 - **[API.md](API.md)**: read when you're calling the runtime over HTTP or extending it from PHP: the REST endpoints and their envelopes, command signing, the SSE stream, and every `newspack_nodes/*` hook.
