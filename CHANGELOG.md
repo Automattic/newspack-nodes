@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`attributeless( View )` declares a block that reads no attribute.** Exported from `@newspack-nodes/shared/composition/CompositionView` beside `CompositionBlockView`, it returns the views-map entry `{ attributes: isRecord, View }`, so any attributes the block holds pass. The aggregator's server cards and the topology rows declare themselves through it.
+
 ### Changed
 
 - **The guard kit has one specifier of its own, `@newspack-nodes/runtime/guards`.** The build kit's alias map, the shared consumer tsconfig and this plugin's lint and knip settings resolve it to `src/runtime/guards.ts`, and the runtime barrel no longer re-exports the kit, so a bundle importing only guards bundles `guards.ts` alone, with no `Core` and no `@wordpress/api-fetch`.
+- **A log column's `cell( row )` reads the row its stream's view serves, typed.** A stream source's `viewClass` types each `rows` field's `cell` by what its `lineAt()` returns, so a `LogStreamViewNode< Row >` subclass hands its columns `Row` with no guard and no cast; the view that shaped the row is its one check. `RowsField< M, R >`, `SourceField< M, V, R >`, `StreamSource`, `SourceDeclaration` and `registerSource()` take the view or row type, `unknown` by default, and `registerNodeClasses()` returns its map with each class's own type, so a view reached through that map keeps its row.
 - **A poll's `transform` answers what its `model` guard then reads.** It is typed `( answer: unknown, params ) => unknown`, so a transform reshapes an answer and never narrows it, and the source's host checks its result once against `model`. A result the guard refuses, a null among them, reads as `<name> answered in a shape the page cannot read`, where a null kept the model before it on screen, or left a first answer owed forever. A poll declaring no `transform` holds an answer of null to its guard the same way.
 
 ## [2.173.0] - 2026-12-07

@@ -41,7 +41,7 @@ import type {
 	ServerReader,
 	ServerRow,
 } from '../nodes/register';
-import type { CompositionBlockView } from '@newspack-nodes/shared/composition/CompositionView';
+import { attributeless } from '@newspack-nodes/shared/composition/CompositionView';
 import '../styles/aggregator-status.scss';
 
 /** A spoke's last probe answer, as a card holds it. */
@@ -750,4 +750,4 @@ function View() {
 	);
 }
 
-export default { attributes: isRecord, View } satisfies CompositionBlockView;
+export default attributeless( View );

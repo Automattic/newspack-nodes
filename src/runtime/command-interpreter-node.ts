@@ -251,9 +251,11 @@ export class CommandInterpreterNode extends Node {
 	declare static includeNodes: Record< string, NodeClass >;
 
 	/** Merges node classes into `includeNodes`; assigned below the class. */
-	declare static registerNodeClasses: (
-		map: Record< string, NodeClass >
-	) => Record< string, NodeClass >;
+	declare static registerNodeClasses: <
+		M extends Record< string, NodeClass >,
+	>(
+		map: M
+	) => M;
 
 	/**
 	 * Per-instance gate on who may issue a command. Null defers to the class
@@ -2166,9 +2168,9 @@ CommandInterpreterNode.includeNodes = {
  * @param map Node classes keyed by shell name.
  * @return The same map.
  */
-CommandInterpreterNode.registerNodeClasses = function (
-	map: Record< string, NodeClass >
-): Record< string, NodeClass > {
+CommandInterpreterNode.registerNodeClasses = function <
+	M extends Record< string, NodeClass >,
+>( map: M ): M {
 	Object.assign( CommandInterpreterNode.includeNodes, map );
 	return map;
 };

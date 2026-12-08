@@ -104,15 +104,16 @@ export interface LineField< M = unknown > extends ChartParts< M > {
 }
 
 /**
- * A column of the rows a table or a log stream lists. A row is not the
- * model, so its parts read any value.
+ * A column of the rows a table or a log stream lists. A cell's value is not
+ * the model, so `format` reads any value; a log column's `cell` reads the
+ * row `R` its stream's view serves.
  */
-export interface RowsField< M = unknown > extends FieldParts< M > {
+export interface RowsField< M = unknown, R = unknown > extends FieldParts< M > {
 	kind: 'rows';
 	/** What the cell shows for the value. */
 	format?: ( value: unknown ) => ReactNode;
 	/** A log column's whole cell. */
-	cell?: ( row: unknown ) => ReactNode;
+	cell?: ( row: R ) => ReactNode;
 	/** A log column's grid track. */
 	width?: string;
 	/** A log column's header hover text. */
@@ -120,16 +121,26 @@ export interface RowsField< M = unknown > extends FieldParts< M > {
 }
 
 /** One field a source's model `M` shows, its parts by its kind. */
-export type SourceField< M = unknown, V = unknown > =
+export type SourceField< M = unknown, V = unknown, R = unknown > =
 	| ValueField< M, V >
 	| SeriesField< M >
 	| LineField< M >
-	| RowsField< M >;
+	| RowsField< M, R >;
 
-/** A source's fields by key, `F` holding the value each figure derives. */
-export type SourceFields< M, F > = {
-	[ K in keyof F ]: SourceField< NoInfer< M >, F[ K ] >;
+/**
+ * A source's fields by key, `F` holding the value each figure derives and
+ * `R` the row each log column's cell reads.
+ */
+export type SourceFields< M, F, R = unknown > = {
+	[ K in keyof F ]: SourceField< NoInfer< M >, F[ K ], NoInfer< R > >;
 };
+
+/** The row a view class serves a log stream through its `lineAt()`. */
+type RowOf< V extends NodeClass > = InstanceType< V > extends {
+	lineAt: ( i: number ) => infer R;
+}
+	? NonNullable< R >
+	: unknown;
 
 /**
  * What every kind of source may declare, read with params `P`: useSource
@@ -177,11 +188,15 @@ export interface CommandSource< P = SourceParams, M = unknown, Fs = AnyFields >
 }
 
 /** A log tail riding the page's stream link. */
-export interface StreamSource< P = SourceParams, M = unknown, Fs = AnyFields >
-	extends SourceBase< P, M, Fs > {
+export interface StreamSource<
+	P = SourceParams,
+	M = unknown,
+	Fs = AnyFields,
+	V extends NodeClass = NodeClass,
+> extends SourceBase< P, M, Fs > {
 	kind: 'stream';
 	subscribe: ( params: NoInfer< P > ) => string;
-	viewClass: NodeClass;
+	viewClass: V;
 	mode: 'history' | 'follow';
 	browse?: boolean;
 	cadence?: string;
@@ -203,10 +218,10 @@ export interface DerivedSource< P = SourceParams, M = unknown, Fs = AnyFields >
 }
 
 /** Each kind of source, its fields `Fs`. */
-type Kinds< P, M, Fs > =
+type Kinds< P, M, Fs, V extends NodeClass = NodeClass > =
 	| PollSource< P, M, Fs >
 	| CommandSource< P, M, Fs >
-	| StreamSource< P, M, Fs >
+	| StreamSource< P, M, Fs, V >
 	| DerivedSource< P, M, Fs >;
 
 /** Any source's fields, by key, whatever each declarer typed. */
@@ -214,14 +229,16 @@ type AnyFields = Record< string, Stored< SourceField > >;
 
 /**
  * What a source name declares, read with params `P`, making a model `M` and
- * showing fields whose figures derive `F`; `registerSource()` describes
- * each kind.
+ * showing fields whose figures derive `F`, a stream's log columns reading
+ * the rows its view class `V` serves; `registerSource()` describes each
+ * kind.
  */
 export type SourceDeclaration<
 	P = SourceParams,
 	M = unknown,
 	F = Record< string, unknown >,
-> = Kinds< P, M, SourceFields< M, F > >;
+	V extends NodeClass = NodeClass,
+> = Kinds< P, M, SourceFields< M, F, RowOf< V > >, V >;
 
 /** A declaration as the bundle keeps it: any params, any model. */
 export type DeclaredSource = Stored<
@@ -332,8 +349,10 @@ const alike = ( a: unknown, b: unknown ): boolean =>
  * and its `shown( value )` answering false leaves its tile out; a figure's
  * `format`, `modifier` and `shown` read the value its `value` derives, or
  * the model's own key, typed `F` by whichever names its type. A `rows` field
- * a log stream lists may declare `cell( row )`, its cell's content,
- * `width`, its column's grid track, and `tooltip`, its header's hover text.
+ * a log stream lists may declare `cell( row )`, its cell's content, typed
+ * by the row its `viewClass` serves through `lineAt()` with no check of its
+ * own, `width`, its column's grid track, and `tooltip`, its header's hover
+ * text.
  * A source's `caption( model )` names
  * what a stats row shows, as the row's hover title, and its `rowKey` the
  * field a table keys each row by, as a string, else `id`. `params` maps
@@ -383,10 +402,12 @@ const alike = ( a: unknown, b: unknown ): boolean =>
  *                     a guard, a field declaring no kind it knows, or two
  *                     fields of one kind sharing a label.
  */
-export function registerSource< P extends SourceParams, M, F >(
-	name: string,
-	decl: SourceDeclaration< P, M, F >
-): void {
+export function registerSource<
+	P extends SourceParams,
+	M,
+	F,
+	V extends NodeClass = NodeClass,
+>( name: string, decl: SourceDeclaration< P, M, F, V > ): void {
 	if ( 'string' !== typeof name || '' === name ) {
 		throw new TypeError( `a source is named by a string: '${ name }'` );
 	}
@@ -425,7 +446,10 @@ const isGuard = ( value: unknown ): value is Guard< unknown > =>
  * @throws {TypeError} On a field declaring no kind it knows, or two fields of
  *                     one kind sharing a label.
  */
-function refuseFields< M, F >( name: string, fields: SourceFields< M, F > ) {
+function refuseFields< M, F, R >(
+	name: string,
+	fields: SourceFields< M, F, R >
+) {
 	const labelled = new Map< string, string >();
 	for ( const key in fields ) {
 		if ( ! Object.hasOwn( fields, key ) ) {

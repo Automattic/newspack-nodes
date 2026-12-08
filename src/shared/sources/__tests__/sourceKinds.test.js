@@ -184,6 +184,8 @@ const UNANSWERED = new Set( [ 'hoot', 'screech', 'warble', 'trill' ] );
 
 let wire;
 let clock;
+
+/** Each command's answer by name; one left out goes unanswered. */
 let replies;
 
 /**
@@ -215,7 +217,7 @@ beforeEach( () => {
 		if ( 'sip' === m[ VALUE ].name ) {
 			return nectar[ m[ VALUE ].arguments[ 0 ] ];
 		}
-		return m[ VALUE ].name in replies ? replies[ m[ VALUE ].name ] : null;
+		return replies[ m[ VALUE ].name ];
 	} );
 } );
 

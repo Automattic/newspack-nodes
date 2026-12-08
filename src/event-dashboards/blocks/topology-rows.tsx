@@ -45,9 +45,8 @@ import type {
 	TopologyBoardRow,
 	TopologyRefusal,
 } from '../hooks/useTopologyManager';
-import type { CompositionBlockView } from '@newspack-nodes/shared/composition/CompositionView';
+import { attributeless } from '@newspack-nodes/shared/composition/CompositionView';
 import '../styles/overview.scss';
-import { isRecord } from '../../runtime/guards';
 
 /** Does nothing, as a mutation does while its layout is edited. */
 const nothing = () => {};
@@ -372,4 +371,4 @@ function View() {
 	);
 }
 
-export default { attributes: isRecord, View } satisfies CompositionBlockView;
+export default attributeless( View );

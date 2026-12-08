@@ -6,7 +6,7 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import CompositionView from '../CompositionView';
+import CompositionView, { attributeless } from '../CompositionView';
 import { CORE_VIEWS } from '../page/coreViews';
 import section from '../../blocks/section';
 import { anyValue, isNumber, shaped } from '../../../runtime/guards';
@@ -256,5 +256,27 @@ describe( 'a view’s attributes guard', () => {
 		expect( screen.getByTestId( 'refused' ).textContent ).toBe(
 			'refused: acme-desk/gauge: attributes missing'
 		);
+	} );
+} );
+
+describe( 'an attributeless block', () => {
+	const pier = attributeless( () => <p data-testid="pier">pier 6214</p> );
+
+	it( 'renders whatever attributes it holds', () => {
+		render(
+			<CompositionView
+				blocks={ [
+					node( 'acme-desk/pier', { tide: 'ebb', berth: 31 } ),
+				] }
+				views={ { 'acme-desk/pier': pier } }
+				renderError={ renderError }
+			/>
+		);
+		expect( screen.getByTestId( 'pier' ).textContent ).toBe( 'pier 6214' );
+	} );
+
+	it( 'reads any attributes, but never none', () => {
+		expect( pier.attributes( { tide: 'flood' } ) ).toBe( true );
+		expect( pier.attributes( null ) ).toBe( false );
 	} );
 } );

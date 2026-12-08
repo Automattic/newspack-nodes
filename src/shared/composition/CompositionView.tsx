@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import {
 	anyValue,
 	arrayOf,
+	isRecord,
 	isString,
 	recordOf,
 	shaped,
@@ -129,6 +130,15 @@ export interface CompositionBlockView<
 	/** Its inspector controls, handed each attribute's declared schema. */
 	Controls?: ( props: ControlsProps< Partial< A > > ) => ReactNode;
 }
+
+/**
+ * A block that reads no attribute: any attributes it holds pass.
+ *
+ * @param View Its rendering.
+ * @return Its views-map entry.
+ */
+export const attributeless = ( View: CompositionBlockView[ 'View' ] ) =>
+	( { attributes: isRecord, View } ) satisfies CompositionBlockView;
 
 /** A block's view as a views map keeps it, whatever attributes it reads. */
 export type StoredBlockView = Stored< CompositionBlockView >;
