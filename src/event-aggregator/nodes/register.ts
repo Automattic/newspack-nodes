@@ -20,7 +20,7 @@ import {
 	optional,
 	recordOf,
 	shaped,
-} from '@newspack-nodes/runtime';
+} from '../../runtime/guards';
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
 
 /** The header strip's slice: the counts, the server's clock, what will not read. */

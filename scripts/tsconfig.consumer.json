@@ -10,6 +10,10 @@
         "${configDir}/../newspack-nodes/src/runtime/index",
         "${configDir}/.newspack-nodes/src/runtime/index"
       ],
+      "@newspack-nodes/runtime/guards": [
+        "${configDir}/../newspack-nodes/src/runtime/guards",
+        "${configDir}/.newspack-nodes/src/runtime/guards"
+      ],
       "@newspack-nodes/debug-overlay": [
         "${configDir}/../newspack-nodes/src/debug-overlay/DebugOverlay",
         "${configDir}/.newspack-nodes/src/debug-overlay/DebugOverlay"

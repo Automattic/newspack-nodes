@@ -6,7 +6,8 @@
  */
 
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
-import { anyValue, Core } from '@newspack-nodes/runtime';
+import { Core } from '@newspack-nodes/runtime';
+import { anyValue } from '../../../runtime/guards';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
 
 jest.mock( '@wordpress/block-editor', () => {

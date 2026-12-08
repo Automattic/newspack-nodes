@@ -21,6 +21,12 @@ test( 'public surface exports everything used by dashboards', () => {
 	expect( runtime.newMessage ).toBeDefined();
 } );
 
+test( 'leaves the guard kit to its own specifier, so it has one spelling', () => {
+	expect( runtime ).not.toHaveProperty( 'isRecord' );
+	expect( runtime ).not.toHaveProperty( 'shaped' );
+	expect( runtime ).not.toHaveProperty( 'misshapen' );
+} );
+
 test( 'public surface exports the one attempt-all loop, its raise and its message reader', () => {
 	expect( runtime.attemptEach ).toBe( attemptEach );
 	expect( runtime.raise ).toBe( raise );

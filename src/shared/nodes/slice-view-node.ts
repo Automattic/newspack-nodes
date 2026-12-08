@@ -5,7 +5,6 @@ import {
 	TYPE,
 	VALUE,
 	TM_ERROR,
-	isRecord,
 	kindGuard,
 	payloadOf,
 } from '@newspack-nodes/runtime';
@@ -13,7 +12,7 @@ import { errorMessage } from '../errorMessage';
 import { isControl } from '../helpers/controlMsg';
 import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
-import { isString, optional, shaped } from '../../runtime/guards';
+import { isRecord, isString, optional, shaped } from '../../runtime/guards';
 
 /** A control a slice view applies: `action` picks it, `error` says why. */
 interface SliceControl {

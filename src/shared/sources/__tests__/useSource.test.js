@@ -19,7 +19,7 @@ import {
 	useSource,
 	SourcesProvider,
 } from '..';
-import { anyValue, isString, shaped } from '../../../runtime/guards';
+import { anyValue, isString, nullable, shaped } from '../../../runtime/guards';
 
 /** The poll source's cadence, distinct from every default. */
 const KEA_MS = 7000;
@@ -1031,6 +1031,107 @@ describe( 'a declared model', () => {
 				'wide refused: kahu-7861 answered in a shape the page cannot read'
 			)
 		).toBeTruthy();
+	} );
+
+	/** The kahu poll's cadence, distinct from the kea's and every default. */
+	const KAHU_MS = 9000;
+
+	registerSource( 'kahu-7865', {
+		kind: 'poll',
+		group: 'alpine-7865',
+		ci: 'tern-7865',
+		command: 'soar',
+		params: {},
+		model: shaped( { height: isString } ),
+		transform: ( answer ) =>
+			'string' === typeof answer?.height
+				? { height: answer.height.toUpperCase() }
+				: null,
+		intervalMs: KAHU_MS,
+	} );
+
+	/**
+	 * A reader of the kahu poll.
+	 *
+	 * @return {import('react').ReactElement} What it shows.
+	 */
+	function Soar() {
+		const { model, error, loading } = useSource(
+			'kahu-7865',
+			{},
+			anyValue
+		);
+		if ( error ) {
+			return <p>{ `soar refused: ${ error }` }</p>;
+		}
+		return <p>{ loading ? 'soar owed' : `soar: ${ model.height }` }</p>;
+	}
+
+	it( 'reads a transform result its model refuses as the source’s error, never keeping the model before it', async () => {
+		replyFor = () => ( { height: 'kauri-7865' } );
+		renderSources( <Soar /> );
+		expect( await screen.findByText( 'soar: KAURI-7865' ) ).toBeTruthy();
+
+		replyFor = () => ( { height: 7865 } );
+		await clock.tick( KAHU_MS / 1000 );
+
+		expect(
+			await screen.findByText(
+				'soar refused: kahu-7865 answered in a shape the page cannot read'
+			)
+		).toBeTruthy();
+	} );
+
+	it( 'reads a first transform result its model refuses as the source’s error, never as owed', async () => {
+		replyFor = () => ( { height: 7866 } );
+		renderSources( <Soar /> );
+
+		expect(
+			await screen.findByText(
+				'soar refused: kahu-7865 answered in a shape the page cannot read'
+			)
+		).toBeTruthy();
+	} );
+
+	registerSource( 'ruru-7867', {
+		kind: 'poll',
+		group: 'alpine-7867',
+		ci: 'tern-7867',
+		command: 'perch',
+		params: {},
+		model: nullable( shaped( { branch: isString } ) ),
+		intervalMs: KAHU_MS,
+	} );
+
+	/**
+	 * A reader of the ruru poll, whose model admits null.
+	 *
+	 * @return {import('react').ReactElement} What it shows.
+	 */
+	function Roost() {
+		const { model, error, loading } = useSource(
+			'ruru-7867',
+			{},
+			anyValue
+		);
+		if ( error ) {
+			return <p>{ `perch refused: ${ error }` }</p>;
+		}
+		if ( loading ) {
+			return <p>perch owed</p>;
+		}
+		return <p>{ model ? `perch: ${ model.branch }` : 'perch: none' }</p>;
+	}
+
+	it( 'reads a null its model admits as the model, replacing the one before it', async () => {
+		replyFor = () => ( { branch: 'totara-7867' } );
+		renderSources( <Roost /> );
+		expect( await screen.findByText( 'perch: totara-7867' ) ).toBeTruthy();
+
+		replyFor = () => null;
+		await clock.tick( KAHU_MS / 1000 );
+
+		expect( await screen.findByText( 'perch: none' ) ).toBeTruthy();
 	} );
 
 	it( 'refuses a reader handing no guard', () => {

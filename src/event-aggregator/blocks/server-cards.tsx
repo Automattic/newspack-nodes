@@ -20,7 +20,7 @@
 
 import { useCallback, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { isRecord } from '@newspack-nodes/runtime';
+import { isRecord } from '../../runtime/guards';
 import { useWriteControl } from '@newspack-nodes/shared/composition/page';
 import { useSource } from '@newspack-nodes/shared/sources';
 import ConnectionBanner from '@newspack-nodes/shared/components/ConnectionBanner';

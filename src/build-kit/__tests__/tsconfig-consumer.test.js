@@ -85,6 +85,7 @@ describe( 'the shared consumer tsconfig', () => {
 
 	it.each( [
 		[ '@newspack-nodes/runtime', 'src/runtime/index' ],
+		[ '@newspack-nodes/runtime/guards', 'src/runtime/guards' ],
 		[ '@newspack-nodes/debug-overlay', 'src/debug-overlay/DebugOverlay' ],
 		[ '@newspack-nodes/shared/*', 'src/shared/*' ],
 		[ '@newspack-nodes/shared', 'src/shared' ],
@@ -109,6 +110,7 @@ describe( 'the shared consumer tsconfig', () => {
 		expect( Object.keys( parsed.options.paths ).sort() ).toEqual( [
 			'@newspack-nodes/debug-overlay',
 			'@newspack-nodes/runtime',
+			'@newspack-nodes/runtime/guards',
 			'@newspack-nodes/shared',
 			'@newspack-nodes/shared/*',
 			'react',

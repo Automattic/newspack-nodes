@@ -40,7 +40,6 @@ import {
 import {
 	Core,
 	isFetcherNode,
-	isRecord,
 	kindGuard,
 	useNodeField,
 } from '@newspack-nodes/runtime';
@@ -80,7 +79,7 @@ import type {
 	SourceParams,
 	Sources,
 } from './registry';
-import { anyValue, misshapen, shaped } from '../../runtime/guards';
+import { anyValue, isRecord, misshapen, shaped } from '../../runtime/guards';
 import type { Guard } from '../../runtime/guards';
 
 /**
@@ -198,9 +197,14 @@ function usePollSource( entry: Entry, paused: boolean ): SourceState {
 							const model = decl.transform
 								? decl.transform( answer, params )
 								: answer;
-							return null === model
-								? null
-								: { model, stale: false };
+							// readModel() skips a null, so judge one here.
+							const refused =
+								null === model && ! decl.model( model );
+							return {
+								model,
+								stale: false,
+								error: refused ? misshapen( entry.name ) : null,
+							};
 						},
 					} ),
 				...( decl.transformClass && {

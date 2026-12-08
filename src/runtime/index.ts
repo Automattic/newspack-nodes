@@ -17,7 +17,6 @@
  * pass a class straight to `makeNode` rather than a shell name (ADR-16).
  */
 export * from './message';
-export * from './guards';
 export { Core } from './core';
 export { Node, kindGuard } from './node';
 export * from './node-kinds';

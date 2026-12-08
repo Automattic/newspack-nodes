@@ -9,6 +9,9 @@
       "@newspack-nodes/runtime": [
         "./src/runtime/index"
       ],
+      "@newspack-nodes/runtime/guards": [
+        "./src/runtime/guards"
+      ],
       "@newspack-nodes/debug-overlay": [
         "./src/debug-overlay/DebugOverlay"
       ],

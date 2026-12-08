@@ -62,14 +62,16 @@ import {
 	Core,
 	TeeNode,
 	isMessage,
+	mountExospine,
+	useNodeField,
+} from '@newspack-nodes/runtime';
+import {
 	isNumber,
 	isRecord,
-	mountExospine,
 	nullable,
 	optional,
 	shaped,
-	useNodeField,
-} from '@newspack-nodes/runtime';
+} from '../../runtime/guards';
 import usePageVisibility from './usePageVisibility';
 import { useCommandOnce } from './useCommandOnce';
 import { useBatchedPoll } from './useBatchedPoll';

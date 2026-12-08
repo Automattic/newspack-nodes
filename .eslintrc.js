@@ -16,7 +16,8 @@
  * Two settings carry the `@newspack-nodes/*` imports past the resolver, which
  * sees neither the esbuild alias nor jest's `moduleNameMapper`.
  * `import/core-modules` matches a whole specifier and never a prefix, so it
- * takes the bare `@newspack-nodes/runtime` and `@newspack-nodes/debug-overlay`;
+ * takes `@newspack-nodes/runtime`, `@newspack-nodes/runtime/guards` and
+ * `@newspack-nodes/debug-overlay`;
  * the `@newspack-nodes/shared/*` subpath alias needs the `import/no-unresolved`
  * ignore pattern instead. Both resolve to this plugin's own `src` — it is the
  * canonical home, and importing through the alias dogfoods the specifiers
@@ -140,6 +141,7 @@ module.exports = {
 	settings: {
 		'import/core-modules': [
 			'@newspack-nodes/runtime',
+			'@newspack-nodes/runtime/guards',
 			'@newspack-nodes/debug-overlay',
 			// `d3` is a direct dependency and resolves from node_modules on
 			// its own, so this entry is redundant.

@@ -22,6 +22,10 @@ describe( 'esbuildAlias', () => {
 	it( 'derives every alias from the base it is given', () => {
 		expect( esbuildAlias( BASE ) ).toEqual( {
 			'@newspack-nodes/runtime': path.join( BASE, 'runtime/index' ),
+			'@newspack-nodes/runtime/guards': path.join(
+				BASE,
+				'runtime/guards'
+			),
 			'@newspack-nodes/debug-overlay': path.join(
 				BASE,
 				'debug-overlay/DebugOverlay'
@@ -40,6 +44,10 @@ describe( 'jestModuleNameMapper', () => {
 	it( 'derives every mapper from the base it is given', () => {
 		expect( jestModuleNameMapper( BASE ) ).toEqual( {
 			'^@newspack-nodes/runtime$': path.join( BASE, 'runtime/index' ),
+			'^@newspack-nodes/runtime/guards$': path.join(
+				BASE,
+				'runtime/guards'
+			),
 			'^@newspack-nodes/debug-overlay$': path.join(
 				BASE,
 				'debug-overlay/DebugOverlay'
@@ -64,6 +72,9 @@ describe( 'the two derivations agree', () => {
 		const jestMap = jestModuleNameMapper( BASE );
 		expect( jestMap[ '^@newspack-nodes/runtime$' ] ).toBe(
 			build[ '@newspack-nodes/runtime' ]
+		);
+		expect( jestMap[ '^@newspack-nodes/runtime/guards$' ] ).toBe(
+			build[ '@newspack-nodes/runtime/guards' ]
 		);
 		expect( jestMap[ '^@newspack-nodes/debug-overlay$' ] ).toBe(
 			build[ '@newspack-nodes/debug-overlay' ]

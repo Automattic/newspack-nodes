@@ -1,7 +1,7 @@
 /**
  * alias-map — the ONE resolver for the `@newspack-nodes/*` consumption surface.
  *
- * Every consumer of the substrate's shared code resolves the same three import
+ * Every consumer of the substrate's shared code resolves the same four import
  * specifiers, and each toolchain wants them in a different shape: esbuild takes
  * plain prefix keys, jest takes anchored regexes with a `$1` subpath capture.
  * Both are DERIVED here from a single base directory — the substrate's `src`.
@@ -35,6 +35,7 @@ const { pathToFileURL } = require( 'node:url' );
  */
 const TARGETS = {
 	runtime: 'runtime/index',
+	'runtime/guards': 'runtime/guards',
 	'debug-overlay': 'debug-overlay/DebugOverlay',
 	shared: 'shared',
 };
@@ -136,6 +137,10 @@ function jestModuleNameMapper( base ) {
 	assertBase( base );
 	return {
 		'^@newspack-nodes/runtime$': path.join( base, TARGETS.runtime ),
+		'^@newspack-nodes/runtime/guards$': path.join(
+			base,
+			TARGETS[ 'runtime/guards' ]
+		),
 		'^@newspack-nodes/debug-overlay$': path.join(
 			base,
 			TARGETS[ 'debug-overlay' ]

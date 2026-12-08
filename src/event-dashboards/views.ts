@@ -15,7 +15,7 @@
 
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { SUBSTRATE_VIEWS } from '@newspack-nodes/shared/blocks';
-import { isRecord } from '@newspack-nodes/runtime';
+import { isRecord } from '../runtime/guards';
 import { registerSource } from '@newspack-nodes/shared/sources';
 import {
 	formatBytes,

@@ -157,10 +157,7 @@ export interface PollSource< P = SourceParams, M = unknown, Fs = AnyFields >
 	ci: string;
 	command: string;
 	args?: ( params: NoInfer< P > ) => string[] | null;
-	transform?: (
-		answer: unknown,
-		params: NoInfer< P >
-	) => NoInfer< M > | null;
+	transform?: ( answer: unknown, params: NoInfer< P > ) => unknown;
 	viewClass?: NodeClass;
 	transformClass?: NodeClassOrName;
 	intervalMs: number;
@@ -345,10 +342,12 @@ const alike = ( a: unknown, b: unknown ): boolean =>
  * `subscribe`, `transform` and `derive` take the params typed; a reader
  * handing params a guard refuses reads an error and asks nothing. `label`
  * names the words a block's inspector names the source by, its name when it
- * declares none. `model` is the guard of the model `M`, which `transform`
- * and `derive` make and `caption` and each field's `value` read: the
+ * declares none. `model` is the guard of the model `M`, which `derive`
+ * makes and `caption` and each field's `value` read; a poll's `transform`
+ * answers what its guard then reads, so a transform never narrows. The
  * source's host reads each model once before any part reads it, and a model
- * it refuses reads as the source's error, its own error first.
+ * it refuses, a poll's null answer included, reads as the source's error,
+ * its own error first, never as the model before it.
  * Two fields of one kind may not share a label, because a block's inspector
  * finds a field by its label.
  *

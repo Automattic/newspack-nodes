@@ -3,11 +3,9 @@ import {
 	TYPE,
 	VALUE,
 	TM_ERROR,
-	isRecord,
-	isString,
-	nullable,
 	payloadOf,
 } from '@newspack-nodes/runtime';
+import { isRecord, isString, nullable } from '../../runtime/guards';
 import { replySubject } from '../../runtime/reply-subject';
 import { errorMessage } from '../errorMessage';
 import type { Message } from '../../runtime/message';

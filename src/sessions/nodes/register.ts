@@ -9,7 +9,7 @@
  * mint refuses, or describing it as the approval page does not.
  */
 
-import { isRecord, isString, recordOf } from '@newspack-nodes/runtime';
+import { isRecord, isString, recordOf } from '../../runtime/guards';
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
 
 /** Whether the `list` command's `scopes` is its scope-to-label map. */

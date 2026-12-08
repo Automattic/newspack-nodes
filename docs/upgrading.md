@@ -4,25 +4,25 @@ Breaking changes that affect a plugin built on the substrate — topology files,
 
 **Maintenance rule:** a release that changes any consumer-facing contract adds its entry here in the same commit as its CHANGELOG entry. No entry means nothing to do.
 
-## 2.165.0
-
-- **A consumer whose bundle inlines the debug overlay raises its floor.**
-  event-logger-nodes, pyrobase, intelligence and foundation raise their
-  `version_at_least()` floor to this release at their next release, by hand:
-  `check-substrate-floor.sh` reads PHP alone. The overlay's force canvas asks
-  a worker it shows `dump_metadata -s`, which an older substrate reads as a
-  node name and answers with an empty map, so the canvas draws the sidecars
-  its own nodes list without their lines, their rates or the sidecars below
-  them, and Show sinks draws no `_command_interpreter`. The
-  substrate's `newspack-nodes-graph` style paints the canvas, and an older
-  substrate ships that style without the force canvas's rules.
-- **`usePoller` makes no `_cwd`.** A host that mounts a console view outside
-  the topology console and the debug overlay stands `_cwd` up itself, as
-  `useConsoleGraph` and `useDebugRepl` do: a `Node` by that name, sinking into
-  the interpreter, whose `target` is the scope to poll. Without one, the
-  Router answers every poll `NOT_AVAILABLE`.
-
 ## Unreleased
+
+- **Import the guard kit from `@newspack-nodes/runtime/guards`.**
+  `import { shaped, isString } from '@newspack-nodes/runtime'` becomes
+  `import { shaped, isString } from '@newspack-nodes/runtime/guards'`; the
+  runtime barrel no longer exports the kit. Split an import that takes both
+  guards and runtime names into two. The build and jest resolve the
+  specifier through `alias-map.cjs`, and `scripts/tsconfig.consumer.json`
+  maps it with the next shared-scripts sync; add it beside
+  `@newspack-nodes/runtime` in your `import/core-modules` and your knip
+  `paths`.
+- **A poll's `transform` returns `unknown`, which its `model` checks.**
+  Declare the narrow model the readers want as `model`, and let `transform`
+  reshape the answer without checking it: a transform returning `null` for an
+  answer it cannot read, or a wrapper model such as `{ data: unknown }` with
+  a narrow guard in each reader, goes. A null result is refused as
+  misshapen, never kept.
+
+## 2.173.0
 
 - **`Core.node()` returns `Node | null`; drive a subclass member through
   `Core.nodeOf()`.** `Core.node( FETCH )?.askNow( [] )` becomes
@@ -107,7 +107,11 @@ Breaking changes that affect a plugin built on the substrate — topology files,
   the `PageStateProvider` the same call returns. A block reading a key named
   at run time reads `usePageStateValue( key )`, which answers `unknown`. A
   write the guard refuses throws at its setter, where a reader threw on it,
-  so a test expecting the refusal calls the setter inside `expect()`. A
+  so a test expecting the refusal calls the setter inside `expect()`. The
+  guard now judges a write when it is made, where it judged a value when a
+  block read it: a guard or `parse` that reads other page state, such as a
+  subject the bar links, sees that state as it stands at the setter, so set
+  the state it depends on first, or judge the value by itself. A
   bar-reflected key's `parse` answers `unknown` and the guard narrows it, so
   a plugin's `scalarParam()` or `listParam()` helper goes.
 - **`usePage()` takes a guard.** `usePage() as MyPage` becomes
@@ -166,6 +170,24 @@ Breaking changes that affect a plugin built on the substrate — topology files,
   picks nothing, where `onPick` was handed `''`.
 - **`attemptEach()` and `messageOf()` come from `@newspack-nodes/runtime`.**
   A plugin's own copy of either is deleted.
+
+## 2.165.0
+
+- **A consumer whose bundle inlines the debug overlay raises its floor.**
+  event-logger-nodes, pyrobase, intelligence and foundation raise their
+  `version_at_least()` floor to this release at their next release, by hand:
+  `check-substrate-floor.sh` reads PHP alone. The overlay's force canvas asks
+  a worker it shows `dump_metadata -s`, which an older substrate reads as a
+  node name and answers with an empty map, so the canvas draws the sidecars
+  its own nodes list without their lines, their rates or the sidecars below
+  them, and Show sinks draws no `_command_interpreter`. The
+  substrate's `newspack-nodes-graph` style paints the canvas, and an older
+  substrate ships that style without the force canvas's rules.
+- **`usePoller` makes no `_cwd`.** A host that mounts a console view outside
+  the topology console and the debug overlay stands `_cwd` up itself, as
+  `useConsoleGraph` and `useDebugRepl` do: a `Node` by that name, sinking into
+  the interpreter, whose `target` is the scope to poll. Without one, the
+  Router answers every poll `NOT_AVAILABLE`.
 
 ## 2.160.0
 

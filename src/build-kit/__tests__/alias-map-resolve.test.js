@@ -116,3 +116,45 @@ describe.each( [
 		expect( results.numPassedTests ).toBe( 1 );
 	}, 30000 );
 } );
+
+/**
+ * Bundle one entry against the substrate's own `src`, as a consumer's build
+ * resolves it.
+ *
+ * @param {string} contents The entry's source.
+ * @return {Promise<{ text: string, inputs: string[] }>} The bundle and the
+ *         files it read.
+ */
+async function bundleReal( contents ) {
+	const esbuild = ( await import( 'esbuild' ) ).default;
+	const base = path.join( ROOT, 'src' );
+	const result = await esbuild.build( {
+		stdin: { contents, resolveDir: base, loader: 'ts' },
+		absWorkingDir: ROOT,
+		bundle: true,
+		write: false,
+		metafile: true,
+		logLevel: 'silent',
+		external: [ '@wordpress/*', 'react', 'react-dom', 'react/*' ],
+		alias: esbuildAlias( base ),
+	} );
+	return {
+		text: result.outputFiles[ 0 ].text,
+		inputs: Object.keys( result.metafile.inputs ),
+	};
+}
+
+describe( '@newspack-nodes/runtime/guards', () => {
+	it( 'bundles the guard kit and no other runtime module', async () => {
+		const { text, inputs } = await bundleReal(
+			"import { shaped, isString } from '@newspack-nodes/runtime/guards';\n" +
+				'globalThis.isKea8851 = shaped( { kea: isString } );\n'
+		);
+		expect( inputs.sort() ).toEqual( [
+			'<stdin>',
+			'src/runtime/guards.ts',
+		] );
+		expect( text ).not.toContain( 'api-fetch' );
+		expect( text ).toContain( 'isKea8851' );
+	} );
+} );

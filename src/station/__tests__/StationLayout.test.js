@@ -14,7 +14,8 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import { anyValue, Core, VALUE } from '@newspack-nodes/runtime';
+import { Core, VALUE } from '@newspack-nodes/runtime';
+import { anyValue } from '../../runtime/guards';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
 import { answerConfirm } from '@newspack-nodes/shared/test-utils/answerConfirm';
 import { registerCompositionEditor } from '@newspack-nodes/shared/composition/editorRegistry';

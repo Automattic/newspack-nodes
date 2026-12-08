@@ -5,8 +5,8 @@ import {
 	TO,
 	VALUE,
 	TM_ERROR,
-	isRecord,
 } from '@newspack-nodes/runtime';
+import { isRecord } from '../../runtime/guards';
 import { isFetcherNode } from '../../runtime/node-kinds';
 import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';

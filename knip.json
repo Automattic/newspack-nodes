@@ -2,6 +2,7 @@
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"entry": [
 		"src/*/index.{js,jsx,ts,tsx}",
+		"src/runtime/guards.ts",
 		"src/*/layout-editor.{js,jsx,ts,tsx}",
 		"src/shared/**/*.{js,jsx,ts,tsx}",
 		"!src/shared/**/__tests__/**",
@@ -17,6 +18,9 @@
 	"paths": {
 		"@newspack-nodes/runtime": [
 			"src/runtime/index"
+		],
+		"@newspack-nodes/runtime/guards": [
+			"src/runtime/guards"
 		],
 		"@newspack-nodes/shared/*": [
 			"src/shared/*"

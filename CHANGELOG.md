@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The guard kit has one specifier of its own, `@newspack-nodes/runtime/guards`.** The build kit's alias map, the shared consumer tsconfig and this plugin's lint and knip settings resolve it to `src/runtime/guards.ts`, and the runtime barrel no longer re-exports the kit, so a bundle importing only guards bundles `guards.ts` alone, with no `Core` and no `@wordpress/api-fetch`.
+- **A poll's `transform` answers what its `model` guard then reads.** It is typed `( answer: unknown, params ) => unknown`, so a transform reshapes an answer and never narrows it, and the source's host checks its result once against `model`. A result the guard refuses, a null among them, reads as `<name> answered in a shape the page cannot read`, where a null kept the model before it on screen, or left a first answer owed forever. A poll declaring no `transform` holds an answer of null to its guard the same way.
+
 ## [2.173.0] - 2026-12-07
 
 ### Changed
