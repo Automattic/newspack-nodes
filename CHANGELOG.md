@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.173.0] - 2026-12-07
+
 ### Changed
 
 - **One guard kit for every wire read, in the runtime.** `@newspack-nodes/runtime` exports `Guard< T >`, `Fields< T >`, `isRecord`, `isString`, `isNumber`, `isBoolean`, `isNull`, `anyValue`, `nullable`, `optional`, `arrayOf`, `recordOf`, `oneOf`, `keyOf`, `both`, `shaped`, `sameEntries` and `misshapen( command )`, from `src/runtime/guards.ts`, which imports nothing. `shaped< T >( fields )` takes a guard for every field `T` names, so a field the type adds and the guard leaves out fails the build. `recordOf( guard )` reads `[]` as the empty map PHP encodes, and refuses any other list. `keyOf( table )` reads a string naming one of a table's own keys. `sameEntries( a, b, same = Object.is )` says whether two records hold the same keys with values `same` matches. `optionalIs()`, `nullableIs()` and `isStringList()` are removed.
