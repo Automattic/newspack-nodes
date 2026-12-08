@@ -81,10 +81,13 @@ export function useTabPanelProps(
  * Focus inside the bar follows it across the breakpoint, to the selected tab
  * or to the select, because the control it sat on is gone.
  *
+ * The bar is generic over its tabs' ids, so `onPick` hands back the id type
+ * the caller's tabs declare; a select value naming no tab picks nothing.
+ *
  * @param props The bar's scope, name, tabs and selection.
  * @return The tab bar.
  */
-export default function TabBar( {
+export default function TabBar< Id extends string >( {
 	scope,
 	label,
 	tabs,
@@ -100,11 +103,11 @@ export default function TabBar( {
 	 * form's option, says, and the icon shown ahead of the label, which the
 	 * narrow form drops.
 	 */
-	tabs: Array< Pick< TabDescriptor, 'id' | 'label' | 'icon' > >;
+	tabs: Array< { id: Id } & Pick< TabDescriptor, 'label' | 'icon' > >;
 	/** The selected tab's id. */
-	activeId: string;
+	activeId: NoInfer< Id >;
 	/** Selects a tab. */
-	onPick: ( id: string ) => void;
+	onPick: ( id: Id ) => void;
 } ): ReactElement {
 	const narrow = useNarrow();
 	const barRef = useRef< HTMLDivElement >( null );
@@ -173,7 +176,12 @@ export default function TabBar( {
 						label: t.label,
 					} ) ) }
 					value={ activeId }
-					onChange={ ( id ) => onPick( id ) }
+					onChange={ ( value ) => {
+						const tab = tabs.find( ( t ) => t.id === value );
+						if ( tab ) {
+							onPick( tab.id );
+						}
+					} }
 				/>
 			) : (
 				tabs.map( ( t ) => (

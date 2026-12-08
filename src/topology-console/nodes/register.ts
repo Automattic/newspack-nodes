@@ -12,10 +12,10 @@
  */
 
 import { CommandInterpreterNode } from '../../runtime/command-interpreter-node';
-import { isRecord } from '../../runtime/message';
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
 import { topologyDumpOf } from '@newspack-nodes/shared/utils/topologyDump';
 import { ForceRowsNode } from './force-rows-node';
+import { isRecord } from '../../runtime/guards';
 
 CommandInterpreterNode.registerNodeClasses( { ForceRows: ForceRowsNode } );
 

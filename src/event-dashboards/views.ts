@@ -15,6 +15,7 @@
 
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { SUBSTRATE_VIEWS } from '@newspack-nodes/shared/blocks';
+import { isRecord } from '@newspack-nodes/runtime';
 import { registerSource } from '@newspack-nodes/shared/sources';
 import {
 	formatBytes,
@@ -25,13 +26,10 @@ import {
 import { axisDuration } from '@newspack-nodes/shared/utils/axis-ticks';
 import { isTopologyListModel, views } from './nodes/register';
 import { isWorkerStatusModel } from './nodes/worker-status-transform-node';
-import { OP_PREFIX } from './nodes/tablestats-view-node';
+import { isTablestatsModel, OP_PREFIX } from './nodes/tablestats-view-node';
+import type { TablestatsSnapshot } from './nodes/tablestats-view-node';
+import { isTopicProbeModel } from './nodes/topic-probe-view-node';
 import type {
-	TablestatsModel,
-	TablestatsSnapshot,
-} from './nodes/tablestats-view-node';
-import type {
-	TopicProbeMap,
 	TopicProbeModel,
 	TopicProbeSnapshot,
 } from './nodes/topic-probe-view-node';
@@ -49,7 +47,7 @@ import {
 	isTopologyBoard,
 } from './hooks/useTopologyManager';
 import type { TopologyBoard } from './hooks/useTopologyManager';
-import type { JobstatsModel } from './nodes/jobstats-view-node';
+import { isJobstatsModel } from './nodes/jobstats-view-node';
 import topologyRowsBlock from './blocks/topology-rows';
 import probeTableBlock from './blocks/probe-table';
 import './styles/summary-cards.scss';
@@ -69,8 +67,36 @@ const PER_WORKER = { byWorker: true };
 interface FleetModel {
 	board: TopologyBoard;
 	probe: Partial< TopicProbeModel >;
-	fleet: ReturnType< typeof fleetSummary >;
+	fleet: FleetSummary;
 }
+
+/** The fleet's vitals, as `fleetSummary` counts them. */
+type FleetSummary = ReturnType< typeof fleetSummary >;
+
+/**
+ * Whether a value is the fleet model `nodes/fleet` derives, read off its
+ * three parts; their insides are `derive`'s own, so go unchecked.
+ *
+ * @param value What `nodes/fleet` derived.
+ * @return Whether it is the model.
+ */
+const isFleetModel = ( value: unknown ): value is FleetModel =>
+	isRecord( value ) &&
+	isRecord( value.board ) &&
+	isRecord( value.probe ) &&
+	isFleetSummary( value.fleet );
+
+/**
+ * Whether a value is the fleet's vitals, read off the counts a tile shows.
+ *
+ * @param value A field's value.
+ * @return Whether it is the vitals.
+ */
+const isFleetSummary = ( value: unknown ): value is FleetSummary =>
+	isRecord( value ) &&
+	'string' === typeof value.health &&
+	'number' === typeof value.stalledCount &&
+	'number' === typeof value.behindCount;
 
 /**
  * Does this consumer tail the jobs Topic, `jobs` or `jobs.p<N>`?
@@ -127,7 +153,7 @@ function operationSeries(
  * @param fleet The fleet's vitals.
  * @return The words.
  */
-function healthLabel( fleet: ReturnType< typeof fleetSummary > ) {
+function healthLabel( fleet: FleetSummary ) {
 	if ( fleet.stalledCount > 0 ) {
 		return sprintf(
 			// translators: %d: number of stalled topologies.
@@ -155,16 +181,18 @@ function healthLabel( fleet: ReturnType< typeof fleetSummary > ) {
  *
  * @param map   Which map.
  * @param field The sample's field.
- * @return The derivation, over a fleet model.
+ * @return The derivation, over the fleet model.
  */
 const live =
 	( map: 'consumers' | 'partitions', field: LiveField ) =>
-	( { probe }: Pick< FleetModel, 'probe' > ) =>
+	( { probe }: FleetModel ) =>
 		liveTotal( probe[ map ], streamHead( probe[ map ] ), field );
 
 registerSource( 'nodes/worker-status', {
 	label: __( 'Worker status', 'newspack-nodes' ),
 	kind: 'poll',
+	params: {},
+	model: isWorkerStatusModel,
 	group: BOARD_GROUP,
 	ci: 'workers',
 	command: 'dump_graph',
@@ -176,6 +204,8 @@ registerSource( 'nodes/worker-status', {
 registerSource( 'nodes/topologies', {
 	label: __( 'Topologies', 'newspack-nodes' ),
 	kind: 'poll',
+	params: {},
+	model: isTopologyListModel,
 	group: BOARD_GROUP,
 	ci: 'topologies',
 	command: 'dump',
@@ -186,6 +216,8 @@ registerSource( 'nodes/topologies', {
 registerSource( 'nodes/topicprobe', {
 	label: __( 'Topic probe', 'newspack-nodes' ),
 	kind: 'stream',
+	params: {},
+	model: isTopicProbeModel,
 	subscribe: () => PROBE_LOGS.topicprobe,
 	viewClass: views.TopicProbeView,
 	mode: 'history',
@@ -195,7 +227,7 @@ registerSource( 'nodes/topicprobe', {
 			axis: __( 'Messages', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatMsgRate,
-			value: ( { consumers }: TopicProbeModel ) =>
+			value: ( { consumers } ) =>
 				topicChartSeries( consumers, 'msgRate', bySource, PER_WORKER ),
 		},
 		byteRate: {
@@ -203,14 +235,14 @@ registerSource( 'nodes/topicprobe', {
 			axis: __( 'Bytes', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatByteRate,
-			value: ( { consumers }: TopicProbeModel ) =>
+			value: ( { consumers } ) =>
 				topicChartSeries( consumers, 'byteRate', bySource, PER_WORKER ),
 		},
 		backlog: {
 			label: __( 'Backlog', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatBytes,
-			value: ( { consumers }: TopicProbeModel ) =>
+			value: ( { consumers } ) =>
 				topicChartSeries( consumers, 'backlog', bySource, PER_WORKER ),
 		},
 		cacheSize: {
@@ -218,7 +250,7 @@ registerSource( 'nodes/topicprobe', {
 			axis: __( 'Cache Size', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatBytes,
-			value: ( { consumers }: TopicProbeModel ) =>
+			value: ( { consumers } ) =>
 				topicChartSeries(
 					consumers,
 					'cacheSize',
@@ -231,7 +263,7 @@ registerSource( 'nodes/topicprobe', {
 			axis: __( 'Size', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatBytes,
-			value: ( { partitions }: TopicProbeModel ) =>
+			value: ( { partitions } ) =>
 				topicChartSeries( partitions, 'endBytes', bySource, WHOLE ),
 		},
 		diskBytes: {
@@ -239,7 +271,7 @@ registerSource( 'nodes/topicprobe', {
 			axis: __( 'Disk', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatBytes,
-			value: ( { partitions }: TopicProbeModel ) =>
+			value: ( { partitions } ) =>
 				topicChartSeries( partitions, 'diskBytes', bySource, WHOLE ),
 		},
 		jobsBacklog: {
@@ -247,11 +279,7 @@ registerSource( 'nodes/topicprobe', {
 			axis: __( 'Backlog', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatBytes,
-			value: ( {
-				consumers = {},
-			}: {
-				consumers?: TopicProbeMap< 'source' | 'buckets' >;
-			} ) =>
+			value: ( { consumers } ) =>
 				topicChartSeries(
 					Object.fromEntries(
 						Object.entries( consumers ).filter( ( [ , one ] ) =>
@@ -269,6 +297,8 @@ registerSource( 'nodes/topicprobe', {
 registerSource( 'nodes/jobstats', {
 	label: __( 'Job statistics', 'newspack-nodes' ),
 	kind: 'stream',
+	params: {},
+	model: isJobstatsModel,
 	subscribe: () => PROBE_LOGS.jobstats,
 	viewClass: views.JobstatsView,
 	mode: 'history',
@@ -277,14 +307,14 @@ registerSource( 'nodes/jobstats', {
 			label: __( 'Runs', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatMsgRate,
-			value: ( { handlers }: JobstatsModel ) =>
+			value: ( { handlers } ) =>
 				topicChartSeries( handlers, 'runsRate', byKey, PER_WORKER ),
 		},
 		errorsRate: {
 			label: __( 'Errors', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatMsgRate,
-			value: ( { handlers }: JobstatsModel ) =>
+			value: ( { handlers } ) =>
 				topicChartSeries( handlers, 'errorsRate', byKey, PER_WORKER ),
 		},
 		queueLatencyMs: {
@@ -292,7 +322,7 @@ registerSource( 'nodes/jobstats', {
 			axis: __( 'Latency', 'newspack-nodes' ),
 			kind: 'series',
 			formatFor: axisDuration,
-			value: ( { handlers }: JobstatsModel ) =>
+			value: ( { handlers } ) =>
 				topicChartSeries( handlers, 'queueLatencyMs', byKey, WHOLE ),
 		},
 	},
@@ -301,6 +331,8 @@ registerSource( 'nodes/jobstats', {
 registerSource( 'nodes/tablestats', {
 	label: __( 'Table statistics', 'newspack-nodes' ),
 	kind: 'stream',
+	params: {},
+	model: isTablestatsModel,
 	subscribe: () => PROBE_LOGS.tablestats,
 	viewClass: views.TablestatsView,
 	mode: 'history',
@@ -310,7 +342,7 @@ registerSource( 'nodes/tablestats', {
 			axis: __( 'Ops', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatMsgRate,
-			value: ( { tables }: TablestatsModel ) =>
+			value: ( { tables } ) =>
 				topicChartSeries( tables, 'opsRate', byKey, WHOLE ),
 		},
 		operations: {
@@ -318,20 +350,20 @@ registerSource( 'nodes/tablestats', {
 			axis: __( 'Ops', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatMsgRate,
-			value: ( { tables }: TablestatsModel ) => operationSeries( tables ),
+			value: ( { tables } ) => operationSeries( tables ),
 		},
 		missRate: {
 			label: __( 'Misses', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatMsgRate,
-			value: ( { tables }: TablestatsModel ) =>
+			value: ( { tables } ) =>
 				topicChartSeries( tables, 'missRate', byKey, WHOLE ),
 		},
 		latency: {
 			label: __( 'Latency', 'newspack-nodes' ),
 			kind: 'series',
 			formatFor: axisDuration,
-			value: ( { tables }: TablestatsModel ) => ( {
+			value: ( { tables } ) => ( {
 				...topicChartSeries( tables, 'meanMs', byKey, WHOLE ),
 				...topicChartSeries( tables, 'maxMs', byMaxKey, WHOLE ),
 			} ),
@@ -340,14 +372,14 @@ registerSource( 'nodes/tablestats', {
 			label: __( 'Size', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatBytes,
-			value: ( { tables }: TablestatsModel ) =>
+			value: ( { tables } ) =>
 				topicChartSeries( tables, 'fileBytes', byKey, WHOLE ),
 		},
 		fileDiskBytes: {
 			label: __( 'On Disk', 'newspack-nodes' ),
 			kind: 'series',
 			format: formatBytes,
-			value: ( { tables }: TablestatsModel ) =>
+			value: ( { tables } ) =>
 				topicChartSeries( tables, 'fileDiskBytes', byKey, WHOLE ),
 		},
 	},
@@ -356,6 +388,8 @@ registerSource( 'nodes/tablestats', {
 registerSource( 'nodes/board', {
 	label: __( 'Fleet board', 'newspack-nodes' ),
 	kind: 'derived',
+	params: {},
+	model: isTopologyBoard,
 	from: [ 'nodes/worker-status', 'nodes/topologies' ],
 	derive: ( [ worker, topology ] ) =>
 		boardOf(
@@ -367,12 +401,14 @@ registerSource( 'nodes/board', {
 registerSource( 'nodes/fleet', {
 	label: __( 'Fleet', 'newspack-nodes' ),
 	kind: 'derived',
+	params: {},
+	model: isFleetModel,
 	from: [ 'nodes/board', 'nodes/topicprobe' ],
 	derive: ( [ held, probe ] ) => {
 		const board = isTopologyBoard( held ) ? held : boardOf( null, null );
 		return {
 			board,
-			probe: probe ?? {},
+			probe: isTopicProbeModel( probe ) ? probe : {},
 			fleet: fleetSummary( board.topologies ),
 		};
 	},
@@ -380,8 +416,7 @@ registerSource( 'nodes/fleet', {
 		topologies: {
 			label: __( 'Topologies', 'newspack-nodes' ),
 			kind: 'value',
-			value: ( { fleet }: FleetModel ) => fleet,
-			format: ( fleet: FleetModel[ 'fleet' ] ) =>
+			value: ( { fleet } ) =>
 				sprintf(
 					// translators: %1$d: total topologies; %2$d: active count.
 					__( '%1$d · %2$d active', 'newspack-nodes' ),
@@ -392,8 +427,7 @@ registerSource( 'nodes/fleet', {
 		workers: {
 			label: __( 'Workers', 'newspack-nodes' ),
 			kind: 'value',
-			value: ( { fleet }: FleetModel ) => fleet,
-			format: ( fleet: FleetModel[ 'fleet' ] ) =>
+			value: ( { fleet } ) =>
 				sprintf(
 					// translators: %1$d: running workers; %2$d: expected workers.
 					__( '%1$d / %2$d up', 'newspack-nodes' ),
@@ -404,27 +438,26 @@ registerSource( 'nodes/fleet', {
 		partitions: {
 			label: __( 'Partitions', 'newspack-nodes' ),
 			kind: 'value',
-			value: ( { board }: FleetModel ) => board.logPartitions,
+			value: ( { board } ) => board.logPartitions,
 			format: String,
 		},
 		health: {
 			label: __( 'Health', 'newspack-nodes' ),
 			kind: 'value',
-			value: ( { fleet }: FleetModel ) => fleet,
+			value: ( { fleet } ) => fleet,
 			format: healthLabel,
-			modifier: ( fleet: FleetModel[ 'fleet' ] ) =>
-				`health-${ fleet.health }`,
+			modifier: ( { health } ) => `health-${ health }`,
 		},
 		read: {
 			label: __( 'Read', 'newspack-nodes' ),
 			kind: 'value',
-			value: ( { board }: FleetModel ) => board.readRate,
+			value: ( { board } ) => board.readRate,
 			format: formatByteRate,
 		},
 		write: {
 			label: __( 'Write', 'newspack-nodes' ),
 			kind: 'value',
-			value: ( { board }: FleetModel ) => board.writeRate,
+			value: ( { board } ) => board.writeRate,
 			format: formatByteRate,
 		},
 		msgrate: {
@@ -442,15 +475,13 @@ registerSource( 'nodes/fleet', {
 		messages: {
 			label: __( 'Msgs read · 24h', 'newspack-nodes' ),
 			kind: 'value',
-			value: ( { probe }: FleetModel ) =>
-				probe24hTotals( probe.consumers ).msgs,
+			value: ( { probe } ) => probe24hTotals( probe.consumers ).msgs,
 			format: formatCount,
 		},
 		bytes: {
 			label: __( 'Bytes read · 24h', 'newspack-nodes' ),
 			kind: 'value',
-			value: ( { probe }: FleetModel ) =>
-				probe24hTotals( probe.consumers ).bytes,
+			value: ( { probe } ) => probe24hTotals( probe.consumers ).bytes,
 			format: formatBytes,
 		},
 		'cache-total': {

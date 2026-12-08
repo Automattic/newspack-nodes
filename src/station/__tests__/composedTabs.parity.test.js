@@ -120,8 +120,8 @@ const SERVERS = [
 		id: 'tui-7904',
 		vault_id: 'tui-7904-vault',
 		url: 'https://tui-7904.example.test',
-		partitions: {
-			0: {
+		partitions: [
+			{
 				connected: true,
 				last_response: NOW_S - 4,
 				last_rtt: 42,
@@ -129,7 +129,7 @@ const SERVERS = [
 				last_sse_heartbeat: NOW_S - 2,
 				last_http_code: 200,
 			},
-		},
+		],
 		readers: [
 			{
 				stamp: 'logs:firehose.p0',
@@ -143,14 +143,14 @@ const SERVERS = [
 		id: 'ruru-7905',
 		vault_id: 'ruru-7905-vault',
 		url: 'https://ruru-7905.example.test',
-		partitions: {
-			0: { connected: false, last_error: 'timeout', last_http_code: 504 },
-			1: {
+		partitions: [
+			{ connected: false, last_error: 'timeout', last_http_code: 504 },
+			{
 				connected: false,
 				scheduled_reconnect_at: NOW_S + 9,
 				last_connection_attempt: NOW_S - 6,
 			},
-		},
+		],
 		readers: [],
 	},
 ];

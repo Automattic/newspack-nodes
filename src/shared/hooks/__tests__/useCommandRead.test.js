@@ -28,6 +28,7 @@ import {
 	useCommandRead,
 	useCommandWrite,
 } from '../useCommandRead';
+import { anyValue, isString, shaped } from '../../../runtime/guards';
 
 /** The surface every hook here sends under, distinct from any real one. */
 const GROUP = 'kea-7802';
@@ -79,6 +80,7 @@ function Reader( { args } ) {
 		scope: 'probe:beacon',
 		command: 'beacon',
 		args,
+		guard: anyValue,
 	} );
 	if ( error ) {
 		return <p>refused: { error }</p>;
@@ -89,12 +91,21 @@ function Reader( { args } ) {
 	return <p>{ answer ? `answer: ${ answer.name }` : 'nothing asked' }</p>;
 }
 
-function Writer( { refresh, onRefused, onSent = () => {}, ci = CI } ) {
+function Writer( {
+	refresh,
+	onRefused,
+	onUnread,
+	onSent = () => {},
+	ci = CI,
+	guard = anyValue,
+} ) {
 	const { run, refusal, pending, answer } = useCommandWrite( 'moor_boat', {
 		group: GROUP,
 		ci,
+		guard,
 		refresh,
 		onRefused,
+		onUnread,
 	} );
 	return (
 		<>
@@ -117,6 +128,7 @@ function Dirtier( { command, dirties, refresh, group = GROUP } ) {
 		group,
 		ci: CI,
 		scope: `probe:${ group }:${ command }`,
+		guard: anyValue,
 		dirties,
 		refresh,
 	} );
@@ -193,6 +205,7 @@ describe( 'useCommandRead', () => {
 				scope: `probe:retry-${ retry }`,
 				command: 'gauge',
 				args: [ 'tide' ],
+				guard: anyValue,
 				...( undefined === retry ? {} : { retry } ),
 			} );
 			return null;
@@ -222,11 +235,20 @@ describe( 'useCommandRead', () => {
  * @param {string[]} props.args      Its tokens.
  * @param {string}   [props.group]   The surface it reads under.
  * @param {string}   [props.ci]      The CI it reads from.
+ * @param {Function} [props.guard]   Whether a value is the answer it reads.
  * @param {Function} [props.onState] Handed every state the read returns.
  * @return {import('react').ReactElement} The read's state.
  */
-function Lister( { scope, command, args, group = GROUP, ci = CI, onState } ) {
-	const read = useCommandRead( { group, ci, scope, command, args } );
+function Lister( {
+	scope,
+	command,
+	args,
+	group = GROUP,
+	ci = CI,
+	guard = anyValue,
+	onState,
+} ) {
+	const read = useCommandRead( { group, ci, scope, command, args, guard } );
 	onState?.( read );
 	const { answer, error, loading, stale } = read;
 	// Every field it is handed renders, so a refusal beside rows would show.
@@ -268,6 +290,7 @@ describe( 'refusals', () => {
 				scope: 'probe:typo',
 				command: 'lighthouse',
 				args: [ 'tide' ],
+				guard: anyValue,
 				dirtys: [ 'lighthouse:' ],
 			} );
 			return null;
@@ -280,6 +303,7 @@ describe( 'refusals', () => {
 			useCommandWrite( 'log_tide', {
 				group: GROUP,
 				ci: CI,
+				guard: anyValue,
 				refrsh: () => {},
 			} );
 			return null;
@@ -295,6 +319,7 @@ describe( 'refusals', () => {
 				scope: 'probe:moored',
 				command: 'mooring',
 				args: [ 'north-reach' ],
+				guard: anyValue,
 			} );
 			return null;
 		}
@@ -889,6 +914,244 @@ describe( 'useCommandWrite', () => {
 		await act( async () => answer( { ok: true } ) );
 		await waitFor( () => expect( refresh ).toHaveBeenCalledTimes( 1 ) );
 		expect( screen.queryByText( 'pending' ) ).toBeNull();
+	} );
+} );
+
+/** A guard reading the answers the guarded tests' producer sends. */
+const isListed = shaped( { title: isString } );
+
+describe( 'a guarded read', () => {
+	function Titled( { scope = 'probe:titled', guard = isListed } ) {
+		const { answer, error, loading, stale } = useCommandRead( {
+			group: GROUP,
+			ci: CI,
+			scope,
+			command: 'chart',
+			args: [ 'north-reach' ],
+			guard,
+		} );
+		if ( error ) {
+			return <p>refused: { error }</p>;
+		}
+		if ( loading ) {
+			return <p>loading</p>;
+		}
+		return (
+			<p>
+				{ stale ? 'stale ' : '' }
+				{ answer ? `title: ${ answer.title }` : 'nothing' }
+			</p>
+		);
+	}
+
+	it( 'hands on an answer its guard reads', async () => {
+		wire.replies.chart = { title: 'Kea 7831 soundings' };
+		render( <Titled /> );
+		expect(
+			await screen.findByText( 'title: Kea 7831 soundings' )
+		).toBeTruthy();
+	} );
+
+	it( 'refuses an answer its guard does not read, naming the command', async () => {
+		wire.replies.chart = { title: 7832 };
+		render( <Titled /> );
+		expect(
+			await screen.findByText(
+				'refused: chart answered in a shape the page cannot read'
+			)
+		).toBeTruthy();
+	} );
+
+	it( 'remembers no answer its guard refused', async () => {
+		wire.replies.chart = { title: 7833 };
+		const first = render( <Titled /> );
+		await screen.findByText( /refused: chart answered/ );
+		first.unmount();
+		wire.replies.chart = () => new Promise( () => {} );
+		render( <Titled scope="probe:titled-again" guard={ anyValue } /> );
+		await act( async () => {} );
+		expect( screen.getByText( 'loading' ) ).toBeTruthy();
+	} );
+
+	it( 'paints no remembered answer its own guard does not read', async () => {
+		wire.replies.chart = { title: 7834 };
+		const first = render( <Titled guard={ anyValue } /> );
+		await screen.findByText( 'title: 7834' );
+		first.unmount();
+		wire.replies.chart = () => new Promise( () => {} );
+		render( <Titled scope="probe:titled-again" /> );
+		await act( async () => {} );
+		expect( screen.getByText( 'loading' ) ).toBeTruthy();
+	} );
+
+	it( 'runs its guard once per answer, however often it renders', async () => {
+		wire.replies.chart = { title: 'Kea 7893 soundings' };
+		const guard = jest.fn( isListed );
+		const { rerender } = render( <Titled guard={ guard } /> );
+		await screen.findByText( 'title: Kea 7893 soundings' );
+		rerender( <Titled guard={ guard } /> );
+		rerender( <Titled guard={ guard } /> );
+		const runs = guard.mock.calls.filter(
+			( [ value ] ) => 'Kea 7893 soundings' === value?.title
+		);
+		expect( runs ).toHaveLength( 1 );
+	} );
+
+	it( 'refuses a read handed no guard, naming the command', () => {
+		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+		function Unguarded() {
+			useCommandRead( {
+				group: GROUP,
+				ci: CI,
+				scope: 'probe:unguarded',
+				command: 'chart',
+				args: [ 'north-reach' ],
+			} );
+			return null;
+		}
+		expect( () => render( <Unguarded /> ) ).toThrow(
+			"useCommandRead( { command: 'chart' } ): no guard"
+		);
+	} );
+} );
+
+describe( 'a guarded write', () => {
+	const isMoored = shaped( { berth: isString } );
+
+	it( 'hands refresh a landed answer its guard reads', async () => {
+		wire.replies.moor_boat = { berth: 'kea-7841' };
+		const refresh = jest.fn();
+		const onRefused = jest.fn();
+		render(
+			<Writer
+				guard={ isMoored }
+				refresh={ refresh }
+				onRefused={ onRefused }
+			/>
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'moor' } ) );
+		await waitFor( () =>
+			expect( refresh ).toHaveBeenCalledWith( { berth: 'kea-7841' }, [
+				'--key=light:cape-7811',
+			] )
+		);
+		expect( onRefused ).not.toHaveBeenCalled();
+		expect( screen.queryByText( /refusal:/ ) ).toBeNull();
+	} );
+
+	it( 'refuses a landed answer its guard does not read, naming the command', async () => {
+		wire.replies.moor_boat = { event_id: 'ev-7842' };
+		const refresh = jest.fn();
+		const onRefused = jest.fn();
+		render(
+			<Writer
+				guard={ isMoored }
+				refresh={ refresh }
+				onRefused={ onRefused }
+			/>
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'moor' } ) );
+		const said = 'moor_boat answered in a shape the page cannot read';
+		expect( await screen.findByText( `refusal: ${ said }` ) ).toBeTruthy();
+		expect( onRefused ).toHaveBeenCalledWith(
+			[ '--key=light:cape-7811' ],
+			said
+		);
+		expect( refresh ).not.toHaveBeenCalled();
+		expect( screen.queryByText( /answered:/ ) ).toBeNull();
+	} );
+
+	it( 'says a landed answer of null is unreadable, as the write’s refusal', async () => {
+		wire.replies.moor_boat = null;
+		render( <Writer guard={ isMoored } /> );
+		fireEvent.click( screen.getByRole( 'button', { name: 'moor' } ) );
+		expect(
+			await screen.findByText(
+				'refusal: moor_boat answered in a shape the page cannot read'
+			)
+		).toBeTruthy();
+	} );
+
+	it( 'reads a landed null as an answer when its guard admits null', async () => {
+		wire.replies.moor_boat = null;
+		const refresh = jest.fn();
+		render( <Writer guard={ anyValue } refresh={ refresh } /> );
+		fireEvent.click( screen.getByRole( 'button', { name: 'moor' } ) );
+		await waitFor( () =>
+			expect( refresh ).toHaveBeenCalledWith( null, [
+				'--key=light:cape-7811',
+			] )
+		);
+		expect( screen.queryByText( /refusal:/ ) ).toBeNull();
+	} );
+
+	it( 'drops the unreadable refusal once the same send lands readable', async () => {
+		let answer = { event_id: 'ev-7843' };
+		wire.replies.moor_boat = () => answer;
+		render( <Writer guard={ isMoored } /> );
+		fireEvent.click( screen.getByRole( 'button', { name: 'moor' } ) );
+		await screen.findByText( /refusal: moor_boat answered/ );
+		answer = { berth: 'kea-7843' };
+		fireEvent.click( screen.getByRole( 'button', { name: 'moor' } ) );
+		await waitFor( () =>
+			expect( screen.queryByText( /refusal:/ ) ).toBeNull()
+		);
+	} );
+
+	it( 'hands onUnread the tokens of a landed answer its guard does not read', async () => {
+		wire.replies.moor_boat = { event_id: 'ev-7844' };
+		const onUnread = jest.fn();
+		render( <Writer guard={ isMoored } onUnread={ onUnread } /> );
+		fireEvent.click( screen.getByRole( 'button', { name: 'moor' } ) );
+		await waitFor( () =>
+			expect( onUnread ).toHaveBeenCalledWith( [
+				'--key=light:cape-7811',
+			] )
+		);
+	} );
+
+	it( 'still dirties what it names when its answer is unreadable, because it landed', async () => {
+		wire.replies.lighthouse = { items: [ 'Kea 7845 light list' ] };
+		wire.replies.moor_boat = { event_id: 'ev-7845' };
+		render(
+			<Lister
+				scope="probe:unread-dirty"
+				command="lighthouse"
+				args={ [ 'tide' ] }
+			/>
+		);
+		await screen.findByText( 'fresh' );
+		function Dirtying() {
+			const { run } = useCommandWrite( 'moor_boat', {
+				group: GROUP,
+				ci: CI,
+				guard: isMoored,
+				dirties: [ 'lighthouse:' ],
+			} );
+			return (
+				<button type="button" onClick={ () => run( {} ) }>
+					moor and dirty
+				</button>
+			);
+		}
+		render( <Dirtying /> );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'moor and dirty' } )
+		);
+		await waitFor( () =>
+			expect( wire.sent( 'lighthouse' ) ).toHaveLength( 2 )
+		);
+	} );
+
+	it( 'refuses a write handed no guard, naming the command', () => {
+		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+		function Unguarded() {
+			useCommandWrite( 'moor_boat', { group: GROUP, ci: CI } );
+			return null;
+		}
+		expect( () => render( <Unguarded /> ) ).toThrow(
+			"useCommandWrite( 'moor_boat' ): no guard"
+		);
 	} );
 } );
 

@@ -48,17 +48,9 @@ import { messageOf } from './failures';
 import { parseStatements, serializeDraftArg, tokenize } from './shell-node';
 import type { Statement } from './shell-node';
 import type { MetadataGraphEdge } from './metadata-node';
-import {
-	isRecord,
-	isStringList,
-	optionalIs,
-	newMessage,
-	TYPE,
-	VALUE,
-	TM_COMMAND,
-	TM_NOREPLY,
-} from './message';
+import { newMessage, TYPE, VALUE, TM_COMMAND, TM_NOREPLY } from './message';
 import names from './reserved-node-names.json';
+import { arrayOf, isBoolean, isString, optional, shaped } from './guards';
 
 /**
  * One `command_node` statement a node carries, declared or seeded.
@@ -102,39 +94,27 @@ interface ExpandedNode {
 	commands?: Array< { verb: string; args?: string[]; viaConfig?: boolean } >;
 }
 
-/**
- * @param value A node a `topologies expand` answer carries.
- * @return Whether it is an `ExpandedNode`.
- */
-export function isExpandedNode( value: unknown ): value is ExpandedNode {
-	if ( ! isRecord( value ) ) {
-		return false;
-	}
-	const { args, origin, via, commands } = value;
-	return (
-		'string' === typeof value.name &&
-		'string' === typeof value.class &&
-		( undefined === args || isStringList( args ) ) &&
-		( undefined === origin || isStringList( origin ) ) &&
-		( undefined === via || isStringList( via ) ) &&
-		optionalIs( value.fans_out, 'boolean' ) &&
-		( undefined === commands ||
-			( Array.isArray( commands ) && commands.every( isInvocation ) ) )
-	);
-}
+/** A list of tokens or names a node may leave out. */
+const isNames = optional( arrayOf( isString ) );
 
-/**
- * @param value One of an expanded node's `commands`.
- * @return Whether it is a `command_node` invocation.
- */
-function isInvocation( value: unknown ): boolean {
-	return (
-		isRecord( value ) &&
-		'string' === typeof value.verb &&
-		( undefined === value.args || isStringList( value.args ) ) &&
-		optionalIs( value.viaConfig, 'boolean' )
-	);
-}
+/** Whether a node a `topologies expand` answer carries is an `ExpandedNode`. */
+export const isExpandedNode = shaped< ExpandedNode >( {
+	name: isString,
+	class: isString,
+	args: isNames,
+	origin: isNames,
+	via: isNames,
+	fans_out: optional( isBoolean ),
+	commands: optional(
+		arrayOf(
+			shaped( {
+				verb: isString,
+				args: isNames,
+				viaConfig: optional( isBoolean ),
+			} )
+		)
+	),
+} );
 
 /** A `topologies expand` result: what a file's includes supply. */
 export interface TopologyExpansion {

@@ -12,13 +12,20 @@
 
 import { createElement } from '@wordpress/element';
 import type { CSSProperties, ReactElement } from 'react';
-import { isRecord, optionalIs } from '../../../runtime/message';
-import { attributesOf } from '../CompositionView';
 import type {
-	BlockAttributes,
+	CompositionBlockView,
 	CompositionViews,
 	ViewProps,
 } from '../CompositionView';
+import {
+	isBoolean,
+	isNumber,
+	isString,
+	keyOf,
+	oneOf,
+	optional,
+	shaped,
+} from '../../../runtime/guards';
 
 /** A flex layout's `justifyContent` as CSS. */
 const JUSTIFY = {
@@ -55,43 +62,18 @@ interface Layout {
 	flexWrap?: 'wrap' | 'nowrap';
 }
 
-/**
- * @param table A lookup table.
- * @param value A value naming one of its keys, or not.
- * @return Whether it names one.
- */
-function keyIn< T extends object >(
-	table: T,
-	value: unknown
-): value is keyof T {
-	return 'string' === typeof value && Object.hasOwn( table, value );
-}
-
-/**
- * @param value A container's `layout` attribute.
- * @return Whether it is absent or a `Layout`.
- */
-function isLayout( value: unknown ): value is Layout | undefined {
-	if ( undefined === value ) {
-		return true;
-	}
-	if ( ! isRecord( value ) ) {
-		return false;
-	}
-	const { justifyContent, verticalAlignment, flexWrap } = value;
-	return (
-		optionalIs( value.type, 'string' ) &&
-		optionalIs( value.columnCount, 'number' ) &&
-		optionalIs( value.minimumColumnWidth, 'string' ) &&
-		( undefined === justifyContent || keyIn( JUSTIFY, justifyContent ) ) &&
-		( undefined === verticalAlignment ||
-			keyIn( ALIGN, verticalAlignment ) ) &&
-		optionalIs( value.orientation, 'string' ) &&
-		( undefined === flexWrap ||
-			'wrap' === flexWrap ||
-			'nowrap' === flexWrap )
-	);
-}
+/** Whether a container's `layout` attribute is absent or a `Layout`. */
+const isLayout = optional(
+	shaped< Layout >( {
+		type: optional( isString ),
+		columnCount: optional( isNumber ),
+		minimumColumnWidth: optional( isString ),
+		justifyContent: optional( keyOf( JUSTIFY ) ),
+		verticalAlignment: optional( keyOf( ALIGN ) ),
+		orientation: optional( isString ),
+		flexWrap: optional( oneOf( 'wrap', 'nowrap' ) ),
+	} )
+);
 
 /**
  * A group's layout as the style core's layout engine gives it: a flex row
@@ -137,6 +119,97 @@ function layoutStyle( layout: Layout | undefined ): CSSProperties | undefined {
 		  };
 }
 
+/** A list item's attributes: its text. */
+type TextAttributes = { content: string };
+
+/** A heading's attributes. */
+type HeadingAttributes = TextAttributes & { level: number };
+
+/** A paragraph's attributes. */
+type ParagraphAttributes = TextAttributes & { direction?: string };
+
+/** A list's attributes. */
+type ListAttributes = {
+	ordered?: boolean;
+	reversed?: boolean;
+	start?: number;
+	type?: string;
+};
+
+/** A group's attributes. */
+type GroupAttributes = { tagName: string; layout?: Layout };
+
+/** A row of columns' attributes. */
+type ColumnsAttributes = {
+	isStackedOnMobile?: boolean;
+	verticalAlignment?: string;
+};
+
+/** A column's attributes. */
+type ColumnAttributes = {
+	verticalAlignment?: string;
+	width?: string;
+	layout?: Layout;
+};
+
+/** A separator's attributes. */
+type SeparatorAttributes = { tagName: string };
+
+/** A spacer's `style`: its size along a flex group's axis. */
+type SpacerStyle = { layout?: { flexSize?: string; selfStretch?: string } };
+
+/** A spacer's attributes. */
+type SpacerAttributes = { height: string; width?: string; style?: SpacerStyle };
+
+/** Whether a spacer's `style` is absent, or holds a layout of string sizes. */
+const isSpacerStyle = optional(
+	shaped< SpacerStyle >( {
+		layout: optional(
+			shaped( {
+				flexSize: optional( isString ),
+				selfStretch: optional( isString ),
+			} )
+		),
+	} )
+);
+
+const isTextAttributes = shaped< TextAttributes >( { content: isString } );
+const isHeadingAttributes = shaped< HeadingAttributes >( {
+	content: isString,
+	level: isNumber,
+} );
+const isParagraphAttributes = shaped< ParagraphAttributes >( {
+	content: isString,
+	direction: optional( isString ),
+} );
+const isListAttributes = shaped< ListAttributes >( {
+	ordered: optional( isBoolean ),
+	reversed: optional( isBoolean ),
+	start: optional( isNumber ),
+	type: optional( isString ),
+} );
+const isGroupAttributes = shaped< GroupAttributes >( {
+	tagName: isString,
+	layout: isLayout,
+} );
+const isColumnsAttributes = shaped< ColumnsAttributes >( {
+	isStackedOnMobile: optional( isBoolean ),
+	verticalAlignment: optional( isString ),
+} );
+const isColumnAttributes = shaped< ColumnAttributes >( {
+	verticalAlignment: optional( isString ),
+	width: optional( isString ),
+	layout: isLayout,
+} );
+const isSeparatorAttributes = shaped< SeparatorAttributes >( {
+	tagName: isString,
+} );
+const isSpacerAttributes = shaped< SpacerAttributes >( {
+	height: isString,
+	width: optional( isString ),
+	style: isSpacerStyle,
+} );
+
 /**
  * A text block's element holding its filtered text.
  *
@@ -167,13 +240,9 @@ function Text( {
  * @param props The block's props.
  * @return The heading.
  */
-const Heading = ( { attributes }: ViewProps ): ReactElement => {
-	const { level, content } = attributesOf(
-		'core/heading',
-		attributes,
-		( a ): a is BlockAttributes & { level: number; content: string } =>
-			'number' === typeof a.level && 'string' === typeof a.content
-	);
+const Heading = ( {
+	attributes: { level, content },
+}: ViewProps< HeadingAttributes > ): ReactElement => {
 	return (
 		<Text
 			tag={ `h${ level }` }
@@ -187,13 +256,9 @@ const Heading = ( { attributes }: ViewProps ): ReactElement => {
  * @param props The block's props.
  * @return The paragraph.
  */
-const Paragraph = ( { attributes }: ViewProps ): ReactElement => {
-	const { direction, content } = attributesOf(
-		'core/paragraph',
-		attributes,
-		( a ): a is BlockAttributes & { direction?: string; content: string } =>
-			optionalIs( a.direction, 'string' ) && 'string' === typeof a.content
-	);
+const Paragraph = ( {
+	attributes: { direction, content },
+}: ViewProps< ParagraphAttributes > ): ReactElement => {
 	return <Text tag="p" dir={ direction } content={ content } />;
 };
 
@@ -201,13 +266,9 @@ const Paragraph = ( { attributes }: ViewProps ): ReactElement => {
  * @param props The block's props.
  * @return The item.
  */
-const ListItem = ( { attributes }: ViewProps ): ReactElement => {
-	const { content } = attributesOf(
-		'core/list-item',
-		attributes,
-		( a ): a is BlockAttributes & { content: string } =>
-			'string' === typeof a.content
-	);
+const ListItem = ( {
+	attributes: { content },
+}: ViewProps< TextAttributes > ): ReactElement => {
 	return <Text tag="li" content={ content } />;
 };
 
@@ -216,23 +277,10 @@ const ListItem = ( { attributes }: ViewProps ): ReactElement => {
  * @param props.attributes.type Its numbering style.
  * @return The list.
  */
-function List( { attributes, children }: ViewProps ): ReactElement {
-	const { ordered, reversed, start, type } = attributesOf(
-		'core/list',
-		attributes,
-		(
-			a
-		): a is BlockAttributes & {
-			ordered?: boolean;
-			reversed?: boolean;
-			start?: number;
-			type?: string;
-		} =>
-			optionalIs( a.ordered, 'boolean' ) &&
-			optionalIs( a.reversed, 'boolean' ) &&
-			optionalIs( a.start, 'number' ) &&
-			optionalIs( a.type, 'string' )
-	);
+function List( {
+	attributes: { ordered, reversed, start, type },
+	children,
+}: ViewProps< ListAttributes > ): ReactElement {
 	if ( ! ordered ) {
 		return <ul className="wp-block-list">{ children }</ul>;
 	}
@@ -273,13 +321,10 @@ function laidOut(
  * @param props The block's props.
  * @return The group.
  */
-function Group( { attributes, children }: ViewProps ): ReactElement {
-	const { tagName, layout } = attributesOf(
-		'core/group',
-		attributes,
-		( a ): a is BlockAttributes & { tagName: string; layout?: Layout } =>
-			'string' === typeof a.tagName && isLayout( a.layout )
-	);
+function Group( {
+	attributes: { tagName, layout },
+	children,
+}: ViewProps< GroupAttributes > ): ReactElement {
 	return createElement(
 		tagName,
 		laidOut( 'wp-block-group', layout ),
@@ -291,19 +336,10 @@ function Group( { attributes, children }: ViewProps ): ReactElement {
  * @param props The block's props.
  * @return The columns.
  */
-function Columns( { attributes, children }: ViewProps ): ReactElement {
-	const { isStackedOnMobile, verticalAlignment } = attributesOf(
-		'core/columns',
-		attributes,
-		(
-			a
-		): a is BlockAttributes & {
-			isStackedOnMobile?: boolean;
-			verticalAlignment?: string;
-		} =>
-			optionalIs( a.isStackedOnMobile, 'boolean' ) &&
-			optionalIs( a.verticalAlignment, 'string' )
-	);
+function Columns( {
+	attributes: { isStackedOnMobile, verticalAlignment },
+	children,
+}: ViewProps< ColumnsAttributes > ): ReactElement {
 	const classes = [ 'wp-block-columns' ];
 	if ( verticalAlignment ) {
 		classes.push( `are-vertically-aligned-${ verticalAlignment }` );
@@ -318,21 +354,10 @@ function Columns( { attributes, children }: ViewProps ): ReactElement {
  * @param props The block's props.
  * @return The column.
  */
-function Column( { attributes, children }: ViewProps ): ReactElement {
-	const { verticalAlignment, width, layout } = attributesOf(
-		'core/column',
-		attributes,
-		(
-			a
-		): a is BlockAttributes & {
-			verticalAlignment?: string;
-			width?: string;
-			layout?: Layout;
-		} =>
-			optionalIs( a.verticalAlignment, 'string' ) &&
-			optionalIs( a.width, 'string' ) &&
-			isLayout( a.layout )
-	);
+function Column( {
+	attributes: { verticalAlignment, width, layout },
+	children,
+}: ViewProps< ColumnAttributes > ): ReactElement {
 	const { className, style } = laidOut( 'wp-block-column', layout );
 	return (
 		<div
@@ -352,13 +377,9 @@ function Column( { attributes, children }: ViewProps ): ReactElement {
  * @param props The block's props.
  * @return The separator.
  */
-const Separator = ( { attributes }: ViewProps ): ReactElement => {
-	const { tagName } = attributesOf(
-		'core/separator',
-		attributes,
-		( a ): a is BlockAttributes & { tagName: string } =>
-			'string' === typeof a.tagName
-	);
+const Separator = ( {
+	attributes: { tagName },
+}: ViewProps< SeparatorAttributes > ): ReactElement => {
 	return createElement( tagName, {
 		className: 'wp-block-separator has-alpha-channel-opacity',
 	} );
@@ -372,21 +393,9 @@ const Separator = ( { attributes }: ViewProps ): ReactElement => {
  * @param props The block's props.
  * @return The spacer.
  */
-const Spacer = ( { attributes }: ViewProps ): ReactElement => {
-	const { height, width, style } = attributesOf(
-		'core/spacer',
-		attributes,
-		(
-			a
-		): a is BlockAttributes & {
-			height: string;
-			width?: string;
-			style?: { layout?: { flexSize?: string; selfStretch?: string } };
-		} =>
-			'string' === typeof a.height &&
-			optionalIs( a.width, 'string' ) &&
-			isSpacerStyle( a.style )
-	);
+const Spacer = ( {
+	attributes: { height, width, style },
+}: ViewProps< SpacerAttributes > ): ReactElement => {
 	const { flexSize, selfStretch } = style?.layout ?? {};
 	return (
 		<div
@@ -405,35 +414,42 @@ const Spacer = ( { attributes }: ViewProps ): ReactElement => {
 	);
 };
 
-/**
- * @param value A spacer's `style` attribute.
- * @return Whether it is absent, or holds a layout of string sizes.
- */
-function isSpacerStyle( value: unknown ): boolean {
-	if ( undefined === value ) {
-		return true;
-	}
-	if ( ! isRecord( value ) ) {
-		return false;
-	}
-	const { layout } = value;
-	return (
-		undefined === layout ||
-		( isRecord( layout ) &&
-			optionalIs( layout.flexSize, 'string' ) &&
-			optionalIs( layout.selfStretch, 'string' ) )
-	);
-}
-
 /** Core block name => its reader's view. */
 export const CORE_VIEWS = {
-	'core/heading': { View: Heading },
-	'core/paragraph': { View: Paragraph },
-	'core/list': { View: List },
-	'core/list-item': { View: ListItem },
-	'core/group': { View: Group },
-	'core/columns': { View: Columns },
-	'core/column': { View: Column },
-	'core/separator': { View: Separator },
-	'core/spacer': { View: Spacer },
+	'core/heading': {
+		attributes: isHeadingAttributes,
+		View: Heading,
+	} satisfies CompositionBlockView< HeadingAttributes >,
+	'core/paragraph': {
+		attributes: isParagraphAttributes,
+		View: Paragraph,
+	} satisfies CompositionBlockView< ParagraphAttributes >,
+	'core/list': {
+		attributes: isListAttributes,
+		View: List,
+	} satisfies CompositionBlockView< ListAttributes >,
+	'core/list-item': {
+		attributes: isTextAttributes,
+		View: ListItem,
+	} satisfies CompositionBlockView< TextAttributes >,
+	'core/group': {
+		attributes: isGroupAttributes,
+		View: Group,
+	} satisfies CompositionBlockView< GroupAttributes >,
+	'core/columns': {
+		attributes: isColumnsAttributes,
+		View: Columns,
+	} satisfies CompositionBlockView< ColumnsAttributes >,
+	'core/column': {
+		attributes: isColumnAttributes,
+		View: Column,
+	} satisfies CompositionBlockView< ColumnAttributes >,
+	'core/separator': {
+		attributes: isSeparatorAttributes,
+		View: Separator,
+	} satisfies CompositionBlockView< SeparatorAttributes >,
+	'core/spacer': {
+		attributes: isSpacerAttributes,
+		View: Spacer,
+	} satisfies CompositionBlockView< SpacerAttributes >,
 } satisfies CompositionViews;

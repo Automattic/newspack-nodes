@@ -15,10 +15,17 @@ import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { Core } from '@newspack-nodes/runtime';
 import { useCommandOnce } from '../hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
-import { isRecord, nullableIs } from '../../runtime/message';
 import type { OnDone } from '../hooks/useCommandOnce';
 import { isCompositionNode } from './CompositionView';
 import type { CompositionNode } from './CompositionView';
+import {
+	arrayOf,
+	isNumber,
+	isString,
+	nullable,
+	oneOf,
+	shaped,
+} from '../../runtime/guards';
 
 /** The server CI the three commands live on. */
 const COMPOSITIONS_CI = 'compositions';
@@ -37,21 +44,14 @@ export interface CompositionAnswer {
 	actor: string | null;
 }
 
-/**
- * @param value What a `compositions` command answered.
- * @return Whether it is the layout a context reads.
- */
-function isCompositionAnswer( value: unknown ): value is CompositionAnswer {
-	return (
-		isRecord( value ) &&
-		'string' === typeof value.context &&
-		( 'saved' === value.source || 'default' === value.source ) &&
-		Array.isArray( value.blocks ) &&
-		value.blocks.every( isCompositionNode ) &&
-		nullableIs( value.saved_ts, 'number' ) &&
-		nullableIs( value.actor, 'string' )
-	);
-}
+/** Whether what a `compositions` command answered is a context's layout. */
+const isCompositionAnswer = shaped< CompositionAnswer >( {
+	context: isString,
+	source: oneOf( 'saved', 'default' ),
+	blocks: arrayOf( isCompositionNode ),
+	saved_ts: nullable( isNumber ),
+	actor: nullable( isString ),
+} );
 
 /** A context's layout and its two writes. */
 interface ContextLayout {

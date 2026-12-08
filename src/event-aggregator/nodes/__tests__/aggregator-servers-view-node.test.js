@@ -46,13 +46,13 @@ const SAMPLE = [
 		id: 'server1',
 		url: 'https://a.example.test',
 		vault_id: 'server1-vault',
-		partitions: { 0: { connected: true } },
+		partitions: [ { connected: true } ],
 	},
 	{
 		id: 'server2',
 		url: 'https://b.example.test',
 		vault_id: 'server2-vault',
-		partitions: {},
+		partitions: [],
 	},
 ];
 
@@ -137,6 +137,23 @@ test( 'a reply holding a row that is not a server keeps the slice on screen', ()
 		] )
 	);
 	expect( v.view.servers ).toEqual( [ tern ] );
+} );
+
+test( 'reads partitions as the list PHP sends, numbered by place, and refuses a map', () => {
+	const v = makeView();
+	const kea = {
+		id: 'kea-7971',
+		url: 'https://kea',
+		vault_id: 'v-7971',
+		partitions: [ { connected: true }, [], { last_response: 1790007971 } ],
+	};
+	v.fill( reply( [ kea ] ) );
+	expect( v.view.servers ).toEqual( [ kea ] );
+
+	v.fill(
+		reply( [ { ...kea, partitions: { 0: { connected: true }, 2: {} } } ] )
+	);
+	expect( v.view.servers ).toEqual( [ kea ] );
 } );
 
 test( 'isAggregatorServers holds the slice the view publishes, and no other', () => {

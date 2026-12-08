@@ -23,7 +23,15 @@
  * here infers it from a metric name. A series with none reads as a RATE.
  */
 
-import { isRecord, optionalIs } from '../../runtime/message';
+import {
+	arrayOf,
+	isNumber,
+	keyOf,
+	oneOf,
+	optional,
+	recordOf,
+	shaped,
+} from '../../runtime/guards';
 
 /**
  * One series over a chart's slots, each point its slot's `date` and value. A
@@ -100,51 +108,29 @@ const AGGREGATES = {
 };
 
 /**
- * @param value A `series` field's value.
- * @return Whether it is a panel of series, each of the shape this draws.
+ * Whether a `series` field's value is a panel of series, each of the shape
+ * this draws: points holding a numeric ts and value, and maybe a weight, and
+ * a mode, when it names one, of a fill and an aggregate this knows.
  */
-export function isChartPanel( value: unknown ): value is ChartPanel {
-	return (
-		isRecord( value ) &&
-		! Array.isArray( value ) &&
-		Object.values( value ).every(
-			( series ) =>
-				isRecord( series ) &&
-				'number' === typeof series.max &&
-				optionalIs( series.step, 'number' ) &&
-				isMode( series.mode ) &&
-				Array.isArray( series.points ) &&
-				series.points.every( isPoint )
-		)
-	);
-}
-
-/**
- * @param value A series' `mode`.
- * @return Whether it is absent, or a fill and an aggregate this knows.
- */
-function isMode( value: unknown ): boolean {
-	return (
-		undefined === value ||
-		( isRecord( value ) &&
-			( 'hold' === value.fill || 'zero' === value.fill ) &&
-			'string' === typeof value.agg &&
-			Object.hasOwn( AGGREGATES, value.agg ) )
-	);
-}
-
-/**
- * @param value One point of a series.
- * @return Whether it holds a numeric ts and value, and maybe a weight.
- */
-function isPoint( value: unknown ): boolean {
-	return (
-		isRecord( value ) &&
-		'number' === typeof value.ts &&
-		'number' === typeof value.value &&
-		optionalIs( value.weight, 'number' )
-	);
-}
+export const isChartPanel = recordOf(
+	shaped< ChartSeries >( {
+		points: arrayOf(
+			shaped< Point >( {
+				ts: isNumber,
+				value: isNumber,
+				weight: optional( isNumber ),
+			} )
+		),
+		max: isNumber,
+		mode: optional(
+			shaped< SeriesMode >( {
+				fill: oneOf( 'hold', 'zero' ),
+				agg: keyOf( AGGREGATES ),
+			} )
+		),
+		step: optional( isNumber ),
+	} )
+);
 
 /**
  * Build one Topics panel's draw-ready model: rank the topics by peak, then fill

@@ -6,7 +6,7 @@
  */
 
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
-import { Core } from '@newspack-nodes/runtime';
+import { anyValue, Core } from '@newspack-nodes/runtime';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
 
 jest.mock( '@wordpress/block-editor', () => {
@@ -48,6 +48,7 @@ it( 'imports and renders with the editor packages unloadable', async () => {
 				] }
 				views={ {
 					'acme-desk/tally': {
+						attributes: anyValue,
 						View: ( { attributes } ) => (
 							<p data-testid="tally">{ attributes.label }</p>
 						),
@@ -103,6 +104,7 @@ it( 'renders the page frame with the editor packages unloadable', () => {
 			} }
 			views={ {
 				'acme-desk/tally': {
+					attributes: anyValue,
 					View: ( { attributes } ) => (
 						<p data-testid="tally">{ attributes.label }</p>
 					),

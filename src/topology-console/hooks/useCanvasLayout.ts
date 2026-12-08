@@ -17,10 +17,10 @@
 
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { autoLayout, placeBelow } from '../utils/autoLayout';
-import { isRecord } from '../../runtime/message';
 import type { Position, ViewportDelta } from '../LayoutContext';
 import type { Box } from '@newspack-nodes/shared/utils/keyboardNav';
 import type { Wire } from '../utils/autoLayout';
+import { isRecord } from '../../runtime/guards';
 
 /**
  * The saved layout that is not a map: a fresh autoLayout of the graph on screen.

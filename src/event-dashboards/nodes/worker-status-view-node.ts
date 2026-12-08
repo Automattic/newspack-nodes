@@ -1,7 +1,8 @@
-import { TYPE, VALUE, TM_ERROR, isRecord } from '../../runtime/message';
+import { TYPE, VALUE, TM_ERROR } from '../../runtime/message';
 import type { Message } from '../../runtime/message';
 import { SliceViewNode } from '@newspack-nodes/shared/nodes/slice-view-node';
 import type { NodeSchemaRecord } from '../../runtime/node';
+import { isRecord } from '../../runtime/guards';
 
 /**
  * The shaped-but-empty model, carrying every field the Worker Status widgets

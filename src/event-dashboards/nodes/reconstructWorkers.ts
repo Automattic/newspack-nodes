@@ -32,10 +32,10 @@
 import { workerId } from '@newspack-nodes/shared/utils/workerId';
 import { Node } from '../../runtime/node';
 import { remoteOf } from '../../runtime/log-stamp';
-import { isRecord } from '../../runtime/message';
 import { contractTees, substituteTokens } from '../topologyGraph';
 import type { Segment } from '../SegmentBar';
 import type { DeclaredSource } from '../../runtime/broker-sources';
+import { isRecord } from '../../runtime/guards';
 
 /** One vertex of a topology's declared `.tsl` graph. */
 export interface GraphNode {

@@ -10,14 +10,18 @@
 
 import { useCallback, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { usePageState } from '@newspack-nodes/shared/composition/page/pageState';
 import { useSource } from '@newspack-nodes/shared/sources';
 import RefreshPicker from '@newspack-nodes/shared/components/RefreshPicker';
 import useRouterTick from '@newspack-nodes/shared/hooks/useRouterTick';
 import { writeStorage } from '@newspack-nodes/shared/utils/storage';
 import StationLayout from '../station/StationLayout';
 import { formatTime } from './blocks/server-cards';
-import { BLOCK_VIEWS, REFRESH_KEY, REFRESH_OPTIONS } from './aggregatorSources';
+import {
+	BLOCK_VIEWS,
+	REFRESH_KEY,
+	REFRESH_OPTIONS,
+	usePageState,
+} from './aggregatorSources';
 import { isAggregatorServers, isAggregatorSummary } from './nodes/register';
 import type { StationTabProps } from '../station/StationLayout';
 
@@ -33,19 +37,23 @@ function Controls() {
 	const [ refresh, setRefresh ] = usePageState( 'refresh', {
 		writes: true,
 	} );
-	const summary = useSource( 'nodes/aggregator-summary' );
-	const servers = useSource( 'nodes/aggregator-servers' );
+	const summary = useSource(
+		'nodes/aggregator-summary',
+		{},
+		isAggregatorSummary
+	);
+	const servers = useSource(
+		'nodes/aggregator-servers',
+		{},
+		isAggregatorServers
+	);
 	const [ , setTick ] = useState( 0 );
 	const bumpClock = useCallback( () => setTick( ( t ) => t + 1 ), [] );
 	useRouterTick( { name: 'aggregator-clock:timer', onTick: bumpClock } );
-	const { connected, idle, total, lastRefresh } = isAggregatorSummary(
-		summary.model
-	)
-		? summary.model
-		: NO_SUMMARY;
+	const { connected, idle, total, lastRefresh } = summary.model ?? NO_SUMMARY;
 	const pick = ( next: string | number ) => {
 		writeStorage( REFRESH_KEY, String( next ) );
-		setRefresh( next );
+		setRefresh( String( next ) );
 	};
 	return (
 		<div className="aggregator-status-meta">
@@ -61,7 +69,7 @@ function Controls() {
 						: __( 'Loading…', 'newspack-nodes' ) }
 				</span>
 			</div>
-			{ isAggregatorServers( servers.model ) && servers.model.servers && (
+			{ servers.model?.servers && (
 				<div className="aggregator-status-server-count">
 					{ /* Idle spokes are healthy; they count as up. */ }
 					<strong>{ connected + idle }</strong> / { total }{ ' ' }
@@ -78,7 +86,7 @@ function Controls() {
 				</div>
 			) }
 			<RefreshPicker
-				value={ 'string' === typeof refresh ? refresh : '' }
+				value={ refresh }
 				options={ REFRESH_OPTIONS }
 				onChange={ pick }
 			/>

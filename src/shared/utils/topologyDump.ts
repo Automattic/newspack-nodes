@@ -4,7 +4,14 @@
  * station's Topology Manager.
  */
 
-import { isRecord, isStringList } from '../../runtime/message';
+import {
+	arrayOf,
+	isBoolean,
+	isNumber,
+	isString,
+	oneOf,
+	shaped,
+} from '../../runtime/guards';
 
 /** One topology as `Topologies_CI_Node::cmd_dump()` lists it. */
 export interface TopologyListing {
@@ -28,33 +35,25 @@ export interface TopologyDump {
 	userDir: string;
 }
 
+/** Whether a `topologies dump` reply holds its listings and directory. */
+const isDumpReply = shaped( {
+	topologies: arrayOf(
+		shaped< TopologyListing >( {
+			name: isString,
+			source: oneOf( 'user', 'stock' ),
+			active: isBoolean,
+			num_partitions: isNumber,
+			includes: arrayOf( isString ),
+		} )
+	),
+	user_dir: isString,
+} );
+
 /**
  * @param body A `topologies dump` reply.
  * @return Its listings and directory, or null for a reply of another shape.
  */
-export function topologyDumpOf( body: unknown ): TopologyDump | null {
-	if (
-		! isRecord( body ) ||
-		! Array.isArray( body.topologies ) ||
-		! body.topologies.every( isTopologyListing ) ||
-		'string' !== typeof body.user_dir
-	) {
-		return null;
-	}
-	return { topologies: body.topologies, userDir: body.user_dir };
-}
-
-/**
- * @param value One entry of a dump's `topologies`.
- * @return Whether it is a topology as the dump lists it.
- */
-function isTopologyListing( value: unknown ): value is TopologyListing {
-	return (
-		isRecord( value ) &&
-		'string' === typeof value.name &&
-		( 'user' === value.source || 'stock' === value.source ) &&
-		'boolean' === typeof value.active &&
-		'number' === typeof value.num_partitions &&
-		isStringList( value.includes )
-	);
-}
+export const topologyDumpOf = ( body: unknown ): TopologyDump | null =>
+	isDumpReply( body )
+		? { topologies: body.topologies, userDir: body.user_dir }
+		: null;

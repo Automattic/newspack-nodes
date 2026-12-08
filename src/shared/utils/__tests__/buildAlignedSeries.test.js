@@ -477,6 +477,7 @@ describe( 'isChartPanel', () => {
 		expect(
 			isChartPanel( { In: { points: [ { ts: 7931 } ], max: 4 } } )
 		).toBe( false );
-		expect( isChartPanel( [] ) ).toBe( false );
+		expect( isChartPanel( [] ) ).toBe( true );
+		expect( isChartPanel( [ { points: [], max: 7932 } ] ) ).toBe( false );
 	} );
 } );

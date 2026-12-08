@@ -4,7 +4,8 @@ import {
 	VALUE,
 	TM_ERROR,
 	isRecord,
-	nullableIs,
+	isString,
+	nullable,
 	payloadOf,
 } from '@newspack-nodes/runtime';
 import { replySubject } from '../../runtime/reply-subject';
@@ -42,8 +43,8 @@ export function isReply( value: unknown ): value is Reply {
 		'boolean' === typeof value.ok &&
 		'boolean' === typeof value.undelivered &&
 		Array.isArray( value.args ) &&
-		nullableIs( value.error, 'string' ) &&
-		nullableIs( value.subject, 'string' ) &&
+		nullable( isString )( value.error ) &&
+		nullable( isString )( value.subject ) &&
 		'payload' in value &&
 		'errorData' in value
 	);

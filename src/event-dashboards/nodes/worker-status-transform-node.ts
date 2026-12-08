@@ -5,9 +5,7 @@ import {
 	FROM,
 	TYPE,
 	TM_STRUCT,
-	isRecord,
 	newMessage,
-	nullableIs,
 } from '../../runtime/message';
 import type { Message } from '../../runtime/message';
 import { isDumpGraph, reconstructWorkers } from './reconstructWorkers';
@@ -20,6 +18,7 @@ import type {
 } from './reconstructWorkers';
 import type { Segment } from '../SegmentBar';
 import type { SourceState } from '@newspack-nodes/shared/sources/useSource';
+import { isRecord, isString, nullable } from '../../runtime/guards';
 
 /**
  * The enriched render model the Worker Status view publishes: the joined
@@ -70,7 +69,7 @@ export function isWorkerStatusModel(
 		].every( ( one ) => 'number' === typeof one ) &&
 		isRecord( value.prevSegments ) &&
 		isRecord( value.removingSegments ) &&
-		nullableIs( value.error, 'string' ) &&
+		nullable( isString )( value.error ) &&
 		'boolean' === typeof value.loading
 	);
 }

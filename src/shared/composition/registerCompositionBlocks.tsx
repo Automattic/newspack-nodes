@@ -98,6 +98,7 @@ export function registerCompositionBlocks(
 			edit: ( props: Omit< ControlsProps, 'schema' > ) => (
 				<CompositionBlockEdit
 					{ ...props }
+					name={ name }
 					view={ view }
 					allowedBlocks={ allowedBlocks }
 					schema={ schema.attributes }

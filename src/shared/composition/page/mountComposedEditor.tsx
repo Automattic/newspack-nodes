@@ -29,6 +29,7 @@ import type { CompositionViews } from '../CompositionView';
 import type { WpWindow } from '../confineCanvas';
 import type { SlotProps } from '../editorRegistry';
 import type { CompositionSchemas } from '../registerCompositionBlocks';
+import { anyValue } from '../../../runtime/guards';
 
 /** What `Composition::editor()` localizes as `NewspackNodesComposition`. */
 export interface LocalizedComposition {
@@ -82,7 +83,7 @@ function PageEditor< S extends SlotProps >( {
 	Preview: SlotPreview< S > | null;
 	slot: S;
 } ): ReactElement {
-	const { group } = usePage();
+	const { group } = usePage( anyValue );
 	return (
 		<CompositionEditor
 			group={ group }

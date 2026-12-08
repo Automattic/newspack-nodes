@@ -16,12 +16,17 @@ import { SUBSTRATE_VIEWS } from '@newspack-nodes/shared/blocks';
 import { definePageState } from '@newspack-nodes/shared/composition/page/pageState';
 import { registerSource } from '@newspack-nodes/shared/sources';
 import { readStorage } from '@newspack-nodes/shared/utils/storage';
-import { views } from './nodes/register';
+import {
+	isAggregatorServers,
+	isAggregatorSummary,
+	views,
+} from './nodes/register';
 import type { CompositionViews } from '@newspack-nodes/shared/composition/CompositionView';
 import serverCards, {
 	AGGREGATOR_CI,
 	AGGREGATOR_GROUP,
 } from './blocks/server-cards';
+import { oneOf } from '../runtime/guards';
 
 /** The localStorage key the chosen cadence outlives the page under. */
 export const REFRESH_KEY = 'aggregator-status-refresh';
@@ -40,18 +45,22 @@ export const REFRESH_OPTIONS = [
 /** The cadence a first visit polls at. */
 const DEFAULT_REFRESH_MS = '2000';
 
-definePageState( {
+/** The aggregator page's state, its keys typed by their guards. */
+export const { usePageState } = definePageState( {
 	refresh: {
 		default:
 			REFRESH_OPTIONS.find(
 				( option ) => option.value === readStorage( REFRESH_KEY )
 			)?.value ?? DEFAULT_REFRESH_MS,
+		is: oneOf( ...REFRESH_OPTIONS.map( ( option ) => option.value ) ),
 	},
 } );
 
 registerSource( 'nodes/aggregator-summary', {
 	label: __( 'Aggregator summary', 'newspack-nodes' ),
 	kind: 'poll',
+	params: {},
+	model: isAggregatorSummary,
 	group: AGGREGATOR_GROUP,
 	ci: AGGREGATOR_CI,
 	command: 'summary',
@@ -80,6 +89,8 @@ registerSource( 'nodes/aggregator-summary', {
 registerSource( 'nodes/aggregator-servers', {
 	label: __( 'Aggregator servers', 'newspack-nodes' ),
 	kind: 'poll',
+	params: {},
+	model: isAggregatorServers,
 	group: AGGREGATOR_GROUP,
 	ci: AGGREGATOR_CI,
 	command: 'list_servers',

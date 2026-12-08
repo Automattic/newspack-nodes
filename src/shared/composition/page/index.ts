@@ -14,7 +14,7 @@ export {
 	usePage,
 	useWriteControl,
 } from './pageContext';
-export { definePageState, usePageState } from './pageState';
+export { definePageState, usePageStateValue } from './pageState';
 export {
 	editLayoutControl,
 	editSearch,

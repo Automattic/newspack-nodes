@@ -100,6 +100,23 @@ describe( 'TabBar', () => {
 			expect( onPick.mock.calls ).toEqual( [ [ 'review' ] ] );
 		} );
 
+		it( 'picks nothing for a value naming no tab', () => {
+			const onPick = jest.fn();
+			render(
+				<TabBar
+					scope="probe"
+					label="Probe views"
+					tabs={ TABS }
+					activeId="briefing"
+					onPick={ onPick }
+				/>
+			);
+			fireEvent.change( screen.getByLabelText( 'View' ), {
+				target: { value: 'heron-3317' },
+			} );
+			expect( onPick ).not.toHaveBeenCalled();
+		} );
+
 		it( 'leaves the panel unlabelled by any tab, and controlled by the select', () => {
 			render( <Page initial="review" /> );
 			const panel = screen.getByTestId( 'panel' );

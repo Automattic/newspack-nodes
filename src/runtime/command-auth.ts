@@ -44,9 +44,9 @@ import {
 	TM_ERROR,
 	asList,
 	asString,
-	isRecord,
 } from './message';
 import type { Message } from './message';
+import { isRecord } from './guards';
 
 /**
  * The canonical signing string: command semantics + ts + nonce. Never TYPE and

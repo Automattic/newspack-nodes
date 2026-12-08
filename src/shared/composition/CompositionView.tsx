@@ -12,8 +12,16 @@
  */
 
 import { Component } from '@wordpress/element';
-import type { ComponentType, ReactNode } from 'react';
-import { isRecord } from '../../runtime/message';
+import type { ReactNode } from 'react';
+import {
+	anyValue,
+	arrayOf,
+	isString,
+	recordOf,
+	shaped,
+} from '../../runtime/guards';
+import type { Guard } from '../../runtime/guards';
+import type { Stored } from '../utils/stored';
 
 /**
  * A block's attributes by name. Each block's schema decides their values, so
@@ -22,20 +30,20 @@ import { isRecord } from '../../runtime/message';
 export type BlockAttributes = Readonly< Record< string, unknown > >;
 
 /**
- * A block's attributes as one reader narrows them. A View that reads them
- * through this throws inside its node's boundary, which shows the refusal in
- * the block's place.
+ * A block's attributes as its view's guard reads them. A render that reads
+ * them through this throws inside its node's boundary, which shows the
+ * refusal in the block's place.
  *
  * @param  block      The block name the refusal names.
  * @param  attributes The block's attributes.
- * @param  guard      Whether they hold what the reader reads, beside it.
+ * @param  guard      Whether they hold what the block reads.
  * @return The attributes, narrowed.
  * @throws {TypeError} When they do not.
  */
 export function attributesOf< A extends BlockAttributes >(
 	block: string,
 	attributes: BlockAttributes,
-	guard: ( value: BlockAttributes ) => value is A
+	guard: Guard< A >
 ): A {
 	if ( ! guard( attributes ) ) {
 		throw new TypeError( `${ block }: attributes missing` );
@@ -58,19 +66,20 @@ export interface CompositionNode {
  * @return Whether it, and every node under it, is a `CompositionNode`.
  */
 export function isCompositionNode( value: unknown ): value is CompositionNode {
-	return (
-		isRecord( value ) &&
-		'string' === typeof value.name &&
-		isRecord( value.attributes ) &&
-		Array.isArray( value.inner ) &&
-		value.inner.every( isCompositionNode )
-	);
+	return isNode( value );
 }
 
-/** What a block's View is handed. */
-export interface ViewProps {
+/** `isCompositionNode()`'s shape, its `inner` read through it in turn. */
+const isNode = shaped< CompositionNode >( {
+	name: isString,
+	attributes: recordOf( anyValue ),
+	inner: arrayOf( isCompositionNode ),
+} );
+
+/** What a block's View is handed, its attributes `A` once its guard reads them. */
+export interface ViewProps< A extends BlockAttributes = BlockAttributes > {
 	/** The block's attributes, as its View narrows them. */
-	attributes: BlockAttributes;
+	attributes: A;
 	/** Whether its layout is being edited. */
 	editing: boolean;
 	/** A container's children, rendered. */
@@ -93,29 +102,39 @@ export interface AttributeSchema {
 /** Attribute => its declared JSON schema. */
 export type AttributeSchemas = Record< string, AttributeSchema >;
 
-/** What a block's inspector Controls are handed. */
-export interface ControlsProps {
+/** What a block's inspector Controls are handed, over its attributes `A`. */
+export interface ControlsProps< A extends BlockAttributes = BlockAttributes > {
 	/** The block's attributes. */
-	attributes: BlockAttributes;
+	attributes: A;
 	/** Writes attributes. */
-	setAttributes: ( next: Record< string, unknown > ) => void;
+	setAttributes: ( next: Partial< A > ) => void;
 	/** Each attribute's declared schema. */
 	schema: AttributeSchemas;
 }
 
 /**
- * What a block registers: the View a page renders and, for the editor, the
- * Controls its inspector holds.
+ * What a block registers over the attributes `A` it reads: their guard, the
+ * View a page renders once the guard reads them and, for the editor, the
+ * Controls its inspector holds, handed the attributes as they stand. An
+ * entry of a views map declares itself `satisfies CompositionBlockView<
+ * Attributes >`, so its View and Controls are held to its guard.
  */
-export interface CompositionBlockView {
+export interface CompositionBlockView<
+	A extends BlockAttributes = BlockAttributes,
+> {
+	/** Whether attributes are the ones the block reads. */
+	attributes: Guard< A >;
 	/** The block's rendering. */
-	View: ComponentType< ViewProps >;
+	View: ( props: ViewProps< A > ) => ReactNode;
 	/** Its inspector controls, handed each attribute's declared schema. */
-	Controls?: ComponentType< ControlsProps >;
+	Controls?: ( props: ControlsProps< Partial< A > > ) => ReactNode;
 }
 
+/** A block's view as a views map keeps it, whatever attributes it reads. */
+export type StoredBlockView = Stored< CompositionBlockView >;
+
 /** Block name => its View and Controls. */
-export type CompositionViews = Record< string, CompositionBlockView >;
+export type CompositionViews = Record< string, StoredBlockView >;
 
 /** Renders a refusal in a node's place. */
 type RenderError = ( error: Error ) => ReactNode;
@@ -200,9 +219,16 @@ function CompositionNodeView( {
 	if ( ! Object.hasOwn( views, node.name ) ) {
 		return renderError( new Error( `${ node.name } has no view` ) );
 	}
-	const { View } = views[ node.name ];
+	const { View, attributes } = views[ node.name ];
 	return (
-		<View attributes={ node.attributes } editing={ false }>
+		<View
+			attributes={ attributesOf(
+				node.name,
+				node.attributes,
+				attributes
+			) }
+			editing={ false }
+		>
 			<CompositionView
 				blocks={ node.inner }
 				views={ views }

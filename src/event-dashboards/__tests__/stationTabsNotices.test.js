@@ -7,6 +7,7 @@
 const mockBoard = {};
 let mockConnected = true;
 jest.mock( '../hooks/useTopologyManager', () => ( {
+	...jest.requireActual( '../hooks/useTopologyManager' ),
 	useTopologyBoard: () => mockBoard,
 	useConnected: () => mockConnected,
 } ) );

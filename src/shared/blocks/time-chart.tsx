@@ -42,12 +42,10 @@ import { buildAlignedSeries, isChartPanel } from '../utils/buildAlignedSeries';
 import type { ChartPanel } from '../utils/buildAlignedSeries';
 import type { AxisFormatter } from '../utils/axis-ticks';
 import { formatGroupedCount } from '../utils/formatters';
-import { optionalIs } from '../../runtime/message';
-import { attributesOf } from '../composition/CompositionView';
-import type { BlockAttributes } from '../composition/CompositionView';
 import { fieldValue, sourceBlock } from './sourceBlock';
 import type { BlockField, BlockRenderProps } from './sourceBlock';
 import './time-chart.scss';
+import { isBoolean, isString, optional, shaped } from '../../runtime/guards';
 
 /**
  * One panel's declaration: its heading, its series and the formatter its
@@ -194,24 +192,10 @@ export function TimeChartPanels( {
  * @return The panel.
  */
 function TimeChartBlock( {
-	attributes,
+	attributes: { source, stacked, title },
 	model: live,
 	fields,
-}: BlockRenderProps< 'series' > ): ReactElement {
-	const { source, stacked, title } = attributesOf(
-		'newspack-nodes/time-chart',
-		attributes,
-		(
-			a
-		): a is BlockAttributes & {
-			source: string;
-			stacked?: boolean;
-			title?: string;
-		} =>
-			'string' === typeof a.source &&
-			optionalIs( a.stacked, 'boolean' ) &&
-			optionalIs( a.title, 'string' )
-	);
+}: BlockRenderProps< 'series', TimeChartAttributes > ): ReactElement {
 	const model = useDeferredValue( live );
 	// One metric's map passes as held, so a moving model redraws nothing.
 	const drawn =
@@ -264,8 +248,20 @@ function panelOf( field: BlockField< 'series' >, value: unknown ): ChartPanel {
 	return panel;
 }
 
+/** The time chart block's attributes. */
+type TimeChartAttributes = {
+	source: string;
+	stacked?: boolean;
+	title?: string;
+};
+
 export default sourceBlock( TimeChartBlock, {
 	kind: 'series',
 	list: 'metrics',
 	settings: [ 'title', 'stacked' ],
+	attributes: shaped< TimeChartAttributes >( {
+		source: isString,
+		stacked: optional( isBoolean ),
+		title: optional( isString ),
+	} ),
 } );

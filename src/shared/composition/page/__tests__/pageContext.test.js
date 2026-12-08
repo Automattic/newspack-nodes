@@ -13,6 +13,7 @@ import {
 	usePage,
 	useWriteControl,
 } from '../pageContext';
+import { anyValue, isString, shaped } from '../../../../runtime/guards';
 
 /**
  * A write control, as a block holds one.
@@ -58,11 +59,13 @@ describe( 'useWriteControl', () => {
 } );
 
 describe( 'usePage', () => {
-	it( 'returns the page object provided', () => {
+	const isHarboured = shaped( { harbor: isString } );
+
+	it( 'returns the page object provided, its guard reading it', () => {
 		const page = { canTune: true, onRestored: () => {}, harbor: 'Kestrel' };
 		let read;
 		const Reader = () => {
-			read = usePage();
+			read = usePage( isHarboured );
 			return null;
 		};
 		render(
@@ -74,8 +77,47 @@ describe( 'usePage', () => {
 		expect( read ).toBe( page );
 	} );
 
+	it( 'checks one page value once, however often its block renders', () => {
+		const page = {
+			canTune: false,
+			onRestored: () => {},
+			harbor: 'Ruru 7963',
+		};
+		const guard = jest.fn( isHarboured );
+		const Reader = () => usePage( guard ) && null;
+		const tree = () => (
+			<ComposedPage.Provider value={ page }>
+				<Reader />
+			</ComposedPage.Provider>
+		);
+		const { rerender } = render( tree() );
+		rerender( tree() );
+		rerender( tree() );
+
+		expect( guard ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'refuses a page its guard does not read', () => {
+		const page = { canTune: true, onRestored: () => {}, harbor: 7961 };
+		const Reader = () => usePage( isHarboured ) && null;
+		const error = jest
+			.spyOn( console, 'error' )
+			.mockImplementation( () => {} );
+		try {
+			expect( () =>
+				render(
+					<ComposedPage.Provider value={ page }>
+						<Reader />
+					</ComposedPage.Provider>
+				)
+			).toThrow( 'usePage(): the page is not one its guard reads' );
+		} finally {
+			error.mockRestore();
+		}
+	} );
+
 	it( 'refuses a block that stands on no page', () => {
-		const Reader = () => usePage() && null;
+		const Reader = () => usePage( anyValue ) && null;
 		const error = jest
 			.spyOn( console, 'error' )
 			.mockImplementation( () => {} );

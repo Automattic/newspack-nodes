@@ -5,13 +5,18 @@
  */
 
 import type { ReactElement } from 'react';
-import { nullableIs, optionalIs } from '../../runtime/message';
 import Sparkline from '../components/Sparkline';
-import { attributesOf } from '../composition/CompositionView';
-import type { BlockAttributes } from '../composition/CompositionView';
 import { fieldValue, sourceBlock } from './sourceBlock';
 import type { BlockRenderProps } from './sourceBlock';
 import './sparkline.scss';
+import {
+	arrayOf,
+	isNumber,
+	isString,
+	nullable,
+	optional,
+	shaped,
+} from '../../runtime/guards';
 
 /** The line's box width, in pixels. */
 const WIDTH = 160;
@@ -19,16 +24,11 @@ const WIDTH = 160;
 /** The line's box height, in pixels. */
 const HEIGHT = 36;
 
-/**
- * @param value A `line` field's value.
- * @return Whether it is a series of numbers, null where unmeasured.
- */
-function isLine( value: unknown ): value is Array< number | null > {
-	return (
-		Array.isArray( value ) &&
-		value.every( ( one ) => nullableIs( one, 'number' ) )
-	);
-}
+/** Whether a `line` field's value is numbers, null where unmeasured. */
+const isLine = arrayOf( nullable( isNumber ) );
+
+/** The sparkline block's attributes. */
+type SparklineAttributes = { source: string; title?: string };
 
 /**
  * The block, drawing the line it names, the source's first when it names nothing.
@@ -38,16 +38,10 @@ function isLine( value: unknown ): value is Array< number | null > {
  * @return The line under its title.
  */
 function SparklineBlock( {
-	attributes,
+	attributes: { title },
 	model,
 	fields: [ line ],
-}: BlockRenderProps< 'line' > ): ReactElement {
-	const { title } = attributesOf(
-		'newspack-nodes/sparkline',
-		attributes,
-		( a ): a is BlockAttributes & { title?: string } =>
-			optionalIs( a.title, 'string' )
-	);
+}: BlockRenderProps< 'line', SparklineAttributes > ): ReactElement {
 	const values = fieldValue( line, model ) ?? [];
 	if ( ! isLine( values ) ) {
 		throw new TypeError( `sparkline: ${ line.key } line missing` );
@@ -73,4 +67,8 @@ export default sourceBlock( SparklineBlock, {
 	kind: 'line',
 	list: 'field',
 	settings: [ 'title' ],
+	attributes: shaped< SparklineAttributes >( {
+		source: isString,
+		title: optional( isString ),
+	} ),
 } );

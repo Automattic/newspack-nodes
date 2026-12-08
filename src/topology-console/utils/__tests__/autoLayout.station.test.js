@@ -17,6 +17,7 @@ import {
 	useTopologyManager,
 } from '../../../event-dashboards/hooks/useTopologyManager';
 import { SourcesProvider, useSource } from '@newspack-nodes/shared/sources';
+import { anyValue } from '../../../runtime/guards';
 import '../../../event-dashboards/views';
 import { coreToGraph } from '../coreToGraph';
 import { autoLayout, drawnCost } from '../autoLayout';
@@ -38,7 +39,7 @@ function overviewGraph() {
 	const { unmount } = renderHook(
 		() => {
 			useConnected( useTopologyManager( {} ) );
-			useSource( 'nodes/topicprobe' );
+			useSource( 'nodes/topicprobe', {}, anyValue );
 		},
 		{ wrapper: SourcesProvider }
 	);

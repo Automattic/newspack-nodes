@@ -19,7 +19,8 @@ import { TimerNode } from './timer-node';
 import type { NodeSchemaRecord } from './node';
 import type { Message } from './message';
 import { Core } from './core';
-import { TYPE, VALUE, TM_ERROR, TM_RESPONSE, isRecord } from './message';
+import { TYPE, VALUE, TM_ERROR, TM_RESPONSE } from './message';
+import { isRecord } from './guards';
 
 /**
  * A wire lease owner: a canonical positive decimal, carried as a string.

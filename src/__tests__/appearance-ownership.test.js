@@ -85,6 +85,12 @@ const ALLOWLIST = new Map( [
 ] );
 
 /**
+ * @param {Object} call A call expression.
+ * @return {boolean} Whether it builds a guard from a field map.
+ */
+const isShaped = ( call ) => 'shaped' === call.callee.name;
+
+/**
  * The lines of a source that set appearance, counted from 1, each once.
  *
  * A line counts when it holds an object literal's property keyed by an
@@ -93,7 +99,8 @@ const ALLOWLIST = new Map( [
  * `style` attribute, where nothing but paint can stand: elsewhere `{ color }`
  * passes a variable by name into a data record, as `formatUtils.ts`'s rules
  * do. A type member, a declared field, an annotation and a destructuring
- * pattern are other node types, so none of them counts.
+ * pattern are other node types, so none of them counts, and a `shaped()`
+ * guard's field map names data fields, so it does not count either.
  *
  * @param {string} file   The file's path, whose extension picks the parser.
  * @param {string} source Its text.
@@ -102,6 +109,7 @@ const ALLOWLIST = new Map( [
 const appearanceLines = ( file, source ) => {
 	const lines = new Set();
 	const styleObjects = new Set();
+	const fieldMaps = new Set();
 	const cssLines = ( text, first ) => {
 		for ( const match of text.matchAll( CSS_APPEARANCE ) ) {
 			const before = text.slice( 0, match.index );
@@ -123,7 +131,12 @@ const appearanceLines = ( file, source ) => {
 					styleObjects.add( inner );
 				}
 			} );
-		} else if ( 'ObjectExpression' === node.type ) {
+		} else if ( 'CallExpression' === node.type && isShaped( node ) ) {
+			fieldMaps.add( node.arguments[ 0 ] );
+		} else if (
+			'ObjectExpression' === node.type &&
+			! fieldMaps.has( node )
+		) {
 			for ( const property of node.properties ) {
 				const name = property.key?.name ?? property.key?.value;
 				if (
@@ -177,6 +190,11 @@ describe( 'appearance ownership', () => {
 			'a shorthand in a data record',
 			'a.js',
 			'const rule = { regex, color };',
+		],
+		[
+			"a guard's field map",
+			'a.ts',
+			'const isReader = shaped( { cursor: isString } );',
 		],
 		[
 			'geometry in a CSS string',

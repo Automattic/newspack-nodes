@@ -11,6 +11,7 @@ import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCo
 import { holdRouterCadence } from '@newspack-nodes/shared/test-utils/holdRouterCadence';
 import { registerSource, SourcesProvider } from '../../sources';
 import timeChart from '../time-chart';
+import { anyValue } from '../../../runtime/guards';
 
 const SERIES = ( top ) => ( {
 	Kea: {
@@ -24,6 +25,8 @@ const SERIES = ( top ) => ( {
 
 registerSource( 'weka-7861', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7861',
 	ci: 'tern-7861',
 	command: 'chime',

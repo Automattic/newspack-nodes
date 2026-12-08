@@ -5,7 +5,6 @@
  */
 
 import * as Tbl from '../../runtime/tablestats-record';
-import { isRecord } from '../../runtime/message';
 import { ProbeStreamViewNode, bucketTotals } from './probe-stream-view-node';
 import type {
 	Bucket,
@@ -13,6 +12,7 @@ import type {
 	ProbeRecord,
 	ProbeSample,
 } from './probe-stream-view-node';
+import { isRecord } from '../../runtime/guards';
 
 /** A level as the record carries it: null where the Table has none. */
 type Level = number | null;

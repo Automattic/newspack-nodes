@@ -15,6 +15,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { Disabled } from '@wordpress/components';
 import CompositionBlockEdit from '../CompositionBlockEdit';
+import { anyValue } from '../../../runtime/guards';
 
 jest.mock( '@wordpress/block-editor', () => ( {
 	useBlockProps: () => ( { 'data-testid': 'block', className: 'is-block' } ),
@@ -46,9 +47,10 @@ describe( 'CompositionBlockEdit', () => {
 	it( 'renders the View live, editing, inside the block wrapper', () => {
 		render(
 			<CompositionBlockEdit
+				name="acme-desk/tide-7891"
 				attributes={ { heading: 'Tide table' } }
 				setAttributes={ () => {} }
-				view={ { View, Controls } }
+				view={ { attributes: anyValue, View, Controls } }
 			/>
 		);
 		const view = screen.getByTestId( 'view' );
@@ -62,9 +64,10 @@ describe( 'CompositionBlockEdit', () => {
 		const setAttributes = jest.fn();
 		render(
 			<CompositionBlockEdit
+				name="acme-desk/tide-7891"
 				attributes={ { heading: 'Tide table' } }
 				setAttributes={ setAttributes }
-				view={ { View, Controls } }
+				view={ { attributes: anyValue, View, Controls } }
 			/>
 		);
 		const controls = within(
@@ -81,9 +84,10 @@ describe( 'CompositionBlockEdit', () => {
 		};
 		render(
 			<CompositionBlockEdit
+				name="acme-desk/tide-7891"
 				attributes={ { depth: 4 } }
 				setAttributes={ () => {} }
-				view={ { View, Controls: seen } }
+				view={ { attributes: anyValue, View, Controls: seen } }
 				schema={ schema }
 			/>
 		);
@@ -93,9 +97,10 @@ describe( 'CompositionBlockEdit', () => {
 	it( 'renders no inspector for a block with no Controls', () => {
 		render(
 			<CompositionBlockEdit
+				name="acme-desk/tide-7891"
 				attributes={ { heading: 'Slipway' } }
 				setAttributes={ () => {} }
-				view={ { View } }
+				view={ { attributes: anyValue, View } }
 			/>
 		);
 		expect( screen.queryByTestId( 'inspector' ) ).toBeNull();
@@ -104,9 +109,10 @@ describe( 'CompositionBlockEdit', () => {
 	it( 'renders a container’s children through InnerBlocks inside its View', () => {
 		render(
 			<CompositionBlockEdit
+				name="acme-desk/tide-7891"
 				attributes={ {} }
 				setAttributes={ () => {} }
-				view={ { View } }
+				view={ { attributes: anyValue, View } }
 				allowedBlocks={ [ 'acme-desk/tally' ] }
 			/>
 		);
@@ -124,9 +130,10 @@ describe( 'CompositionBlockEdit', () => {
 		render(
 			<Disabled>
 				<CompositionBlockEdit
+					name="acme-desk/tide-7891"
 					attributes={ { heading: 'Tide table' } }
 					setAttributes={ () => {} }
-					view={ { View: Live, Controls } }
+					view={ { attributes: anyValue, View: Live, Controls } }
 					allowedBlocks={ [ 'acme-desk/tally' ] }
 				/>
 			</Disabled>
@@ -135,5 +142,20 @@ describe( 'CompositionBlockEdit', () => {
 		const block = screen.getByTestId( 'block' );
 		expect( block.contains( screen.getByTestId( 'inner' ) ) ).toBe( true );
 		expect( screen.queryByTestId( 'inspector' ) ).toBeNull();
+	} );
+
+	it( 'refuses attributes its view’s guard refuses, naming the block', () => {
+		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+		const isTide = ( value ) => 'string' === typeof value.heading;
+		expect( () =>
+			render(
+				<CompositionBlockEdit
+					name="acme-desk/tide-7892"
+					attributes={ { heading: 7892 } }
+					setAttributes={ () => {} }
+					view={ { attributes: isTide, View } }
+				/>
+			)
+		).toThrow( 'acme-desk/tide-7892: attributes missing' );
 	} );
 } );

@@ -12,7 +12,24 @@ import { Core, VALUE } from '@newspack-nodes/runtime';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
 import { useTopologyList, useTopology } from '../useCatalogs';
 import { steppedClock } from '@newspack-nodes/shared/test-utils/steppedClock';
-import * as message from '../../../runtime/message';
+
+// Counts each run of a guard over a field map naming `tsl`: a get's reply.
+let mockReplyChecks = 0;
+jest.mock( '../../../runtime/guards', () => {
+	const actual = jest.requireActual( '../../../runtime/guards' );
+	return {
+		...actual,
+		shaped: ( fields ) => {
+			const guard = actual.shaped( fields );
+			return 'tsl' in fields
+				? ( value ) => {
+						mockReplyChecks++;
+						return guard( value );
+				  }
+				: guard;
+		},
+	};
+} );
 
 // Distinct from every default so a wrong-field read fails rather than coincides.
 const LISTED = {
@@ -210,10 +227,10 @@ describe( 'useTopology', () => {
 	it( 'validates an answer once, however often its reader renders', async () => {
 		const tsl = 'make_node Echo weka-8005';
 		replyFor.mockImplementation( () => ( { ...FETCHED, tsl } ) );
-		const read = jest.spyOn( message, 'isRecord' );
 		const { result, rerender } = renderHook( () =>
 			useTopology( { scope: 'test' } )
 		);
+		mockReplyChecks = 0;
 		act( () => {
 			result.current.open( 'demo' );
 		} );
@@ -223,11 +240,7 @@ describe( 'useTopology', () => {
 		);
 		rerender();
 		rerender();
-		const checks = read.mock.calls.filter(
-			( [ value ] ) => tsl === value?.tsl
-		);
-		expect( checks ).toHaveLength( 1 );
-		read.mockRestore();
+		expect( mockReplyChecks ).toBe( 1 );
 	} );
 
 	it( 'asks for the groups as written when told not to derive their members', async () => {

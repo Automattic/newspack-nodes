@@ -7,7 +7,6 @@
  */
 
 import { CommandInterpreterNode } from '../../runtime/command-interpreter-node';
-import { isRecord, nullableIs } from '../../runtime/message';
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
 import { topologyDumpOf } from '@newspack-nodes/shared/utils/topologyDump';
 import type { TopologyDump } from '@newspack-nodes/shared/utils/topologyDump';
@@ -20,6 +19,7 @@ import { WorkerStatusTransformNode } from './worker-status-transform-node';
 import { WorkerStatusViewNode } from './worker-status-view-node';
 import type { NodeClass } from '../../runtime/node';
 import type { SourceState } from '@newspack-nodes/shared/sources/useSource';
+import { isRecord, isString, nullable } from '../../runtime/guards';
 
 /** The Topology Manager list model `TopologyManagerView` publishes. */
 export interface TopologyListModel
@@ -40,7 +40,7 @@ export function isTopologyListModel(
 		isRecord( value ) &&
 		Array.isArray( value.topologies ) &&
 		'string' === typeof value.userDir &&
-		nullableIs( value.error, 'string' ) &&
+		nullable( isString )( value.error ) &&
 		'boolean' === typeof value.loading
 	);
 }

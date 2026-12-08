@@ -92,13 +92,7 @@ import {
 	isDumperNode,
 	isMetadataNode,
 } from '../runtime/node-kinds';
-import {
-	isRecord,
-	newMessage,
-	TYPE,
-	VALUE,
-	TM_BYTESTREAM,
-} from '../runtime/message';
+import { newMessage, TYPE, VALUE, TM_BYTESTREAM } from '../runtime/message';
 import names from '../runtime/reserved-node-names.json';
 import {
 	initSkin,
@@ -115,6 +109,10 @@ import type { IncludeNode } from './components/IncludeTree';
 import type { Position } from './LayoutContext';
 import type { MetadataGraphEdge } from '../runtime/metadata-node';
 import type { StampedEntry, TranscriptEntry } from '../runtime/dumper-node';
+import { isNumber, isString, optional, isRecord } from '../runtime/guards';
+
+/** The `topology` param: a name, or none. */
+const isTopologyParam = optional( isString );
 
 /** Partition count per topology name. */
 type Partitions = TopologyCatalog[ 'partitions' ];
@@ -442,20 +440,19 @@ export default function TopologyConsole( {
 		entries: topologyEntries,
 		reload: reloadCatalog,
 	} = useTopologyCatalog();
-	const [ heldTopology, setTopology ] = useQueryParamState(
+	const [ topology, setTopology ] = useQueryParamState(
 		'topology',
+		isTopologyParam,
 		( raw ) => topologyFromParam( raw, topologyWorkers, activeTopologies ),
-		( name ) => ( 'string' === typeof name && name ? name : null )
+		( name ) => name || null
 	);
-	const topology =
-		'string' === typeof heldTopology ? heldTopology : undefined;
 	// Every topology has p0, so the bar leaves it out.
-	const [ heldPartition, setPartition ] = useQueryParamState(
+	const [ partition, setPartition ] = useQueryParamState(
 		'partition',
+		isNumber,
 		partitionFromParam,
-		( p ) => ( 'number' === typeof p && p > 0 ? String( p ) : null )
+		( p ) => ( p > 0 ? String( p ) : null )
 	);
-	const partition = 'number' === typeof heldPartition ? heldPartition : 0;
 	// Display-only mirror of GraphView's authoritative selection.
 	const [ selectedId, setSelectedId ] = useState< string | null >( null );
 	// edit freezes a draft; the snapshot is the edit-entry copy.

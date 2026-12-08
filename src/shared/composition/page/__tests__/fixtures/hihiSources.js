@@ -4,9 +4,12 @@
  */
 
 import { registerSource } from '../../../../sources';
+import { anyValue, isString } from '../../../../../runtime/guards';
 
 registerSource( 'hihi-7841', {
 	kind: 'command',
+	model: anyValue,
+	params: { tree: isString },
 	group: 'hihi-desk',
 	ci: 'canopy-7841',
 	command: 'flock',

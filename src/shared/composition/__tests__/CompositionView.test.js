@@ -9,6 +9,7 @@ import { render, screen } from '@testing-library/react';
 import CompositionView from '../CompositionView';
 import { CORE_VIEWS } from '../page/coreViews';
 import section from '../../blocks/section';
+import { anyValue, isNumber, shaped } from '../../../runtime/guards';
 
 const tally = ( { attributes, editing } ) => (
 	<p data-testid="tally" data-editing={ String( editing ) }>
@@ -23,9 +24,9 @@ const broken = () => {
 };
 
 const VIEWS = {
-	'acme-desk/tally': { View: tally },
-	'acme-desk/column': { View: column },
-	'acme-desk/broken': { View: broken },
+	'acme-desk/tally': { attributes: anyValue, View: tally },
+	'acme-desk/column': { attributes: anyValue, View: column },
+	'acme-desk/broken': { attributes: anyValue, View: broken },
 };
 
 const node = ( name, attributes = {}, inner = [] ) => ( {
@@ -189,7 +190,10 @@ describe( 'CompositionView', () => {
 		rerender(
 			<CompositionView
 				blocks={ gauge }
-				views={ { ...VIEWS, 'acme-desk/broken': { View: tally } } }
+				views={ {
+					...VIEWS,
+					'acme-desk/broken': { attributes: anyValue, View: tally },
+				} }
 				renderError={ renderError }
 			/>
 		);
@@ -200,12 +204,57 @@ describe( 'CompositionView', () => {
 				blocks={ [
 					node( 'acme-desk/broken', { label: 'Gauge mended' } ),
 				] }
-				views={ { ...VIEWS, 'acme-desk/broken': { View: tally } } }
+				views={ {
+					...VIEWS,
+					'acme-desk/broken': { attributes: anyValue, View: tally },
+				} }
 				renderError={ renderError }
 			/>
 		);
 		expect( screen.getByTestId( 'tally' ).textContent ).toBe(
 			'Gauge mended'
+		);
+	} );
+} );
+
+describe( 'a view’s attributes guard', () => {
+	const isGauge = shaped( { reading: isNumber } );
+	const gauge = {
+		attributes: isGauge,
+		View: ( { attributes, editing } ) => (
+			<p data-testid="gauge" data-editing={ String( editing ) }>
+				{ `reads ${ attributes.reading + 1 }` }
+			</p>
+		),
+	};
+
+	it( 'hands its View the attributes its guard reads', () => {
+		render(
+			<CompositionView
+				blocks={ [ node( 'acme-desk/gauge', { reading: 4418 } ) ] }
+				views={ { 'acme-desk/gauge': gauge } }
+				renderError={ renderError }
+			/>
+		);
+		expect( screen.getByTestId( 'gauge' ).textContent ).toBe(
+			'reads 4419'
+		);
+	} );
+
+	it( 'refuses, in the node’s place, attributes its guard does not read', () => {
+		const spy = jest
+			.spyOn( console, 'error' )
+			.mockImplementation( () => {} );
+		render(
+			<CompositionView
+				blocks={ [ node( 'acme-desk/gauge', { reading: 'high' } ) ] }
+				views={ { 'acme-desk/gauge': gauge } }
+				renderError={ renderError }
+			/>
+		);
+		spy.mockRestore();
+		expect( screen.getByTestId( 'refused' ).textContent ).toBe(
+			'refused: acme-desk/gauge: attributes missing'
 		);
 	} );
 } );

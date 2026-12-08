@@ -41,9 +41,6 @@ import type { LogRowSource, RenderRow } from '../components/LogRowList';
 import type { StreamView } from '../hooks/useStreamGraph';
 import { isStreamState } from '../nodes/log-stream-view-node';
 import type { LogRow as ViewRow } from '../nodes/log-stream-view-node';
-import { optionalIs } from '../../runtime/message';
-import { attributesOf } from '../composition/CompositionView';
-import type { BlockAttributes } from '../composition/CompositionView';
 import { sourceDeclaration } from '../sources';
 import { isKind } from '../sources/registry';
 import type { StreamSource } from '../sources/registry';
@@ -51,6 +48,7 @@ import type { StreamControls } from '../sources/useSource';
 import { display, namedFields, sourceBlock } from './sourceBlock';
 import type { BlockField, BlockRenderProps } from './sourceBlock';
 import './log-stream.scss';
+import { isString, optional, shaped } from '../../runtime/guards';
 
 /** A row's fixed height in pixels, as the Partition Viewer's. */
 const ROW_HEIGHT = 33;
@@ -132,7 +130,7 @@ export const logRow = (
  * @param fields The columns.
  * @return A `grid-template-columns` value.
  */
-const tracks = ( fields: BlockField[] ) =>
+const tracks = ( fields: BlockField< 'rows' >[] ) =>
 	gridTemplate(
 		Object.fromEntries( fields.map( ( field ) => [ field.key, field ] ) ),
 		fields.map( ( field ) => field.key )
@@ -149,25 +147,11 @@ const tracks = ( fields: BlockField[] ) =>
  * @throws {Error} When the source is not a stream.
  */
 function LogStream( {
-	attributes,
+	attributes: { source, title, toolbar },
 	model,
 	fields,
 	stream,
-}: BlockRenderProps< 'rows' > ): ReactElement {
-	const { source, title, toolbar } = attributesOf(
-		'newspack-nodes/log-stream',
-		attributes,
-		(
-			a
-		): a is BlockAttributes & {
-			source: string;
-			title?: string;
-			toolbar?: string;
-		} =>
-			'string' === typeof a.source &&
-			optionalIs( a.title, 'string' ) &&
-			optionalIs( a.toolbar, 'string' )
-	);
+}: BlockRenderProps< 'rows', LogStreamAttributes > ): ReactElement {
 	if ( ! stream ) {
 		throw new Error( `${ source } is not a stream source` );
 	}
@@ -351,8 +335,16 @@ function filterOf(
 	return editing ? NOTHING : stream.setFilter;
 }
 
+/** The log stream block's attributes. */
+type LogStreamAttributes = { source: string; title?: string; toolbar?: string };
+
 export default sourceBlock( LogStream, {
 	kind: 'rows',
 	list: 'columns',
 	settings: [ 'title', 'toolbar' ],
+	attributes: shaped< LogStreamAttributes >( {
+		source: isString,
+		title: optional( isString ),
+		toolbar: optional( isString ),
+	} ),
 } );

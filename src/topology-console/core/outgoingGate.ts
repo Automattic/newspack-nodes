@@ -21,9 +21,10 @@
 import { __ } from '@wordpress/i18n';
 import { Core } from '../../runtime/core';
 import { Node } from '../../runtime/node';
-import { TO, VALUE, isRecord } from '../../runtime/message';
+import { TO, VALUE } from '../../runtime/message';
 import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
+import { isRecord } from '../../runtime/guards';
 
 /**
  * Why a send at a worker was refused while there is no SSE session: the one

@@ -6,12 +6,13 @@ import {
 	useMemo,
 } from '@wordpress/element';
 import { Core } from '../runtime/core';
-import { TO, VALUE, isRecord } from '../runtime/message';
+import { TO, VALUE } from '../runtime/message';
 import type { Message } from '../runtime/message';
 import { isCommandAsk } from '../runtime/command-auth';
 import { addressesBrowser } from '../topology-console/utils/scope';
 import type { OutgoingGateNode } from '../topology-console/core/outgoingGate';
 import type { ShellNode } from '../runtime/shell-node';
+import { isRecord } from '../runtime/guards';
 
 /** `make_node` and the interpreter alias that mint a node. */
 const CREATE_VERBS = new Set( [ 'make_node', 'make' ] );

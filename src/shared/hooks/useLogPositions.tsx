@@ -39,13 +39,13 @@ import { formatBytes } from '../utils/formatters';
 import parseOffsetJump from '../utils/parseOffsetJump';
 import { formatPosition } from '../../runtime/log-position';
 import type { PositionSeed, ReadPosition } from '../../runtime/log-position';
-import { isRecord } from '../../runtime/message';
 import type { RemoteLinkNode } from '../../runtime/remote-link-node';
 import { isSegment } from '../nodes/seekTracker';
 import type { Segment } from '../nodes/seekTracker';
 import useRouterTick from './useRouterTick';
 import { useCommandOnce } from './useCommandOnce';
 import type { SourceRow, StreamGraph } from './useStreamGraph';
+import { isRecord } from '../../runtime/guards';
 
 /**
  * The one thing `stepPosition` asks of a RemoteLink — where its stream has

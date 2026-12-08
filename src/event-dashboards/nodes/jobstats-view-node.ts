@@ -4,9 +4,9 @@
  */
 
 import * as Job from '../../runtime/jobstats-record';
-import { isRecord } from '../../runtime/message';
 import { ProbeStreamViewNode, bucketTotals } from './probe-stream-view-node';
 import type { Bucket, ProbeEntry, ProbeRecord } from './probe-stream-view-node';
+import { isRecord } from '../../runtime/guards';
 
 /** One job identity as `view.handlers` holds it. */
 export type JobstatsSnapshot = ReturnType< JobstatsViewNode[ '_entryView' ] >;

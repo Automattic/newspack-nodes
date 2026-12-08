@@ -10,6 +10,7 @@
 
 import { render, screen } from '@testing-library/react';
 import { registerCompositionBlocks } from '../registerCompositionBlocks';
+import { anyValue } from '../../../runtime/guards';
 
 const mockRegistered = new Map();
 
@@ -61,16 +62,19 @@ const CORE_PARAGRAPH = {
 
 const VIEWS = {
 	'acme-desk/tally': {
+		attributes: anyValue,
 		View: ( { attributes } ) => (
 			<p data-testid="tally">{ `max ${ attributes.max }` }</p>
 		),
 	},
 	'acme-desk/column': {
+		attributes: anyValue,
 		View: ( { children } ) => (
 			<section data-testid="column">{ children }</section>
 		),
 	},
 	'acme-desk/gauge': {
+		attributes: anyValue,
 		View: () => null,
 		Controls: ( { schema } ) => (
 			<p data-testid="gauge-schema">{ Object.keys( schema ).join() }</p>
@@ -95,7 +99,7 @@ describe( 'registerCompositionBlocks', () => {
 		expect( () =>
 			registerCompositionBlocks( SCHEMAS, {
 				...VIEWS,
-				'acme-desk/beacon': { View: () => null },
+				'acme-desk/beacon': { attributes: anyValue, View: () => null },
 			} )
 		).toThrow( 'acme-desk/beacon has no schema' );
 		expect( mockRegistered.size ).toBe( 0 );

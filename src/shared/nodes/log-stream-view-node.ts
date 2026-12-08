@@ -1,6 +1,6 @@
 import { Node, kindGuard } from '../../runtime/node';
 import { ReactBridge } from '../../runtime/react-bridge';
-import { VALUE, ID, isRecord } from '../../runtime/message';
+import { VALUE, ID } from '../../runtime/message';
 import { SeekTracker, isStreamControl } from './seekTracker';
 import { RateSmoother } from '../rateSmoother';
 import { isControl } from '../helpers/controlMsg';
@@ -9,6 +9,7 @@ import type { ReadPosition } from '../../runtime/log-position';
 import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
 import type { StreamControl } from './seekTracker';
+import { isRecord } from '../../runtime/guards';
 
 /**
  * One row of the ring: the fields `shapeRow()` returns, stamped with the

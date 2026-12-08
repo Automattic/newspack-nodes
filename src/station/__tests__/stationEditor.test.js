@@ -14,13 +14,14 @@ import { render, screen } from '@testing-library/react';
 import { mountComposedEditor } from '@newspack-nodes/shared/composition/page/mountComposedEditor';
 import { usePage } from '@newspack-nodes/shared/composition/page';
 import { mountStationEditor } from '../stationEditor';
+import { anyValue } from '../../runtime/guards';
 
 /** The views, distinct from any page's. */
 const VIEWS = { 'newspack-nodes/kahu-7940': { View: () => null } };
 
 /** A block reading the page it stands on. */
 function Page() {
-	const { group, canTune } = usePage();
+	const { group, canTune } = usePage( anyValue );
 	return <p>{ `${ group } ${ canTune }` }</p>;
 }
 

@@ -15,7 +15,14 @@
  */
 
 import { parseCrumb } from '../../runtime/log-position';
-import { isRecord, optionalIs } from '../../runtime/message';
+import {
+	arrayOf,
+	isBoolean,
+	isNumber,
+	isString,
+	optional,
+	shaped,
+} from '../../runtime/guards';
 
 /** The mode value for a view tailing the live head. */
 export const LIVE = 'live';
@@ -56,42 +63,27 @@ export interface StreamControl {
 	log?: string;
 }
 
-/**
- * Whether a value is a control `LogStreamViewNode._control()` applies: each
- * field it carries has the type `StreamControl` declares.
- *
- * @param value A control message's VALUE.
- * @return True for a stream control.
- */
-export function isStreamControl( value: unknown ): value is StreamControl {
-	if ( ! isRecord( value ) ) {
-		return false;
-	}
-	const { segments } = value;
-	return (
-		optionalIs( value.action, 'string' ) &&
-		optionalIs( value.paused, 'boolean' ) &&
-		optionalIs( value.frames, 'number' ) &&
-		optionalIs( value.connectionError, 'boolean' ) &&
-		optionalIs( value.term, 'string' ) &&
-		optionalIs( value.dir, 'string' ) &&
-		optionalIs( value.log, 'string' ) &&
-		( undefined === segments ||
-			( Array.isArray( segments ) && segments.every( isSegment ) ) )
-	);
-}
+/** Whether a footprint entry is a `Segment`. */
+export const isSegment = shaped< Segment >( {
+	id: optional( isNumber ),
+	size: optional( isNumber ),
+} );
 
 /**
- * @param value A footprint entry.
- * @return Whether it is a `Segment`.
+ * Whether a control message's VALUE is a control
+ * `LogStreamViewNode._control()` applies: each field it carries has the type
+ * `StreamControl` declares.
  */
-export function isSegment( value: unknown ): value is Segment {
-	return (
-		isRecord( value ) &&
-		optionalIs( value.id, 'number' ) &&
-		optionalIs( value.size, 'number' )
-	);
-}
+export const isStreamControl = shaped< StreamControl >( {
+	action: optional( isString ),
+	paused: optional( isBoolean ),
+	frames: optional( isNumber ),
+	connectionError: optional( isBoolean ),
+	segments: optional( arrayOf( isSegment ) ),
+	term: optional( isString ),
+	dir: optional( isString ),
+	log: optional( isString ),
+} );
 
 /**
  * Derive the whole `browse` control for a source, in the shape

@@ -21,22 +21,26 @@ import {
 import { Disabled } from '@wordpress/components';
 import { useContext } from '@wordpress/element';
 import type { ReactElement } from 'react';
-import type { CompositionBlockView, ControlsProps } from './CompositionView';
+import { attributesOf } from './CompositionView';
+import type { ControlsProps, StoredBlockView } from './CompositionView';
 
 /**
  * @param props               The block's props.
+ * @param props.name          The block name a refusal of its attributes names.
  * @param props.allowedBlocks What a container admits; absent for any other block.
  * @param props.schema        Each attribute's declared schema, which the Controls read.
  * @return The block as the editor shows it.
  */
 export default function CompositionBlockEdit( {
+	name,
 	attributes,
 	setAttributes,
-	view: { View, Controls },
+	view: { View, Controls, attributes: guard },
 	allowedBlocks,
 	schema,
 }: ControlsProps & {
-	view: CompositionBlockView;
+	name: string;
+	view: StoredBlockView;
 	allowedBlocks?: string[];
 } ): ReactElement {
 	const blockProps = useBlockProps();
@@ -58,7 +62,10 @@ export default function CompositionBlockEdit( {
 					/>
 				</InspectorControls>
 			) }
-			<View attributes={ attributes } editing>
+			<View
+				attributes={ attributesOf( name, attributes, guard ) }
+				editing
+			>
 				{ inner }
 			</View>
 		</div>

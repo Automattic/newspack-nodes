@@ -6,7 +6,7 @@
  * several become an AggregateError whose message reads as PHP's `Failures`.
  */
 
-import { isRecord } from './message';
+import { isRecord } from './guards';
 
 /**
  * Offer every item to `step`, whatever an earlier one threw.

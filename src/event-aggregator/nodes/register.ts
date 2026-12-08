@@ -10,7 +10,17 @@
  * keeping the slice already on screen.
  */
 
-import { isRecord, nullableIs, optionalIs } from '@newspack-nodes/runtime';
+import {
+	arrayOf,
+	isBoolean,
+	isNumber,
+	isRecord,
+	isString,
+	nullable,
+	optional,
+	recordOf,
+	shaped,
+} from '@newspack-nodes/runtime';
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
 
 /** The header strip's slice: the counts, the server's clock, what will not read. */
@@ -62,8 +72,8 @@ export interface ServerRow {
 	id: string;
 	url: string;
 	vault_id: string;
-	/** A status snapshot per partition, keyed by partition number. */
-	partitions?: Readonly< Record< string, PartitionStatus > >;
+	/** A status snapshot per partition, each at its partition number. */
+	partitions?: readonly PartitionStatus[];
 	readers?: readonly ServerReader[];
 }
 
@@ -83,6 +93,56 @@ interface SummaryBody {
 	unreadable?: Readonly< Record< string, string > >;
 }
 
+/** A reading's time or a count, null for a reading the snapshot lacks. */
+const isTime = nullable( isNumber );
+
+/** A slice's error, null for none. */
+const isError = nullable( isString );
+
+/** A reading a snapshot may leave out. */
+const isReading = optional( isTime );
+
+/** One stream reader. */
+const isServerReader = shaped< ServerReader >( {
+	stamp: isString,
+	partition: isNumber,
+	cursor: isString,
+	distance: isTime,
+} );
+
+/** One partition's snapshot, each reading of its declared type. */
+const isPartitionStatus = shaped< PartitionStatus >( {
+	connected: optional( isBoolean ),
+	connecting: optional( isBoolean ),
+	scheduled_reconnect_at: isReading,
+	last_connection_attempt: isReading,
+	last_sse_heartbeat: isReading,
+	last_response: isReading,
+	last_rtt: isReading,
+	last_error: optional( isError ),
+	last_http_code: isReading,
+} );
+
+/** A `list_servers` reply: its server rows. */
+const isServerList = arrayOf(
+	shaped< ServerRow >( {
+		id: isString,
+		url: isString,
+		vault_id: isString,
+		partitions: optional( arrayOf( isPartitionStatus ) ),
+		readers: optional( arrayOf( isServerReader ) ),
+	} )
+);
+
+/** A `summary` reply: the command's struct, each field optional. */
+const isSummaryBody = shaped< SummaryBody >( {
+	connected: optional( isNumber ),
+	idle: optional( isNumber ),
+	total: optional( isNumber ),
+	server_now: optional( isTime ),
+	unreadable: optional( recordOf( isString ) ),
+} );
+
 /**
  * Whether a value is the summary slice, read off its scalars; the parse
  * already checked its failure map.
@@ -98,11 +158,11 @@ export function isAggregatorSummary(
 		'number' === typeof value.connected &&
 		'number' === typeof value.idle &&
 		'number' === typeof value.total &&
-		nullableIs( value.serverNow, 'number' ) &&
+		isTime( value.serverNow ) &&
 		isRecord( value.unreadable ) &&
-		nullableIs( value.error, 'string' ) &&
+		isError( value.error ) &&
 		'boolean' === typeof value.loading &&
-		nullableIs( value.lastRefresh, 'number' )
+		isTime( value.lastRefresh )
 	);
 }
 
@@ -118,102 +178,8 @@ export function isAggregatorServers(
 	return (
 		isRecord( value ) &&
 		( null === value.servers || Array.isArray( value.servers ) ) &&
-		nullableIs( value.error, 'string' ) &&
+		isError( value.error ) &&
 		'boolean' === typeof value.loading
-	);
-}
-
-/**
- * @param body A `list_servers` reply.
- * @return Whether it is a list of server rows.
- */
-function isServerList( body: unknown ): body is ServerRow[] {
-	return Array.isArray( body ) && body.every( isServerRow );
-}
-
-/**
- * @param value One row of a `list_servers` reply.
- * @return Whether it is a server row.
- */
-function isServerRow( value: unknown ): value is ServerRow {
-	return (
-		isRecord( value ) &&
-		'string' === typeof value.id &&
-		'string' === typeof value.url &&
-		'string' === typeof value.vault_id &&
-		( undefined === value.partitions ||
-			( isRecord( value.partitions ) &&
-				Object.values( value.partitions ).every(
-					isPartitionStatus
-				) ) ) &&
-		( undefined === value.readers ||
-			( Array.isArray( value.readers ) &&
-				value.readers.every( isServerReader ) ) )
-	);
-}
-
-/**
- * @param value One partition's snapshot.
- * @return Whether every reading it holds is of its declared type.
- */
-function isPartitionStatus( value: unknown ): value is PartitionStatus {
-	return (
-		isRecord( value ) &&
-		optionalIs( value.connected, 'boolean' ) &&
-		optionalIs( value.connecting, 'boolean' ) &&
-		[
-			value.scheduled_reconnect_at,
-			value.last_connection_attempt,
-			value.last_sse_heartbeat,
-			value.last_response,
-			value.last_rtt,
-			value.last_http_code,
-		].every(
-			( one ) => undefined === one || nullableIs( one, 'number' )
-		) &&
-		( undefined === value.last_error ||
-			nullableIs( value.last_error, 'string' ) )
-	);
-}
-
-/**
- * @param value One stream reader.
- * @return Whether it is one.
- */
-function isServerReader( value: unknown ): value is ServerReader {
-	return (
-		isRecord( value ) &&
-		'string' === typeof value.stamp &&
-		'number' === typeof value.partition &&
-		'string' === typeof value.cursor &&
-		nullableIs( value.distance, 'number' )
-	);
-}
-
-/**
- * @param body A `summary` reply.
- * @return Whether it is the command's struct.
- */
-function isSummaryBody( body: unknown ): body is SummaryBody {
-	return (
-		isRecord( body ) &&
-		optionalIs( body.connected, 'number' ) &&
-		optionalIs( body.idle, 'number' ) &&
-		optionalIs( body.total, 'number' ) &&
-		( undefined === body.server_now ||
-			nullableIs( body.server_now, 'number' ) ) &&
-		( undefined === body.unreadable || isFailures( body.unreadable ) )
-	);
-}
-
-/**
- * @param value A failure map; PHP encodes an empty one as `[]`.
- * @return Whether every failure it names is a message.
- */
-function isFailures( value: unknown ): value is Record< string, string > {
-	return (
-		isRecord( value ) &&
-		Object.values( value ).every( ( why ) => 'string' === typeof why )
 	);
 }
 

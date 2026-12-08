@@ -18,6 +18,7 @@ import {
 import { render, renderHook, act } from '@testing-library/react';
 import { useEffect, useLayoutEffect, useState } from '@wordpress/element';
 import { setQueryParams } from '../../utils/queryParams';
+import { anyValue, arrayOf, isNumber, isString } from '../../../runtime/guards';
 
 const METRICS = [ 'volume', 'avg', 'cumulative', 'memory' ];
 
@@ -235,7 +236,7 @@ describe( 'useQueryParamState', () => {
 		const restore = jest.fn( restoreText );
 		setLocation( '/wp-admin/admin.php?page=perf&q=wp-cron.php' );
 		const { result, unmount } = renderHook( () =>
-			useQueryParamState( 'q', restore, String )
+			useQueryParamState( 'q', isString, restore, String )
 		);
 		expect( result.current[ 0 ] ).toBe( 'wp-cron.php' );
 		expect( restore ).toHaveBeenCalledWith( 'wp-cron.php' );
@@ -243,7 +244,7 @@ describe( 'useQueryParamState', () => {
 
 		setLocation( '/wp-admin/admin.php?page=perf' );
 		const absent = renderHook( () =>
-			useQueryParamState( 'q', restore, String )
+			useQueryParamState( 'q', isString, restore, String )
 		);
 		expect( restore ).toHaveBeenLastCalledWith( null );
 		absent.unmount();
@@ -252,7 +253,7 @@ describe( 'useQueryParamState', () => {
 	it( 'writes each change, and an empty value removes the param', () => {
 		const replaceSpy = jest.spyOn( window.history, 'replaceState' );
 		const { result, unmount } = renderHook( () =>
-			useQueryParamState( 'q', restoreText, String )
+			useQueryParamState( 'q', isString, restoreText, String )
 		);
 		replaceSpy.mockClear();
 
@@ -273,13 +274,69 @@ describe( 'useQueryParamState', () => {
 	it( 'shows a choice its fallback while another codec holds the param', () => {
 		setLocation( '/wp-admin/admin.php?page=perf&berth=7951' );
 		const counted = renderHook( () =>
-			useQueryParamState( 'berth', Number, String )
+			useQueryParamState( 'berth', isNumber, Number, String )
 		);
 		const choice = renderHook( () =>
 			useQueryParamChoice( 'berth', null, 'north-7951' )
 		);
 		expect( choice.result.current[ 0 ] ).toBe( 'north-7951' );
 		choice.unmount();
+		counted.unmount();
+	} );
+
+	it( 'reads a value its guard refuses as restore reads an absent param', () => {
+		setLocation( '/wp-admin/admin.php?page=perf&berth=7952' );
+		const counted = renderHook( () =>
+			useQueryParamState( 'berth', isNumber, Number, String )
+		);
+		const named = renderHook( () =>
+			useQueryParamState(
+				'berth',
+				isString,
+				( raw ) => raw ?? 'south-7952',
+				String
+			)
+		);
+		expect( named.result.current[ 0 ] ).toBe( 'south-7952' );
+		named.unmount();
+		counted.unmount();
+	} );
+
+	it( 'refuses a write its guard refuses, naming the param, and keeps the bar', () => {
+		setLocation( '/wp-admin/admin.php?page=perf&berth=north-7894' );
+		const named = renderHook( () =>
+			useQueryParamState(
+				'berth',
+				isString,
+				( raw ) => raw ?? 'south-7894',
+				String
+			)
+		);
+		expect( () => named.result.current[ 1 ]( 7894 ) ).toThrow(
+			'useQueryParamState: ?berth= refuses a value its guard does not read'
+		);
+		expect( named.result.current[ 0 ] ).toBe( 'north-7894' );
+		expect( param( 'berth' ) ).toBe( 'north-7894' );
+		named.unmount();
+	} );
+
+	it( 'hands an updater the value as its guard reads it', () => {
+		setLocation( '/wp-admin/admin.php?page=perf&berth=7953' );
+		const counted = renderHook( () =>
+			useQueryParamState( 'berth', isNumber, Number, String )
+		);
+		const named = renderHook( () =>
+			useQueryParamState(
+				'berth',
+				isString,
+				( raw ) => raw ?? 'west-7953',
+				String
+			)
+		);
+		const updater = jest.fn( ( value ) => `${ value }-moored` );
+		act( () => named.result.current[ 1 ]( updater ) );
+		expect( updater ).toHaveBeenCalledWith( 'west-7953' );
+		named.unmount();
 		counted.unmount();
 	} );
 } );
@@ -292,7 +349,7 @@ describe( 'useQueryParamState beside another writer', () => {
 	it( 'shows a direct setQueryParams of its param', () => {
 		setLocation( '/wp-admin/admin.php?page=perf&q=wp-cron.php' );
 		const { result, unmount } = renderHook( () =>
-			useQueryParamState( 'q', ( raw ) => raw ?? '', String )
+			useQueryParamState( 'q', isString, ( raw ) => raw ?? '', String )
 		);
 
 		act( () => setQueryParams( { q: 'xmlrpc-7930.php' } ) );
@@ -308,6 +365,7 @@ describe( 'useQueryParamState beside another writer', () => {
 			( { reset } ) => {
 				const [ page, setPage ] = useQueryParamState(
 					'paged',
+					isNumber,
 					( raw ) => Number( raw ?? 1 ),
 					( n ) => ( 1 === n ? null : String( n ) )
 				);
@@ -343,6 +401,7 @@ describe( 'useQueryParamState beside another writer', () => {
 		const { result, unmount } = renderHook( () => {
 			const [ server, setServer ] = useQueryParamState(
 				'server',
+				isString,
 				( raw ) => raw ?? '',
 				( name ) => name || null
 			);
@@ -374,6 +433,7 @@ describe( 'useQueryParamState beside another writer', () => {
 		const Reader = () => {
 			const [ q ] = useQueryParamState(
 				'q',
+				isString,
 				( raw ) => raw ?? '',
 				String
 			);
@@ -394,7 +454,7 @@ describe( 'useQueryParamState beside another writer', () => {
 	it( 'lands a set whose setter unmounts in the same commit', () => {
 		setLocation( '/wp-admin/admin.php?page=perf' );
 		const { result, unmount } = renderHook( () =>
-			useQueryParamState( 'q', ( raw ) => raw ?? '', String )
+			useQueryParamState( 'q', isString, ( raw ) => raw ?? '', String )
 		);
 
 		act( () => {
@@ -408,8 +468,8 @@ describe( 'useQueryParamState beside another writer', () => {
 	it( 'shows a page that reads one param in two hooks one value', () => {
 		const restore = ( raw ) => raw ?? '';
 		const { result, unmount } = renderHook( () => [
-			useQueryParamState( 'q', restore, String ),
-			useQueryParamState( 'q', restore, String ),
+			useQueryParamState( 'q', isString, restore, String ),
+			useQueryParamState( 'q', isString, restore, String ),
 		] );
 
 		act( () => result.current[ 0 ][ 1 ]( 'feed-7931' ) );
@@ -425,7 +485,9 @@ describe( 'useQueryParamState with push', () => {
 	const encodeTab = ( tab ) => ( 'digest' === tab ? null : tab );
 	const mount = () =>
 		renderHook( () =>
-			useQueryParamState( 'tab', restoreTab, encodeTab, { push: true } )
+			useQueryParamState( 'tab', isString, restoreTab, encodeTab, {
+				push: true,
+			} )
 		);
 	let pushSpy;
 	let replaceSpy;
@@ -507,6 +569,18 @@ describe( 'useQueryParamList', () => {
 		setLocation( '/wp-admin/admin.php?page=perf' );
 	} );
 
+	it( 'refuses a write its guard refuses, naming the param', () => {
+		setLocation( '/wp-admin/admin.php?page=perf&chip=owner%3Dkea-7896' );
+		const { result, unmount } = renderHook( () =>
+			useQueryParamList( 'chip', arrayOf( isString ), keepKnown, asIs )
+		);
+		expect( () => result.current[ 1 ]( [ 7896 ] ) ).toThrow(
+			'useQueryParamList: ?chip= refuses a value its guard does not read'
+		);
+		expect( params( 'chip' ) ).toEqual( [ 'owner=kea-7896' ] );
+		unmount();
+	} );
+
 	it( 'hands restore every value of the repeated param', () => {
 		const restore = jest.fn( keepKnown );
 		setLocation(
@@ -514,7 +588,7 @@ describe( 'useQueryParamList', () => {
 				encodeURIComponent( UA )
 		);
 		const { result, unmount } = renderHook( () =>
-			useQueryParamList( 'chip', restore, asIs )
+			useQueryParamList( 'chip', arrayOf( isString ), restore, asIs )
 		);
 		expect( restore ).toHaveBeenCalledWith( [
 			'status_class=5xx',
@@ -529,14 +603,14 @@ describe( 'useQueryParamList', () => {
 
 	it( 'round-trips a list holding a comma through the bar', () => {
 		const first = renderHook( () =>
-			useQueryParamList( 'chip', keepKnown, asIs )
+			useQueryParamList( 'chip', arrayOf( isString ), keepKnown, asIs )
 		);
 		act( () => first.result.current[ 1 ]( [ 'status_class=5xx', UA ] ) );
 		expect( params( 'chip' ) ).toEqual( [ 'status_class=5xx', UA ] );
 		first.unmount();
 
 		const second = renderHook( () =>
-			useQueryParamList( 'chip', keepKnown, asIs )
+			useQueryParamList( 'chip', arrayOf( isString ), keepKnown, asIs )
 		);
 		expect( second.result.current[ 0 ] ).toEqual( [
 			'status_class=5xx',
@@ -548,7 +622,7 @@ describe( 'useQueryParamList', () => {
 	it( 'drops the param for an empty list', () => {
 		setLocation( '/wp-admin/admin.php?page=perf&chip=server%3Dedge-02' );
 		const { result, unmount } = renderHook( () =>
-			useQueryParamList( 'chip', keepKnown, asIs )
+			useQueryParamList( 'chip', arrayOf( isString ), keepKnown, asIs )
 		);
 		act( () => result.current[ 1 ]( [] ) );
 		expect( window.location.search ).toBe( '?page=perf' );
@@ -558,7 +632,7 @@ describe( 'useQueryParamList', () => {
 	it( 'writes on a changed list, never on a fresh array of the same', () => {
 		const replaceSpy = jest.spyOn( window.history, 'replaceState' );
 		const { result, unmount } = renderHook( () =>
-			useQueryParamList( 'chip', keepKnown, asIs )
+			useQueryParamList( 'chip', arrayOf( isString ), keepKnown, asIs )
 		);
 		act( () => result.current[ 1 ]( [ 'server=edge-02' ] ) );
 		const writes = replaceSpy.mock.calls.length;
@@ -570,7 +644,7 @@ describe( 'useQueryParamList', () => {
 
 	it( 'puts the live list back over an entry Back restored', () => {
 		const { result, unmount } = renderHook( () =>
-			useQueryParamList( 'chip', keepKnown, asIs )
+			useQueryParamList( 'chip', arrayOf( isString ), keepKnown, asIs )
 		);
 		act( () => result.current[ 1 ]( [ UA ] ) );
 
@@ -635,6 +709,7 @@ describe( 'written', () => {
 		const useBucket = ( props ) =>
 			useQueryParamState(
 				'url_bucket',
+				isString,
 				( raw ) => raw ?? '',
 				String,
 				props
@@ -666,6 +741,7 @@ describe( 'written', () => {
 		const useChips = ( props ) =>
 			useQueryParamList(
 				'url_chip',
+				arrayOf( anyValue ),
 				( raw ) => raw,
 				( l ) => l,
 				props
@@ -719,6 +795,7 @@ describe( 'a value naming nothing flipping written', () => {
 			( props ) =>
 				useQueryParamList(
 					'url_chip',
+					arrayOf( anyValue ),
 					() => [],
 					( l ) => l,
 					props
@@ -729,6 +806,7 @@ describe( 'a value naming nothing flipping written', () => {
 			( props ) =>
 				useQueryParamList(
 					'url_chip',
+					arrayOf( anyValue ),
 					() => [ '' ],
 					( l ) => l,
 					props
@@ -737,7 +815,13 @@ describe( 'a value naming nothing flipping written', () => {
 		[
 			'an empty string',
 			( props ) =>
-				useQueryParamState( 'url_bucket', () => '', String, props ),
+				useQueryParamState(
+					'url_bucket',
+					isString,
+					() => '',
+					String,
+					props
+				),
 		],
 	] )( '%s writes nothing and keeps its popstate listener', ( _, hook ) => {
 		setLocation( '/wp-admin/admin.php?page=perf&url=h7' );
@@ -767,6 +851,7 @@ describe( 'a list holding missing entries', () => {
 		const { unmount } = renderHook( () =>
 			useQueryParamList(
 				'url_chip',
+				arrayOf( anyValue ),
 				() => [ 'worker=3', undefined, null ],
 				( l ) => l
 			)

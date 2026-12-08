@@ -28,23 +28,25 @@ import CompositionView from '../../composition/CompositionView';
 import { SUBSTRATE_VIEWS } from '..';
 import { fieldValue, namedFields } from '../sourceBlock';
 import { logRow } from '../log-stream';
+import { anyValue, isString } from '../../../runtime/guards';
 
 /** The poll's cadence, distinct from every default. */
 const PUKEKO_MS = 7000;
 
-const PageState = definePageState( {
-	swamp: { default: 'raupo-7840' },
+const { PageStateProvider: PageState } = definePageState( {
+	swamp: { default: 'raupo-7840', is: isString },
 } );
 
 registerSource( 'pukeko-7840', {
 	label: 'Pukeko Swamp 7862',
 	kind: 'poll',
+	model: anyValue,
 	group: 'alpine-7840',
 	ci: 'tern-7840',
 	command: 'graze',
 	args: ( { swamp } ) => [ swamp ],
 	intervalMs: PUKEKO_MS,
-	params: [ 'swamp' ],
+	params: { swamp: isString },
 	fields: {
 		height: {
 			label: 'Height 7840',
@@ -63,6 +65,8 @@ registerSource( 'pukeko-7840', {
 
 registerSource( 'moana-7861', {
 	kind: 'command',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7861',
 	ci: 'tern-7861',
 	command: 'ebb',
@@ -75,6 +79,8 @@ registerSource( 'moana-7861', {
 
 registerSource( 'kiwi-7990', {
 	kind: 'command',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7990',
 	ci: 'tern-7990',
 	command: 'roost',
@@ -87,6 +93,8 @@ registerSource( 'kiwi-7990', {
 
 registerSource( 'ruru-7992', {
 	kind: 'command',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7992',
 	ci: 'tern-7992',
 	command: 'hoot',
@@ -99,6 +107,8 @@ registerSource( 'ruru-7992', {
 
 registerSource( 'kaka-7842', {
 	kind: 'command',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7842',
 	ci: 'tern-7842',
 	command: 'perch',
@@ -118,6 +128,8 @@ class TuiViewNode extends LogStreamViewNode {
 
 registerSource( 'tui-7844', {
 	kind: 'stream',
+	model: anyValue,
+	params: {},
 	subscribe: () => 'tui.p2',
 	viewClass: TuiViewNode,
 	mode: 'follow',
@@ -155,6 +167,8 @@ const tagCell = ( row ) => (
 registerSource( 'hoiho-7970', {
 	label: 'Hoiho colony 7970',
 	kind: 'stream',
+	model: anyValue,
+	params: {},
 	subscribe: () => 'hoiho.p4',
 	viewClass: TuiViewNode,
 	mode: 'follow',
@@ -178,6 +192,8 @@ registerSource( 'hoiho-7970', {
 
 registerSource( 'tawaki-7971', {
 	kind: 'stream',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7971',
 	subscribe: () => 'tawaki.*',
 	viewClass: TuiViewNode,
@@ -189,8 +205,13 @@ registerSource( 'tawaki-7971', {
 /** How often the karoro's span was derived, to show it is derived once a model. */
 let spans = 0;
 
+/** How often the karoro's span was formatted, to show it is shown once a model. */
+let spanTexts = 0;
+
 registerSource( 'karoro-7880', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7880',
 	ci: 'tern-7880',
 	command: 'graze',
@@ -204,7 +225,10 @@ registerSource( 'karoro-7880', {
 				spans += 1;
 				return model.wings * 3;
 			},
-			format: ( v ) => `${ v } m`,
+			format: ( v ) => {
+				spanTexts += 1;
+				return `${ v } m`;
+			},
 			modifier: ( v ) => `span-${ v }`,
 		},
 		reach: {
@@ -223,6 +247,8 @@ registerSource( 'karoro-7880', {
 
 registerSource( 'kotare-7882', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7882',
 	ci: 'tern-7882',
 	command: 'graze',
@@ -241,6 +267,8 @@ registerSource( 'kotare-7882', {
 
 registerSource( 'hihi-7905', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7905',
 	ci: 'tern-7905',
 	command: 'graze',
@@ -448,8 +476,9 @@ describe( 'the substrate views map', () => {
 } );
 
 describe( 'a field derived from the model', () => {
-	it( 'shows each derived figure, deriving it once a model', async () => {
+	it( 'shows each derived figure, deriving it once a model and formatting it per tile', async () => {
 		spans = 0;
+		spanTexts = 0;
 		renderBlock( 'newspack-nodes/stats', {
 			source: 'karoro-7880',
 			fields: [ 'span', 'reach', 'span' ],
@@ -458,6 +487,7 @@ describe( 'a field derived from the model', () => {
 		expect( await screen.findByText( '42' ) ).toBeTruthy();
 		expect( screen.getAllByText( '6 m' ) ).toHaveLength( 2 );
 		expect( spans ).toBe( 1 );
+		expect( spanTexts ).toBe( 2 );
 	} );
 
 	it( 'derives two fields sharing a key by their own value functions', () => {
@@ -658,7 +688,7 @@ describe( 'the stats block', () => {
 				fields: [ 7840 ],
 				columns: 0,
 			} )
-		).toBe( 'sourceBlock: source or fields missing' );
+		).toBe( 'sourceBlock: fields missing' );
 	} );
 
 	it( 'shows every declared figure when its fields attribute is absent', async () => {
@@ -863,6 +893,16 @@ describe( 'the sparkline block', () => {
 			true
 		);
 		expect( screen.getByText( 'Beat 7843' ) ).toBeTruthy();
+	} );
+
+	it( 'refuses a line that is not numbers, in its own place', async () => {
+		replyFor = () => ( { pulse: [ 3, 'kea-7898' ] } );
+		expect(
+			await refusal( 'newspack-nodes/sparkline', {
+				source: 'pukeko-7840',
+				field: 'pulse',
+			} )
+		).toBe( 'sparkline: pulse line missing' );
 	} );
 } );
 

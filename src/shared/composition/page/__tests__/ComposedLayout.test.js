@@ -24,10 +24,10 @@ import {
 	definePageState,
 	Editing,
 	usePage,
-	usePageState,
 	useWriteControl,
 } from '..';
 import { registerSource, SourcesProvider, useSource } from '../../../sources';
+import { anyValue, isString, shaped } from '../../../../runtime/guards';
 
 const CONTEXT = 'weka-7711/board';
 
@@ -46,6 +46,9 @@ const RESTORED = {
 	actor: 'lakeside-editor',
 };
 
+/** A page naming its harbor. */
+const isHarboured = shaped( { harbor: isString } );
+
 /**
  * A tally reading its label and the page's harbor.
  *
@@ -54,16 +57,18 @@ const RESTORED = {
  * @return {import('react').ReactElement} The tally.
  */
 function Tally( { attributes } ) {
-	const { harbor } = usePage();
+	const { harbor } = usePage( isHarboured );
 	return (
 		<p data-testid="tally">{ `${ attributes.label } at ${ harbor }` }</p>
 	);
 }
 
-const VIEWS = { 'weka-7711/tally': { View: Tally } };
+const VIEWS = { 'weka-7711/tally': { attributes: anyValue, View: Tally } };
 
 registerSource( 'weka-7725', {
 	kind: 'command',
+	model: anyValue,
+	params: {},
 	group: 'kestrel-desk',
 	ci: 'harbor-7725',
 	command: 'sound',
@@ -78,11 +83,17 @@ registerSource( 'weka-7725', {
  * @return {import('react').ReactElement} The gauge.
  */
 function Gauge( { attributes } ) {
-	const { loading } = useSource( 'weka-7725', { berth: attributes.berth } );
+	const { loading } = useSource(
+		'weka-7725',
+		{ berth: attributes.berth },
+		anyValue
+	);
 	return <p data-testid="gauge">{ loading ? 'sounding' : 'sounded' }</p>;
 }
 
-definePageState( { 'weka-7728': { default: 'slack-7728', query: 'tide' } } );
+const { usePageState } = definePageState( {
+	'weka-7728': { default: 'slack-7728', is: isString, query: 'tide' },
+} );
 
 /**
  * A tide board reading the page's tide.
@@ -135,7 +146,9 @@ describe( 'ComposedLayout', () => {
 					context: CONTEXT,
 					blocks: [ node( 'weka-7711/tide' ) ],
 				} }
-				views={ { 'weka-7711/tide': { View: TideBoard } } }
+				views={ {
+					'weka-7711/tide': { attributes: anyValue, View: TideBoard },
+				} }
 				page={ page() }
 			/>
 		);
@@ -148,7 +161,10 @@ describe( 'ComposedLayout', () => {
 			context: CONTEXT,
 			blocks: [ node( 'weka-7711/gauge', { berth: 'south-7726' } ) ],
 		};
-		const views = { ...VIEWS, 'weka-7711/gauge': { View: Gauge } };
+		const views = {
+			...VIEWS,
+			'weka-7711/gauge': { attributes: anyValue, View: Gauge },
+		};
 		render(
 			<SourcesProvider>
 				<ComposedLayout
@@ -199,7 +215,10 @@ describe( 'ComposedLayout', () => {
 						] ),
 					],
 				} }
-				views={ { ...VIEWS, 'weka-7711/gauge': { View: Gauge } } }
+				views={ {
+					...VIEWS,
+					'weka-7711/gauge': { attributes: anyValue, View: Gauge },
+				} }
 				page={ page() }
 			/>
 		);
@@ -550,7 +569,9 @@ describe( 'ComposedLayout', () => {
 					context: CONTEXT,
 					blocks: [ node( 'weka-7711/buoy' ) ],
 				} }
-				views={ { 'weka-7711/buoy': { View: Buoy } } }
+				views={ {
+					'weka-7711/buoy': { attributes: anyValue, View: Buoy },
+				} }
 				page={ page( { harbor: tide } ) }
 			/>
 		);
@@ -578,7 +599,12 @@ describe( 'ComposedLayout', () => {
 						context: CONTEXT,
 						blocks: [ node( 'weka-7711/berth' ) ],
 					} }
-					views={ { 'weka-7711/berth': { View: Berth } } }
+					views={ {
+						'weka-7711/berth': {
+							attributes: anyValue,
+							View: Berth,
+						},
+					} }
 					page={ page() }
 				/>
 			</Editing.Provider>

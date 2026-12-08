@@ -41,6 +41,7 @@ import type {
 	ServerReader,
 	ServerRow,
 } from '../nodes/register';
+import type { CompositionBlockView } from '@newspack-nodes/shared/composition/CompositionView';
 import '../styles/aggregator-status.scss';
 
 /** A spoke's last probe answer, as a card holds it. */
@@ -596,21 +597,17 @@ function ServerCard( {
 	onProbe: ( vaultId: string ) => void;
 } ) {
 	const probe = useWriteControl( () => onProbe( server.vault_id ) );
-	const partitions = server.partitions || {};
-	const partitionKeys = Object.keys( partitions ).sort(
-		( a, b ) => Number( a ) - Number( b )
-	);
-	const statuses = partitionKeys.map( ( p ) => partitions[ p ] || {} );
+	const statuses = server.partitions ?? [];
 	const states = statuses.map( partitionState );
-	const multi = 1 !== partitionKeys.length;
+	const multi = 1 !== statuses.length;
 	const health = worst( statuses.map( partitionHealth ), HEALTH_RANK );
 
 	return (
 		<div
 			className={ `newspack-nodes-card newspack-nodes-card--elevated aggregator-server-card is-${ health }` }
 			style={
-				partitionKeys.length > 1
-					? { gridRow: `span ${ partitionKeys.length }` }
+				statuses.length > 1
+					? { gridRow: `span ${ statuses.length }` }
 					: undefined
 			}
 		>
@@ -634,11 +631,11 @@ function ServerCard( {
 				{ hostOf( server.url ) }
 			</div>
 
-			{ partitionKeys.map( ( p, index ) => (
+			{ statuses.map( ( status, p ) => (
 				<PartitionLine
 					key={ p }
 					label={ multi ? `p${ p }` : null }
-					status={ statuses[ index ] }
+					status={ status }
 					now={ now }
 				/>
 			) ) }
@@ -667,8 +664,16 @@ function ServerCard( {
  * @return The cards.
  */
 function View() {
-	const summary = useSource( 'nodes/aggregator-summary' );
-	const servers = useSource( 'nodes/aggregator-servers' );
+	const summary = useSource(
+		'nodes/aggregator-summary',
+		{},
+		isAggregatorSummary
+	);
+	const servers = useSource(
+		'nodes/aggregator-servers',
+		{},
+		isAggregatorServers
+	);
 	const { file, answerFor } = useSubjectAnswers< ProbeAnswer >();
 	const { run, isPending } = useCommandOnce( {
 		group: AGGREGATOR_GROUP,
@@ -690,8 +695,8 @@ function View() {
 	const bumpClock = useCallback( () => setTick( ( t ) => t + 1 ), [] );
 	useRouterTick( { name: 'server-cards:clock', onTick: bumpClock } );
 
-	const slice = isAggregatorServers( servers.model ) ? servers.model : null;
-	const counts = isAggregatorSummary( summary.model ) ? summary.model : null;
+	const slice = servers.model;
+	const counts = summary.model;
 	const list = slice?.servers ?? null;
 	const error = slice?.error ?? servers.error;
 	const loading = ! slice || slice.loading;
@@ -745,4 +750,4 @@ function View() {
 	);
 }
 
-export default { View };
+export default { attributes: isRecord, View } satisfies CompositionBlockView;

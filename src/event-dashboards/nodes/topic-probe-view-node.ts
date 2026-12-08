@@ -12,6 +12,7 @@ import type {
 	ProbeRecord,
 	ProbeSample,
 } from './probe-stream-view-node';
+import { isRecord } from '../../runtime/guards';
 
 /** The model Partition records publish under, beside `consumers`. */
 const PARTITIONS = 'partitions';
@@ -57,6 +58,21 @@ export type TopicProbeModel = Record<
 	'consumers' | 'partitions',
 	TopicProbeMap< keyof TopicProbeSnapshot >
 >;
+
+/**
+ * Whether a value is the published model, read off the two maps it is told
+ * apart by; its entries are this view's own, so their shapes go unchecked.
+ *
+ * @param value What `topicprobe:view` publishes.
+ * @return Whether it is the model.
+ */
+export function isTopicProbeModel( value: unknown ): value is TopicProbeModel {
+	return (
+		isRecord( value ) &&
+		isRecord( value.consumers ) &&
+		isRecord( value.partitions )
+	);
+}
 
 /**
  * `topicprobe:view` — owns the Topic_Probe stream view model.

@@ -34,7 +34,6 @@ import { useCatalogSlice } from '@newspack-nodes/shared/hooks/useBatchedPoll';
 import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
 import { Core } from '../../runtime/core';
-import { isRecord, isStringList, optionalIs } from '../../runtime/message';
 import { isMetadataGraphEdge } from '../../runtime/metadata-node';
 import { isExpandedNode } from '../../runtime/draft-interpreter-node';
 import { views } from '../nodes/register';
@@ -47,6 +46,13 @@ import type { CatalogEntry } from '../../runtime/draft-interpreter-node';
 import type { TopologyListing } from '@newspack-nodes/shared/utils/topologyDump';
 import type { MetadataGraphEdge } from '../../runtime/metadata-node';
 import type { Expansion } from './useExpandedIncludes';
+import {
+	arrayOf,
+	isString,
+	optional,
+	recordOf,
+	shaped,
+} from '../../runtime/guards';
 
 /** Topology reads and writes, the Path menu's catalog and the OPEN dialog. */
 export const TOPOLOGIES_CI = 'topologies';
@@ -120,61 +126,26 @@ interface TopologyReply {
 }
 
 /**
- * @param value What `topologies get` answered.
- * @return Whether it is a `TopologyReply`.
+ * Whether what `topologies expand` or `topologies get` answered is an
+ * expansion `shape()` can complete: each list it holds is well formed, and
+ * any it lacks reads as empty.
  */
-function isTopologyReply( value: unknown ): value is TopologyReply {
-	if ( ! isRecord( value ) ) {
-		return false;
-	}
-	const { source, includes, expanded } = value;
-	const edges = value.resolved_config_edges;
-	return (
-		'string' === typeof value.name &&
-		'string' === typeof value.tsl &&
-		optionalIs( source, 'string' ) &&
-		( undefined === includes || isStringList( includes ) ) &&
-		( undefined === expanded || isExpansionReply( expanded ) ) &&
-		( undefined === edges ||
-			( Array.isArray( edges ) && edges.every( isMetadataGraphEdge ) ) )
-	);
-}
+export const isExpansionReply = shaped< Partial< Expansion > >( {
+	nodes: optional( arrayOf( isExpandedNode ) ),
+	edges: optional( arrayOf( isMetadataGraphEdge ) ),
+	tree: optional( isIncludeNode ),
+	hulls: optional( recordOf( arrayOf( isString ) ) ),
+} );
 
-/**
- * Whether a value is an expansion `shape()` can complete: each list it holds
- * is well formed, and any it lacks reads as empty.
- *
- * @param value What `topologies expand` or `topologies get` answered.
- * @return Whether it is a partial `Expansion`.
- */
-export function isExpansionReply(
-	value: unknown
-): value is Partial< Expansion > {
-	if ( ! isRecord( value ) || Array.isArray( value ) ) {
-		return false;
-	}
-	const { nodes, edges, tree, hulls } = value;
-	return (
-		( undefined === nodes ||
-			( Array.isArray( nodes ) && nodes.every( isExpandedNode ) ) ) &&
-		( undefined === edges ||
-			( Array.isArray( edges ) &&
-				edges.every( isMetadataGraphEdge ) ) ) &&
-		( undefined === tree || isIncludeNode( tree ) ) &&
-		( undefined === hulls || isHulls( hulls ) )
-	);
-}
-
-/**
- * @param value An expansion's `hulls`.
- * @return Whether it maps each include to its node names.
- */
-function isHulls( value: unknown ): value is Expansion[ 'hulls' ] {
-	if ( Array.isArray( value ) ) {
-		return 0 === value.length;
-	}
-	return isRecord( value ) && Object.values( value ).every( isStringList );
-}
+/** Whether what `topologies get` answered is a `TopologyReply`. */
+const isTopologyReply = shaped< TopologyReply >( {
+	name: isString,
+	source: optional( isString ),
+	tsl: isString,
+	includes: optional( arrayOf( isString ) ),
+	expanded: optional( isExpansionReply ),
+	resolved_config_edges: optional( arrayOf( isMetadataGraphEdge ) ),
+} );
 
 /** A polled catalog's options. */
 interface CatalogOptions {

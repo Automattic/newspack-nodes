@@ -24,12 +24,12 @@ import {
 	newMessage,
 	typeLabels,
 	asString,
-	isRecord,
 } from './message';
 import type { Message } from './message';
 import type { NodeRegistry } from './node-registry';
 import type { CommandInterpreterNode } from './command-interpreter-node';
 import names from './reserved-node-names.json';
+import { isRecord } from './guards';
 
 /**
  * One positional argument a node declares in its `nodeSchema()`.

@@ -6,30 +6,32 @@
 
 import type { ReactElement, ReactNode } from 'react';
 import Section from '../components/Section';
-import { optionalIs } from '../../runtime/message';
-import { attributesOf } from '../composition/CompositionView';
 import type {
-	BlockAttributes,
+	CompositionBlockView,
 	ControlsProps,
 	ViewProps,
 } from '../composition/CompositionView';
 import { SettingControls } from './sourceBlock';
+import { isString, optional, shaped } from '../../runtime/guards';
+
+/** A section's attributes. */
+type SectionAttributes = { title?: string; description?: string };
+
+/** Whether attributes are the attributes a section reads. */
+const isSectionAttributes = shaped< SectionAttributes >( {
+	title: optional( isString ),
+	description: optional( isString ),
+} );
 
 /**
  * @param props The section's attributes (`{ title, description }`) and its
  *              blocks, rendered.
  * @return The section.
  */
-function View( { attributes, children }: ViewProps ): ReactNode {
-	const { title, description } = attributesOf(
-		'newspack-nodes/section',
-		attributes,
-		(
-			a
-		): a is BlockAttributes & { title?: string; description?: string } =>
-			optionalIs( a.title, 'string' ) &&
-			optionalIs( a.description, 'string' )
-	);
+function View( {
+	attributes: { title, description },
+	children,
+}: ViewProps< SectionAttributes > ): ReactNode {
 	return title ? (
 		<Section heading={ title } description={ description || undefined }>
 			{ children }
@@ -48,7 +50,7 @@ function Controls( {
 	attributes,
 	setAttributes,
 	schema,
-}: ControlsProps ): ReactElement {
+}: ControlsProps< Partial< SectionAttributes > > ): ReactElement {
 	return (
 		<SettingControls
 			names={ [ 'title', 'description' ] }
@@ -59,4 +61,8 @@ function Controls( {
 	);
 }
 
-export default { View, Controls };
+export default {
+	attributes: isSectionAttributes,
+	View,
+	Controls,
+} satisfies CompositionBlockView< SectionAttributes >;

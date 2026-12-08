@@ -271,6 +271,24 @@ describe( 'DataViewsList', () => {
 			).toBeTruthy();
 		} );
 
+		it( 'hands a field no column names its row props too', async () => {
+			const TONED = {
+				...BEAT,
+				render: ( { item, tone } ) =>
+					`${ tone } beat of ${ item.slug }`,
+			};
+			render(
+				list( {
+					rowProps: { tone: 'Brackish 5521' },
+					fields: [ TONED ],
+					view: view( { type: 'list', page: 1, fields: [ 'beat' ] } ),
+				} )
+			);
+			expect(
+				await screen.findByText( 'Brackish 5521 beat of heron-7' )
+			).toBeTruthy();
+		} );
+
 		it( 'keeps a layout change the table makes, moving aside', async () => {
 			const onChangeView = jest.fn();
 			// jsdom has no ResizeObserver, which the density control reads.

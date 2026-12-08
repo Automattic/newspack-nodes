@@ -1,7 +1,7 @@
 /* eslint-env jest */
 /**
  * Sources: a declared name over a poll, a command or a stream, read through
- * `useSource( name, params )` under a `SourcesProvider`, so that every hook
+ * `useSource( name, params, guard )` under a `SourcesProvider`, so that every hook
  * on one key shares one live source, every key has its own, a late answer
  * never paints another key's model, a hidden tab quiets every kind, and the
  * last release takes the source's nodes away.
@@ -19,12 +19,15 @@ import {
 	useSource,
 	SourcesProvider,
 } from '..';
+import { anyValue, isString, shaped } from '../../../runtime/guards';
 
 /** The poll source's cadence, distinct from every default. */
 const KEA_MS = 7000;
 
 registerSource( 'kea-7810', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7810',
 	ci: 'tern-7810',
 	command: 'roost',
@@ -48,6 +51,8 @@ class WekaViewNode extends Node {
 
 registerSource( 'weka-7811', {
 	kind: 'stream',
+	model: anyValue,
+	params: {},
 	subscribe: ( { log } ) => `${ log }.p3`,
 	viewClass: WekaViewNode,
 	mode: 'follow',
@@ -55,6 +60,8 @@ registerSource( 'weka-7811', {
 
 registerSource( 'kaka-7812', {
 	kind: 'command',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7812',
 	ci: 'tern-7812',
 	command: 'forage',
@@ -63,12 +70,18 @@ registerSource( 'kaka-7812', {
 
 registerSource( 'takahe-7813', {
 	kind: 'stream',
+	model: anyValue,
+	params: {},
 	subscribe: ( { log } ) => log,
 	viewClass: WekaViewNode,
 	mode: 'drift',
 } );
 
-registerSource( 'kiwi-7816', { kind: 'swoop' } );
+registerSource( 'kiwi-7816', {
+	kind: 'swoop',
+	params: {},
+	model: anyValue,
+} );
 
 /**
  * Formats a perch's height, one function for every declaration of it.
@@ -89,11 +102,12 @@ const silent = () => [];
  */
 const tieke = ( label ) => ( {
 	kind: 'command',
+	model: anyValue,
 	group: 'alpine-7830',
 	ci: 'tern-7830',
 	command: 'sing',
 	args: silent,
-	params: [ 'grove' ],
+	params: { grove: isString },
 	fields: { height: { label, kind: 'value', format: metres } },
 } );
 
@@ -114,6 +128,8 @@ class HihiViewNode extends Node {
 
 registerSource( 'hihi-7831', {
 	kind: 'stream',
+	model: anyValue,
+	params: {},
 	subscribe: ( { log } ) => `${ log }.p5`,
 	viewClass: HihiViewNode,
 	mode: 'follow',
@@ -121,6 +137,8 @@ registerSource( 'hihi-7831', {
 
 registerSource( 'ruru-7817', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7817',
 	ci: 'tern-7817',
 	command: 'hoot',
@@ -128,8 +146,20 @@ registerSource( 'ruru-7817', {
 	intervalMs: KEA_MS,
 } );
 
+registerSource( 'pateke-7846', {
+	kind: 'command',
+	model: anyValue,
+	group: 'alpine-7846',
+	ci: 'tern-7846',
+	command: 'dabble',
+	args: ( { pond } ) => [ pond ],
+	params: { pond: isString },
+} );
+
 registerSource( 'kokako-7821', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7821',
 	ci: 'tern-7821',
 	command: 'chime',
@@ -229,7 +259,11 @@ const viewsOn = ( sub ) =>
 	Core.node( '_stream' )?.tees.get( sub )?.target ?? [];
 
 function Perch( { perch, label } ) {
-	const { model, error, loading } = useSource( 'kea-7810', { perch } );
+	const { model, error, loading } = useSource(
+		'kea-7810',
+		{ perch },
+		anyValue
+	);
 	if ( error ) {
 		return <p>{ `${ label } refused: ${ error }` }</p>;
 	}
@@ -240,12 +274,12 @@ function Perch( { perch, label } ) {
 }
 
 function Tail( { log } ) {
-	useSource( 'weka-7811', { log } );
+	useSource( 'weka-7811', { log }, anyValue );
 	return null;
 }
 
 function Forage( { tree, label } ) {
-	const { model, loading } = useSource( 'kaka-7812', { tree } );
+	const { model, loading } = useSource( 'kaka-7812', { tree }, anyValue );
 	return (
 		<p>
 			{ loading ? `${ label } loading` : `${ label }: ${ model.height }` }
@@ -257,10 +291,12 @@ describe( 'registerSource', () => {
 	it( 'takes the same declaration twice', () => {
 		const decl = {
 			kind: 'command',
+			model: anyValue,
 			group: 'alpine-7814',
 			ci: 'tern-7814',
 			command: 'nest',
 			args: () => [],
+			params: {},
 		};
 		registerSource( 'kakapo-7814', decl );
 		expect( () =>
@@ -301,6 +337,26 @@ describe( 'registerSource', () => {
 		}
 	);
 
+	it.each( [
+		[ 'no params', undefined ],
+		[ 'params as a list', [ 'grove' ] ],
+		[ 'a param that is not a guard', { grove: 'kauri-7850' } ],
+	] )( 'refuses a declaration with %s', ( _, params ) => {
+		expect( () =>
+			registerSource( 'kawau-7850', {
+				kind: 'command',
+				model: anyValue,
+				group: 'alpine-7850',
+				ci: 'tern-7850',
+				command: 'dive',
+				args: silent,
+				params,
+			} )
+		).toThrow(
+			"source 'kawau-7850' declares its params as { key: guard }, {} for none"
+		);
+	} );
+
 	it( 'refuses a declaration whose label reads otherwise', () => {
 		expect( () =>
 			registerSource( 'tieke-7830', {
@@ -314,6 +370,8 @@ describe( 'registerSource', () => {
 		expect( () =>
 			registerSource( 'piwakawaka-7866', {
 				kind: 'command',
+				model: anyValue,
+				params: {},
 				fields: {
 					fan: { label: 'Flit 7866', kind: 'value' },
 					tail: { label: 'Flit 7866', kind: 'value' },
@@ -328,6 +386,8 @@ describe( 'registerSource', () => {
 		expect( () =>
 			registerSource( 'kotare-7833', {
 				kind: 'command',
+				model: anyValue,
+				params: {},
 				fields: { dive: { label: 'Dive 7833', kind: 'splash' } },
 			} )
 		).toThrow(
@@ -339,6 +399,8 @@ describe( 'registerSource', () => {
 		expect( () =>
 			registerSource( 'kea-7810', {
 				kind: 'poll',
+				model: anyValue,
+				params: {},
 				group: 'alpine-7810',
 				ci: 'tern-7810',
 				command: 'perch',
@@ -349,9 +411,9 @@ describe( 'registerSource', () => {
 	} );
 
 	it( 'refuses an empty name', () => {
-		expect( () => registerSource( '', { kind: 'command' } ) ).toThrow(
-			/a source is named by a string/
-		);
+		expect( () =>
+			registerSource( '', { kind: 'command', params: {} } )
+		).toThrow( /a source is named by a string/ );
 	} );
 
 	it( 'keeps each bundle’s declarations to that bundle', () => {
@@ -364,23 +426,37 @@ describe( 'registerSource', () => {
 				} );
 			} );
 		}
-		for ( const { fixture, registry } of copies ) {
+		const decls = copies.map( ( { registry } ) => {
 			const entry = registry.acquire(
 				registry.createSources(),
 				'tui-7820',
 				{}
 			);
-			expect( entry.decl ).toBe( fixture.TUI );
-		}
-		expect( copies[ 0 ].fixture.TUI ).not.toBe( copies[ 1 ].fixture.TUI );
+			expect( entry.decl ).toBe(
+				registry.sourceDeclaration( 'tui-7820' )
+			);
+			return entry.decl;
+		} );
+		const { args, model, ...named } = copies[ 0 ].fixture.TUI;
+		expect( decls[ 0 ] ).toMatchObject( named );
+		expect( decls[ 0 ].args( {} ) ).toEqual( args() );
+		expect( decls[ 0 ].model( 'tui-7820' ) ).toBe( model( 'tui-7820' ) );
+		expect( decls[ 0 ] ).not.toBe( decls[ 1 ] );
 	} );
 } );
 
 describe( 'sourceDeclaration', () => {
-	it( 'answers what a name declares, its fields among it', () => {
-		expect( sourceDeclaration( 'tieke-7830' ).fields ).toEqual( {
-			height: { label: 'Song 7830', kind: 'value', format: metres },
+	it( 'answers what a name declares, its fields as given', () => {
+		const { fields } = sourceDeclaration( 'tieke-7830' );
+
+		expect( fields ).toEqual( {
+			height: {
+				label: 'Song 7830',
+				kind: 'value',
+				format: expect.any( Function ),
+			},
 		} );
+		expect( fields.height.format( 7830 ) ).toBe( '7830 m' );
 	} );
 
 	it( 'refuses a name nothing declares', () => {
@@ -683,7 +759,11 @@ describe( 'useSource on a poll', () => {
 	it( 'leaves nothing behind when its args throw, and shows why', async () => {
 		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
 		function Chime() {
-			const { error } = useSource( 'kokako-7821', { bell: 'tui' } );
+			const { error } = useSource(
+				'kokako-7821',
+				{ bell: 'tui' },
+				anyValue
+			);
 			return <p>{ error ? `refused: ${ error }` : 'opening' }</p>;
 		}
 		renderSources( <Chime /> );
@@ -699,7 +779,7 @@ describe( 'useSource on a poll', () => {
 describe( 'useSource keys', () => {
 	it( 'shares one source between params equal up to key order', async () => {
 		function Hoot( { params } ) {
-			const { model } = useSource( 'ruru-7817', params );
+			const { model } = useSource( 'ruru-7817', params, anyValue );
 			return <p>{ model ? model.height : 'owed' }</p>;
 		}
 		renderSources(
@@ -715,7 +795,7 @@ describe( 'useSource keys', () => {
 	it( 'refuses a name nothing declares, in the reader’s own tree', () => {
 		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
 		function Unknown() {
-			useSource( 'piopio-7818', {} );
+			useSource( 'piopio-7818', {}, anyValue );
 			return null;
 		}
 		expect( () => renderSources( <Unknown /> ) ).toThrow( /piopio-7818/ );
@@ -724,7 +804,7 @@ describe( 'useSource keys', () => {
 	it( 'answers a kind nothing builds with its error', async () => {
 		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
 		function Swoop() {
-			const { error } = useSource( 'kiwi-7816', {} );
+			const { error } = useSource( 'kiwi-7816', {}, anyValue );
 			return <p>{ error ? `refused: ${ error }` : 'opening' }</p>;
 		}
 		renderSources( <Swoop /> );
@@ -779,6 +859,207 @@ describe( 'useSource on a command', () => {
 
 		expect( nodesOf( 'kaka-7812' ) ).toEqual( [] );
 		expect( Core.node( 'alpine-7812:shell' ) ).toBeNull();
+	} );
+} );
+
+describe( 'useSource with a guard', () => {
+	/** A model holding its height as text. */
+	const isTall = shaped( { height: isString } );
+
+	/**
+	 * A reader of the kaka's forage, as its guard reads it.
+	 *
+	 * @param {Object} props
+	 * @param {string} props.tree The tree.
+	 * @return {import('react').ReactElement} What it shows.
+	 */
+	function Measured( { tree } ) {
+		const { model, error, loading } = useSource(
+			'kaka-7812',
+			{ tree },
+			isTall
+		);
+		if ( error ) {
+			return <p>{ `refused: ${ error }` }</p>;
+		}
+		return <p>{ loading ? 'owed' : `height ${ model.height }` }</p>;
+	}
+
+	it( 'hands on a model its guard reads', async () => {
+		renderSources( <Measured tree="matai-7846" /> );
+
+		expect(
+			await screen.findByText( 'height matai-7846 at 41m' )
+		).toBeTruthy();
+	} );
+
+	it( 'refuses a model its guard does not read, naming the source', async () => {
+		replyFor = () => ( { height: 7847 } );
+		renderSources( <Measured tree="rimu-7847" /> );
+
+		expect(
+			await screen.findByText(
+				'refused: kaka-7812 answered in a shape the page cannot read'
+			)
+		).toBeTruthy();
+	} );
+
+	it( 'refuses params its declaration does not read, asking nothing', async () => {
+		function Dabble() {
+			const { error, loading } = useSource(
+				'pateke-7846',
+				{ pond: 7848 },
+				anyValue
+			);
+			return <p>{ error ? `refused: ${ error }` : `${ loading }` }</p>;
+		}
+		renderSources( <Dabble /> );
+
+		expect(
+			await screen.findByText(
+				"refused: source 'pateke-7846' is read with params its declaration refuses"
+			)
+		).toBeTruthy();
+		await clock.tick( 1 );
+		expect( sent( 'dabble' ) ).toEqual( [] );
+	} );
+
+	it( 'asks with params its declaration reads', async () => {
+		function Dabble() {
+			const { model } = useSource(
+				'pateke-7846',
+				{ pond: 'tarn-7849' },
+				anyValue
+			);
+			return <p>{ model ? model.height : 'owed' }</p>;
+		}
+		renderSources( <Dabble /> );
+
+		expect( await screen.findByText( 'tarn-7849 at 41m' ) ).toBeTruthy();
+	} );
+} );
+
+describe( 'a declared model', () => {
+	/** Every value the kahu's guard was asked about, in order. */
+	let checked;
+
+	registerSource( 'kahu-7861', {
+		kind: 'command',
+		group: 'alpine-7861',
+		ci: 'tern-7861',
+		command: 'glide',
+		args: ( { tree } ) => [ tree ],
+		params: { tree: isString },
+		model: shaped( { height: isString } ),
+	} );
+
+	/**
+	 * A model holding its height as text, each check recorded.
+	 *
+	 * @param {*} value What the kahu answered.
+	 * @return {boolean} Whether it holds its height as text.
+	 */
+	const isCounted = ( value ) => {
+		checked.push( value );
+		return shaped( { height: isString } )( value );
+	};
+
+	registerSource( 'kahu-7862', {
+		kind: 'command',
+		group: 'alpine-7862',
+		ci: 'tern-7862',
+		command: 'circle',
+		args: ( { tree } ) => [ tree ],
+		params: { tree: isString },
+		model: isCounted,
+		caption: ( { height } ) => `caption ${ height }`,
+		fields: {
+			height: {
+				label: 'Height 7862',
+				kind: 'value',
+				value: ( { height } ) => height.toUpperCase(),
+			},
+		},
+	} );
+
+	beforeEach( () => {
+		checked = [];
+	} );
+
+	/**
+	 * A reader of one kahu, by the guard it hands.
+	 *
+	 * @param {Object}   props
+	 * @param {string}   props.name  The source.
+	 * @param {Function} props.guard The reader's guard.
+	 * @param {string}   props.label Its label.
+	 * @return {import('react').ReactElement} What it shows.
+	 */
+	function Glide( { name, guard, label } ) {
+		const { model, error } = useSource(
+			name,
+			{ tree: 'totara-7861' },
+			guard
+		);
+		if ( error ) {
+			return <p>{ `${ label } refused: ${ error }` }</p>;
+		}
+		return <p>{ `${ label }: ${ model?.height ?? 'owed' }` }</p>;
+	}
+
+	it( 'refuses a declaration naming no guard of its model', () => {
+		expect( () =>
+			registerSource( 'kahu-7863', {
+				kind: 'command',
+				group: 'alpine-7863',
+				ci: 'tern-7863',
+				command: 'hover',
+				args: () => [],
+				params: {},
+			} )
+		).toThrow( "source 'kahu-7863' declares its model as a guard" );
+	} );
+
+	it( 'reads a model its declaration refuses as the source’s error, whatever the reader’s guard', async () => {
+		replyFor = () => ( { height: 7861 } );
+		renderSources(
+			<Glide name="kahu-7861" guard={ anyValue } label="wide" />
+		);
+
+		expect(
+			await screen.findByText(
+				'wide refused: kahu-7861 answered in a shape the page cannot read'
+			)
+		).toBeTruthy();
+	} );
+
+	it( 'refuses a reader handing no guard', () => {
+		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+
+		expect( () =>
+			renderSources( <Glide name="kahu-7861" label="bare-7864" /> )
+		).toThrow( 'useSource: no guard' );
+	} );
+
+	it( 'checks each model once, however many readers and parts read it', async () => {
+		renderSources(
+			<>
+				<Glide name="kahu-7862" guard={ anyValue } label="one" />
+				<Glide name="kahu-7862" guard={ anyValue } label="two" />
+				<Glide name="kahu-7862" guard={ isCounted } label="three" />
+			</>
+		);
+		expect(
+			await screen.findByText( 'three: totara-7861 at 41m' )
+		).toBeTruthy();
+		const decl = sourceDeclaration( 'kahu-7862' );
+		const [ model ] = checked;
+		expect( decl.caption( model ) ).toBe( 'caption totara-7861 at 41m' );
+		expect( decl.fields.height.value( model ) ).toBe(
+			'TOTARA-7861 AT 41M'
+		);
+
+		expect( checked ).toEqual( [ model ] );
 	} );
 } );
 
@@ -839,7 +1120,11 @@ describe( 'useSource on a stream', () => {
 	it( 'hands its readers its view node and the controls that reach it', async () => {
 		let stream;
 		function Controls() {
-			stream = useSource( 'hihi-7831', { log: 'kereru' } ).stream;
+			stream = useSource(
+				'hihi-7831',
+				{ log: 'kereru' },
+				anyValue
+			).stream;
 			return null;
 		}
 		renderSources( <Controls /> );
@@ -864,7 +1149,11 @@ describe( 'useSource on a stream', () => {
 	it( 'answers a source that cannot open with its error, leaving the others running', async () => {
 		jest.spyOn( console, 'error' ).mockImplementation( () => {} );
 		function Broken() {
-			const { error } = useSource( 'takahe-7813', { log: 'kokako.p1' } );
+			const { error } = useSource(
+				'takahe-7813',
+				{ log: 'kokako.p1' },
+				anyValue
+			);
 			return <p>{ error ? `refused: ${ error }` : 'opening' }</p>;
 		}
 		renderSources(

@@ -17,6 +17,7 @@
  * pass a class straight to `makeNode` rather than a shell name (ADR-16).
  */
 export * from './message';
+export * from './guards';
 export { Core } from './core';
 export { Node, kindGuard } from './node';
 export * from './node-kinds';
@@ -48,7 +49,7 @@ export { DumperNode } from './dumper-node';
 export { UptimeNode } from './uptime-node';
 export { commandTransport, defaultTransport } from './command-transport';
 export { formatCommandArgs } from './command-args';
-export { raise } from './failures';
+export { attemptEach, messageOf, raise } from './failures';
 export { FetcherNode, sendQueuedWrites } from './fetcher-node';
 export {
 	useNodeState,

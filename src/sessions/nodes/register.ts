@@ -9,8 +9,11 @@
  * mint refuses, or describing it as the approval page does not.
  */
 
-import { isRecord } from '@newspack-nodes/runtime';
+import { isRecord, isString, recordOf } from '@newspack-nodes/runtime';
 import { registerSliceViews } from '@newspack-nodes/shared/nodes/slice-view-node';
+
+/** Whether the `list` command's `scopes` is its scope-to-label map. */
+const isScopeMap = recordOf( isString );
 
 /** One issued session, as `Sessions::listing()` lists it: never the key. */
 export interface IssuedSession {
@@ -85,17 +88,3 @@ export const views = registerSliceViews( {
 				: null,
 	},
 } );
-
-/**
- * Whether the `list` command's `scopes` is the scope-to-label map it serves.
- *
- * @param scopes The reply's `scopes`.
- * @return True for a plain object of labels; a list does not name any.
- */
-function isScopeMap( scopes: unknown ): scopes is Record< string, string > {
-	return (
-		isRecord( scopes ) &&
-		! Array.isArray( scopes ) &&
-		Object.values( scopes ).every( ( label ) => 'string' === typeof label )
-	);
-}

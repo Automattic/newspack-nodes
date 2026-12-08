@@ -17,13 +17,19 @@
  */
 
 import { Core } from '@newspack-nodes/runtime';
+import type { ReactNode } from 'react';
 import type { NodeClass, NodeClassOrName } from '../../runtime/node';
 import type { NodeRegistry } from '../../runtime/node-registry';
+import type { LogRowStats } from '../components/LogRowList';
+import type { AxisFormatter } from '../utils/axis-ticks';
 import { announce } from '../utils/queryParams';
 import type { SourceState } from './useSource';
+import { isRecord, recordOf, sameEntries } from '../../runtime/guards';
+import type { Fields, Guard } from '../../runtime/guards';
+import type { Stored } from '../utils/stored';
 
-/** What a source is read with: equal params share one read. */
-export type SourceParams = object;
+/** What a source is read with, by name: equal params share one read. */
+export type SourceParams = Record< string, unknown >;
 
 /** Window key holding each page graph's count of live sources made. */
 const ORDINALS_KEY = '__newspackNodesSourceOrdinals';
@@ -33,32 +39,128 @@ type OrdinalsWindow = Window & {
 	[ ORDINALS_KEY ]?: WeakMap< NodeRegistry, number >;
 };
 
-/** One field a source's model shows; `registerSource()` names its parts. */
-interface SourceField {
-	kind: FieldKind;
+/** What a chart's or a column's field declares beside its kind. */
+interface FieldParts< M > {
+	/** The words a block and its inspector name the field by. */
 	label: string;
-	[ part: string ]: unknown;
+	/** Derives the field from the model, once per model. */
+	value?: ( model: M ) => unknown;
 }
 
-/** What every kind of source may declare. */
-interface SourceBase {
+/** A figure's parts, each reading the value `V` its field derives. */
+interface ValueParts< V > {
+	kind: 'value';
+	/** The words a block and its inspector name the field by. */
+	label: string;
+	/** What the tile shows for the value. */
+	format?: ( value: V ) => ReactNode;
+	/** Names the `nodes-card--<modifier>` its tile wears. */
+	modifier?: ( value: V ) => string;
+	/** A dashicon slug its tile draws before the label. */
+	icon?: string;
+	/** A muted line beneath the label. */
+	description?: string;
+	/** False leaves its tile out. */
+	shown?: ( value: V ) => boolean;
+}
+
+/**
+ * A figure read off the model's own key, untyped by any guard, so its parts
+ * read any value; one whose parts name a type derives it with `value`. A
+ * field naming no part infers `V` as the field itself, which reads here too.
+ */
+type KeyRead< V > = { value?: undefined } & ValueParts< unknown > &
+	( unknown extends V
+		? unknown
+		: V extends { label: string; kind: 'value' }
+		? unknown
+		: never );
+
+/**
+ * A figure a stat tile shows: `V` derived from the model `M` by `value`,
+ * once per model, or the model's own key.
+ */
+export type ValueField< M = unknown, V = unknown > = ValueParts< V > &
+	( { value: ( model: M ) => V } | KeyRead< V > );
+
+/** What a field a chart draws declares beside its kind. */
+interface ChartParts< M > extends FieldParts< M > {
+	/** Prints the axis ticks. */
+	format?: AxisFormatter;
+	/** The axis formatter for the peak drawn. */
+	formatFor?: ( peak: number ) => AxisFormatter;
+	/** The axis title, else the label. */
+	axis?: string;
+}
+
+/** A series map a time chart draws. */
+export interface SeriesField< M = unknown > extends ChartParts< M > {
+	kind: 'series';
+}
+
+/** A list of numbers a sparkline draws. */
+export interface LineField< M = unknown > extends ChartParts< M > {
+	kind: 'line';
+}
+
+/**
+ * A column of the rows a table or a log stream lists. A row is not the
+ * model, so its parts read any value.
+ */
+export interface RowsField< M = unknown > extends FieldParts< M > {
+	kind: 'rows';
+	/** What the cell shows for the value. */
+	format?: ( value: unknown ) => ReactNode;
+	/** A log column's whole cell. */
+	cell?: ( row: unknown ) => ReactNode;
+	/** A log column's grid track. */
+	width?: string;
+	/** A log column's header hover text. */
+	tooltip?: string;
+}
+
+/** One field a source's model `M` shows, its parts by its kind. */
+export type SourceField< M = unknown, V = unknown > =
+	| ValueField< M, V >
+	| SeriesField< M >
+	| LineField< M >
+	| RowsField< M >;
+
+/** A source's fields by key, `F` holding the value each figure derives. */
+export type SourceFields< M, F > = {
+	[ K in keyof F ]: SourceField< NoInfer< M >, F[ K ] >;
+};
+
+/**
+ * What every kind of source may declare, read with params `P`: useSource
+ * reads the params and the source's host the model through their guards
+ * before any part reads them.
+ */
+interface SourceBase< P, M, Fs > {
 	label?: string;
-	fields?: Record< string, SourceField >;
-	params?: string[];
-	scope?: ( params: SourceParams ) => string;
+	fields?: Fs;
+	/** The page-state keys it is read with, each by the guard of its value. */
+	params: Fields< P >;
+	/** The guard of its model, read once a model before any part reads it. */
+	model: Guard< M >;
+	scope?: ( params: NoInfer< P > ) => string;
 	group?: string;
-	caption?: ( model: unknown ) => string;
+	caption?: ( model: NoInfer< M > ) => string;
 	rowKey?: string;
 }
 
 /** A source asked on an interval through its own Fetcher. */
-export interface PollSource extends SourceBase {
+export interface PollSource< P = SourceParams, M = unknown, Fs = AnyFields >
+	extends SourceBase< P, M, Fs > {
 	kind: 'poll';
 	group: string;
 	ci: string;
 	command: string;
-	args?: ( params: SourceParams ) => string[] | null;
-	transform?: ( answer: unknown, params: SourceParams ) => unknown;
+	args?: ( params: NoInfer< P > ) => string[] | null;
+	transform?: (
+		answer: unknown,
+		params: NoInfer< P >
+	) => NoInfer< M > | null;
 	viewClass?: NodeClass;
 	transformClass?: NodeClassOrName;
 	intervalMs: number;
@@ -67,25 +169,27 @@ export interface PollSource extends SourceBase {
 }
 
 /** A source asked once, and again only when its answer went missing. */
-export interface CommandSource extends SourceBase {
+export interface CommandSource< P = SourceParams, M = unknown, Fs = AnyFields >
+	extends SourceBase< P, M, Fs > {
 	kind: 'command';
 	group: string;
 	ci: string;
 	command: string;
-	args: ( params: SourceParams ) => string[] | null;
+	args: ( params: NoInfer< P > ) => string[] | null;
 	retry?: boolean;
 }
 
 /** A log tail riding the page's stream link. */
-export interface StreamSource extends SourceBase {
+export interface StreamSource< P = SourceParams, M = unknown, Fs = AnyFields >
+	extends SourceBase< P, M, Fs > {
 	kind: 'stream';
-	subscribe: ( params: SourceParams ) => string;
+	subscribe: ( params: NoInfer< P > ) => string;
 	viewClass: NodeClass;
 	mode: 'history' | 'follow';
 	browse?: boolean;
 	cadence?: string;
 	clearOnOpen?: boolean;
-	count?: ( stats: unknown ) => string;
+	count?: ( stats: LogRowStats ) => string;
 	rate?: ( lps: number ) => string;
 	placeholder?: string;
 	empty?: string;
@@ -93,41 +197,72 @@ export interface StreamSource extends SourceBase {
 }
 
 /** A model made from the models of other sources. */
-export interface DerivedSource extends SourceBase {
+export interface DerivedSource< P = SourceParams, M = unknown, Fs = AnyFields >
+	extends SourceBase< P, M, Fs > {
 	kind: 'derived';
 	from: string[];
 	/** Takes the `from` sources' models, in `from` order; each narrows them. */
-	derive: ( models: unknown[], params: SourceParams ) => unknown;
+	derive: ( models: unknown[], params: NoInfer< P > ) => NoInfer< M >;
 }
 
-/** What a source name declares; `registerSource()` describes each kind. */
-export type SourceDeclaration =
-	| PollSource
-	| CommandSource
-	| StreamSource
-	| DerivedSource;
+/** Each kind of source, its fields `Fs`. */
+type Kinds< P, M, Fs > =
+	| PollSource< P, M, Fs >
+	| CommandSource< P, M, Fs >
+	| StreamSource< P, M, Fs >
+	| DerivedSource< P, M, Fs >;
+
+/** Any source's fields, by key, whatever each declarer typed. */
+type AnyFields = Record< string, Stored< SourceField > >;
+
+/**
+ * What a source name declares, read with params `P`, making a model `M` and
+ * showing fields whose figures derive `F`; `registerSource()` describes
+ * each kind.
+ */
+export type SourceDeclaration<
+	P = SourceParams,
+	M = unknown,
+	F = Record< string, unknown >,
+> = Kinds< P, M, SourceFields< M, F > >;
+
+/** A declaration as the bundle keeps it: any params, any model. */
+export type DeclaredSource = Stored<
+	Kinds< SourceParams, unknown, AnyFields >
+>;
 
 /**
  * @param decl A declaration.
  * @param kind A kind.
  * @return Whether it declares that kind.
  */
-export function isKind< K extends SourceDeclaration[ 'kind' ] >(
-	decl: SourceDeclaration,
+export function isKind< K extends DeclaredSource[ 'kind' ] >(
+	decl: DeclaredSource,
 	kind: K
-): decl is Extract< SourceDeclaration, { kind: K } > {
+): decl is Extract< DeclaredSource, { kind: K } > {
 	return kind === decl.kind;
 }
 
-/** This bundle's declarations, by name. */
-const declared = new Map< string, SourceDeclaration >();
+/**
+ * The page-state keys a source is read with.
+ *
+ * @param decl Its declaration.
+ * @return The keys, in declared order.
+ */
+export const paramKeys = ( decl: DeclaredSource ): string[] =>
+	Object.keys( decl.params );
+
+/** This bundle's declarations, by name, each as its declarer gave it. */
+const declared = new Map< string, DeclaredSource >();
 
 /** One live source: a declaration read under one set of params. */
 export interface Entry {
 	/** Name and stable params, its identity. */
 	key: string;
+	/** The source. */
+	name: string;
 	/** What its name declares. */
-	decl: SourceDeclaration;
+	decl: DeclaredSource;
 	/** What it was asked with. */
 	params: SourceParams;
 	/** Names its nodes, unique on the page. */
@@ -166,76 +301,17 @@ const FIELD_KINDS = [ 'value', 'series', 'line', 'rows' ] as const;
 /** One of `FIELD_KINDS`. */
 export type FieldKind = ( typeof FIELD_KINDS )[ number ];
 
-/** What a field declares, each part compared by identity. */
-const FIELD_PARTS = [
-	'label',
-	'kind',
-	'format',
-	'formatFor',
-	'value',
-	'axis',
-	'modifier',
-	'shown',
-	'cell',
-	'width',
-	'tooltip',
-	'icon',
-	'description',
-];
-
 /**
- * Whether two declarations' fields read alike: the same keys, each with the
- * same label, kind and formatters.
+ * Whether two declarations name the same values: each nested record key by
+ * key, and every other value by identity.
  *
- * @param a One's fields.
- * @param b The other's.
- * @return Whether they do.
- */
-function sameFields(
-	a: Record< string, SourceField > = {},
-	b: Record< string, SourceField > = {}
-): boolean {
-	const keys = Object.keys( a );
-	return (
-		keys.length === Object.keys( b ).length &&
-		keys.every(
-			( key ) =>
-				Object.hasOwn( b, key ) &&
-				FIELD_PARTS.every(
-					( part ) => a[ key ][ part ] === b[ key ][ part ]
-				)
-		)
-	);
-}
-
-/**
- * Whether two declarations name the same values: `params` by their JSON,
- * `fields` field by field, and every other key by identity.
- *
- * @param a One.
+ * @param a One value.
  * @param b The other.
  * @return Whether they do.
  */
-function sameDeclaration(
-	a: SourceDeclaration,
-	b: SourceDeclaration
-): boolean {
-	const ours: Record< string, unknown > = { ...a };
-	const theirs: Record< string, unknown > = { ...b };
-	const keys = Object.keys( ours );
-	return (
-		keys.length === Object.keys( theirs ).length &&
-		keys.every( ( key ) => {
-			if ( 'params' === key ) {
-				return stableJson( a.params ) === stableJson( b.params );
-			}
-			if ( 'fields' === key ) {
-				return sameFields( a.fields, b.fields );
-			}
-			return ours[ key ] === theirs[ key ];
-		} )
-	);
-}
+const alike = ( a: unknown, b: unknown ): boolean =>
+	Object.is( a, b ) ||
+	( isRecord( a ) && isRecord( b ) && sameEntries( a, b, alike ) );
 
 /**
  * Declare a source under a name this bundle's blocks read it by.
@@ -256,15 +332,25 @@ function sameDeclaration(
  * (`fieldValue()`), a figure's `modifier( value )` names the
  * `nodes-card--<modifier>` its tile wears, its `icon` a dashicon slug its
  * tile draws before the label and its `description` a muted line beneath,
- * and its `shown( value )` answering false leaves its tile out. A `rows` field a log stream lists
- * may declare `cell( row )`, its cell's content, `width`, its column's grid
- * track, and `tooltip`, its header's hover text. A source's `caption( model )` names
+ * and its `shown( value )` answering false leaves its tile out; a figure's
+ * `format`, `modifier` and `shown` read the value its `value` derives, or
+ * the model's own key, typed `F` by whichever names its type. A `rows` field
+ * a log stream lists may declare `cell( row )`, its cell's content,
+ * `width`, its column's grid track, and `tooltip`, its header's hover text.
+ * A source's `caption( model )` names
  * what a stats row shows, as the row's hover title, and its `rowKey` the
- * field a table keys each row by, as a string, else `id`. `params` names
- * the page-state keys a block reads its params from, each param named as its
- * key, and `label` the words a block's inspector names the source by, its
- * name when it declares none. Two fields of one kind may not share a label,
- * because a block's inspector finds a field by its label.
+ * field a table keys each row by, as a string, else `id`. `params` maps
+ * each page-state key a block reads its params from, each param named as its
+ * key, to the guard of its value, which types `P`, so `args`, `scope`,
+ * `subscribe`, `transform` and `derive` take the params typed; a reader
+ * handing params a guard refuses reads an error and asks nothing. `label`
+ * names the words a block's inspector names the source by, its name when it
+ * declares none. `model` is the guard of the model `M`, which `transform`
+ * and `derive` make and `caption` and each field's `value` read: the
+ * source's host reads each model once before any part reads it, and a model
+ * it refuses reads as the source's error, its own error first.
+ * Two fields of one kind may not share a label, because a block's inspector
+ * finds a field by its label.
  *
  * @param  name A name, `/` namespacing it.
  * @param  decl `{ kind: 'poll', group, ci, command, args?, transform?,
@@ -293,24 +379,68 @@ function sameDeclaration(
  *              empties its view before each open; and its log stream's chrome
  *              reads `count( stats )`, `rate( lps )`, `placeholder`, `empty`
  *              and the `columnsKey` a reader's columns are kept under.
- * @throws {TypeError} On an empty name, one declared otherwise, a
- *                     field declaring no kind it knows, or two fields of one
- *                     kind sharing a label.
+ * @throws {TypeError} On an empty name, one declared otherwise, params not
+ *                     declared as `{ key: guard }`, a model not declared as
+ *                     a guard, a field declaring no kind it knows, or two
+ *                     fields of one kind sharing a label.
  */
-export function registerSource( name: string, decl: SourceDeclaration ): void {
+export function registerSource< P extends SourceParams, M, F >(
+	name: string,
+	decl: SourceDeclaration< P, M, F >
+): void {
 	if ( 'string' !== typeof name || '' === name ) {
 		throw new TypeError( `a source is named by a string: '${ name }'` );
 	}
-	const labelled = new Map();
-	for ( const [ key, field ] of Object.entries( decl.fields ?? {} ) ) {
-		const twin = labelled.get( `${ field.kind } ${ field.label }` );
+	if ( ! recordOf( isGuard )( decl.params ) ) {
+		throw new TypeError(
+			`source '${ name }' declares its params as { key: guard }, {} for none`
+		);
+	}
+	if ( ! isGuard( decl.model ) ) {
+		throw new TypeError(
+			`source '${ name }' declares its model as a guard`
+		);
+	}
+	if ( decl.fields ) {
+		refuseFields( name, decl.fields );
+	}
+	const prior = declared.get( name );
+	if ( prior && ! sameEntries( prior, decl, alike ) ) {
+		throw new TypeError( `source '${ name }' is already declared` );
+	}
+	declared.set( name, prior ?? decl );
+}
+
+/**
+ * @param value A declared part.
+ * @return Whether it is a function, as a guard is.
+ */
+const isGuard = ( value: unknown ): value is Guard< unknown > =>
+	'function' === typeof value;
+
+/**
+ * Refuse fields a block could not tell apart or show.
+ *
+ * @param  name   The source.
+ * @param  fields Its fields.
+ * @throws {TypeError} On a field declaring no kind it knows, or two fields of
+ *                     one kind sharing a label.
+ */
+function refuseFields< M, F >( name: string, fields: SourceFields< M, F > ) {
+	const labelled = new Map< string, string >();
+	for ( const key in fields ) {
+		if ( ! Object.hasOwn( fields, key ) ) {
+			continue;
+		}
+		const { kind, label } = fields[ key ];
+		const twin = labelled.get( `${ kind } ${ label }` );
 		if ( twin ) {
 			throw new TypeError(
-				`${ name } fields '${ twin }' and '${ key }' are both labelled '${ field.label }'`
+				`${ name } fields '${ twin }' and '${ key }' are both labelled '${ label }'`
 			);
 		}
-		labelled.set( `${ field.kind } ${ field.label }`, key );
-		if ( ! FIELD_KINDS.includes( field.kind ) ) {
+		labelled.set( `${ kind } ${ label }`, key );
+		if ( ! FIELD_KINDS.includes( kind ) ) {
 			throw new TypeError(
 				`${ name } field '${ key }' declares no kind of ${ FIELD_KINDS.slice(
 					0,
@@ -319,22 +449,23 @@ export function registerSource( name: string, decl: SourceDeclaration ): void {
 			);
 		}
 	}
-	const prior = declared.get( name );
-	if ( prior ) {
-		if ( ! sameDeclaration( prior, decl ) ) {
-			throw new TypeError( `source '${ name }' is already declared` );
-		}
-		return;
-	}
-	declared.set( name, decl );
 }
+
+/**
+ * @param name The source.
+ * @return The refusal of params its declared guards do not read.
+ */
+export const refusedParams = ( name: string ): string =>
+	`source '${ name }' is read with params its declaration refuses`;
 
 /**
  * Every source this bundle declares, as `[ name, declaration ]`.
  *
  * @return They, in declared order.
  */
-export const declaredSources = () => [ ...declared.entries() ];
+export const declaredSources = (): Array< [ string, DeclaredSource ] > => [
+	...declared,
+];
 
 /**
  * What this bundle declares under `name`.
@@ -343,7 +474,7 @@ export const declaredSources = () => [ ...declared.entries() ];
  * @return Its declaration.
  * @throws {TypeError} When this bundle declares no `name`.
  */
-export function sourceDeclaration( name: string ): SourceDeclaration {
+export function sourceDeclaration( name: string ): DeclaredSource {
 	const decl = declared.get( name );
 	if ( ! decl ) {
 		throw new TypeError( `no source is declared as '${ name }'` );
@@ -488,6 +619,7 @@ export function acquire(
 	if ( ! entry ) {
 		entry = {
 			key,
+			name,
 			decl,
 			params,
 			prefix: nextPrefix( name ),

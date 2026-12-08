@@ -45,8 +45,8 @@ import {
 	useNodeField,
 } from '@newspack-nodes/runtime';
 import { useBatchedPoll } from '../hooks/useBatchedPoll';
-import { usePageState } from '../composition/page/pageState';
-import { useCommandRead } from '../hooks/useCommandRead';
+import { usePageStateValue } from '../composition/page/pageState';
+import { refuseUnguarded, useCommandRead } from '../hooks/useCommandRead';
 import { useLogTailStream } from '../hooks/useLogTailStream';
 import { useGlobBrowse } from '../hooks/useStreamGraph';
 import useRouterTick from '../hooks/useRouterTick';
@@ -62,7 +62,9 @@ import {
 	heldSources,
 	isHeld,
 	isKind,
+	paramKeys,
 	publish,
+	refusedParams,
 	release,
 	settle,
 	sourceKey,
@@ -72,20 +74,22 @@ import type { ReactElement, ReactNode } from 'react';
 import type { Node } from '../../runtime/node';
 import type { StreamGraph, StreamView } from '../hooks/useStreamGraph';
 import type {
+	DeclaredSource,
 	Entry,
 	PollSource,
-	SourceDeclaration,
 	SourceParams,
 	Sources,
 } from './registry';
+import { anyValue, misshapen, shaped } from '../../runtime/guards';
+import type { Guard } from '../../runtime/guards';
 
 /**
  * What a source shows: its model, its refusal, whether its first answer is
  * owed, and whether the model is a remembered one standing in.
  */
-export interface SourceState {
-	/** The view model, null until an answer lands; a reader narrows it. */
-	model: unknown;
+export interface SourceState< M = unknown > {
+	/** The view model, as the reader's guard reads it; null until one lands. */
+	model: M | null;
 	/** The refusal, or null. */
 	error: string | null;
 	/** Whether its first answer is owed. */
@@ -151,8 +155,7 @@ function useCadence( decl: PollSource ): number {
 		return decl.intervalMs;
 	}
 	// eslint-disable-next-line react-hooks/rules-of-hooks -- fixed per declaration
-	const [ ms ] = usePageState( decl.cadence );
-	return Number( ms );
+	return Number( usePageStateValue( decl.cadence ) );
 }
 
 /**
@@ -265,6 +268,7 @@ function useCommandSource( entry: Entry ): SourceState {
 		scope: prefix,
 		command: decl.command,
 		args: tokens,
+		guard: anyValue,
 		retry: false !== decl.retry,
 	} );
 	return useMemo(
@@ -349,8 +353,7 @@ function useSnapshots(
 	prefix: string,
 	control: StreamGraph[ 'control' ]
 ): void {
-	const [ ms ] = usePageState( cadence );
-	const intervalMs = Number( ms );
+	const intervalMs = Number( usePageStateValue( cadence ) );
 	const onTick = useCallback(
 		() => control( { action: 'snapshot' } ),
 		[ control ]
@@ -369,15 +372,13 @@ function useSnapshots(
  * @param params The derived key's params.
  * @return The params the input is read with.
  */
-const inputParams = ( name: string, params: SourceParams ): SourceParams => {
-	const given: Record< string, unknown > = { ...params };
-	return Object.fromEntries(
-		( sourceDeclaration( name ).params ?? [] ).map( ( key ) => [
+const inputParams = ( name: string, params: SourceParams ): SourceParams =>
+	Object.fromEntries(
+		paramKeys( sourceDeclaration( name ) ).map( ( key ) => [
 			key,
-			given[ key ],
+			params[ key ],
 		] )
 	);
-};
 
 /**
  * A derived source: every source it reads from held as any block holds one,
@@ -397,7 +398,7 @@ function useDerivedSource( entry: Entry ): SourceState {
 	const { params } = entry;
 	const inputs = decl.from.map( ( name ) =>
 		// eslint-disable-next-line react-hooks/rules-of-hooks -- `from` is fixed per declaration
-		useSource( name, inputParams( name, params ) )
+		useSource( name, inputParams( name, params ), anyValue )
 	);
 	const models = inputs.map( ( input ) => input.model );
 	const waiting = inputs.some( ( input ) => input.loading );
@@ -433,10 +434,10 @@ function useDerivedSource( entry: Entry ): SourceState {
  * @return Its declaration.
  * @throws {TypeError} When it declares another kind.
  */
-function declOf< K extends SourceDeclaration[ 'kind' ] >(
+function declOf< K extends DeclaredSource[ 'kind' ] >(
 	entry: Entry,
 	kind: K
-): Extract< SourceDeclaration, { kind: K } > {
+): Extract< DeclaredSource, { kind: K } > {
 	if ( ! isKind( entry.decl, kind ) ) {
 		throw new TypeError( `source ${ entry.key } is not a ${ kind }` );
 	}
@@ -474,8 +475,9 @@ const KINDS = {
 };
 
 /**
- * Runs one live source's kind hook and publishes what it shows, save while
- * the page is held, when its readers keep what it last showed.
+ * Runs one live source's kind hook and publishes what it shows, its model
+ * once its declared guard reads it, save while the page is held, when its
+ * readers keep what it last showed.
  *
  * @param props       The live source, and whether the page is held.
  * @param props.entry The live source.
@@ -488,12 +490,37 @@ function KindHost( { entry, held }: HostProps ): null {
 		throw new TypeError( `no source kind '${ entry.decl.kind }'` );
 	}
 	const state = useKind( entry, held );
+	const checked = useMemo(
+		() => readModel( entry, state ),
+		[ entry, state ]
+	);
 	useEffect( () => {
 		if ( ! held ) {
-			publish( entry, state );
+			publish( entry, checked );
 		}
-	}, [ entry, state, held ] );
+	}, [ entry, checked, held ] );
 	return null;
+}
+
+/**
+ * What a source shows once its declared guard has read its model: a model
+ * it refuses reads as none, under the source's own error, else one naming
+ * the source.
+ *
+ * @param entry The live source.
+ * @param state What its kind hook shows.
+ * @return What its readers are shown.
+ */
+function readModel( entry: Entry, state: SourceState ): SourceState {
+	if ( null === state.model || entry.decl.model( state.model ) ) {
+		return state;
+	}
+	return {
+		...state,
+		model: null,
+		stale: false,
+		error: state.error ?? misshapen( entry.name ),
+	};
 }
 
 /**
@@ -596,24 +623,44 @@ export function SourcesProvider( { children }: TreeProps ): ReactNode {
 }
 
 /**
- * Read a declared source under `params`, holding it while mounted.
+ * Read a declared source under `params`, holding it while mounted, its model
+ * as its declaration's guard reads it and then as `guard` does: a model
+ * either refuses reads as an error naming the source. A name carries no
+ * type, so `guard` types the model; handed the declaration's own guard, it
+ * checks nothing again, and any other checks each model once. Params the
+ * declaration's `params` guards refuse read as an error too, and the source
+ * is never held, so nothing is asked.
  *
  * @param  name   A name this bundle's `registerSource()` declared.
  * @param  params What it is read with; equal params share it.
+ * @param  guard  Whether this reader reads a model; `anyValue` reads any
+ *                its declaration does.
  * @return What the key shows now.
- * @throws {Error} Outside a `SourcesProvider`, or when nothing declares `name`.
+ * @throws {Error} Outside a `SourcesProvider`, when nothing declares `name`,
+ *                 or handed no guard.
  */
-export function useSource(
+export function useSource< M >(
 	name: string,
-	params: SourceParams = {}
-): SourceState {
+	params: SourceParams,
+	guard: Guard< M >
+): SourceState< M > {
+	refuseUnguarded( 'useSource', guard );
 	const sources = useContext( SourcesContext );
 	if ( ! sources ) {
 		throw new Error(
 			`useSource( '${ name }' ) reads through a SourcesProvider above it: a composed page's ComposedLayout renders one, and a page of its own wraps its tree in <SourcesProvider>`
 		);
 	}
+	const decl = sourceDeclaration( name );
 	const key = sourceKey( name, params );
+	const paramsRef = useRef( params );
+	paramsRef.current = params;
+	const scope = useMemo(
+		() => scopeOf( decl, paramsRef.current ),
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- key names the params
+		[ decl, key ]
+	);
+	const readable = null !== scope;
 	const state = useSyncExternalStore(
 		useCallback(
 			( listener ) => subscribe( sources, listener ),
@@ -621,13 +668,38 @@ export function useSource(
 		),
 		() => sources.entries.get( key )?.state ?? UNSTARTED
 	);
-	const paramsRef = useRef( params );
-	paramsRef.current = params;
 	useEffect( () => {
+		if ( ! readable ) {
+			return undefined;
+		}
 		const entry = acquire( sources, name, paramsRef.current );
 		return () => release( entry );
-	}, [ sources, name, key ] );
-	return useLastModel( name, params, state );
+	}, [ sources, name, key, readable ] );
+	const shown = useLastModel( decl, name, scope ?? '', state );
+	const { model } = shown;
+	const read = useMemo( () => {
+		const reads = ( value: unknown ): value is M =>
+			guard === decl.model || guard( value );
+		return null === model || reads( model ) ? { model } : null;
+	}, [ model, guard, decl ] );
+	return useMemo( () => {
+		if ( ! readable ) {
+			return {
+				...UNSTARTED,
+				loading: false,
+				error: refusedParams( name ),
+			};
+		}
+		if ( ! read ) {
+			return {
+				...shown,
+				model: null,
+				stale: false,
+				error: misshapen( name ),
+			};
+		}
+		return { ...shown, model: read.model };
+	}, [ readable, name, shown, read ] );
 }
 
 /**
@@ -637,18 +709,18 @@ export function useSource(
  * rows and its figures on screen across a new question. A stream's view is
  * its own subscription's, so a stream keeps none.
  *
- * @param name   The source.
- * @param params What it is read with.
- * @param state  What its key shows.
+ * @param decl  The source's declaration.
+ * @param name  The source.
+ * @param scope The scope it is read under.
+ * @param state What its key shows.
  * @return What the reader shows.
  */
 function useLastModel(
+	decl: DeclaredSource,
 	name: string,
-	params: SourceParams,
+	scope: string,
 	state: SourceState
 ): SourceState {
-	const decl = sourceDeclaration( name );
-	const scope = scopeOf( decl, params );
 	const keeps = 'stream' !== decl.kind;
 	const last = useRef< {
 		name: string;
@@ -675,13 +747,17 @@ function useLastModel(
 /**
  * The scope a source is read under: what its declaration's `scope` answers,
  * else for a derived source its inputs' scopes, each under its own params,
- * else none.
+ * else none; null for params its declared guards refuse, and none for an
+ * input's, whose own reader answers the refusal.
  *
  * @param decl   The declaration.
  * @param params What it is read with.
- * @return The scope.
+ * @return The scope, or null.
  */
-function scopeOf( decl: SourceDeclaration, params: SourceParams ): string {
+function scopeOf( decl: DeclaredSource, params: SourceParams ): string | null {
+	if ( ! shaped( decl.params )( params ) ) {
+		return null;
+	}
 	if ( decl.scope ) {
 		return decl.scope( params );
 	}
@@ -689,8 +765,12 @@ function scopeOf( decl: SourceDeclaration, params: SourceParams ): string {
 		return '';
 	}
 	return decl.from
-		.map( ( input ) =>
-			scopeOf( sourceDeclaration( input ), inputParams( input, params ) )
+		.map(
+			( input ) =>
+				scopeOf(
+					sourceDeclaration( input ),
+					inputParams( input, params )
+				) ?? ''
 		)
 		.join( '\n' );
 }

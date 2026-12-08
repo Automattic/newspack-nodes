@@ -32,6 +32,7 @@ import type {
 import type {
 	ComponentType,
 	MutableRefObject,
+	ReactElement,
 	ReactNode,
 	RefObject,
 } from 'react';
@@ -43,17 +44,33 @@ const ROW = 'row';
 
 /** What one list's cells draw each row with, set by the list around them. */
 type RowDrawing< Item > = Pick<
-	DataViewsListProps< Item >,
-	'rowProps' | 'selectLabel' | 'selection' | 'onChangeSelection'
+	ListProps< Item >,
+	'selectLabel' | 'selection' | 'onChangeSelection'
 > & {
-	/** The row. */
-	Row: DataViewsListProps< Item >[ 'render' ];
+	/** An item's row, its row props given. */
+	draw: ( item: Item ) => ReactElement;
+	/** A field's cell by its id, its row props given. */
+	drawField: (
+		id: string,
+		props: DataViewRenderFieldProps< Item >
+	) => ReactNode;
 	/** An item's key. */
 	getItemId: ( item: Item ) => string;
 };
 
-/** A field's render, or the cell wrapping one. */
-type Cell< Item > = ComponentType< DataViewRenderFieldProps< Item > >;
+/** A field's render, taking the list's row props beside DataViews' own. */
+export type Cell< Item, RowProps extends object = NoRowProps > = ComponentType<
+	DataViewRenderFieldProps< Item > & RowProps
+>;
+
+/** A DataViews field whose render takes the list's row props. */
+export type ListField< Item, RowProps extends object > = Omit<
+	Field< Item >,
+	'render'
+> & { render?: Cell< Item, RowProps > };
+
+/** The row props of a list whose row takes its item alone. */
+type NoRowProps = Record< never, never >;
 
 /**
  * A DataViews action as a list takes it: a button's callback needs only the
@@ -74,7 +91,7 @@ interface KeyedViewProps< Item > {
 	fields: Field< Item >[];
 	defaultLayouts: SupportedLayouts;
 	actions: ListAction< Item >[];
-	paginationInfo: DataViewsListProps[ 'paginationInfo' ];
+	paginationInfo: ListProps< Item >[ 'paginationInfo' ];
 	empty: ReactNode;
 	selection?: string[];
 	onChangeSelection?: ( selection: string[] ) => void;
@@ -117,15 +134,9 @@ function makeCells< Item >() {
 		/** The item. */
 		item: Item;
 	} ) {
-		const {
-			Row,
-			rowProps,
-			selectLabel,
-			getItemId,
-			selection,
-			onChangeSelection,
-		} = useRowDrawing();
-		const row = <Row item={ item } { ...rowProps } />;
+		const { draw, selectLabel, getItemId, selection, onChangeSelection } =
+			useRowDrawing();
+		const row = draw( item );
 		if ( ! selectLabel || ! selection || ! onChangeSelection ) {
 			return row;
 		}
@@ -149,28 +160,27 @@ function makeCells< Item >() {
 		);
 	}
 
-	const columnCells = new WeakMap< Cell< Item >, Cell< Item > >();
+	const fieldCells = new Map< string, Cell< Item > >();
 
 	/**
-	 * A column's render, taking the row props beside DataViews' own props, as
-	 * the row takes them.
+	 * A field's cell, drawing its render with the row props beside DataViews'
+	 * own props, as the row takes them; one component per field id.
 	 *
-	 * @param Render The field's render.
+	 * @param id The field's id.
 	 * @return The cell.
 	 */
-	function columnCell( Render: Cell< Item > ): Cell< Item > {
-		let cell = columnCells.get( Render );
+	function fieldCell( id: string ): Cell< Item > {
+		let cell = fieldCells.get( id );
 		if ( ! cell ) {
-			cell = function ColumnCell( props ) {
-				const { rowProps } = useRowDrawing();
-				return <Render { ...rowProps } { ...props } />;
+			cell = function FieldCell( props ) {
+				return <>{ useRowDrawing().drawField( id, props ) }</>;
 			};
-			columnCells.set( Render, cell );
+			fieldCells.set( id, cell );
 		}
 		return cell;
 	}
 
-	return { Drawing, RowCell, columnCell };
+	return { Drawing, RowCell, fieldCell };
 }
 
 /** The selection DataViews holds in a list its caller picks no row of: none. */
@@ -659,31 +669,8 @@ function heldView( next: View, view: View ): View {
 	return held;
 }
 
-/**
- * The fields DataViews is handed: each one `columns` names drawn through
- * `columnCell()`, every other as given.
- *
- * @param fields     The caller's fields.
- * @param columns    The table's columns, or none.
- * @param columnCell The list's column cells.
- * @return The fields.
- */
-const columnFields = < Item, >(
-	fields: Field< Item >[],
-	columns: string[] | undefined,
-	columnCell: ( Render: Cell< Item > ) => Cell< Item >
-): Field< Item >[] =>
-	fields.map( ( field ) =>
-		columns?.includes( field.id ) && field.render
-			? { ...field, render: columnCell( field.render ) }
-			: field
-	);
-
-/**
- * What a list of `Item`s takes beside any DataViews prop, which passes
- * through.
- */
-export interface DataViewsListProps< Item = unknown > {
+/** What a list of `Item`s takes beside its row and its fields. */
+interface ListProps< Item > {
 	/** The page's items. */
 	items: Item[];
 	/**
@@ -702,14 +689,8 @@ export interface DataViewsListProps< Item = unknown > {
 	empty: ReactNode;
 	/** The server's total, and the pages it makes. */
 	paginationInfo: { totalItems: number; totalPages: number };
-	/** The row. */
-	render: ComponentType< { item: Item } >;
-	/** Props each row takes beside its item. */
-	rowProps?: object;
 	/** The row column's heading, "Item" unless named. */
 	label?: string;
-	/** Further DataViews fields, as columns or filters. */
-	fields?: Field< Item >[];
 	/**
 	 * The `fields` a table draws in place of the row, by id, the first the
 	 * title.
@@ -729,6 +710,81 @@ export interface DataViewsListProps< Item = unknown > {
 	selectLabel?: ( item: Item ) => string;
 }
 
+/** A row taking its item alone, and fields DataViews draws as it does. */
+interface PlainRow< Item > {
+	/** The row. */
+	render: ComponentType< { item: Item } >;
+	rowProps?: undefined;
+	/** Further DataViews fields, as columns or filters. */
+	fields?: Field< Item >[];
+}
+
+/** A row taking `rowProps` beside its item, as each field's render does. */
+interface PropsRow< Item, RowProps extends object > {
+	/** The row. */
+	render: ComponentType< { item: Item } & NoInfer< RowProps > >;
+	/** Props each row and each field's render take beside their own. */
+	rowProps: RowProps;
+	/** Further DataViews fields, as columns or filters. */
+	fields?: ListField< Item, NoInfer< RowProps > >[];
+}
+
+/**
+ * What a list of `Item`s takes beside any DataViews prop, which passes
+ * through: `RowProps` read off `rowProps` alone, so a row taking more than
+ * its item needs them.
+ */
+export type DataViewsListProps<
+	Item = unknown,
+	RowProps extends object = NoRowProps,
+> = ListProps< Item > & ( PlainRow< Item > | PropsRow< Item, RowProps > );
+
+/**
+ * Whether a list's row takes its item alone.
+ *
+ * @param row The list's row, row props and fields.
+ * @return Whether it names no row props.
+ */
+const isPlainRow = < Item, RowProps extends object >(
+	row: PlainRow< Item > | PropsRow< Item, RowProps >
+): row is PlainRow< Item > => undefined === row.rowProps;
+
+/**
+ * How a list draws its rows and its fields' cells, and the fields DataViews
+ * is handed: each through the row props `given`, each field's render through
+ * the list's cell for its id.
+ *
+ * @param Row       The row.
+ * @param given     The props each row and each field's render take.
+ * @param fields    Further DataViews fields.
+ * @param fieldCell The list's cell for a field id.
+ * @return The drawing and the fields.
+ */
+function drawingOf< Item, RowProps extends object >(
+	Row: ComponentType< { item: Item } & RowProps >,
+	given: RowProps,
+	fields: ListField< Item, RowProps >[],
+	fieldCell: ( id: string ) => Cell< Item >
+): Pick< RowDrawing< Item >, 'draw' | 'drawField' > & {
+	fields: Field< Item >[];
+} {
+	const renders = new Map(
+		fields.flatMap( ( { id, render } ) =>
+			render ? [ [ id, render ] ] : []
+		)
+	);
+	return {
+		draw: ( item ) => <Row item={ item } { ...given } />,
+		drawField: ( id, props ) => {
+			const Render = renders.get( id );
+			return Render ? <Render { ...given } { ...props } /> : null;
+		},
+		fields: fields.map( ( { render, ...field } ) =>
+			render ? { ...field, render: fieldCell( field.id ) } : field
+		),
+	};
+}
+
 /**
  * `<DataViewsList items view onChangeView layout? empty paginationInfo render
  * rowProps? label? fields? columns? actions? header? getItemId? selection?
@@ -736,10 +792,10 @@ export interface DataViewsListProps< Item = unknown > {
  * `getItemId`, the item's `id` unless named. `layout` names one layout, or
  * several with the first the default; `view.type` picks among them. Each item
  * draws as `render` (a component taking `item` and `rowProps`) in the layout's
- * title place, headed `label`, so `fields` adds only further columns.
+ * title place, headed `label`, so `fields` adds only further columns, each
+ * field's render taking `rowProps` beside DataViews' props, as `render` does.
  * `columns` names, by id, the `fields` a table draws in place of `render`: the
- * first in the title place and the rest in order, none movable, each render
- * taking `rowProps` beside its `item`, as `render` does. The view the caller
+ * first in the title place and the rest in order, none movable. The view the caller
  * holds keeps its own title, fields and `enableMoving`, so the other layouts
  * still draw `render`, and every other layout change passes through.
  * `actions` pass through, `supportsBulk` and `isPrimary` with them. `header`
@@ -785,26 +841,30 @@ export interface DataViewsListProps< Item = unknown > {
  * @param props Its own props, and any DataViews prop, which passes through.
  * @return The list.
  */
-export default function DataViewsList< Item >( {
-	items,
-	view,
-	onChangeView,
-	layout = 'list',
-	empty,
-	paginationInfo,
-	render: Row,
-	rowProps = {},
-	label = __( 'Item', 'newspack-nodes' ),
-	fields = [],
-	actions = [],
-	header = null,
-	getItemId = itemId,
-	columns,
-	selection,
-	onChangeSelection,
-	selectLabel,
-	...rest
-}: DataViewsListProps< Item > & Record< string, unknown > ) {
+export default function DataViewsList<
+	Item,
+	RowProps extends object = NoRowProps,
+>( props: DataViewsListProps< Item, RowProps > & Record< string, unknown > ) {
+	const {
+		items,
+		view,
+		onChangeView,
+		layout = 'list',
+		empty,
+		paginationInfo,
+		render,
+		rowProps,
+		label = __( 'Item', 'newspack-nodes' ),
+		fields,
+		actions = [],
+		header = null,
+		getItemId = itemId,
+		columns,
+		selection,
+		onChangeSelection,
+		selectLabel,
+		...rest
+	} = props;
 	if ( selectLabel && ( ! selection || ! onChangeSelection ) ) {
 		throw new Error(
 			'DataViewsList: selectLabel checks rows into selection, so it needs selection and onChangeSelection'
@@ -822,7 +882,24 @@ export default function DataViewsList< Item >( {
 	}
 	const columned = columns && 'table' === view.type;
 	const picks = ! selectLabel && !! selection && !! onChangeSelection;
-	const [ { Drawing, RowCell, columnCell } ] = useState( makeCells< Item > );
+	const [ { Drawing, RowCell, fieldCell } ] = useState( makeCells< Item > );
+	const listRow: PlainRow< Item > | PropsRow< Item, RowProps > = props;
+	const drawing = isPlainRow( listRow )
+		? drawingOf( listRow.render, {}, listRow.fields ?? [], fieldCell )
+		: drawingOf(
+				listRow.render,
+				listRow.rowProps,
+				listRow.fields ?? [],
+				fieldCell
+		  );
+	const provided = {
+		draw: drawing.draw,
+		drawField: drawing.drawField,
+		selectLabel,
+		getItemId,
+		selection,
+		onChangeSelection,
+	};
 	// DataViews keys getItemId on `Item extends ItemWithId`, unresolved here.
 	const KeyedDataViews = DataViews as ComponentType< KeyedViewProps< Item > >;
 	const layoutRef = useRef< HTMLDivElement >( null );
@@ -880,7 +957,7 @@ export default function DataViewsList< Item >( {
 				enableSorting: false,
 				render: RowCell,
 			},
-			...columnFields( fields, columns, columnCell ),
+			...drawing.fields,
 		],
 		defaultLayouts: Object.fromEntries(
 			layouts.map( ( type ) => [ type, {} ] )
@@ -893,16 +970,7 @@ export default function DataViewsList< Item >( {
 		...rest,
 	};
 	return (
-		<Drawing.Provider
-			value={ {
-				Row,
-				rowProps,
-				selectLabel,
-				getItemId,
-				selection,
-				onChangeSelection,
-			} }
-		>
+		<Drawing.Provider value={ provided }>
 			<div className="newspack-nodes-dataviews">
 				<KeyedDataViews { ...shown }>
 					{ header }

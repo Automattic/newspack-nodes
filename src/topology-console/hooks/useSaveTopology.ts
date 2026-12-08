@@ -17,9 +17,9 @@
 import { useCallback } from '@wordpress/element';
 import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
-import { isRecord, isStringList } from '../../runtime/message';
 import { TOPOLOGIES_CI } from './useCatalogs';
 import type { OnDone } from '@newspack-nodes/shared/hooks/useCommandOnce';
+import { arrayOf, isString, optional, shaped } from '../../runtime/guards';
 
 /** What `topologies save` answers, as far as the console reads it. */
 export interface SaveAnswer {
@@ -29,18 +29,11 @@ export interface SaveAnswer {
 	restarted_fleets?: string[];
 }
 
-/**
- * @param value What `topologies save` answered.
- * @return Whether it is a `SaveAnswer`.
- */
-export function isSaveAnswer( value: unknown ): value is SaveAnswer {
-	return (
-		isRecord( value ) &&
-		'string' === typeof value.name &&
-		( undefined === value.restarted_fleets ||
-			isStringList( value.restarted_fleets ) )
-	);
-}
+/** Whether what `topologies save` answered is a `SaveAnswer`. */
+export const isSaveAnswer = shaped< SaveAnswer >( {
+	name: isString,
+	restarted_fleets: optional( arrayOf( isString ) ),
+} );
 
 /**
  * Mounts the `topologies save` command on the console's batched tick.

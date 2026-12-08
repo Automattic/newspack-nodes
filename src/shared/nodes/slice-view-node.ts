@@ -13,6 +13,7 @@ import { errorMessage } from '../errorMessage';
 import { isControl } from '../helpers/controlMsg';
 import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
+import { isString, optional, shaped } from '../../runtime/guards';
 
 /** A control a slice view applies: `action` picks it, `error` says why. */
 interface SliceControl {
@@ -20,19 +21,11 @@ interface SliceControl {
 	error?: string;
 }
 
-/**
- * Whether a value is a control `SliceViewNode._control()` applies.
- *
- * @param value A control message's VALUE.
- * @return True when it is a record whose `action` and `error`, where present, are strings.
- */
-export function isSliceControl( value: unknown ): value is SliceControl {
-	return (
-		isRecord( value ) &&
-		( undefined === value.action || 'string' === typeof value.action ) &&
-		( undefined === value.error || 'string' === typeof value.error )
-	);
-}
+/** Whether a control message's VALUE is a control `_control()` applies. */
+export const isSliceControl = shaped< SliceControl >( {
+	action: optional( isString ),
+	error: optional( isString ),
+} );
 
 /** A slice view's declaration: its empty model, and how a reply maps onto it. */
 interface SliceViewDeclaration {

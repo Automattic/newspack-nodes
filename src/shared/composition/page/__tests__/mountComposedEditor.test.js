@@ -20,15 +20,11 @@ import {
 import { Core, VALUE } from '@newspack-nodes/runtime';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
 import { compositionEditor } from '../../editorRegistry';
-import {
-	ComposedPage,
-	definePageState,
-	usePageState,
-	useWriteControl,
-} from '..';
+import { ComposedPage, definePageState, useWriteControl } from '..';
 import { mountComposedEditor } from '../mountComposedEditor';
 import { registerSource, useSource } from '../../../sources';
 import { fakeWordPress } from '../../../test-utils/fakeWordPress';
+import { anyValue, isString } from '../../../../runtime/guards';
 
 jest.mock( '@wordpress/block-editor', () => {
 	const pass = ( { children } ) => <div>{ children }</div>;
@@ -95,8 +91,8 @@ const Perch = ( { attributes } ) => (
 
 /** Every view the consumer has, one of them on another context. */
 const VIEWS = {
-	'kaka-7730/perch': { View: Perch },
-	'kaka-7730/nest': { View: () => <p>Nest</p> },
+	'kaka-7730/perch': { attributes: anyValue, View: Perch },
+	'kaka-7730/nest': { attributes: anyValue, View: () => <p>Nest</p> },
 };
 
 /** The page the consumer's wrap provides. */
@@ -140,6 +136,8 @@ afterEach( () => {
 
 registerSource( 'kaka-7734', {
 	kind: 'command',
+	model: anyValue,
+	params: {},
 	group: 'kaka-desk',
 	ci: 'roost-7734',
 	command: 'perch_count',
@@ -152,7 +150,7 @@ registerSource( 'kaka-7734', {
  * @return {import('react').ReactElement} The preview.
  */
 function SourcedPreview() {
-	const { loading } = useSource( 'kaka-7734' );
+	const { loading } = useSource( 'kaka-7734', {}, anyValue );
 	return (
 		<span data-testid="preview">
 			{ loading ? 'counting perches' : 'perches counted' }
@@ -160,7 +158,9 @@ function SourcedPreview() {
 	);
 }
 
-definePageState( { 'kaka-7735': { default: 'dusk-7735', query: 'hour' } } );
+const { usePageState } = definePageState( {
+	'kaka-7735': { default: 'dusk-7735', is: isString, query: 'hour' },
+} );
 
 /**
  * A preview reading the hour the page holds.

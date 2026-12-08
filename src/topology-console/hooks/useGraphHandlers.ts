@@ -13,7 +13,6 @@ import {
 	TM_RESPONSE,
 	TM_NOREPLY,
 	TM_STRUCT,
-	isRecord,
 } from '../../runtime/message';
 import type { Message } from '../../runtime/message';
 import { messageOf } from '../../runtime/failures';
@@ -32,6 +31,7 @@ import type { ShellNode } from '../../runtime/shell-node';
 import type { CanvasGraph } from '../utils/consoleGraph';
 import type { ArgumentSpec } from '../../runtime/node';
 import type { ClassEntry } from './useCatalogs';
+import { isRecord } from '../../runtime/guards';
 
 /** The catalog a caller passing none gets: one array, so the memo holds. */
 const NO_CLASSES: readonly ClassEntry[] = [];

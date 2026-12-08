@@ -8,6 +8,7 @@ import { openParam, subscribeParam } from '../../utils/queryParams';
 import { installViewport } from '../../test-utils/viewportWidth';
 import fs from 'fs';
 import path from 'path';
+import { isString } from '../../../runtime/guards';
 
 describe( 'TabHost', () => {
 	beforeEach( resetTabs );
@@ -711,11 +712,13 @@ describe( 'TabHost', () => {
 					const OwningConsole = () => {
 						const [ topology ] = useQueryParamState(
 							'topology',
+							isString,
 							( raw ) => raw ?? 'kestrel-hub',
 							( name ) => name
 						);
 						const [ partition ] = useQueryParamState(
 							'partition',
+							isString,
 							( raw ) => raw ?? '6',
 							( p ) => p
 						);

@@ -21,39 +21,56 @@ import { StrictMode, useEffect, useRef } from '@wordpress/element';
 import { Core, VALUE } from '@newspack-nodes/runtime';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
 import { steppedClock } from '@newspack-nodes/shared/test-utils/steppedClock';
-import { definePageState, usePageState } from '..';
+import { definePageState, usePageStateValue } from '..';
 import { setQueryParams } from '../../../utils/queryParams';
 import { registerSource, SourcesProvider, useSource } from '../../../sources';
+import {
+	anyValue,
+	arrayOf,
+	isNumber,
+	isString,
+	oneOf,
+} from '../../../../runtime/guards';
 
 /** Every view the `view` key offers. */
 const VIEWS = [ 'all-7922', 'slow-7922', 'failing-7922' ];
 
-const PageStateProvider = definePageState( {
-	'shag-7901': { default: '', query: 'url' },
+/** The `ruru-7895` key's guard, counting what it reads. */
+const isRuru = jest.fn( isString );
+
+const { PageStateProvider, usePageState } = definePageState( {
+	'ruru-7895': { default: 'calm-7895', is: isRuru },
+	'shag-7901': { default: '', is: isString, query: 'url' },
 	'tui-7902': {
 		default: 1,
+		is: isNumber,
 		query: 'paged',
 		parse: Number,
 		format: String,
 	},
-	'pipit-7903': { default: [], query: 'chip' },
-	'fantail-7904': { default: 'all-7904' },
-	'kokako-7909': { default: 'rimu-7909', query: 'perch' },
+	'pipit-7903': { default: [], is: arrayOf( isString ), query: 'chip' },
+	'fantail-7904': { default: 'all-7904', is: isString },
+	'kokako-7909': { default: 'rimu-7909', is: isString, query: 'perch' },
 	'kaka-7920': {
 		default: '',
+		is: isString,
 		query: 'tag',
 		format: ( tag ) => tag.toLowerCase(),
 	},
 	'kereru-7922': {
 		default: 'all-7922',
+		is: oneOf( ...VIEWS ),
 		query: 'view',
 		parse: ( raw ) => ( VIEWS.includes( raw ) ? raw : 'all-7922' ),
 	},
-	'huia-7923': { default: '', query: 'request', push: true },
+	'huia-7923': { default: '', is: isString, query: 'request', push: true },
+	'weka-7924': { default: 'all-7922', is: oneOf( ...VIEWS ), query: 'lens' },
 } );
 
 registerSource( 'karearea-7910', {
 	kind: 'command',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7910',
 	ci: 'tern-7910',
 	command: 'roost',
@@ -223,6 +240,18 @@ describe( 'usePageState on a key with a query', () => {
 		);
 
 		expect( shown( 'view' ) ).toBe( '"all-7922"' );
+		expect( bar() ).toBe( '?page=nodes-station-7900' );
+	} );
+
+	it( 'reads a bar value its guard refuses as the default', () => {
+		atUrl( '?lens=bogus-7924&page=nodes-station-7900' );
+		render(
+			<PageStateProvider>
+				<Show name="weka-7924" label="lens" />
+			</PageStateProvider>
+		);
+
+		expect( shown( 'lens' ) ).toBe( '"all-7922"' );
 		expect( bar() ).toBe( '?page=nodes-station-7900' );
 	} );
 
@@ -454,35 +483,145 @@ describe( 'usePageState', () => {
 			/usePageState\( 'shag-7901', \{ writes: true \} \)/
 		);
 	} );
+
+	it( 'refuses a value its guard does not read at its write, naming the key', () => {
+		let set;
+		function Writer() {
+			[ , set ] = usePageState( 'fantail-7904', { writes: true } );
+			return null;
+		}
+		render(
+			<PageStateProvider>
+				<Show name="fantail-7904" label="fantail" />
+				<Writer />
+			</PageStateProvider>
+		);
+
+		expect( () => set( 7904 ) ).toThrow(
+			"page state 'fantail-7904' holds a value its guard refuses"
+		);
+		expect( shown( 'fantail' ) ).toBe( '"all-7904"' );
+	} );
+
+	it( 'hands an updater the value its guard reads', () => {
+		let set;
+		function Bump() {
+			[ , set ] = usePageState( 'tui-7902', { writes: true } );
+			return null;
+		}
+		atUrl( '?paged=6' );
+		render(
+			<PageStateProvider>
+				<Show name="tui-7902" label="paged" />
+				<Bump />
+			</PageStateProvider>
+		);
+
+		act( () => set( ( paged ) => paged + 1 ) );
+
+		expect( shown( 'paged' ) ).toBe( '7' );
+	} );
+} );
+
+describe( 'usePageStateValue', () => {
+	/**
+	 * A block showing a key it names at run time.
+	 *
+	 * @param {Object} props
+	 * @param {string} props.name The key.
+	 * @return {import('react').ReactElement} The value.
+	 */
+	function Untyped( { name } ) {
+		return (
+			<p data-testid="untyped">
+				{ JSON.stringify( usePageStateValue( name ) ) }
+			</p>
+		);
+	}
+
+	it( 'reads any declared key by the name it is handed', () => {
+		atUrl( '?chip=owner%3Dkea-7926' );
+		render(
+			<PageStateProvider>
+				<Untyped name="pipit-7903" />
+			</PageStateProvider>
+		);
+
+		expect( shown( 'untyped' ) ).toBe( '["owner=kea-7926"]' );
+	} );
+
+	it( 'reads a held key as its write checked it, checking nothing again', () => {
+		render(
+			<PageStateProvider>
+				<Untyped name="ruru-7895" />
+				<Untyped name="ruru-7895" />
+				<Untyped name="ruru-7895" />
+				<Write name="ruru-7895" to="gale-7895" />
+			</PageStateProvider>
+		);
+		isRuru.mockClear();
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Write' } ) );
+
+		expect(
+			screen.getAllByTestId( 'untyped' ).map( ( p ) => p.textContent )
+		).toEqual( [ '"gale-7895"', '"gale-7895"', '"gale-7895"' ] );
+		// Once at the write, once where the writer's own typed read narrows it.
+		expect(
+			isRuru.mock.calls.filter( ( [ value ] ) => 'gale-7895' === value )
+		).toHaveLength( 2 );
+	} );
 } );
 
 describe( 'definePageState', () => {
 	it( 'takes the same declaration twice', () => {
-		const decl = { default: 'calm-7911' };
+		const decl = { default: 'calm-7911', is: isString };
 		definePageState( { 'kaki-7911': decl } );
 
 		expect( () =>
-			definePageState( { 'kaki-7911': { default: 'calm-7911' } } )
+			definePageState( {
+				'kaki-7911': { default: 'calm-7911', is: isString },
+			} )
 		).not.toThrow();
 	} );
 
 	it( 'refuses a second, different declaration under one key', () => {
-		definePageState( { 'kaki-7912': { default: 'calm-7912' } } );
+		definePageState( {
+			'kaki-7912': { default: 'calm-7912', is: isString },
+		} );
 
 		expect( () =>
-			definePageState( { 'kaki-7912': { default: 'gale-7912' } } )
+			definePageState( {
+				'kaki-7912': { default: 'gale-7912', is: isString },
+			} )
 		).toThrow( /page state 'kaki-7912' is already declared/ );
 	} );
 
 	it( 'refuses a key that declares no default', () => {
 		expect( () =>
-			definePageState( { 'kaki-7913': { query: 'kaki' } } )
+			definePageState( { 'kaki-7913': { is: isString, query: 'kaki' } } )
 		).toThrow( /page state 'kaki-7913' declares no default/ );
+	} );
+
+	it( 'refuses a key that declares no guard', () => {
+		expect( () =>
+			definePageState( { 'kaki-7915': { default: 'calm-7915' } } )
+		).toThrow( /page state 'kaki-7915' declares no guard/ );
+	} );
+
+	it( 'refuses a default its own guard does not read', () => {
+		expect( () =>
+			definePageState( { 'kaki-7916': { default: 7916, is: isString } } )
+		).toThrow(
+			/page state 'kaki-7916' declares a default its guard refuses/
+		);
 	} );
 
 	it( 'refuses a second key reflecting to one param', () => {
 		expect( () =>
-			definePageState( { 'kaki-7914': { default: '', query: 'url' } } )
+			definePageState( {
+				'kaki-7914': { default: '', is: isString, query: 'url' },
+			} )
 		).toThrow( /'kaki-7914' reflects to \?url=, which 'shag-7901' holds/ );
 	} );
 } );
@@ -507,7 +646,11 @@ describe( 'usePageState with a source', () => {
 	 */
 	function Gauge() {
 		const [ perch ] = usePageState( 'kokako-7909' );
-		const { model, loading } = useSource( 'karearea-7910', { perch } );
+		const { model, loading } = useSource(
+			'karearea-7910',
+			{ perch },
+			anyValue
+		);
 		return (
 			<p data-testid="gauge">
 				{ loading ? `${ perch } loading` : model.height }

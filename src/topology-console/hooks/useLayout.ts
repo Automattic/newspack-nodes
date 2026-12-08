@@ -18,10 +18,16 @@
 import { useCallback } from '@wordpress/element';
 import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import { formatCommandArgs } from '../../runtime/command-args';
-import { isRecord } from '../../runtime/message';
 import { LAYOUT_AUTO } from './useCanvasLayout';
 import { LAYOUTS_CI } from './useCatalogs';
 import type { OnDone } from '@newspack-nodes/shared/hooks/useCommandOnce';
+import {
+	arrayOf,
+	isNumber,
+	isString,
+	recordOf,
+	shaped,
+} from '../../runtime/guards';
 
 /** Saved positions by node id, or `LAYOUT_AUTO` for an untouched layout. */
 export type SavedPositions = Record< string, number[] > | typeof LAYOUT_AUTO;
@@ -33,26 +39,15 @@ export interface LayoutAnswer {
 	positions: SavedPositions;
 }
 
-/**
- * @param value What a `layouts` command answered.
- * @return Whether it is a `LayoutAnswer`.
- */
-export function isLayoutAnswer( value: unknown ): value is LayoutAnswer {
-	if ( ! isRecord( value ) || 'string' !== typeof value.name ) {
-		return false;
-	}
-	const { positions } = value;
-	return (
-		LAYOUT_AUTO === positions ||
-		( isRecord( positions ) &&
-			! Array.isArray( positions ) &&
-			Object.values( positions ).every(
-				( point ) =>
-					Array.isArray( point ) &&
-					point.every( ( one ) => 'number' === typeof one )
-			) )
-	);
-}
+/** A layout's saved positions, by node id. */
+const isPositions = recordOf( arrayOf( isNumber ) );
+
+/** Whether what a `layouts` command answered is a `LayoutAnswer`. */
+export const isLayoutAnswer = shaped< LayoutAnswer >( {
+	name: isString,
+	positions: ( value ): value is SavedPositions =>
+		LAYOUT_AUTO === value || isPositions( value ),
+} );
 
 /**
  * Mounts the `layouts get` and `layouts save` commands on the console's batched

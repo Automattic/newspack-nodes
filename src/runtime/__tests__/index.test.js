@@ -1,5 +1,5 @@
 import * as runtime from '../index';
-import { raise } from '../failures';
+import { attemptEach, messageOf, raise } from '../failures';
 
 test( 'public surface exports everything used by dashboards', () => {
 	expect( runtime.Node ).toBeDefined();
@@ -21,6 +21,8 @@ test( 'public surface exports everything used by dashboards', () => {
 	expect( runtime.newMessage ).toBeDefined();
 } );
 
-test( 'public surface exports the one raise every fan-out throws through', () => {
+test( 'public surface exports the one attempt-all loop, its raise and its message reader', () => {
+	expect( runtime.attemptEach ).toBe( attemptEach );
 	expect( runtime.raise ).toBe( raise );
+	expect( runtime.messageOf ).toBe( messageOf );
 } );

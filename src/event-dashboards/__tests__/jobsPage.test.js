@@ -43,7 +43,8 @@ const chartsOf = ( tree ) =>
 /**
  * Each panel the default layout draws, as the time-chart block hands it to
  * `TimeChart`: the chart's title and stacking, and its one metric's axis,
- * formatters and series, derived from the models seeded now.
+ * formatters and series, derived from the models seeded now, none for a
+ * source left unseeded.
  *
  * @return {Array<Object>} The panels.
  */
@@ -58,7 +59,9 @@ const panels = () =>
 					yLabel: field.axis ?? field.label,
 					formatFor: field.formatFor,
 					formatValue: field.format,
-					series: field.value( mockModels[ source ] ?? {} ),
+					series:
+						mockModels[ source ] &&
+						field.value( mockModels[ source ] ),
 				} ).filter( ( [ , value ] ) => undefined !== value )
 			);
 		}
@@ -224,6 +227,7 @@ describe( 'the Jobs tab', () => {
 
 	it( 'renders backlog + queue-latency panels; backlog holds jobs sources only', () => {
 		seed( model(), {
+			partitions: {},
 			consumers: {
 				'job-worker.jobs.p0': {
 					source: 'jobs.p0',
@@ -248,6 +252,7 @@ describe( 'the Jobs tab', () => {
 
 	it( 'charts each worker’s jobs backlog apart, as the Overview does', () => {
 		seed( model(), {
+			partitions: {},
 			consumers: {
 				'job-worker.jobs.p2': {
 					source: 'jobs.p2',

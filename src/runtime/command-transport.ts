@@ -18,7 +18,6 @@ import {
 	newMessage,
 	pack,
 	unpack,
-	isRecord,
 	TYPE,
 	FROM,
 	TO,
@@ -33,6 +32,7 @@ import { redactSecretText } from './node';
 import { Core } from './core';
 import { IoTelemetry, byteLength } from './io-telemetry';
 import { nodesData, refreshNodesNonce } from './nodes-data';
+import { isRecord } from './guards';
 
 /**
  * Content type of the batch POST.

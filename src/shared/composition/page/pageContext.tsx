@@ -7,10 +7,15 @@
  * `editing` prop to that context.
  */
 
-import { createContext, useContext } from '@wordpress/element';
-import type { ComponentType, ReactElement, ReactNode } from 'react';
-import type { CompositionViews, ViewProps } from '../CompositionView';
+import { createContext, useContext, useMemo } from '@wordpress/element';
+import type { ReactElement, ReactNode } from 'react';
+import type {
+	StoredBlockView,
+	CompositionViews,
+	ViewProps,
+} from '../CompositionView';
 import type { CompositionAnswer } from '../useComposition';
+import type { Guard } from '../../../runtime/guards';
 
 /**
  * The page a composed layout stands on: the consumer's own object, carrying
@@ -43,17 +48,28 @@ export const ComposedPage = createContext< ComposedPageValue | null >( null );
 export const Editing = createContext( false );
 
 /**
- * The page the block this stands in stands on.
+ * The page the block this stands in stands on, as `guard` reads the
+ * consumer's own fields; `anyValue` reads the substrate's alone. The guard
+ * runs once per page value, so hand it one built at module scope.
  *
+ * @param  guard Whether this reader reads the page.
  * @return The consumer's page object.
- * @throws {Error} When the block stands outside every `ComposedPage`.
+ * @throws {Error} When the block stands outside every `ComposedPage`, or on
+ *   a page its guard refuses.
  */
-export function usePage(): ComposedPageValue {
+export function usePage< T >( guard: Guard< T > ): ComposedPageValue & T {
 	const page = useContext( ComposedPage );
+	const read = useMemo(
+		() => ( null !== page && guard( page ) ? page : null ),
+		[ page, guard ]
+	);
 	if ( null === page ) {
 		throw new Error( 'usePage() outside a ComposedPage' );
 	}
-	return page;
+	if ( null === read ) {
+		throw new Error( 'usePage(): the page is not one its guard reads' );
+	}
+	return read;
 }
 
 /**
@@ -81,7 +97,7 @@ export function useWriteControl( onClick: () => void ): {
 }
 
 /** A block's View. */
-type View = ComponentType< ViewProps >;
+type View = StoredBlockView[ 'View' ];
 
 /**
  * Each View's provided wrapper, so one View always yields one component and

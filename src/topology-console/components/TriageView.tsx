@@ -26,17 +26,12 @@ import {
 } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { CallbackNode } from '../../runtime/callback-node';
-import {
-	TYPE,
-	VALUE,
-	TM_ERROR,
-	isRecord,
-	payloadOf,
-} from '../../runtime/message';
+import { TYPE, VALUE, TM_ERROR, payloadOf } from '../../runtime/message';
 import { formatMessageEnvelope } from '../../runtime/dumper-node';
 import { formatLocalDateTime } from '@newspack-nodes/shared/utils/formatUtils';
 import type { InspectorAction } from '../hooks/useGraphHandlers';
 import './triage-view.scss';
+import { isRecord } from '../../runtime/guards';
 
 /** Runs on a dead-letter command's reply. */
 type ReplyHandler = ( payload: unknown, isError: boolean ) => void;

@@ -17,7 +17,7 @@
  */
 
 import { __ } from '@wordpress/i18n';
-import { isRecord } from '../../runtime/message';
+import { isRecord } from '../../runtime/guards';
 
 /**
  * An include tree: each included topology's name, to what it includes. An

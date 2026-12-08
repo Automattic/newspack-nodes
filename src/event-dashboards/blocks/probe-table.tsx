@@ -26,9 +26,8 @@ import { ProbeTable, errorsColumn } from '../ProbeTable';
 import { byKey } from '../topicProbeSeries';
 import { isLiveSample, streamHead } from '../liveSample';
 import type { ProbeColumn } from '../ProbeTable';
-import { attributesOf } from '@newspack-nodes/shared/composition/CompositionView';
 import type {
-	BlockAttributes,
+	CompositionBlockView,
 	ControlsProps,
 	ViewProps,
 } from '@newspack-nodes/shared/composition/CompositionView';
@@ -39,6 +38,7 @@ import type { JobstatsSnapshot } from '../nodes/jobstats-view-node';
 import type { TablestatsSnapshot } from '../nodes/tablestats-view-node';
 import '../styles/probe-tab.scss';
 import '../styles/jobs.scss';
+import { anyValue, keyOf, shaped } from '../../runtime/guards';
 
 /**
  * The identity table's columns. A mean or max over a window with no runs is
@@ -316,19 +316,21 @@ function tableFor( source: string ) {
 	return table;
 }
 
+/** The block's attributes: the probe source it tables. */
+type ProbeTableAttributes = { source: string };
+
+/** Whether attributes name a source the block has a table for. */
+const isProbeTableAttributes = shaped< ProbeTableAttributes >( {
+	source: keyOf( TABLES ),
+} );
+
 /**
  * @param props The block's attributes.
  * @return The table.
  */
-function View( { attributes }: ViewProps ) {
-	const { source } = attributesOf(
-		'newspack-nodes/probe-table',
-		attributes,
-		( a ): a is BlockAttributes & { source: string } =>
-			'string' === typeof a.source && Object.hasOwn( TABLES, a.source )
-	);
+function View( { attributes: { source } }: ViewProps< ProbeTableAttributes > ) {
 	const table = TABLES[ source ];
-	const { model, error } = useSource( source );
+	const { model, error } = useSource( source, {}, anyValue );
 	const view = useDeferredValue( model );
 	const rendered = useMemo( () => table.render( view ), [ table, view ] );
 	if ( error ) {
@@ -342,7 +344,11 @@ function View( { attributes }: ViewProps ) {
  *              schemas.
  * @return The control.
  */
-function Controls( { attributes, setAttributes, schema }: ControlsProps ) {
+function Controls( {
+	attributes,
+	setAttributes,
+	schema,
+}: ControlsProps< Partial< ProbeTableAttributes > > ) {
 	const sources = schema?.source?.enum;
 	if ( ! sources ) {
 		throw new Error( 'probe-table: source enum missing' );
@@ -352,11 +358,7 @@ function Controls( { attributes, setAttributes, schema }: ControlsProps ) {
 			__next40pxDefaultSize
 			__nextHasNoMarginBottom
 			label={ __( 'Probe', 'newspack-nodes' ) }
-			value={
-				'string' === typeof attributes.source
-					? attributes.source
-					: undefined
-			}
+			value={ attributes.source }
 			options={ sources.map( ( value ) => ( {
 				value,
 				label: tableFor( value ).label,
@@ -366,4 +368,8 @@ function Controls( { attributes, setAttributes, schema }: ControlsProps ) {
 	);
 }
 
-export default { View, Controls };
+export default {
+	attributes: isProbeTableAttributes,
+	View,
+	Controls,
+} satisfies CompositionBlockView< ProbeTableAttributes >;

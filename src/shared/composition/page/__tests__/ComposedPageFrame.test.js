@@ -11,6 +11,7 @@ import { registerCompositionEditor } from '../../editorRegistry';
 import ComposedPageFrame from '../ComposedPageFrame';
 import { usePage } from '../pageContext';
 import { answerConfirm } from '@newspack-nodes/shared/test-utils/answerConfirm';
+import { anyValue } from '../../../../runtime/guards';
 
 /** The page's one composed page. */
 const PAGES = { 'roost-7950': { view: null, subject: null } };
@@ -18,6 +19,7 @@ const PAGES = { 'roost-7950': { view: null, subject: null } };
 /** A block that shows its one attribute. */
 const VIEWS = {
 	'acme-7950/kaka': {
+		attributes: anyValue,
 		View: ( { attributes } ) => <p>{ `kaka ${ attributes.call }` }</p>,
 	},
 };
@@ -81,8 +83,9 @@ it( 'offers its blocks a box inside the header slot its controls go to', () => {
 	let offered;
 	const views = {
 		'acme-7950/kaka': {
+			attributes: anyValue,
 			View: function Kaka() {
-				offered = usePage().headerSlot;
+				offered = usePage( anyValue ).headerSlot;
 				return null;
 			},
 		},
@@ -110,7 +113,7 @@ it( 'orders its header: its controls, then its blocks’ toolbars, then the layo
 	/** A block whose toolbar arrives a render after it mounts, as a stream's does. */
 	function Late() {
 		const [ ready, setReady ] = useState( false );
-		const { headerSlot } = usePage();
+		const { headerSlot } = usePage( anyValue );
 		useEffect( () => setReady( true ), [] );
 		return ready && headerSlot
 			? createPortal( <span>toolbar 7976</span>, headerSlot )
@@ -125,7 +128,7 @@ it( 'orders its header: its controls, then its blocks’ toolbars, then the layo
 			canTune
 			canManage={ false }
 			layout={ LAYOUT }
-			views={ { 'acme-7950/kaka': { View: Late } } }
+			views={ { 'acme-7950/kaka': { attributes: anyValue, View: Late } } }
 			headerControlsSlot={ slot }
 			controls={ <span>controls 7976</span> }
 		/>

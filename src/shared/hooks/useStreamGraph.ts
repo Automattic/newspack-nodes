@@ -62,8 +62,12 @@ import {
 	Core,
 	TeeNode,
 	isMessage,
+	isNumber,
 	isRecord,
 	mountExospine,
+	nullable,
+	optional,
+	shaped,
 	useNodeField,
 } from '@newspack-nodes/runtime';
 import usePageVisibility from './usePageVisibility';
@@ -524,21 +528,11 @@ interface ReadReply {
 	cursor: Required< ReadPosition >;
 }
 
-/**
- * @param value A stepped read's answer.
- * @return Whether it is a `read_message` answer.
- */
-function isReadReply( value: unknown ): value is ReadReply {
-	if ( ! isRecord( value ) || ! isRecord( value.cursor ) ) {
-		return false;
-	}
-	const { message, cursor } = value;
-	return (
-		'number' === typeof cursor.segment &&
-		'number' === typeof cursor.offset &&
-		( undefined === message || null === message || isMessage( message ) )
-	);
-}
+/** Whether a stepped read's answer is a `read_message` answer. */
+const isReadReply = shaped< ReadReply >( {
+	message: optional( nullable( isMessage ) ),
+	cursor: shaped( { segment: isNumber, offset: isNumber } ),
+} );
 
 /**
  * The catalog a stream's subscription is chosen from, POLLED as a batched-poll

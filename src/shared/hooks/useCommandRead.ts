@@ -24,10 +24,18 @@
  * this reader may see; a page load starts empty.
  */
 
-import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { Core, formatCommandArgs } from '@newspack-nodes/runtime';
 import { useCommandOnce } from './useCommandOnce';
 import type { CommandAnswer } from './useCommandOnce';
+import { misshapen } from '../../runtime/guards';
+import type { Guard } from '../../runtime/guards';
 
 /** What a command answered: its reply's payload. */
 type Answer = CommandAnswer[ 'result' ];
@@ -90,6 +98,36 @@ function refuseUnknown( hook: string, rest: object ): void {
 			`${ hook }: no such option ${ unknown.join( ', ' ) }`
 		);
 	}
+}
+
+/**
+ * Refuse a hook handed no guard, naming it: every answer it hands on is read.
+ *
+ * @param  hook  The hook and its command, as the refusal names them.
+ * @param  guard What it was handed as its guard.
+ * @throws {TypeError} When that is not a function.
+ */
+export function refuseUnguarded( hook: string, guard: unknown ): void {
+	if ( 'function' !== typeof guard ) {
+		throw new TypeError( `${ hook }: no guard` );
+	}
+}
+
+/**
+ * A guard that runs once per value in a row, answering the last verdict
+ * again while it is handed the same value.
+ *
+ * @param guard The guard.
+ * @return It, run once per value.
+ */
+function readsOnce< T >( guard: Guard< T > ): Guard< T > {
+	let last: { value: unknown; read: boolean } | null = null;
+	return ( value: unknown ): value is T => {
+		if ( ! last || ! Object.is( last.value, value ) ) {
+			last = { value, read: guard( value ) };
+		}
+		return last.read;
+	};
 }
 
 /**
@@ -167,20 +205,26 @@ function dirty( group: string, prefixes: string[] ): void {
  * shows what a write has since changed. A mounted read a write dirtied keeps
  * its answer, marked stale, until the new one lands.
  *
+ * Every answer but null passes `guard` before it is handed on. One it
+ * refuses is never remembered, answers null, and is refused as
+ * `misshapen( command )`; a remembered one it refuses paints nothing.
+ *
  * @param  o Options.
  * @return The answer to `args`, or the refusal alone; `loading` while it is
  *   owed with nothing remembered; `stale` while a remembered answer stands
  *   in, received at `updatedAt` (epoch seconds); and `refresh()`, which asks
  *   the same question again.
- * @throws {TypeError} On an option it does not take, or a group, CI, scope or
- *   command other than its first render's; remount under a React key instead.
+ * @throws {TypeError} On an option it does not take, no guard, or a group,
+ *   CI, scope or command other than its first render's; remount under a
+ *   React key instead.
  */
-export function useCommandRead( {
+export function useCommandRead< T >( {
 	group,
 	ci = '',
 	scope,
 	command,
 	args,
+	guard,
 	retry = true,
 	...rest
 }: {
@@ -200,10 +244,14 @@ export function useCommandRead( {
 	command: string;
 	/** Its argument tokens, or null to ask nothing. */
 	args: string[] | null;
+	/** Whether a value is the answer the command's producer sends. */
+	guard: Guard< T >;
 	/** False declines re-asking a request that went missing; true when omitted. */
 	retry?: boolean;
 } ) {
-	refuseUnknown( `useCommandRead( { command: '${ command }' } )`, rest );
+	const hook = `useCommandRead( { command: '${ command }' } )`;
+	refuseUnknown( hook, rest );
+	refuseUnguarded( hook, guard );
 	const key = JSON.stringify( args );
 	const keyRef = useRef( key );
 	keyRef.current = key;
@@ -213,6 +261,7 @@ export function useCommandRead( {
 	// The question a write dirtied while it was asked, its answer still shown.
 	const heldRef = useRef< string | null >( null );
 	const [ , bump ] = useState( 0 );
+	const readsAnswer = useMemo( () => readsOnce( guard ), [ guard ] );
 	const { run, abandon, result, error, answeredArgs } = useCommandOnce( {
 		group,
 		ci,
@@ -233,7 +282,7 @@ export function useCommandRead( {
 			freshRef.current = JSON.stringify( question );
 			freshAtRef.current = Core.now();
 			heldRef.current = null;
-			if ( refused ) {
+			if ( refused || ! ( null === landed || readsAnswer( landed ) ) ) {
 				groupOf( group ).answers.delete( entry );
 			} else {
 				remember( group, entry, landed );
@@ -294,12 +343,19 @@ export function useCommandRead( {
 		current || held || null === args
 			? undefined
 			: groupOf( group ).answers.get( cacheKey( command, ci, args ) );
+	const shown = current || held ? result : remembered?.answer ?? null;
+	const misshaped = null !== shown && ! readsAnswer( shown );
+	const answer = misshaped ? null : shown;
+	const recalled = undefined !== remembered && ! misshaped;
+	const recalledAt = recalled ? remembered.at : null;
 	return {
-		answer: current || held ? result : remembered?.answer ?? null,
-		error: current ? error : null,
-		loading: null !== args && ! current && ! held && ! remembered,
-		stale: held || Boolean( remembered ),
-		updatedAt: held ? freshAtRef.current : remembered?.at ?? null,
+		answer,
+		error: current
+			? error ?? ( misshaped ? misshapen( command ) : null )
+			: null,
+		loading: null !== args && ! current && ! held && ! recalled,
+		stale: held || recalled,
+		updatedAt: held ? freshAtRef.current : recalledAt,
 		refresh,
 	};
 }
@@ -340,21 +396,30 @@ export function commandArgs(
  * still queued when the hook unmounts or the page is left goes all the same,
  * because a write declares it.
  *
+ * A landed answer `guard` does not read, null included, still dirties, since
+ * the write took effect, but skips `refresh`: `onRefused` is handed
+ * `misshapen( command )` and `onUnread` the tokens, and the write reads as
+ * refused so until a readable answer to the same tokens lands.
+ *
  * @param  command The write verb.
  * @param  o       Options.
- * @return `run()`, the last answer, the last refusal, the arguments the last
- *   reply answered, and whether a send is still owed its reply.
- * @throws {TypeError} On an option it does not take, or a group, CI, scope or
- *   command other than its first render's; remount under a React key instead.
+ * @return `run()`, the last answer its guard read, the last refusal, the
+ *   arguments the last reply answered, and whether a send is still owed its
+ *   reply.
+ * @throws {TypeError} On an option it does not take, no guard, or a group,
+ *   CI, scope or command other than its first render's; remount under a
+ *   React key instead.
  */
-export function useCommandWrite(
+export function useCommandWrite< T >(
 	command: string,
 	{
 		group,
 		ci,
 		scope,
+		guard,
 		refresh,
 		onRefused,
+		onUnread,
 		dirties = [],
 		...rest
 	}: {
@@ -371,10 +436,14 @@ export function useCommandWrite(
 		 * when omitted.
 		 */
 		scope?: string;
+		/** Whether a value is the answer the command's producer sends. */
+		guard: Guard< T >;
 		/** Runs once a send lands, given its answer and the tokens it echoes. */
-		refresh?: ( answer: Answer, tokens: string[] ) => void;
-		/** Runs once a send is refused. */
+		refresh?: ( answer: T, tokens: string[] ) => void;
+		/** Runs once a send is refused, or its answer is unreadable. */
 		onRefused?: ( tokens: string[], error: string ) => void;
+		/** Runs once a send lands with an answer its guard does not read. */
+		onUnread?: ( tokens: string[] ) => void;
 		/**
 		 * Cache-key prefixes a landed send forgets and re-reads: `<verb>:` for
 		 * that verb from every CI, `<verb>:<ci>:` from one.
@@ -382,7 +451,10 @@ export function useCommandWrite(
 		dirties?: string[];
 	}
 ) {
-	refuseUnknown( `useCommandWrite( '${ command }' )`, rest );
+	const hook = `useCommandWrite( '${ command }' )`;
+	refuseUnknown( hook, rest );
+	refuseUnguarded( hook, guard );
+	const reads = useMemo( () => readsOnce( guard ), [ guard ] );
 	const {
 		run: send,
 		result,
@@ -402,6 +474,11 @@ export function useCommandWrite(
 				return;
 			}
 			dirty( group, dirties );
+			if ( ! reads( landed ) ) {
+				onRefused?.( args, misshapen( command ) );
+				onUnread?.( args );
+				return;
+			}
 			refresh?.( landed, args );
 		},
 	} );
@@ -413,7 +490,16 @@ export function useCommandWrite(
 		},
 		[ send ]
 	);
-	return { run, answer: result, refusal: error, answeredArgs, pending };
+	const readable = reads( result );
+	const answer = readable ? result : null;
+	const unread = null === error && null !== answeredArgs && ! readable;
+	return {
+		run,
+		answer,
+		refusal: unread ? misshapen( command ) : error,
+		answeredArgs,
+		pending,
+	};
 }
 
 /**

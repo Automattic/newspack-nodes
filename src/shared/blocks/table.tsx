@@ -12,55 +12,36 @@ import { filterSortAndPaginate } from '@wordpress/dataviews';
 import type { Field, View } from '@wordpress/dataviews';
 import { __ } from '@wordpress/i18n';
 import type { ComponentType, ReactElement } from 'react';
-import { isRecord, optionalIs } from '../../runtime/message';
 import DataViewsList from '../components/DataViewsList';
-import { attributesOf } from '../composition/CompositionView';
-import type { BlockAttributes } from '../composition/CompositionView';
 import Section from '../components/Section';
 import { sourceDeclaration, stableJson } from '../sources';
 import { display, sourceBlock } from './sourceBlock';
 import type { BlockField, BlockRenderProps } from './sourceBlock';
+import {
+	anyValue,
+	arrayOf,
+	isNumber,
+	isString,
+	nullable,
+	oneOf,
+	optional,
+	recordOf,
+	shaped,
+} from '../../runtime/guards';
 
 /** One row of the source's model, its values by field key. */
 type Row = Readonly< Record< string, unknown > >;
 
 /** The attributes the table reads. */
-interface TableAttributes extends BlockAttributes {
+type TableAttributes = {
 	source: string;
 	sort: { field: string; direction: 'asc' | 'desc' };
 	perPage: number;
 	title?: string;
-}
+};
 
-/**
- * @param a The block's attributes.
- * @return Whether they hold what the table reads.
- */
-function isTableAttributes( a: BlockAttributes ): a is TableAttributes {
-	const { sort } = a;
-	return (
-		'string' === typeof a.source &&
-		isRecord( sort ) &&
-		'string' === typeof sort.field &&
-		( 'asc' === sort.direction || 'desc' === sort.direction ) &&
-		'number' === typeof a.perPage &&
-		optionalIs( a.title, 'string' )
-	);
-}
-
-/**
- * @param model The source's model.
- * @return Whether it is a list of rows, or none yet.
- */
-function isRowList( model: unknown ): model is Row[] | null {
-	return (
-		null === model ||
-		( Array.isArray( model ) &&
-			model.every(
-				( row ) => isRecord( row ) && ! Array.isArray( row )
-			) )
-	);
-}
+/** Whether the source's model is a list of rows, or none yet. */
+const isRowList = nullable( arrayOf( recordOf( anyValue ) ) );
 
 /**
  * The DataViews field for one of the block's fields.
@@ -90,12 +71,8 @@ function Table( {
 	attributes,
 	model,
 	fields,
-}: BlockRenderProps< 'rows' > ): ReactElement {
-	const { sort, perPage } = attributesOf(
-		'newspack-nodes/table',
-		attributes,
-		isTableAttributes
-	);
+}: BlockRenderProps< 'rows', TableAttributes > ): ReactElement {
+	const { sort, perPage } = attributes;
 	return (
 		<Rows
 			key={ stableJson( { sort, perPage } ) }
@@ -114,15 +91,10 @@ function Table( {
  * @return The table.
  */
 function Rows( {
-	attributes,
+	attributes: { sort, perPage, title, source },
 	model,
 	fields: named,
-}: BlockRenderProps< 'rows' > ): ReactElement {
-	const { sort, perPage, title, source } = attributesOf(
-		'newspack-nodes/table',
-		attributes,
-		isTableAttributes
-	);
+}: BlockRenderProps< 'rows', TableAttributes > ): ReactElement {
 	if ( ! isRowList( model ) ) {
 		throw new TypeError( `table: ${ source } rows missing` );
 	}
@@ -165,4 +137,13 @@ export default sourceBlock( Table, {
 	kind: 'rows',
 	list: 'columns',
 	settings: [ 'title', 'perPage' ],
+	attributes: shaped< TableAttributes >( {
+		source: isString,
+		sort: shaped( {
+			field: isString,
+			direction: oneOf( 'asc', 'desc' ),
+		} ),
+		perPage: isNumber,
+		title: optional( isString ),
+	} ),
 } );

@@ -80,6 +80,92 @@ Breaking changes that affect a plugin built on the substrate — topology files,
   `RenderModal`, `modalSize`, `modalHeader`, `hideModalHeader` or
   `modalFocusOnMount` is not supported in a checked list's toolbar; give the
   action a `callback` that opens a `Modal` of its own.
+- **Guards come from `@newspack-nodes/runtime`.** A plugin's own copy of
+  `shaped`, `arrayOf`, `recordOf`, `nullable`, `optional`, `oneOf`, the
+  scalar guards or `misshapen` is deleted and imported from there.
+- **`optionalIs()`, `nullableIs()` and `isStringList()` are removed.**
+  `optionalIs( value.x, 'number' )` becomes `optional( isNumber )( value.x )`,
+  `nullableIs( value.x, 'string' )` becomes `nullable( isString )( value.x )`
+  and `isStringList( value.x )` becomes `arrayOf( isString )( value.x )`;
+  build a guard used inside a component once, at module scope. A guard that
+  reads a record field by field becomes `shaped< T >( { … } )`.
+- **`useCommandRead()` and `useCommandWrite()` take a `guard`.**
+  `useCommandRead( { group, ci, scope, command, args } )` becomes
+  `useCommandRead( { group, ci, scope, command, args, guard } )`, and
+  `useCommandWrite( command, { group, ci, scope, dirties } )` becomes
+  `useCommandWrite( command, { group, ci, scope, dirties, guard } )`, the
+  guard reading what the command's producer sends; a raw read passes
+  `anyValue`. The `as` cast on `answer` goes. A write that must act on an
+  answer it cannot read takes `onUnread( tokens )`.
+- **Page state keys declare a guard, and `usePageState` comes from
+  `definePageState()`.** `definePageState( { refresh: { default: '30' } } )`
+  becomes `export const { usePageState } = definePageState( { refresh: {
+  default: '30', is: oneOf( '10', '30', '60' ) } } )`, and a block imports
+  `usePageState` from that module instead of
+  `@newspack-nodes/shared/composition/page`; its value is typed, so a read's
+  `String()` or `typeof` re-check goes. A page of its own wraps its tree in
+  the `PageStateProvider` the same call returns. A block reading a key named
+  at run time reads `usePageStateValue( key )`, which answers `unknown`. A
+  write the guard refuses throws at its setter, where a reader threw on it,
+  so a test expecting the refusal calls the setter inside `expect()`. A
+  bar-reflected key's `parse` answers `unknown` and the guard narrows it, so
+  a plugin's `scalarParam()` or `listParam()` helper goes.
+- **`usePage()` takes a guard.** `usePage() as MyPage` becomes
+  `usePage( isMyPage )`, answering `ComposedPageValue & MyPage`;
+  `usePage( anyValue )` reads the substrate's fields alone.
+- **A source declares its params as guards; `useSource()` takes a model
+  guard.** `params: [ 'window', 'urls' ]` becomes
+  `params: { window: isString, urls: arrayOf( isString ) }`, and a source
+  with no params declares `params: {}`. `args`, `scope`, `transform`,
+  `subscribe` and `derive` then take typed params, so their casts go.
+  `useSource( name, params )` becomes `useSource( name, params, isMyModel )`,
+  its `model` typed `MyModel | null`; a raw read passes `anyValue`, and a
+  read handing no guard throws `useSource: no guard`. `useCommandSource()` is
+  unchanged. A plugin that checks its models after `useSource()`, through a
+  `useModel( name, params, shape )` of its own, deletes it and hands
+  `useSource()` the shape's guard.
+- **A source declares its model's guard.** Every declaration adds
+  `model: isMyModel`, typing `transform`'s and `derive`'s result and the
+  model `caption` and each field's `value` take, so a `( model: unknown )`
+  reader and its `isRecord()` checks go. A figure's `format`, `modifier` and
+  `shown` take the value its `value` derives: `format: ( n: unknown ) =>
+  'number' === typeof n ? f( n ) : '—'` becomes `format: f` beside a
+  `value` returning a number. A figure reading the model's own key keeps
+  `unknown` parts; give it a `value` to type them. A `rows` field's `format`
+  and `cell` still read `unknown`.
+- **`DataViewsList` types a row's extra props from `rowProps`.** A row or a
+  field render taking props beside its item no longer needs a cast:
+  `<DataViewsList render={ Row } rowProps={ { onOpen } } />` types `Row` as
+  `ComponentType< { item: Item } & { onOpen } >`. A wrapper that forwards
+  `DataViewsListProps< Item >` declares
+  `DataViewsListProps< Item, RowProps >` and passes `rowProps`, and a cell
+  type of its own becomes `Cell< Item, RowProps >`, its field
+  `ListField< Item, RowProps >`. Every field's render now takes the row
+  props, where only a column's did.
+- **A views map entry declares its attributes' guard.**
+  `{ View, Controls }`, with `attributes as MyAttributes` inside each,
+  becomes `{ attributes: isMyAttributes, View, Controls }`, with
+  `View( { attributes }: ViewProps< MyAttributes > )` and
+  `Controls( …: ControlsProps< Partial< MyAttributes > > )`; a block that
+  reads no attribute declares `attributes: isRecord`. A source block passes
+  its guard to `sourceBlock( Render, { kind, list, attributes } )`. Each
+  entry adds `satisfies CompositionBlockView< MyAttributes >`, which refuses
+  a `View` typed for attributes its guard does not read.
+- **A source's parts take what their guards read.** A `transform` declaring
+  `( answer: MyShape )` becomes `( answer: unknown )`, narrowed by the
+  model guard; a `derive` takes `unknown[]`. A `value` field's `format` takes
+  what its `value( model )` returns, `null` included; one without `value`
+  takes `unknown`.
+- **`useQueryParamState()` and `useQueryParamList()` take a guard second.**
+  `useQueryParamState( 'view', restore, encode )` becomes
+  `useQueryParamState( 'view', isView, restore, encode )`, answering the
+  guard's type, so a re-check after the hook goes. A write the guard refuses
+  throws, where it cleared the param.
+- **`TabBar` types `onPick` by its tabs' ids.** A cast on `onPick`'s id goes;
+  declare the tabs with their id union. A select value naming no tab now
+  picks nothing, where `onPick` was handed `''`.
+- **`attemptEach()` and `messageOf()` come from `@newspack-nodes/runtime`.**
+  A plugin's own copy of either is deleted.
 
 ## 2.160.0
 

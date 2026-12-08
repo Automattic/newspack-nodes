@@ -29,6 +29,7 @@ import {
 	SourcesProvider,
 } from '..';
 import * as registry from '../registry';
+import { anyValue, isString, nullable, shaped } from '../../../runtime/guards';
 
 /** The view the pukeko poll lands on, holding the transform's model. */
 class PukekoViewNode extends SliceViewNode {
@@ -73,6 +74,8 @@ class PukekoTransformNode extends Node {
 
 registerSource( 'nodes/pukeko-7870', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'swamp-7870',
 	ci: 'reed-7870',
 	command: 'graze',
@@ -83,6 +86,8 @@ registerSource( 'nodes/pukeko-7870', {
 
 registerSource( 'nodes/kahu-7871', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'swamp-7871',
 	ci: 'reed-7871',
 	command: 'soar',
@@ -92,6 +97,8 @@ registerSource( 'nodes/kahu-7871', {
 
 registerSource( 'nodes/ruru-7873', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'swamp-7873',
 	ci: 'reed-7873',
 	command: 'hoot',
@@ -101,6 +108,8 @@ registerSource( 'nodes/ruru-7873', {
 
 registerSource( 'nodes/ruru-7874', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'swamp-7874',
 	ci: 'reed-7874',
 	command: 'screech',
@@ -111,28 +120,32 @@ registerSource( 'nodes/ruru-7874', {
 
 registerSource( 'nodes/kereru-7876', {
 	kind: 'poll',
+	model: anyValue,
 	group: 'canopy-7876',
 	ci: 'reed-7876',
 	command: 'perch',
 	args: ( { tree } ) => ( tree ? [ tree ] : null ),
 	transform: ( answer ) => answer,
 	scope: ( { forest } ) => forest,
-	params: [ 'tree', 'forest' ],
+	params: { tree: nullable( isString ), forest: isString },
 	intervalMs: 60000,
 } );
 
 registerSource( 'nodes/tui-7880', {
 	kind: 'command',
+	model: anyValue,
 	group: 'canopy-7880',
 	ci: 'reed-7880',
 	command: 'sip',
 	args: ( { flower } ) => [ flower ],
 	scope: ( { valley } ) => valley,
-	params: [ 'flower', 'valley' ],
+	params: { flower: isString, valley: isString },
 } );
 
 registerSource( 'nodes/tui-7881', {
 	kind: 'command',
+	model: anyValue,
+	params: {},
 	group: 'canopy-7881',
 	ci: 'reed-7881',
 	command: 'warble',
@@ -142,6 +155,8 @@ registerSource( 'nodes/tui-7881', {
 
 registerSource( 'nodes/tui-7882', {
 	kind: 'command',
+	model: anyValue,
+	params: {},
 	group: 'canopy-7882',
 	ci: 'reed-7882',
 	command: 'trill',
@@ -150,6 +165,8 @@ registerSource( 'nodes/tui-7882', {
 
 registerSource( 'nodes/marsh-7872', {
 	kind: 'derived',
+	model: anyValue,
+	params: {},
 	from: [ 'nodes/pukeko-7870', 'nodes/kahu-7871' ],
 	derive: ( [ pukeko, kahu ] ) => ( {
 		joined: `${ pukeko.roost } over ${ kahu.thermal }`,
@@ -207,13 +224,17 @@ afterEach( () => {
 } );
 
 function Roost( { onState } ) {
-	const state = useSource( 'nodes/pukeko-7870' );
+	const state = useSource( 'nodes/pukeko-7870', {}, anyValue );
 	onState?.( state );
 	return <p>{ state.model?.roost ?? 'waiting' }</p>;
 }
 
 function Marsh() {
-	const { model, loading, error } = useSource( 'nodes/marsh-7872' );
+	const { model, loading, error } = useSource(
+		'nodes/marsh-7872',
+		{},
+		anyValue
+	);
 	if ( error ) {
 		return <p>{ `refused: ${ error }` }</p>;
 	}
@@ -277,6 +298,44 @@ describe( 'a poll over a view class', () => {
 	} );
 } );
 
+describe( 'a poll over a view whose model its declaration refuses', () => {
+	/** A view whose model holds no roost, only its own refusal. */
+	class FloodedViewNode extends SliceViewNode {
+		emptySlice() {
+			return { roost: null, error: 'flooded-7878', loading: false };
+		}
+	}
+
+	registerSource( 'nodes/pukeko-7878', {
+		kind: 'poll',
+		params: {},
+		model: shaped( { roost: isString } ),
+		group: 'swamp-7878',
+		ci: 'reed-7878',
+		command: 'wade',
+		viewClass: FloodedViewNode,
+		intervalMs: 60000,
+	} );
+
+	it( 'shows the view’s own error rather than the shape’s', async () => {
+		function Wade() {
+			const { model, error } = useSource(
+				'nodes/pukeko-7878',
+				{},
+				anyValue
+			);
+			return <p>{ `${ error } ${ model }` }</p>;
+		}
+		render(
+			<SourcesProvider>
+				<Wade />
+			</SourcesProvider>
+		);
+
+		expect( await screen.findByText( 'flooded-7878 null' ) ).toBeTruthy();
+	} );
+} );
+
 describe( 'a poll whose answer never comes', () => {
 	/**
 	 * Read one source and show nothing.
@@ -285,7 +344,7 @@ describe( 'a poll whose answer never comes', () => {
 	 * @return {null} Nothing.
 	 */
 	function Waits( { name } ) {
-		useSource( name );
+		useSource( name, {}, anyValue );
 		return null;
 	}
 
@@ -421,7 +480,7 @@ describe( 'sources held still', () => {
  * @return {import('react').ReactElement} The count.
  */
 function Perch( { tree, forest, onState } ) {
-	const state = useSource( 'nodes/kereru-7876', { tree, forest } );
+	const state = useSource( 'nodes/kereru-7876', { tree, forest }, anyValue );
 	onState?.( state );
 	return <p>{ state.model ? `birds ${ state.model.birds }` : 'no birds' }</p>;
 }
@@ -563,8 +622,9 @@ describe( 'a derived source whose params change', () => {
 	it( 'shows its last model, stale, until the new key derives one', async () => {
 		registerSource( 'nodes/forest-7877', {
 			kind: 'derived',
+			model: anyValue,
 			from: [ 'nodes/kereru-7876' ],
-			params: [ 'tree', 'forest' ],
+			params: { tree: isString, forest: isString },
 			derive: ( [ kereru ] ) => ( { flock: kereru?.birds ?? 0 } ),
 		} );
 		/**
@@ -572,10 +632,14 @@ describe( 'a derived source whose params change', () => {
 		 * @return {import('react').ReactElement} The flock.
 		 */
 		function Forest( { tree } ) {
-			const { model } = useSource( 'nodes/forest-7877', {
-				tree,
-				forest: 'waipoua-7876',
-			} );
+			const { model } = useSource(
+				'nodes/forest-7877',
+				{
+					tree,
+					forest: 'waipoua-7876',
+				},
+				anyValue
+			);
 			return <p>{ model ? `flock ${ model.flock }` : 'no flock' }</p>;
 		}
 		const { rerender } = render(
@@ -599,8 +663,9 @@ describe( 'a derived source declaring no scope', () => {
 	it( 'shows nothing of another input scope while the new key derives', async () => {
 		registerSource( 'nodes/grove-7878', {
 			kind: 'derived',
+			model: anyValue,
 			from: [ 'nodes/kereru-7876' ],
-			params: [ 'tree', 'forest' ],
+			params: { tree: isString, forest: isString },
 			derive: ( [ kereru ] ) => ( { flock: kereru?.birds ?? 0 } ),
 		} );
 		/**
@@ -608,7 +673,11 @@ describe( 'a derived source declaring no scope', () => {
 		 * @return {import('react').ReactElement} The flock.
 		 */
 		function Grove( { tree, forest } ) {
-			const { model } = useSource( 'nodes/grove-7878', { tree, forest } );
+			const { model } = useSource(
+				'nodes/grove-7878',
+				{ tree, forest },
+				anyValue
+			);
 			return <p>{ model ? `grove ${ model.flock }` : 'no grove' }</p>;
 		}
 		const { rerender } = render(
@@ -628,6 +697,67 @@ describe( 'a derived source declaring no scope', () => {
 	} );
 } );
 
+describe( 'params a scoped source refuses', () => {
+	registerSource( 'nodes/grove-7883', {
+		kind: 'derived',
+		model: anyValue,
+		from: [ 'nodes/kereru-7876' ],
+		params: { tree: nullable( isString ), forest: isString },
+		derive: ( [ kereru ] ) => kereru,
+	} );
+
+	/**
+	 * @param {{name: string}} props The source.
+	 * @return {import('react').ReactElement} Its refusal, or what it shows.
+	 */
+	function Refused( { name } ) {
+		const { error } = useSource(
+			name,
+			{ tree: 'rimu-7883', forest: 7883 },
+			anyValue
+		);
+		return <p>{ error ?? 'read' }</p>;
+	}
+
+	it( 'answers an input’s refusal of params its derived source reads', async () => {
+		registerSource( 'nodes/grove-7884', {
+			kind: 'derived',
+			model: anyValue,
+			from: [ 'nodes/kereru-7876' ],
+			params: { tree: nullable( isString ), forest: anyValue },
+			derive: ( [ kereru ] ) => kereru,
+		} );
+		render(
+			<SourcesProvider>
+				<Refused name="nodes/grove-7884" />
+			</SourcesProvider>
+		);
+
+		expect(
+			await screen.findByText(
+				"source 'nodes/kereru-7876' is read with params its declaration refuses"
+			)
+		).toBeTruthy();
+	} );
+
+	it.each( [ 'nodes/kereru-7876', 'nodes/grove-7883' ] )(
+		'answers %s’s refusal rather than throwing',
+		async ( name ) => {
+			render(
+				<SourcesProvider>
+					<Refused name={ name } />
+				</SourcesProvider>
+			);
+
+			expect(
+				await screen.findByText(
+					`source '${ name }' is read with params its declaration refuses`
+				)
+			).toBeTruthy();
+		}
+	);
+} );
+
 /**
  * Read the tui's nectar under a flower and a valley.
  *
@@ -635,7 +765,7 @@ describe( 'a derived source declaring no scope', () => {
  * @return {import('react').ReactElement} The sips.
  */
 function Sip( { flower, valley, onState } ) {
-	const state = useSource( 'nodes/tui-7880', { flower, valley } );
+	const state = useSource( 'nodes/tui-7880', { flower, valley }, anyValue );
 	onState?.( state );
 	return <p>{ state.model ? `sips ${ state.model.sips }` : 'no sips' }</p>;
 }
@@ -690,7 +820,7 @@ describe( 'a command whose answer never comes', () => {
 	 * @return {null} Nothing.
 	 */
 	function Waits( { name, onState } ) {
-		const state = useSource( name );
+		const state = useSource( name, {}, anyValue );
 		onState?.( state );
 		return null;
 	}

@@ -20,6 +20,7 @@ import { steppedClock } from '@newspack-nodes/shared/test-utils/steppedClock';
 import { registerSource, SourcesProvider, useSource } from '../../sources';
 import { buildAlignedSeries } from '../../utils/buildAlignedSeries';
 import timeChart from '../time-chart';
+import { anyValue } from '../../../runtime/guards';
 
 /** The poll's cadence, distinct from every default. */
 const KOKAKO_MS = 6000;
@@ -37,6 +38,8 @@ const CLIMB = {
 
 registerSource( 'kokako-7850', {
 	kind: 'poll',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7850',
 	ci: 'tern-7850',
 	command: 'chime',
@@ -52,7 +55,7 @@ registerSource( 'kokako-7850', {
  * @return {import('react').ReactElement} The count.
  */
 function Ticks() {
-	const { model } = useSource( 'kokako-7850' );
+	const { model } = useSource( 'kokako-7850', {}, anyValue );
 	return <p>{ `ticks ${ model?.ticks ?? 0 }` }</p>;
 }
 

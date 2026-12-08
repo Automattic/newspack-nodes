@@ -15,6 +15,8 @@
  * keeps the first seven fields of a longer one.
  */
 
+import { isRecord } from './guards';
+
 /**
  * Bitmask of the TM_* flags below. Test it with `&` — a strict `===` misses
  * every composite, and composites are routine (`TM_COMMAND | TM_RESPONSE`).
@@ -292,58 +294,6 @@ export function unpack( s: string ): Message {
  */
 function isFrame( d: unknown ): d is Message {
 	return Array.isArray( d ) && d.length > LAST_VALUE_INDEX;
-}
-
-/**
- * Whether a value can be read by key: a struct VALUE or a command object.
- *
- * @param value Any VALUE, or a field of one.
- * @return True for a non-null object, an array included.
- */
-export function isRecord( value: unknown ): value is Record< string, unknown > {
-	return null !== value && 'object' === typeof value;
-}
-
-/**
- * @param value A field of a wire value.
- * @return Whether it is a list of strings.
- */
-export function isStringList( value: unknown ): value is string[] {
-	return (
-		Array.isArray( value ) &&
-		value.every( ( one ) => 'string' === typeof one )
-	);
-}
-
-/**
- * @param value An optional field of a wire value.
- * @param type  The `typeof` it holds when present.
- * @return Whether it is absent or holds that type.
- */
-export function optionalIs(
-	value: unknown,
-	type: 'string' | 'number' | 'boolean'
-): boolean {
-	return undefined === value || type === typeof value;
-}
-
-/** Each `typeof` name `nullableIs()` takes, by the type it names. */
-interface TypeOfName {
-	string: string;
-	number: number;
-	boolean: boolean;
-}
-
-/**
- * @param value A nullable field of a wire value.
- * @param type  The `typeof` it holds when not null.
- * @return Whether it is null or holds that type.
- */
-export function nullableIs< K extends keyof TypeOfName >(
-	value: unknown,
-	type: K
-): value is TypeOfName[ K ] | null {
-	return null === value || type === typeof value;
 }
 
 /**

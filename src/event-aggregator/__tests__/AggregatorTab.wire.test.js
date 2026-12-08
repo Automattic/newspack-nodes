@@ -18,7 +18,7 @@ const SERVERS = [ 'kea-7950', 'kaka-7950' ].map( ( id ) => ( {
 	id,
 	vault_id: `${ id }-vault`,
 	url: `https://${ id }.example.test`,
-	partitions: { 0: { connected: true, last_response: 1790000400 } },
+	partitions: [ { connected: true, last_response: 1790000400 } ],
 	readers: [],
 } ) );
 

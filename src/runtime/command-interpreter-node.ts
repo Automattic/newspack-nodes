@@ -58,9 +58,9 @@ import {
 	newMessage,
 	asList,
 	asString,
-	isRecord,
 } from './message';
 import type { Message } from './message';
+import { isRecord } from './guards';
 
 /**
  * One node's raw dispatch-profile record, as `_router` accumulates it.

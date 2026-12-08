@@ -14,9 +14,9 @@ import {
 	TM_COMMAND,
 	TM_ERROR,
 	TM_RESPONSE,
-	isRecord,
 } from './message';
 import type { Message } from './message';
+import { isRecord } from './guards';
 
 /** Seconds an unanswered ask stands before the next trigger asks again. */
 const RETRY_AFTER_S = 15;

@@ -1,8 +1,9 @@
 import { Node, kindGuard } from '../../runtime/node';
 import { ReactBridge } from '../../runtime/react-bridge';
-import { TIMESTAMP, VALUE, isRecord } from '../../runtime/message';
+import { TIMESTAMP, VALUE } from '../../runtime/message';
 import type { Message } from '../../runtime/message';
 import type { NodeSchemaRecord } from '../../runtime/node';
+import { isRecord } from '../../runtime/guards';
 
 /**
  * One settings change on the timeline: its arrival sequence, its instant and

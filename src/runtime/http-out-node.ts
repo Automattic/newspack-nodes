@@ -34,7 +34,6 @@ import {
 	TM_COMMAND,
 	TM_RESPONSE,
 	TM_ERROR,
-	isRecord,
 } from './message';
 import type { Message } from './message';
 import { byteLength, IoTelemetry } from './io-telemetry';
@@ -42,6 +41,7 @@ import { defaultTransport } from './command-transport';
 import type { CommandTransport } from './command-transport';
 import { attemptEach, messageOf, raise } from './failures';
 import names from './reserved-node-names.json';
+import { isRecord } from './guards';
 
 /**
  * The TM_ERROR an undelivered command earns, addressed back to its minter.

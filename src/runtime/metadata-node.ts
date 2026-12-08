@@ -16,17 +16,19 @@ import { isHidden, targetsOf } from './node';
 import type { Node, NodeSchemaRecord, ShellNamed } from './node';
 import type { NodeRegistry } from './node-registry';
 import { LIVE_POLL_INTERVAL_MS, PollerNode } from './poller-node';
-import {
-	VALUE,
-	isRecord,
-	isStringList,
-	optionalIs,
-	payloadOf,
-} from './message';
+import { VALUE, payloadOf } from './message';
 import type { Message } from './message';
 import type { ReadPosition } from './log-position';
 import { RouterNode } from './router-node';
 import reservedNames from './reserved-node-names.json';
+import {
+	arrayOf,
+	isBoolean,
+	isRecord,
+	isString,
+	optional,
+	shaped,
+} from './guards';
 
 /**
  * The shell name a row reports: a stub's declared one, else the class name
@@ -399,28 +401,16 @@ export interface MetadataGraphEdge {
 	config_slots?: string[];
 }
 
-/**
- * @param value An edge a server answer carries.
- * @return Whether it is a `MetadataGraphEdge`.
- */
-export function isMetadataGraphEdge(
-	value: unknown
-): value is MetadataGraphEdge {
-	if ( ! isRecord( value ) ) {
-		return false;
-	}
-	const { roles } = value;
-	return (
-		'string' === typeof value.from &&
-		'string' === typeof value.to &&
-		optionalIs( value.registration, 'boolean' ) &&
-		optionalIs( value.event, 'string' ) &&
-		optionalIs( value.virtual, 'boolean' ) &&
-		( undefined === roles || isStringList( roles ) ) &&
-		( undefined === value.config_slots ||
-			isStringList( value.config_slots ) )
-	);
-}
+/** Whether an edge a server answer carries is a `MetadataGraphEdge`. */
+export const isMetadataGraphEdge = shaped< MetadataGraphEdge >( {
+	from: isString,
+	to: isString,
+	registration: optional( isBoolean ),
+	event: optional( isString ),
+	virtual: optional( isBoolean ),
+	roles: optional( arrayOf( isString ) ),
+	config_slots: optional( arrayOf( isString ) ),
+} );
 
 /**
  * A parsed `dump_metadata` payload, ready for the canvas.

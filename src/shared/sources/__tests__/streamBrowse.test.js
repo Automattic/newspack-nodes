@@ -12,11 +12,9 @@ import { Core, Node, ReactBridge, VALUE } from '@newspack-nodes/runtime';
 import { isControl } from '@newspack-nodes/shared/helpers/controlMsg';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
 import { steppedClock } from '@newspack-nodes/shared/test-utils/steppedClock';
-import {
-	definePageState,
-	usePageState,
-} from '../../composition/page/pageState';
+import { definePageState } from '../../composition/page/pageState';
 import { registerSource, SourcesProvider, useSource } from '..';
+import { anyValue, isString } from '../../../runtime/guards';
 
 /** The glob, distinct from every real log's. */
 const GLOB = 'pipit.*';
@@ -47,6 +45,8 @@ class PipitViewNode extends ReactBridge( Node ) {
 
 registerSource( 'pipit-7950', {
 	kind: 'stream',
+	model: anyValue,
+	params: {},
 	group: 'alpine-7950',
 	subscribe: () => GLOB,
 	viewClass: PipitViewNode,
@@ -56,13 +56,17 @@ registerSource( 'pipit-7950', {
 
 registerSource( 'piwakawaka-7951', {
 	kind: 'stream',
+	model: anyValue,
+	params: {},
 	subscribe: () => 'piwakawaka.p1',
 	viewClass: PipitViewNode,
 	mode: 'follow',
 	cadence: 'beat',
 } );
 
-const PageState = definePageState( { beat: { default: '3000' } } );
+const { PageStateProvider: PageState, usePageState } = definePageState( {
+	beat: { default: '3000', is: isString },
+} );
 
 const MIXED = [
 	{ key: 'pipit.p0', label: 'pipit.p0' },
@@ -97,7 +101,7 @@ afterEach( () => {
 
 /** Reads the browsed source, keeping what it hands its readers. */
 function Reader() {
-	stream = useSource( 'pipit-7950' ).stream;
+	stream = useSource( 'pipit-7950', {}, anyValue ).stream;
 	return null;
 }
 
@@ -243,7 +247,7 @@ describe( 'a stream on a cadence', () => {
 	/** Reads the cadenced source, and holds a setter for its key. */
 	let setBeat;
 	function Beat() {
-		stream = useSource( 'piwakawaka-7951' ).stream;
+		stream = useSource( 'piwakawaka-7951', {}, anyValue ).stream;
 		setBeat = usePageState( 'beat', { writes: true } )[ 1 ];
 		return null;
 	}

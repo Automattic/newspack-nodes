@@ -25,11 +25,11 @@ import {
 	TM_ERROR,
 	TM_COMMAND,
 	TM_NOREPLY,
-	isRecord,
 	newMessage,
 } from './message';
 import type { Message } from './message';
 import names from './reserved-node-names.json';
+import { isRecord } from './guards';
 
 /**
  * The one cadence every hitchhiking poller rides, in milliseconds.

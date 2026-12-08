@@ -19,7 +19,6 @@ import { useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { Core } from '../runtime/core';
-import { isRecord } from '../runtime/message';
 import { useSessionsGraph } from './hooks/useSessionsGraph';
 import Modal, { ModalHeader } from '@newspack-nodes/shared/components/Modal';
 import { primaryButtonClass } from '@newspack-nodes/shared/utils/buttonClass';
@@ -34,6 +33,7 @@ import type { ComposedPageFrameProps } from '@newspack-nodes/shared/composition/
 import type { CommandSession } from '../runtime/command-auth';
 import type { SessionAnswer, SessionFields } from './hooks/useSessionsGraph';
 import type { IssuedSession, OauthConnection } from './nodes/register';
+import { isNumber, isString, shaped } from '../runtime/guards';
 
 /** A row's last answer, as the screen files it. */
 type FiledAnswer = Pick< SessionAnswer, 'verb' | 'error' >;
@@ -41,19 +41,13 @@ type FiledAnswer = Pick< SessionAnswer, 'verb' | 'error' >;
 /** A create's mint, as its answer discloses it, once. */
 type IssuedKey = Omit< CommandSession, 'now' > & { scope: string };
 
-/**
- * @param value What a `create` answered.
- * @return Whether it discloses a key.
- */
-function isIssuedKey( value: unknown ): value is IssuedKey {
-	return (
-		isRecord( value ) &&
-		'string' === typeof value.handle &&
-		'string' === typeof value.secret &&
-		'string' === typeof value.scope &&
-		'number' === typeof value.expires_in
-	);
-}
+/** Whether what a `create` answered discloses a key. */
+const isIssuedKey = shaped< IssuedKey >( {
+	handle: isString,
+	secret: isString,
+	scope: isString,
+	expires_in: isNumber,
+} );
 
 /** What a row hands its Revoke: the row's last answer, and how to revoke. */
 interface RevokeProps {

@@ -43,10 +43,10 @@ import {
 	TM_INFO,
 	TM_STRUCT,
 	TM_REQUEST,
-	isRecord,
 	typeLabels,
 } from './message';
 import type { Message } from './message';
+import { isRecord } from './guards';
 
 /**
  * Entries the transcript holds. It bounds the ring, the flood accounting and

@@ -40,26 +40,26 @@ const SAMPLE_SERVERS = [
 		// KEY in real topologies (e.g. `firehose:tw0` vs `tundra-ledger`).
 		vault_id: 'server1-vault-cred',
 		url: 'https://a.example.test',
-		partitions: {
-			0: {
+		partitions: [
+			{
 				connected: true,
 				last_response: 1748960010,
 				last_rtt: 42,
 				last_connection_attempt: 1748960000,
 				last_sse_heartbeat: 1748960010,
 			},
-			1: {
+			{
 				connected: false,
 				last_error: 'timeout',
 				last_http_code: 504,
 			},
-		},
+		],
 	},
 	{
 		id: 'server2',
 		vault_id: 'server2-vault-cred',
 		url: 'https://b.example.test',
-		partitions: {},
+		partitions: [],
 	},
 ];
 
@@ -72,19 +72,19 @@ const IDLE_AND_FAILED = [
 		id: 'server3',
 		vault_id: 'server3-vault-cred',
 		url: 'https://c.example.test',
-		partitions: {
-			0: {
+		partitions: [
+			{
 				connected: false,
 				scheduled_reconnect_at: IDLE_CLOCK + 9,
 				last_connection_attempt: IDLE_CLOCK - 6,
 				last_error: null,
 			},
-			1: {
+			{
 				connected: false,
 				last_error: 'connection refused 8531',
 				last_http_code: 502,
 			},
-		},
+		],
 	},
 ];
 
@@ -98,18 +98,18 @@ const OPENING = [
 		id: 'server4',
 		vault_id: 'server4-vault-cred',
 		url: 'https://d.example.test',
-		partitions: {
-			0: {
+		partitions: [
+			{
 				connected: false,
 				connecting: true,
 				last_connection_attempt: 1748980000,
 			},
-			1: {
+			{
 				connected: false,
 				connecting: false,
 				last_error: CURL_TIMEOUT_ERROR,
 			},
-		},
+		],
 	},
 ];
 
@@ -122,14 +122,14 @@ const DEAD = [
 		id: 'server6',
 		vault_id: 'server6-vault-cred',
 		url: 'https://h.example.test',
-		partitions: {
-			5: {
+		partitions: [
+			{
 				connected: false,
 				last_connection_attempt: 1749002000,
 				last_error: DEAD_STREAM_ERROR,
 				last_http_code: 409,
 			},
-		},
+		],
 	},
 ];
 
@@ -142,15 +142,15 @@ const CONNECTED_AND_BROKEN = [
 		id: 'server7',
 		vault_id: 'server7-vault-cred',
 		url: 'https://i.example.test',
-		partitions: {
-			9: {
+		partitions: [
+			{
 				connected: true,
 				last_response: 1749001234,
 				last_rtt: 13,
 				last_connection_attempt: 1749001200,
 				last_error: MIDSTREAM_ERROR,
 			},
-		},
+		],
 	},
 ];
 
@@ -294,7 +294,7 @@ describe( 'AggregatorTab', () => {
 						id: 'firehose:tapir-8',
 						vault_id: 'tapir-8-vault',
 						url: 'https://tapir.example.test',
-						partitions: { 0: { connected: true } },
+						partitions: [ { connected: true } ],
 						readers: [],
 					},
 				],
@@ -654,7 +654,7 @@ describe( 'AggregatorTab', () => {
 						id: 'server8',
 						vault_id: 'server8-vault-cred',
 						url: 'https://j.example.test',
-						partitions: { 3: { connected: true } },
+						partitions: [ { connected: true } ],
 					},
 				],
 				loading: false,
@@ -699,25 +699,25 @@ describe( 'AggregatorTab', () => {
 						id: 'srv-rtt',
 						vault_id: 'srv-rtt-vault',
 						url: 'https://rtt.example.test',
-						partitions: {
-							0: {
+						partitions: [
+							{
 								connected: true,
 								last_response: 9999,
 								last_rtt: 0.5,
 								last_connection_attempt: 9880,
 								last_sse_heartbeat: 5000,
 							},
-							1: {
+							{
 								connected: true,
 								last_response: 9999,
 								last_rtt: 250,
 							},
-							2: {
+							{
 								connected: true,
 								last_response: 9999,
 								last_rtt: 600,
 							},
-						},
+						],
 					},
 				],
 				loading: false,
@@ -750,13 +750,13 @@ describe( 'AggregatorTab', () => {
 						id: 'srv',
 						vault_id: 'srv-vault',
 						url: 'https://s.example.test',
-						partitions: {
-							0: {
+						partitions: [
+							{
 								connected: true,
 								// Recorded 1s before serverNow below.
 								last_sse_heartbeat: 1999,
 							},
-						},
+						],
 					},
 				],
 				loading: false,
@@ -782,12 +782,12 @@ describe( 'AggregatorTab', () => {
 						id: 'srv',
 						vault_id: 'srv-vault',
 						url: 'https://s.example.test',
-						partitions: {
-							0: {
+						partitions: [
+							{
 								connected: true,
 								last_sse_heartbeat: ts,
 							},
-						},
+						],
 					},
 				],
 				loading: false,
@@ -974,8 +974,8 @@ describe( 'AggregatorTab', () => {
 						id: 'concord-41',
 						vault_id: 'concord-41-vault',
 						url: 'https://concord.example.test/wp/',
-						partitions: {
-							0: {
+						partitions: [
+							{
 								connected: true,
 								last_connection_attempt: 1903,
 								last_sse_heartbeat: 1991,
@@ -983,7 +983,7 @@ describe( 'AggregatorTab', () => {
 								last_rtt: 37.25,
 								last_http_code: 207,
 							},
-						},
+						],
 						readers: [
 							{
 								stamp: 'firehose',
@@ -1056,8 +1056,8 @@ describe( 'AggregatorTab', () => {
 						id: 'yak-1',
 						vault_id: 'yak-1-vault',
 						url: 'https://yak.example.test',
-						partitions: {
-							0: {
+						partitions: [
+							{
 								connected: true,
 								last_connection_attempt: IDLE_CLOCK - 130,
 								last_sse_heartbeat: IDLE_CLOCK - 9,
@@ -1065,30 +1065,30 @@ describe( 'AggregatorTab', () => {
 								last_rtt: 37.25,
 								last_http_code: 207,
 							},
-						},
+						],
 					},
 					{
 						id: 'yak-2',
 						vault_id: 'yak-2-vault',
 						url: 'https://yak2.example.test',
-						partitions: {
-							0: {
+						partitions: [
+							{
 								connected: false,
 								scheduled_reconnect_at: IDLE_CLOCK + 11,
 							},
-						},
+						],
 					},
 					{
 						id: 'yak-3',
 						vault_id: 'yak-3-vault',
 						url: 'https://yak3.example.test',
-						partitions: {
-							0: {
+						partitions: [
+							{
 								connected: false,
 								connecting: true,
 								last_connection_attempt: IDLE_CLOCK - 4,
 							},
-						},
+						],
 					},
 				],
 				loading: false,
@@ -1142,7 +1142,7 @@ describe( 'AggregatorTab', () => {
 						id: 'ibex-3',
 						vault_id: 'ibex-3-vault',
 						url: 'https://ibex.example.test',
-						partitions: { 0: {}, 1: {}, 2: {} },
+						partitions: [ {}, {}, {} ],
 					},
 					...CONNECTED_AND_BROKEN,
 				],
@@ -1167,24 +1167,24 @@ describe( 'AggregatorTab', () => {
 						id: 'tapir-8',
 						vault_id: 'tapir-8-vault',
 						url: 'https://tapir.example.test',
-						partitions: {
-							0: {
+						partitions: [
+							{
 								connected: true,
 								last_response: IDLE_CLOCK - 2,
 							},
-							1: {
+							{
 								connected: true,
 								last_response: IDLE_CLOCK - 4,
 							},
-							2: {
+							{
 								connected: false,
 								scheduled_reconnect_at: IDLE_CLOCK + 13,
 							},
-							3: {
+							{
 								connected: false,
 								last_error: 'connection refused 8531',
 							},
-						},
+						],
 						readers: [
 							{
 								stamp: 'firehose',
@@ -1237,13 +1237,13 @@ describe( 'AggregatorTab', () => {
 						id: 'gecko-5',
 						vault_id: 'gecko-5-vault',
 						url: 'gecko-5.example.test:8443',
-						partitions: { 0: { connected: true } },
+						partitions: [ { connected: true } ],
 					},
 					{
 						id: 'gecko-6',
 						vault_id: 'gecko-6-vault',
 						url: 'https://[gecko-6',
-						partitions: { 0: { connected: true } },
+						partitions: [ { connected: true } ],
 					},
 				],
 				loading: false,

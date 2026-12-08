@@ -14,7 +14,7 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
-import { Core, VALUE } from '@newspack-nodes/runtime';
+import { anyValue, Core, VALUE } from '@newspack-nodes/runtime';
 import { installFakeCommandWire } from '@newspack-nodes/shared/test-utils/fakeCommandWire';
 import { answerConfirm } from '@newspack-nodes/shared/test-utils/answerConfirm';
 import { registerCompositionEditor } from '@newspack-nodes/shared/composition/editorRegistry';
@@ -31,6 +31,7 @@ import { STATION_PAGES } from '../stationPages';
 /** A block that shows its one attribute. */
 const VIEWS = {
 	'newspack-nodes/weka-7920': {
+		attributes: anyValue,
 		View: ( { attributes } ) => <p>{ `weka ${ attributes.call }` }</p>,
 	},
 };

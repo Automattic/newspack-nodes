@@ -34,7 +34,6 @@ import {
 	useState,
 } from '@wordpress/element';
 import { formatCommandArgs } from '../../runtime/command-args';
-import { isRecord, optionalIs } from '../../runtime/message';
 import useRouterTick from '@newspack-nodes/shared/hooks/useRouterTick';
 import { useCommandOnce } from '@newspack-nodes/shared/hooks/useCommandOnce';
 import type { CommandAnswer } from '@newspack-nodes/shared/hooks/useCommandOnce';
@@ -49,6 +48,7 @@ import { isTopologyListModel } from '../nodes/register';
 import type { TopologyListModel } from '../nodes/register';
 import { isWorkerStatusModel } from '../nodes/worker-status-transform-node';
 import type { WorkerStatusModel } from '../nodes/worker-status-transform-node';
+import { isNumber, isRecord, optional } from '../../runtime/guards';
 
 /**
  * One active topology's live status: its graph entry, the workers whose
@@ -309,7 +309,7 @@ export function isTopologyBoard( value: unknown ): value is TopologyBoard {
 		'number' === typeof value.readRate &&
 		'number' === typeof value.writeRate &&
 		'number' === typeof value.logPartitions &&
-		optionalIs( value.unparseableLines, 'number' ) &&
+		optional( isNumber )( value.unparseableLines ) &&
 		( undefined === value.unreadable || isRecord( value.unreadable ) ) &&
 		( undefined === value.refusedProducers ||
 			isRecord( value.refusedProducers ) ) &&
@@ -335,10 +335,10 @@ const NO_BOARD = boardOf( null, null );
 export function useTopologyBoard(): TopologyBoard & {
 	refresh?: () => void;
 } {
-	const { model, refresh } = useSource( 'nodes/board' );
+	const { model, refresh } = useSource( 'nodes/board', {}, isTopologyBoard );
 	return useMemo(
 		() => ( {
-			...( isTopologyBoard( model ) ? model : NO_BOARD ),
+			...( model ?? NO_BOARD ),
 			refresh,
 		} ),
 		[ model, refresh ]

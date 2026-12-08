@@ -11,9 +11,7 @@
  */
 
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import { optionalIs } from '../../runtime/message';
-import { attributesOf } from '../composition/CompositionView';
-import type { BlockAttributes } from '../composition/CompositionView';
+import { isNumber, isString, optional, shaped } from '../../runtime/guards';
 import { sourceDeclaration } from '../sources';
 import { display, fieldValue, sourceBlock } from './sourceBlock';
 import type { BlockRenderProps } from './sourceBlock';
@@ -122,36 +120,35 @@ export function StatTiles( {
  * @return The tiles.
  */
 function Stats( {
-	attributes,
+	attributes: { columns, source },
 	model,
 	fields,
-}: BlockRenderProps< 'value' > ): ReactElement {
-	const { columns, source } = attributesOf(
-		'newspack-nodes/stats',
-		attributes,
-		( a ): a is BlockAttributes & { columns?: number; source: string } =>
-			optionalIs( a.columns, 'number' ) && 'string' === typeof a.source
-	);
+}: BlockRenderProps< 'value', StatsAttributes > ): ReactElement {
 	return (
 		<StatTiles
 			columns={ columns }
-			caption={ sourceDeclaration( source ).caption?.( model ) ?? null }
+			caption={
+				null === model
+					? null
+					: sourceDeclaration( source ).caption?.( model ) ?? null
+			}
 		>
 			{ fields.map( ( field, place ) => {
 				const value = fieldValue( field, model );
+				const modifier = model ? field.modifier?.( value ) : undefined;
 				return (
 					<StatTile
 						key={ `${ field.key }:${ place }` }
 						id={ field.key }
 						className={
-							field.modifier
-								? `nodes-card--${ field.modifier( value ) }`
-								: ''
+							undefined === modifier
+								? ''
+								: `nodes-card--${ modifier }`
 						}
 						label={ field.label }
 						icon={ field.icon }
 						description={ field.description }
-						value={ display( field, value ) }
+						value={ model ? display( field, value ) : '' }
 					/>
 				);
 			} ) }
@@ -159,8 +156,15 @@ function Stats( {
 	);
 }
 
+/** The stats block's attributes. */
+type StatsAttributes = { source: string; columns?: number };
+
 export default sourceBlock( Stats, {
 	kind: 'value',
 	list: 'fields',
 	settings: [ 'columns' ],
+	attributes: shaped< StatsAttributes >( {
+		source: isString,
+		columns: optional( isNumber ),
+	} ),
 } );

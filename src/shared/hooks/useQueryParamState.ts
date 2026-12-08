@@ -45,6 +45,8 @@ import {
 import type { OpenParam, ParamCodec } from '../utils/queryParams';
 
 import type { Dispatch, SetStateAction } from 'react';
+import { isBoolean, isString } from '../../runtime/guards';
+import type { Guard } from '../../runtime/guards';
 
 /** What a slot holds: a param's value, which `OpenParam` leaves untyped. */
 type SlotValue = OpenParam[ 'value' ];
@@ -61,7 +63,7 @@ export interface SlotHome< S > {
 	subscribe: ( slot: S, listener: () => void ) => () => void;
 	/** What the slot holds. */
 	read: ( slot: S ) => SlotValue;
-	/** What it would hold once set to a value. */
+	/** What it would hold once set to a value; throws on one it refuses. */
 	peek: ( slot: S, value: SlotValue ) => SlotValue;
 	/** Sets it, telling every reader. */
 	set: ( slot: S, value: SlotValue ) => void;
@@ -89,11 +91,12 @@ const NONE = Symbol( 'none' );
 /**
  * A slot's value and its setter, with React state's contract: a set may run
  * during the setter's own render, and lands with the commit it renders in.
- * The setting component shows what the slot will hold at once; the set
- * reaches the slot, and every other reader of it, in the commit's passive
- * effects, after a layout effect's navigation, so a set made beside one is
- * written into the entry it opened. A set still waiting when the setter
- * unmounts lands as it goes.
+ * The setter peeks each value, so one the home refuses throws there and
+ * never lands. The setting component shows what the slot will hold at once;
+ * the set reaches the slot, and every other reader of it, in the commit's
+ * passive effects, after a layout effect's navigation, so a set made beside
+ * one is written into the entry it opened. A set still waiting when the
+ * setter unmounts lands as it goes.
  *
  * @param home Where the slot lives.
  * @param slot The slot.
@@ -104,8 +107,8 @@ export function useSlot< S >(
 	home: SlotHome< S >,
 	slot: S
 ): [ SlotValue, ( next: SlotNext ) => void ] {
-	const pending = useRef( NONE );
-	const [ waiting, setWaiting ] = useState( NONE );
+	const pending = useRef< SlotValue >( NONE );
+	const [ waiting, setWaiting ] = useState< SlotValue >( NONE );
 	const held = useSyncExternalStore(
 		useCallback(
 			( listener: () => void ) => home.subscribe( slot, listener ),
@@ -119,7 +122,7 @@ export function useSlot< S >(
 				pending.current = NONE;
 			}
 			home.set( slot, waiting );
-			setWaiting( ( current ) =>
+			setWaiting( ( current: SlotValue ) =>
 				current === waiting ? NONE : current
 			);
 		}
@@ -135,69 +138,133 @@ export function useSlot< S >(
 	const set = useCallback(
 		( next: SlotNext ) => {
 			const prior = pending.current;
-			pending.current =
+			pending.current = home.peek(
+				slot,
 				'function' === typeof next
-					? next(
-							NONE === prior
-								? home.read( slot )
-								: home.peek( slot, prior )
-					  )
-					: next;
+					? next( NONE === prior ? home.read( slot ) : prior )
+					: next
+			);
 			setWaiting( pending.current );
 		},
 		[ home, slot ]
 	);
-	return [ NONE === waiting ? held : home.peek( slot, waiting ), set ];
+	return [ NONE === waiting ? held : waiting, set ];
 }
 
 /**
- * Own a value mirrored into `?param=`.
+ * Own a value mirrored into `?param=`, read as `guard` reads it: a value of
+ * another kind, which a reader spelling the param otherwise left there,
+ * reads as `restore` reads an absent param.
  *
  * @param param   Query-string parameter name.
+ * @param guard   Whether this reader holds the value.
  * @param restore Decode and validate the param's value; receives null when
  *                absent.
  * @param encode  The param's value; null or '' omits it.
  * @param options `written` false holds the value off the bar, true by
  *                default; `push` makes each change a Back entry, false by
  *                default.
- * @return The value, as the param's last opener read it, and its setter.
+ * @return The value and its setter.
  */
-export function useQueryParamState(
+export function useQueryParamState< T >(
 	param: string,
-	restore: ( raw: string | null ) => unknown,
-	encode: ( value: unknown ) => string | null,
+	guard: Guard< T >,
+	restore: ( raw: string | null ) => T,
+	encode: ( value: T ) => string | null,
 	options?: ParamOptions
-): [ SlotValue, ( next: SlotNext ) => void ] {
-	return useMirroredParam(
+): [ T, Dispatch< SetStateAction< T > > ] {
+	const read = refusing( 'useQueryParamState', param, guard );
+	const slot = useMirroredParam(
 		param,
-		{ parse: restore, format: encode },
+		{ parse: restore, format: ( value ) => encode( read( value ) ) },
 		options
 	);
+	return useReadSlot( slot, guard, () => restore( null ) );
 }
 
 /**
  * Own a value mirrored into a repeated `?param=a&param=b`, one entry per item,
- * so an item may hold any character.
+ * so an item may hold any character, read as `guard` reads it: a value of
+ * another kind reads as `restore` reads an absent param.
  *
  * @param param   Query-string parameter name.
+ * @param guard   Whether this reader holds the value.
  * @param restore Decode and validate every value the param holds; receives []
  *                when absent.
  * @param encode  The param's values; [] omits it.
  * @param options `written` false holds the list off the bar, true by default;
  *                `push` makes each change a Back entry, false by default.
- * @return The value, as the param's last opener read it, and its setter.
+ * @return The value and its setter.
  */
-export function useQueryParamList(
+export function useQueryParamList< T >(
 	param: string,
-	restore: ( raw: string[] ) => unknown,
-	encode: ( value: unknown ) => string[],
+	guard: Guard< T >,
+	restore: ( raw: string[] ) => T,
+	encode: ( value: T ) => string[],
 	options?: ParamOptions
-): [ SlotValue, ( next: SlotNext ) => void ] {
-	return useMirroredParam(
+): [ T, Dispatch< SetStateAction< T > > ] {
+	const read = refusing( 'useQueryParamList', param, guard );
+	const slot = useMirroredParam(
 		param,
-		{ list: true, parse: restore, format: encode },
+		{
+			list: true,
+			parse: restore,
+			format: ( value ) => encode( read( value ) ),
+		},
 		options
 	);
+	return useReadSlot( slot, guard, () => restore( [] ) );
+}
+
+/**
+ * @param  hook  The hook, as a refusal names it.
+ * @param  param The param.
+ * @param  guard Whether the hook writes the value.
+ * @return The value written, which `guard` reads.
+ * @throws {TypeError} On a value `guard` refuses, naming the param.
+ */
+const refusing =
+	< T >( hook: string, param: string, guard: Guard< T > ) =>
+	( value: unknown ): T => {
+		if ( ! guard( value ) ) {
+			throw new TypeError(
+				`${ hook }: ?${ param }= refuses a value its guard does not read`
+			);
+		}
+		return value;
+	};
+
+/**
+ * A slot's value and setter as one reader holds them: a value `guard` refuses
+ * reads as `otherwise()`, and an updater is handed the value so read.
+ *
+ * @param slot      The slot's value and setter.
+ * @param guard     Whether the reader holds the value.
+ * @param otherwise The value a refused one reads as.
+ * @return The value and the typed setter.
+ */
+export function useReadSlot< T >(
+	[ held, set ]: [ SlotValue, ( next: SlotNext ) => void ],
+	guard: Guard< T >,
+	otherwise: () => T
+): [ T, Dispatch< SetStateAction< T > > ] {
+	const reader = useRef( { guard, otherwise } );
+	reader.current = { guard, otherwise };
+	const read = useCallback(
+		( value: unknown ): T =>
+			reader.current.guard( value ) ? value : reader.current.otherwise(),
+		[]
+	);
+	const setter = useCallback(
+		( next: SetStateAction< T > ) =>
+			set(
+				isUpdater( next )
+					? ( value: unknown ) => next( read( value ) )
+					: next
+			),
+		[ set, read ]
+	);
+	return [ useMemo( () => read( held ), [ read, held ] ), setter ];
 }
 
 /**
@@ -255,21 +322,12 @@ export function useQueryParamChoice(
 	fallback: string,
 	options?: Pick< ParamOptions, 'written' >
 ): [ string, Dispatch< SetStateAction< string > > ] {
-	const [ held, setHeld ] = useQueryParamState(
+	const [ choice, setChoice ] = useQueryParamState(
 		param,
+		isString,
 		( raw ) => raw ?? fallback,
-		( value ) =>
-			'string' === typeof value && value !== fallback ? value : null,
+		( value ) => ( value !== fallback ? value : null ),
 		options
-	);
-	const choiceOf = useCallback(
-		( value: unknown ) => ( 'string' === typeof value ? value : fallback ),
-		[ fallback ]
-	);
-	const choice = choiceOf( held );
-	const setChoice = useMemo(
-		() => setterOf( setHeld, choiceOf ),
-		[ setHeld, choiceOf ]
 	);
 	const shown =
 		! values?.length || values.includes( choice ) ? choice : fallback;
@@ -297,47 +355,20 @@ export function useQueryParamFlag(
 	param: string,
 	options?: Pick< ParamOptions, 'written' >
 ): [ boolean, Dispatch< SetStateAction< boolean > > ] {
-	const [ held, setHeld ] = useQueryParamState(
+	return useQueryParamState(
 		param,
+		isBoolean,
 		( raw ) => '1' === raw,
 		( on ) => ( on ? '1' : null ),
 		options
 	);
-	const setFlag = useMemo( () => setterOf( setHeld, isOn ), [ setHeld ] );
-	return [ isOn( held ), setFlag ];
 }
 
 /**
- * @param value What a flag's param holds.
- * @return Whether the flag is on.
+ * @param next What a setter was handed.
+ * @return Whether it is an updater, a function of the value shown.
  */
-const isOn = ( value: unknown ): boolean => true === value;
-
-/**
- * A slot's setter for a reader of one type, handing an updater the slot's
- * value as that reader reads it.
- *
- * @param set  The slot's setter.
- * @param read The reader's read of the slot's value.
- * @return The typed setter.
- */
-function setterOf< T extends string | boolean >(
-	set: ( next: SlotNext ) => void,
-	read: ( value: unknown ) => T
-): Dispatch< SetStateAction< T > > {
-	return ( next ) =>
-		set(
-			isUpdater( next )
-				? ( value: unknown ) => next( read( value ) )
-				: next
-		);
-}
-
-/**
- * @param next What a setter of a text or a flag was handed.
- * @return Whether it is an updater, since neither value is a function.
- */
-function isUpdater< T extends string | boolean >(
+function isUpdater< T >(
 	next: SetStateAction< T >
 ): next is ( value: T ) => T {
 	return 'function' === typeof next;
