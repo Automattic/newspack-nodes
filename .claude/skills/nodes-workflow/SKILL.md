@@ -1,6 +1,6 @@
 ---
 name: nodes-workflow
-description: Implementation workflow for the newspack-nodes substrate (Node subclasses, topologies, deploys). Use when adding new node types, wiring topology files, or making changes that need to ride through the deploy, restart and verify cycle.
+description: Implement, test and deploy a change inside newspack-nodes, the substrate. Use when adding a node type (`includes/class-*-node.php`), a browser node under `src/runtime/`, a `topologies/*.tsl.php` file, a `Settings_Schema` key or a `*_CI_Node` or `wp nodes` command, when touching Worker or `_fleet` lifecycle, and for "add a node type", `npm run release:archive`, `wp nodes restart`, or old code still running after a deploy.
 argument-hint: "[node-type or feature]"
 ---
 
@@ -8,7 +8,7 @@ argument-hint: "[node-type or feature]"
 
 This skill covers work **inside** newspack-nodes (the substrate).
 
-Read `AGENTS.md` first for the architecture-decisions and key-files map; this skill is the procedural companion. Every decision it cites by number is an ADR in `docs/architecture-decisions.md`.
+Read `AGENTS.md` first for the architecture-decisions table, and `docs/layout.md` for the key-files map; this skill is the procedural companion. Every decision it cites by number is an ADR in `docs/architecture-decisions.md`.
 
 ## When to Use
 
@@ -194,7 +194,7 @@ Match what you see against your expectations. If something is off, the `nodes-de
 
 ## After You Land
 
-- Update AGENTS.md if the change altered an architecture decision or a key file, and `CHANGELOG.md` for anything that changes behavior
+- Update the ADR and AGENTS.md's decision table if the change altered an architecture decision, `docs/layout.md` if it altered a key file, and `CHANGELOG.md` for anything that changes behavior
 - Writing a new version number into `CHANGELOG.md` means running `./scripts/bump-version.sh <version>`. The version lives in four places — the `Version:` header, `NEWSPACK_NODES_VERSION`, `package.json`, and the `SUBSTRATE_VERSION` banner in `src/build-kit/index.mjs` — and each has a distinct consumer, so hand-editing one ships the drift
 - If a file is creeping up in size, split it rather than growing it
 - Push to GitHub via the plugin's own remote — its git repo is independent of dndocker, and `pre-push` runs the whole gate

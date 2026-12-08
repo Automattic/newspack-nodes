@@ -1,6 +1,6 @@
 ---
 name: nodes-dashboards
-description: Use when building or changing a dashboard / inspector / panel on the newspack-nodes substrate (topology console, debug overlay, event & performance dashboards, or a consumer plugin's dashboard) — especially before writing a "view node" that receives a whole model, or a server command that computes everything.
+description: Build a dashboard, inspector or panel on newspack-nodes as a node graph (a Fetcher per slice, a receiver Tee, transforms, thin view nodes), never one god view node or god command. Use before writing or changing a tree under `src/topology-console/`, `src/debug-overlay/`, `src/event-dashboards/` or a consumer plugin's `src/`, and for `registerTab`, `useNodeField`, `addSliceFetcher`, `@newspack-nodes/shared` hooks or a `lint-contract.mjs` failure.
 ---
 
 # Dashboards Are Node Graphs, Not God Objects

@@ -1,6 +1,6 @@
 ---
 name: nodes-debugging
-description: Debugging the newspack-nodes substrate live — the REPL and its introspection commands, fleet health, the on-disk layout, the browser debug overlay, and the failure modes we hit. Use when something flowing through the node graph isn't behaving as expected, when workers are unhealthy, or when you need to inspect node state without redeploying.
+description: Debug a running newspack-nodes fleet without redeploying. Use when a worker is stale, down or held or exits at once, a message never reaches its Consumer, records land in dead letters, a worker pegs a CPU, or a dashboard renders nothing, and for `wp nodes doctor`, `status`, `run` and `cli` (`dump_node`, `trace`, `list_timers`, `dl_list`), the `?nodes-debug=1` overlay, or the runtime tree under `/tmp/newspack-nodes`.
 argument-hint: "[symptom]"
 ---
 
