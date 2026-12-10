@@ -6,12 +6,12 @@
 import { min, polygonCentroid, polygonContains, scaleLog, select } from 'd3';
 import { classes } from '../components/Modal';
 import { hullPoints } from './hulls';
-import { circleRadius } from './model';
+import { LABEL_INSET } from './model';
 import { onward, splinePath } from './spline';
 import type { Selection } from 'd3';
 import type { Box } from '../utils/keyboardNav';
 import type { ForceGraphProps } from './ForceGraph';
-import type { Branch, GraphLink, GraphNode, Leaf, Link, Model } from './model';
+import type { Branch, GraphLink, Leaf, Link, Model } from './model';
 
 /** The class every part of the graph is named from. */
 export const BLOCK = 'newspack-nodes-force-graph';
@@ -19,9 +19,6 @@ export const BLOCK = 'newspack-nodes-force-graph';
 /** Opacity of a line with a rate, while the rate is zero and above it. */
 const IDLE_OPACITY = 0.25;
 const LIT_OPACITY = 0.9;
-
-/** Pixels from a circle to its label's baseline. */
-const LABEL_RISE = 8;
 
 /** Pixels from a hull to its label's baseline. */
 const HULL_LABEL_RISE = 8;
@@ -55,7 +52,7 @@ const opacityOf = ( { rate }: GraphLink ): number | null => {
 };
 
 /**
- * A line's path: from its source's centre to the edge of its target,
+ * A line's path: from its source's centre to the edge of its target's rect,
  * straight, or, when the line is curved, the Catmull-Rom segment through
  * the curved lines that carry it on most straight at either end.
  *
@@ -67,16 +64,6 @@ const linkPath = (
 	{ source, target, link }: Link,
 	along: Map< Leaf, Leaf[] >
 ): string => {
-	const dx = target.x - source.x;
-	const dy = target.y - source.y;
-	// The share of the line that lies within its target.
-	const within = target.node.size
-		? circleRadius( target.node ) / Math.hypot( dx, dy )
-		: Math.min(
-				target.halfW / Math.abs( dx ),
-				target.halfH / Math.abs( dy )
-		  );
-	const back = Math.min( within, 1 );
 	if ( link.curved ) {
 		const past = ( end: Leaf, other: Leaf ) =>
 			( along.get( end ) ?? [] ).filter( ( one ) => one !== other );
@@ -85,9 +72,18 @@ const linkPath = (
 			source,
 			target,
 			onward( source, target, past( target, source ) ),
-			back
+			target.halfW,
+			target.halfH
 		);
 	}
+	const dx = target.x - source.x;
+	const dy = target.y - source.y;
+	// The share of the line that lies within its target.
+	const within = Math.min(
+		target.halfW / Math.abs( dx ),
+		target.halfH / Math.abs( dy )
+	);
+	const back = Math.min( within, 1 );
 	const [ x, y ] = [ target.x - dx * back, target.y - dy * back ];
 	return `M${ source.x },${ source.y }L${ x },${ y }`;
 };
@@ -134,24 +130,30 @@ const keep = < Datum >(
 		);
 
 /**
- * Where a node's label stands, before its scale: in the middle of its rect, or
- * clear above its circle.
+ * How far a node's text reaches from its centre, before its scale: to its
+ * rect's side, short of the inset.
  *
- * @param node The node.
- * @return The baseline.
+ * @param leaf The node's leaf.
+ * @return Pixels.
  */
-const labelY = ( node: GraphNode ): number =>
-	node.size
-		? ( -circleRadius( node ) - LABEL_RISE ) / ( node.scale ?? 1 )
-		: MIDDLE_DROP;
+const textReach = ( { halfW, node: { scale = 1 } }: Leaf ): number =>
+	halfW / scale - LABEL_INSET;
+
+/**
+ * The transform that draws a node's text at the node's scale.
+ *
+ * @param leaf The node's leaf.
+ * @return The transform, or null at full scale.
+ */
+const scaled = ( { node: { scale = 1 } }: Leaf ): string | null =>
+	1 === scale ? null : `scale(${ scale })`;
 
 /** Wants for `keep`. */
 const all = () => true;
 /** One layer's elements, each bound to the body or line it draws. */
 type Layer< Datum > = Selection< SVGElement, Datum, SVGGElement, unknown >;
 
-const sized = ( { node }: Leaf ) => node.size;
-const unsized = ( { node }: Leaf ) => ! node.size;
+const detailed = ( { node }: Leaf ) => node.detail;
 const titled = ( { link }: Link ) => link.title;
 
 /**
@@ -187,15 +189,6 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 	let outlines: { branch: Branch; points: [ number, number ][] }[] = [];
 	// The line under each target for a press.
 	let aimed: Element[] = [];
-	// The scale the view draws at, which a landmark's label alone reads.
-	let zoom = 1;
-
-	/** Tell each landmark's label the scale, and no other element. */
-	const holdZoom = () =>
-		nodes
-			.filter( ( { node } ) => !! node.landmark )
-			.select( `.${ BLOCK }__label` )
-			.style( '--force-graph-zoom', zoom );
 
 	/**
 	 * @param host The host's props.
@@ -210,14 +203,11 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 				`${ BLOCK }__node`,
 				node.className,
 				( node.rate ?? 0 ) > 0 && 'is-live',
-				node.landmark && 'is-landmark',
-				node.quiet && 'is-quiet',
 				onSelect && 'is-pressable',
 				id === selectedId && 'is-selected',
 				id === hoveredId && 'is-hovered'
 			)
 		);
-		holdZoom();
 	};
 
 	/** Lay each target for a press over its line, as that is painted. */
@@ -275,16 +265,6 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 	return {
 		view,
 		dressNodes,
-
-		/**
-		 * Take the scale the view draws at.
-		 *
-		 * @param scale The scale.
-		 */
-		setZoom: ( scale: number ): void => {
-			zoom = scale;
-			holdZoom();
-		},
 		dressLinks,
 		dressHulls,
 
@@ -323,29 +303,28 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 				.data( model.leaves, ( { id } ) => id )
 				.join( 'g' )
 				.attr( 'data-id', ( { id } ) => id );
-			keep( nodes, 'rect', 'shape', unsized, ':first-child' )
+			keep( nodes, 'rect', 'shape', all, ':first-child' )
 				.attr( 'x', ( { halfW } ) => -halfW )
 				.attr( 'y', ( { halfH } ) => -halfH )
 				.attr( 'width', ( { halfW } ) => 2 * halfW )
 				.attr( 'height', ( { halfH } ) => 2 * halfH )
 				.attr( 'rx', 4 );
-			keep( nodes, 'circle', 'shape', sized, ':first-child' ).attr(
-				'r',
-				( { node } ) => circleRadius( node )
-			);
+			// Beside a detail, a label holds still as the detail's width moves.
 			keep( nodes, 'text', 'label', all )
-				.attr( 'y', ( { node } ) => labelY( node ) )
-				.attr( 'transform', ( { node: { scale = 1 } } ) =>
-					1 === scale ? null : `scale(${ scale })`
+				.attr( 'x', ( leaf ) =>
+					detailed( leaf ) ? -textReach( leaf ) : null
+				)
+				.attr( 'y', MIDDLE_DROP )
+				.attr( 'transform', scaled )
+				.style( 'text-anchor', ( leaf ) =>
+					detailed( leaf ) ? 'start' : null
 				)
 				.text( ( { node } ) => node.label );
-			keep(
-				nodes,
-				'text',
-				'detail',
-				( { node } ) => node.size && node.detail
-			)
+			keep( nodes, 'text', 'detail', detailed )
+				.attr( 'x', textReach )
 				.attr( 'y', MIDDLE_DROP )
+				.attr( 'transform', scaled )
+				.style( 'text-anchor', 'end' )
 				.text( ( { node } ) => node.detail ?? null );
 			keep( nodes, 'title', 'title', ( { node } ) => node.title ).text(
 				( { node } ) => node.title ?? null

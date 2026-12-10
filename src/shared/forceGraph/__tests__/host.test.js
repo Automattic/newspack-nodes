@@ -1,26 +1,9 @@
 /**
- * Tests for what a host builds its graph with: a circle's size by its share
- * of the most on the canvas, and the lighting a selection gives the graph.
+ * Tests for what a host builds its graph with: the lighting a selection gives
+ * the graph.
  */
 
-import { circleSize, lightGraph, nameTheMost } from '..';
-
-describe( 'circleSize', () => {
-	it( 'is 10, and 20 more by the square root of the value’s share', () => {
-		expect( circleSize( 9, 16 ) ).toBe( 25 );
-		expect( circleSize( 64, 64 ) ).toBe( 30 );
-		expect( circleSize( 0, 81 ) ).toBe( 10 );
-	} );
-
-	it( 'is the least radius where nothing on the canvas has a value', () => {
-		expect( circleSize( 0, 0 ) ).toBe( 10 );
-	} );
-
-	it( 'starts from a least radius its host names', () => {
-		expect( circleSize( 9, 16, 24 ) ).toBe( 39 );
-		expect( circleSize( 0, 0, 24 ) ).toBe( 24 );
-	} );
-} );
+import { lightGraph } from '..';
 
 describe( 'lightGraph', () => {
 	const graph = () => ( {
@@ -84,55 +67,5 @@ describe( 'lightGraph', () => {
 			className: 'is-lit',
 		} );
 		expect( held.nodes[ 1 ].className ).toBeUndefined();
-	} );
-} );
-
-describe( 'nameTheMost', () => {
-	const value = { k1: 9, k2: 4, k3: 9, k4: 30 };
-	const valueOf = ( { id } ) => value[ id ];
-	const ranks = ( nodes ) =>
-		nodes.map( ( { id, landmark, quiet } ) => [ id, landmark, quiet ] );
-
-	it( 'names the twelve of the most value at every scale and quiets the rest', () => {
-		const nodes = Array.from( { length: 14 }, ( _, place ) => ( {
-			id: `n${ place }`,
-			label: 'Kākā',
-		} ) );
-		const named = nameTheMost( nodes, ( { id } ) =>
-			Number( id.slice( 1 ) )
-		);
-		expect( named.map( ( { label } ) => label ) ).toEqual(
-			Array( 14 ).fill( 'Kākā' )
-		);
-		expect(
-			named.filter( ( { quiet } ) => quiet ).map( ( { id } ) => id )
-		).toEqual( [ 'n0', 'n1' ] );
-		expect( named.every( ( n ) => n.landmark === ! n.quiet ) ).toBe( true );
-	} );
-
-	it( 'breaks a tie for the last place by id, whatever order the nodes come in', () => {
-		const nodes = [
-			{ id: 'k3' },
-			...Array.from( { length: 11 }, ( _, place ) => ( {
-				id: `big${ place }`,
-			} ) ),
-			{ id: 'k1' },
-		];
-		const worth = ( { id } ) => ( id.startsWith( 'big' ) ? 50 : 9 );
-		const quiet = ( list ) =>
-			nameTheMost( list, worth )
-				.filter( ( n ) => n.quiet )
-				.map( ( { id } ) => id );
-		expect( quiet( nodes ) ).toEqual( [ 'k3' ] );
-		expect( quiet( [ ...nodes ].reverse() ) ).toEqual( [ 'k3' ] );
-	} );
-
-	it( 'names no node without a value, and quiets it', () => {
-		expect(
-			ranks( nameTheMost( [ { id: 'k2' }, { id: 'k9' } ], valueOf ) )
-		).toEqual( [
-			[ 'k2', true, false ],
-			[ 'k9', false, true ],
-		] );
 	} );
 } );

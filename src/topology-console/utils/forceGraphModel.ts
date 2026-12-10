@@ -8,10 +8,10 @@
  * target or a registration line, while the rates of both ends are; a patron
  * line, while the rate of the sidecar is. Port flags play no part.
  *
- * Every node is a circle just wide enough for the message rate it holds,
- * written out whole and grouped, and a draft's nodes, which hold no rate, take
- * the least radius. The layout keeps every node the room of `9,999/s`, so no
- * poll moves a node; a faster node's circle outgrows its room.
+ * Every node is a rect holding its name, and after it the message rate it
+ * holds, written out whole and grouped; a draft's nodes hold no rate. Every
+ * rect keeps the room of `9,999/s`, so no rate within it moves a node; a
+ * faster node's rate widens its rect.
  *
  * Every class, for the console's stylesheet to paint:
  *
@@ -33,13 +33,11 @@
  * | Group | `is-hull-1` … `6` | Its color, as the schematic paints its hull.    |
  *
  * A line wears one of the five kinds. The hull in focus is the hovered one,
- * else the selected one. A node at rate zero is `quiet`, which the component
- * marks `is-quiet`; it also adds `is-live`, `is-landmark`, `is-pressable`,
+ * else the selected one. The component adds `is-live`, `is-pressable`,
  * `is-selected` and `is-hovered` itself.
  */
 
 import { classes } from '@newspack-nodes/shared/components/Modal';
-import { LEAST_RADIUS, detailRadius } from '@newspack-nodes/shared/forceGraph';
 import { formatGroupedCount } from '@newspack-nodes/shared/utils/formatters';
 import names from '../../runtime/reserved-node-names.json';
 import { edgeHasConnectRole } from './consoleGraph';
@@ -56,8 +54,11 @@ import type {
 import type { CanvasGraph } from './consoleGraph';
 import type { IncludeNode } from '../components/IncludeTree';
 
-/** Radius the layout keeps for every circle, so a rate never moves a node. */
-const CIRCLE_ROOM = detailRadius( '9,999/s' );
+/**
+ * Characters every rect keeps for its rate, so a rate within them never moves
+ * a node.
+ */
+const RATE_ROOM = '9,999/s'.length;
 
 /** Pixels between its ends' edges a sidecar's line pulls them to. */
 const SIDECAR_GAP = 30;
@@ -540,10 +541,7 @@ export const toForceGraph = ( {
 				owners.has( id ) && 'is-owner'
 			),
 			rate,
-			quiet: 0 === rate,
-			// The shared graph widens a circle to hold its detail.
-			size: LEAST_RADIUS,
-			room: CIRCLE_ROOM,
+			room: RATE_ROOM,
 			detail,
 			scale: patronOf.has( id ) ? SIDECAR_SCALE : 1,
 			center: names.COMMAND_INTERPRETER === id,

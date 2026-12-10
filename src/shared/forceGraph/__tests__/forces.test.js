@@ -144,20 +144,6 @@ describe( 'updateBoxes', () => {
 		expect( g.massY ).toBeCloseTo( 760 / 3 );
 	} );
 
-	it( 'boxes a sized node by its circle', () => {
-		const model = build(
-			[ node( 'a', { group: 'g', size: 60 } ) ],
-			[ group( 'g' ) ]
-		);
-		at( model, [ [ 300, 200 ] ] );
-		updateBoxes( model );
-		const [ g ] = model.branches;
-
-		expect( [ g.boxMinX, g.boxMaxX, g.boxMinY, g.boxMaxY ] ).toEqual( [
-			190, 410, 90, 310,
-		] );
-	} );
-
 	it( 'reads a nested branch through its own box, deepest first', () => {
 		const model = build(
 			[ node( 'a', { group: 'in' } ), node( 'b', { group: 'out' } ) ],
@@ -397,24 +383,21 @@ describe( 'forceSiblings', () => {
 		] );
 	} );
 
-	// Two circles of radius 20, `b` 10 pixels right of `a`, with the flags given.
+	// Two label rects, 60 by 24, `b` 10 pixels under `a`, with the flags given.
 	const pair = ( one, two ) => {
-		const model = build( [
-			node( 'a', { size: 20, ...one } ),
-			node( 'b', { size: 20, ...two } ),
-		] );
+		const model = build( [ node( 'a', one ), node( 'b', two ) ] );
 		at( model, [
 			[ 100, 100 ],
-			[ 110, 100 ],
+			[ 100, 110 ],
 		] );
 		forceSiblings( model )( 0.9 );
 		return model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat();
 	};
 
 	it( 'parts two overlapping solid nodes as a hull, half each', () => {
-		// Clearing `a`'s right edge, 120, from `b`'s left, 90, by 30.
+		// Clearing `a`'s foot, 112, from `b`'s head, 98, by 30.
 		expect( pair( { solid: true }, { solid: true } ) ).toEqual( [
-			-30, 0, 30, 0,
+			0, -22, 0, 22,
 		] );
 	} );
 
@@ -427,13 +410,13 @@ describe( 'forceSiblings', () => {
 	it( 'moves a solid node the whole way off a pinned solid one', () => {
 		expect(
 			pair( { solid: true, center: true }, { solid: true } )
-		).toEqual( [ 0, 0, 60, 0 ] );
+		).toEqual( [ 0, 0, 0, 44 ] );
 	} );
 
 	it( 'leaves a solid node alone beside a docked solid one, which its row holds nearer than the gap', () => {
 		const model = build( [
-			node( 'a', { size: 10, solid: true } ),
-			node( 'd', { size: 10, solid: true, dock: true } ),
+			node( 'a', { solid: true } ),
+			node( 'd', { solid: true, dock: true } ),
 		] );
 		at( model, [
 			[ 300, 200 ],
@@ -669,10 +652,10 @@ describe( 'forceDock', () => {
 
 	it( 'pins the docked leaves in a row under the rest, centred on them', () => {
 		const model = build( [
-			node( 'a', { size: 10 } ),
-			node( 'b', { size: 10 } ),
-			node( 'c', { size: 10, dock: true } ),
-			node( 'd', { size: 10, dock: true } ),
+			node( 'a' ),
+			node( 'b' ),
+			node( 'c', { dock: true } ),
+			node( 'd', { dock: true } ),
 		] );
 		at( model, [
 			[ -700, 0 ],
@@ -698,10 +681,10 @@ describe( 'forceDock', () => {
 
 	it( 'wraps a row wider than the rest into rows under one another', () => {
 		const model = build( [
-			node( 'a', { size: 10 } ),
-			node( 'c', { size: 10, dock: true } ),
-			node( 'd', { size: 10, dock: true } ),
-			node( 'e', { size: 10, dock: true } ),
+			node( 'a' ),
+			node( 'c', { dock: true } ),
+			node( 'd', { dock: true } ),
+			node( 'e', { dock: true } ),
 		] );
 		at( model, [
 			[ 40, 80 ],
@@ -719,9 +702,9 @@ describe( 'forceDock', () => {
 
 	it( 'spaces the row by the extents the leaves hold at each tick', () => {
 		const model = build( [
-			node( 'a', { size: 10 } ),
-			node( 'c', { size: 10, dock: true } ),
-			node( 'd', { size: 10, dock: true } ),
+			node( 'a' ),
+			node( 'c', { dock: true } ),
+			node( 'd', { dock: true } ),
 		] );
 		at( model, [
 			[ 0, 0 ],
@@ -740,9 +723,9 @@ describe( 'forceDock', () => {
 	it( 'docks no centred node and no node in a group', () => {
 		const model = build(
 			[
-				node( 'a', { size: 10 } ),
-				node( 'b', { size: 10, dock: true, center: true } ),
-				node( 'c', { size: 10, dock: true, group: 'g' } ),
+				node( 'a' ),
+				node( 'b', { dock: true, center: true } ),
+				node( 'c', { dock: true, group: 'g' } ),
 			],
 			[ group( 'g' ) ]
 		);
@@ -761,8 +744,8 @@ describe( 'forceDock', () => {
 
 	it( 'rows them about the origin when nothing else stands', () => {
 		const model = build( [
-			node( 'c', { size: 10, dock: true } ),
-			node( 'd', { size: 10, dock: true } ),
+			node( 'c', { dock: true } ),
+			node( 'd', { dock: true } ),
 		] );
 		forceDock( model )();
 		const [ c, d ] = model.leaves;

@@ -37,7 +37,6 @@ const { polygonCentroid, polygonContains, zoomTransform } = require( 'd3' );
 const { installSvgBox } = require( '../../test-utils/svgBox' );
 const { installViewport } = require( '../../test-utils/viewportWidth' );
 const { ZOOM_STEP } = require( '../../utils/wheelGesture' );
-const { NEAR_ZOOM } = require( '../fit' );
 const { ForceGraph } = require( '..' );
 const { hullPoints } = require( '../hulls' );
 const path = require( 'path' );
@@ -89,7 +88,6 @@ const graph = () => ( {
 		{
 			id: 'n4',
 			label: 'Fourth',
-			size: 21,
 			detail: '4,242',
 			title: 'Fourth\n4,242 objects',
 		},
@@ -171,6 +169,8 @@ const all = ( svg, name ) => [
 const nodeEl = ( svg, id ) =>
 	all( svg, 'node' ).find( ( el ) => id === el.dataset.id );
 const linkEl = ( svg, i ) => all( svg, 'link' )[ i ];
+const detailEl = ( svg, id ) =>
+	nodeEl( svg, id ).querySelector( `.${ BLOCK }__detail` );
 const hullEl = ( svg, i ) => all( svg, 'hull' )[ i ];
 const busy = ( svg ) => [
 	svg.getAttribute( 'aria-busy' ),
@@ -501,47 +501,107 @@ describe( 'what it draws', () => {
 		expect( el.querySelector( 'title' ) ).toBeNull();
 	} );
 
-	it( 'draws a sized node as a circle, its label above, its detail in it', () => {
+	it( 'draws a detail after its label, inside its rect, each at a side', () => {
 		const { svg } = mount();
 		const el = nodeEl( svg, 'n4' );
-		expect( el.querySelector( 'circle' ).getAttribute( 'r' ) ).toBe( '21' );
-		expect( el.querySelector( 'rect' ) ).toBeNull();
-		expect( textOf( el, 'label' ) ).toBe( 'Fourth' );
-		expect( textOf( el, 'detail' ) ).toBe( '4,242' );
+		const rect = el.querySelector( 'rect' );
+		// Six, a space and five characters of 7.2 pixels, and 16 of padding.
+		expect( rect.getAttribute( 'width' ) ).toBe( '102.4' );
+		expect( el.querySelector( 'circle' ) ).toBeNull();
+		const [ label, detail ] = [ 'label', 'detail' ].map( ( name ) =>
+			el.querySelector( `.${ BLOCK }__${ name }` )
+		);
+		expect( label.textContent ).toBe( 'Fourth' );
+		expect( detail.textContent ).toBe( '4,242' );
 		expect(
-			Number(
-				el.querySelector( `.${ BLOCK }__label` ).getAttribute( 'y' )
-			)
-		).toBeLessThan( -21 );
+			[ label, detail ].map( ( one ) => [
+				one.getAttribute( 'x' ),
+				one.getAttribute( 'y' ),
+				one.style.getPropertyValue( 'text-anchor' ),
+			] )
+		).toEqual( [
+			[ '-43.2', '4', 'start' ],
+			[ '43.2', '4', 'end' ],
+		] );
 		expect( el.querySelector( 'title' ).textContent ).toBe(
 			'Fourth\n4,242 objects'
 		);
 		expect( [ ...el.classList ] ).toEqual( [ `${ BLOCK }__node` ] );
 	} );
 
-	it( 'widens a circle to its detail, lifts its label, ends lines at it', () => {
+	it( 'keeps a rect and its label still while a detail changes in its room', () => {
 		const { nodes } = graph();
-		Object.assign( nodes[ 3 ], { size: 13, detail: '12,345,678/s' } );
+		nodes[ 3 ].room = 8;
+		const { svg, update } = mountSettled( { nodes } );
+		const drawn = () => {
+			const el = nodeEl( svg, 'n4' );
+			return [
+				el.querySelector( 'rect' ).getAttribute( 'width' ),
+				el.querySelector( `.${ BLOCK }__label` ).getAttribute( 'x' ),
+				textOf( el, 'detail' ),
+			];
+		};
+		// Six, a space and eight characters of 7.2 pixels, and 16 of padding.
+		expect( drawn() ).toEqual( [ '124', '-54', '4,242' ] );
+		update( {
+			nodes: nodes.map( ( one ) =>
+				'n4' === one.id ? { ...one, detail: '12,345/s' } : one
+			),
+		} );
+		expect( drawn() ).toEqual( [ '124', '-54', '12,345/s' ] );
+	} );
+
+	it( 'ends a line at the edge of its target’s rect, its detail counted', () => {
+		const { nodes } = graph();
+		nodes[ 3 ].detail = '12,345,678/s';
 		const { svg } = mountSettled( { nodes } );
-		const el = nodeEl( svg, 'n4' );
-		// Twelve characters of 7 pixels, halved, and 3 of padding.
-		expect( el.querySelector( 'circle' ).getAttribute( 'r' ) ).toBe( '45' );
-		expect(
-			el.querySelector( `.${ BLOCK }__label` ).getAttribute( 'y' )
-		).toBe( '-53' );
 		const [ , , cx, cy ] = linkEl( svg, 2 )
 			.getAttribute( 'd' )
 			.match( /^M(.+),(.+)L(.+),(.+)$/ )
 			.slice( 1 )
 			.map( Number );
-		const circle = leaf( 'n4' );
-		expect( Math.hypot( cx - circle.x, cy - circle.y ) ).toBeCloseTo(
-			45,
-			6
-		);
+		const to = leaf( 'n4' );
+		// Six, a space and twelve characters of 7.2 pixels, and 16 of padding.
+		expect( to.halfW ).toBe( 76.4 );
+		expect(
+			Math.max(
+				Math.abs( cx - to.x ) / to.halfW,
+				Math.abs( cy - to.y ) / to.halfH
+			)
+		).toBeCloseTo( 1, 6 );
 	} );
 
-	it( 'draws a scaled label and its rect at their scale', () => {
+	it( 'ends a curved line arriving aslant at the edge of its target’s wide rect', () => {
+		const { nodes, links } = graph();
+		nodes[ 3 ].detail = '12,345,678/s';
+		const { svg } = mountSettled( {
+			nodes,
+			links: links.map( ( one ) =>
+				'l2' === one.id || 'l3' === one.id
+					? { ...one, curved: true }
+					: one
+			),
+		} );
+		Object.assign( leaf( 'n2' ), { x: 0, y: -300 } );
+		Object.assign( leaf( 'n3' ), { x: 0, y: 0 } );
+		Object.assign( leaf( 'n4' ), { x: 230, y: 70 } );
+		press( nodeEl( svg, 'n1' ), [ 9, 0 ] );
+		const [ x2, y2 ] = linkEl( svg, 2 )
+			.getAttribute( 'd' )
+			.match( /(-?[\d.e-]+),(-?[\d.e-]+)$/ )
+			.slice( 1 )
+			.map( Number );
+		const to = leaf( 'n4' );
+		expect( to.halfW ).toBe( 76.4 );
+		expect(
+			Math.max(
+				Math.abs( x2 - to.x ) / to.halfW,
+				Math.abs( y2 - to.y ) / to.halfH
+			)
+		).toBeCloseTo( 1, 6 );
+	} );
+
+	it( 'draws a scaled label, its detail and its rect at their scale', () => {
 		const { nodes } = graph();
 		nodes[ 1 ].scale = 0.5;
 		nodes[ 3 ].scale = 0.5;
@@ -549,12 +609,12 @@ describe( 'what it draws', () => {
 		const wide = nodeEl( svg, 'n2' );
 		const rect = wide.querySelector( 'rect' );
 		const label = ( el ) => el.querySelector( `.${ BLOCK }__label` );
-		// 19 characters of 7 pixels and 16 of padding, by 24, at half.
+		// 19 characters of 7.2 pixels and 16 of padding, by 24, at half.
 		expect(
 			[ 'x', 'y', 'width', 'height', 'transform' ].map( ( name ) =>
 				rect.getAttribute( name )
 			)
-		).toEqual( [ '-37.25', '-6', '74.5', '12', null ] );
+		).toEqual( [ '-38.2', '-6', '76.4', '12', null ] );
 		expect( label( wide ).getAttribute( 'transform' ) ).toBe(
 			'scale(0.5)'
 		);
@@ -562,15 +622,20 @@ describe( 'what it draws', () => {
 		const plain = label( nodeEl( svg, 'n1' ) );
 		expect( plain.getAttribute( 'transform' ) ).toBeNull();
 
-		const sized = nodeEl( svg, 'n4' );
-		expect( sized.querySelector( 'circle' ).getAttribute( 'r' ) ).toBe(
-			'21'
+		const detailed = nodeEl( svg, 'n4' );
+		expect( detailed.querySelector( 'rect' ).getAttribute( 'width' ) ).toBe(
+			'51.2'
 		);
-		expect( label( sized ).getAttribute( 'transform' ) ).toBe(
-			'scale(0.5)'
-		);
-		// Half of 58 is as far above the circle as an unscaled label stands.
-		expect( label( sized ).getAttribute( 'y' ) ).toBe( '-58' );
+		const detail = detailed.querySelector( `.${ BLOCK }__detail` );
+		expect(
+			[ label( detailed ), detail ].map( ( one ) => [
+				one.getAttribute( 'x' ),
+				one.getAttribute( 'transform' ),
+			] )
+		).toEqual( [
+			[ '-43.2', 'scale(0.5)' ],
+			[ '43.2', 'scale(0.5)' ],
+		] );
 
 		update( { nodes: graph().nodes } );
 		settle();
@@ -579,34 +644,37 @@ describe( 'what it draws', () => {
 		);
 	} );
 
-	it( 'draws a detail in a circle alone, and only one it has', () => {
+	it( 'centres the label of a node without a detail', () => {
 		const { nodes } = graph();
-		nodes[ 0 ].detail = 'unseen';
 		delete nodes[ 3 ].detail;
 		const { svg } = mount( { nodes } );
 		expect( all( svg, 'detail' ) ).toHaveLength( 0 );
+		const label = nodeEl( svg, 'n4' ).querySelector( `.${ BLOCK }__label` );
+		expect( label.hasAttribute( 'x' ) ).toBe( false );
+		expect( label.style.getPropertyValue( 'text-anchor' ) ).toBe( '' );
 	} );
 
-	it( 'redraws a node that gains and loses a size, its text on top', () => {
+	it( 'redraws a node that gains and loses a detail, its label moving to suit', () => {
 		const { svg, update } = mountSettled();
 		const { nodes } = graph();
-		const swapped = nodes.map( ( { size, detail, title, ...rest } ) =>
-			'n1' === rest.id
-				? { ...rest, size: 33, detail: '7', title: 'One' }
-				: rest
+		const swapped = nodes.map( ( { detail, title, ...rest } ) =>
+			'n1' === rest.id ? { ...rest, detail: '7', title: 'One' } : rest
 		);
 		update( { nodes: swapped } );
+		const label = ( el ) => el.querySelector( `.${ BLOCK }__label` );
 		const grown = nodeEl( svg, 'n1' );
-		expect( grown.querySelector( 'circle' ).getAttribute( 'r' ) ).toBe(
-			'33'
+		expect( textOf( grown, 'detail' ) ).toBe( '7' );
+		expect( label( grown ).style.getPropertyValue( 'text-anchor' ) ).toBe(
+			'start'
 		);
-		expect( grown.querySelector( 'rect' ) ).toBeNull();
-		expect( grown.firstChild.tagName ).toBe( 'circle' );
+		expect( grown.firstChild.tagName ).toBe( 'rect' );
 		const shrunk = nodeEl( svg, 'n4' );
-		expect( shrunk.querySelector( 'circle' ) ).toBeNull();
 		expect( shrunk.querySelector( 'title' ) ).toBeNull();
 		expect( textOf( shrunk, 'detail' ) ).toBeUndefined();
-		expect( shrunk.firstChild.tagName ).toBe( 'rect' );
+		expect( label( shrunk ).hasAttribute( 'x' ) ).toBe( false );
+		expect( label( shrunk ).style.getPropertyValue( 'text-anchor' ) ).toBe(
+			''
+		);
 		expect( textOf( shrunk, 'label' ) ).toBe( 'Fourth' );
 	} );
 
@@ -682,30 +750,6 @@ describe( 'what it draws', () => {
 		] );
 	} );
 
-	it( 'marks a landmark, and only a landmark', () => {
-		const { nodes } = graph();
-		nodes[ 2 ].landmark = true;
-		const { svg } = mount( { nodes } );
-		expect( nodeEl( svg, 'n3' ).classList.contains( 'is-landmark' ) ).toBe(
-			true
-		);
-		expect( nodeEl( svg, 'n2' ).classList.contains( 'is-landmark' ) ).toBe(
-			false
-		);
-	} );
-
-	it( 'marks a quiet node, and only a quiet one', () => {
-		const { nodes } = graph();
-		nodes[ 1 ].quiet = true;
-		const { svg } = mount( { nodes } );
-		expect( nodeEl( svg, 'n2' ).classList.contains( 'is-quiet' ) ).toBe(
-			true
-		);
-		expect( nodeEl( svg, 'n3' ).classList.contains( 'is-quiet' ) ).toBe(
-			false
-		);
-	} );
-
 	it( 'marks what is selected and hovered, and follows the host', () => {
 		const { svg, update } = mountSettled( {
 			selectedId: 'n2',
@@ -774,12 +818,6 @@ describe( 'what it draws', () => {
 				Math.abs( y2 - to.y ) / to.halfH
 			)
 		).toBeCloseTo( 1, 6 );
-		const [ , , cx, cy ] = ends( 2 );
-		const circle = leaf( 'n4' );
-		expect( Math.hypot( cx - circle.x, cy - circle.y ) ).toBeCloseTo(
-			21,
-			6
-		);
 	} );
 
 	it( 'draws a curved line as the centripetal Catmull-Rom segment through the curved line carrying it on, and the rest straight', () => {
@@ -872,8 +910,8 @@ describe( 'what it draws', () => {
 			nodes,
 			links: [
 				{ id: 'self', source: 'n1', target: 'n1' },
-				{ id: 'rect', source: 'n4', target: 'n1' },
-				{ id: 'circle', source: 'n1', target: 'n4' },
+				{ id: 'there', source: 'n4', target: 'n1' },
+				{ id: 'back', source: 'n1', target: 'n4' },
 			],
 		} );
 		Object.assign( leaf( 'n4' ), { x: 123, y: 456 } );
@@ -2014,9 +2052,9 @@ describe( 'a drag', () => {
 } );
 
 describe( 'a touch whose element is gone', () => {
-	const grown = () => {
+	const bare = () => {
 		const { nodes } = graph();
-		nodes[ 1 ].size = 37;
+		delete nodes[ 3 ].detail;
 		return nodes;
 	};
 
@@ -2024,11 +2062,11 @@ describe( 'a touch whose element is gone', () => {
 		touchScreen();
 		const onSelect = jest.fn();
 		const { svg, update } = mountSettled( { onSelect } );
-		const shape = nodeEl( svg, 'n2' ).querySelector( 'rect' );
-		touch( 'touchstart', shape, 7, [ 400, 300 ] );
-		touch( 'touchmove', shape, 7, [ 433, 300 ] );
-		update( { nodes: grown() } );
-		expect( shape.isConnected ).toBe( false );
+		const detail = detailEl( svg, 'n4' );
+		touch( 'touchstart', detail, 7, [ 400, 300 ] );
+		touch( 'touchmove', detail, 7, [ 433, 300 ] );
+		update( { nodes: bare() } );
+		expect( detail.isConnected ).toBe( false );
 		const before = spots();
 		frames( 2 );
 		expect( spots() ).not.toEqual( before );
@@ -2108,13 +2146,13 @@ describe( 'a touch whose element is gone', () => {
 
 	it( 'is told from a mouse press, which goes on', () => {
 		const { svg, update } = mountSettled();
-		down( nodeEl( svg, 'n2' ).querySelector( 'rect' ) );
+		down( detailEl( svg, 'n4' ) );
 		move( 433, 300 );
-		update( { nodes: grown() } );
-		const { x } = leaf( 'n2' );
+		update( { nodes: bare() } );
+		const { x } = leaf( 'n4' );
 		const { k } = view( svg );
 		move( 473, 300 );
-		expect( leaf( 'n2' ).x ).toBeCloseTo( x + 40 / k, 6 );
+		expect( leaf( 'n4' ).x ).toBeCloseTo( x + 40 / k, 6 );
 		up( 473, 300 );
 	} );
 } );
@@ -3125,42 +3163,6 @@ describe( 'the fit', () => {
 		expect( view( svg ) ).toEqual( moved );
 	} );
 
-	it( 'tells a landmark’s label the scale it draws at, and nothing else', () => {
-		const { nodes } = graph();
-		nodes[ 2 ].landmark = true;
-		const { svg } = mountSettled( { nodes } );
-		const zoomOf = ( el ) =>
-			el.style.getPropertyValue( '--force-graph-zoom' );
-		const label = () =>
-			nodeEl( svg, 'n3' ).querySelector( `.${ BLOCK }__label` );
-		expect( Number( zoomOf( label() ) ) ).toBeCloseTo( view( svg ).k, 9 );
-		wheel( svg, { deltaY: 100 } );
-		wheel( svg, { deltaY: 100 } );
-		expect( view( svg ).k ).not.toBeCloseTo( 1, 3 );
-		expect( Number( zoomOf( label() ) ) ).toBeCloseTo( view( svg ).k, 9 );
-		expect( zoomOf( all( svg, 'view' )[ 0 ] ) ).toBe( '' );
-		expect(
-			zoomOf( nodeEl( svg, 'n2' ).querySelector( `.${ BLOCK }__label` ) )
-		).toBe( '' );
-	} );
-
-	it( 'marks the view near from twice scale up', () => {
-		const { svg } = mountSettled();
-		const near = () =>
-			all( svg, 'view' )[ 0 ].classList.contains( 'is-near' );
-		while ( view( svg ).k >= NEAR_ZOOM ) {
-			wheel( svg, { deltaY: 100 } );
-		}
-		expect( near() ).toBe( false );
-		while ( view( svg ).k < NEAR_ZOOM ) {
-			wheel( svg, { deltaY: -100 } );
-		}
-		expect( near() ).toBe( true );
-		wheel( svg, { deltaY: 100 } );
-		expect( view( svg ).k ).toBeLessThan( NEAR_ZOOM );
-		expect( near() ).toBe( false );
-	} );
-
 	it( 'hides label text below a quarter scale', () => {
 		const { svg } = mountSettled();
 		const far = () =>
@@ -3512,14 +3514,14 @@ describe( 'reduced motion', () => {
 			touchScreen();
 			const onSelect = jest.fn();
 			const { svg, update } = mountSettled( { onSelect } );
-			const shape = nodeEl( svg, 'n2' ).querySelector( 'rect' );
+			const detail = detailEl( svg, 'n4' );
 			const { nodes } = graph();
-			nodes[ 1 ].size = 37;
+			delete nodes[ 3 ].detail;
 			update( { nodes: [ ...nodes, { id: 'n9', label: 'Ninth' } ] } );
-			touch( 'touchstart', shape, 7, [ 400, 300 ] );
-			expect( shape.isConnected ).toBe( true );
-			touch( 'touchmove', shape, 7, [ 433, 300 ] );
-			expect( shape.isConnected ).toBe( false );
+			touch( 'touchstart', detail, 7, [ 400, 300 ] );
+			expect( detail.isConnected ).toBe( true );
+			touch( 'touchmove', detail, 7, [ 433, 300 ] );
+			expect( detail.isConnected ).toBe( false );
 			const el = nodeEl( svg, 'n3' );
 			touch( 'touchstart', el, 8, [ 400, 300 ] );
 			touch( 'touchend', el, 8, [ 400, 300 ] );

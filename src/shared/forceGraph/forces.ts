@@ -260,7 +260,7 @@ const pinned = ( body: Body ): boolean =>
 
 /**
  * Part overlapping siblings, at least one of them a hull, or both solid leaves
- * (a branch by its box, a leaf by its circle), along the nearest exit, to
+ * (a branch by its box, a leaf by its rect), along the nearest exit, to
  * `HULL_GAP`, each the share of the way the other's leaves hold, so a part's
  * common centre never moves. Any other two leaves are left to the charge. The
  * push is exactly zero at the gap and ignores alpha, so the layout ends with

@@ -89,14 +89,15 @@ const control = ( before: Point, from: Point, to: Point ): Point => {
 
 /**
  * The centripetal Catmull-Rom segment from `p1` to `p2` through `p0` before
- * and `p3` after, as a cubic, cut where it comes within `back` of the chord
- * of `p2`.
+ * and `p3` after, as a cubic, cut where it meets the edge of the rect
+ * centred on `p2`.
  *
- * @param p0   The point before the segment.
- * @param p1   The segment's start.
- * @param p2   The segment's end.
- * @param p3   The point after the segment.
- * @param back Share of the chord that lies within the target.
+ * @param p0    The point before the segment.
+ * @param p1    The segment's start.
+ * @param p2    The segment's end, the centre of its target's rect.
+ * @param p3    The point after the segment.
+ * @param halfW Half the target rect's width, 0 for no cut.
+ * @param halfH Half the target rect's height, 0 for no cut.
  * @return The path's `d`.
  */
 export const splinePath = (
@@ -104,16 +105,20 @@ export const splinePath = (
 	p1: Point,
 	p2: Point,
 	p3: Point,
-	back: number
+	halfW: number,
+	halfH: number
 ): string => {
 	let points = [ p1, control( p0, p1, p2 ), control( p3, p2, p1 ), p2 ];
-	const stop = back * Math.hypot( p2.x - p1.x, p2.y - p1.y );
-	if ( stop > 0 ) {
+	if ( halfW > 0 && halfH > 0 ) {
 		let [ low, high ] = [ 0, 1 ];
 		for ( let i = 0; i < CUT_STEPS; i++ ) {
 			const t = ( low + high ) / 2;
 			const [ , , , end ] = firstHalf( points, t );
-			if ( Math.hypot( end.x - p2.x, end.y - p2.y ) > stop ) {
+			const outside = Math.max(
+				Math.abs( end.x - p2.x ) / halfW,
+				Math.abs( end.y - p2.y ) / halfH
+			);
+			if ( outside > 1 ) {
 				low = t;
 			} else {
 				high = t;

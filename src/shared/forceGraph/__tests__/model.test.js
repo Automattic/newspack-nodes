@@ -3,13 +3,7 @@
  * moves, built once from the host's nodes, links and groups.
  */
 
-import {
-	buildModel,
-	circleRadius,
-	detailRadius,
-	labelHalfW,
-	LABEL_HALF_H,
-} from '../model';
+import { buildModel, labelHalfW, LABEL_HALF_H } from '../model';
 
 const node = ( id, extra = {} ) => ( { id, label: id, ...extra } );
 const link = ( source, target, extra = {} ) => ( { source, target, ...extra } );
@@ -21,29 +15,16 @@ const branch = ( model, id ) =>
 
 describe( 'labelHalfW', () => {
 	it( 'is half the label rect, never narrower than 60', () => {
-		expect( labelHalfW( 'x'.repeat( 20 ) ) ).toBe( 78 );
-		expect( labelHalfW( 'ab' ) ).toBe( 30 );
+		// Twenty characters of the 12px mono advance, 7.2, and 16 of padding.
+		expect( labelHalfW( 'x'.repeat( 20 ), 0 ) ).toBe( 80 );
+		expect( labelHalfW( 'ab', 0 ) ).toBe( 30 );
 		expect( LABEL_HALF_H ).toBe( 12 );
 	} );
-} );
 
-describe( 'detailRadius', () => {
-	it( 'is half the detail and three pixels', () => {
-		expect( detailRadius( '12,345,678/s' ) ).toBe( 45 );
-		expect( detailRadius( '0/s' ) ).toBe( 13.5 );
-	} );
-} );
-
-describe( 'circleRadius', () => {
-	it( 'is the size, or half the detail and three pixels where wider', () => {
-		// Twelve characters of 7 pixels, halved, and 3 of padding.
-		expect( circleRadius( { size: 13, detail: '12,345,678/s' } ) ).toBe(
-			45
-		);
-		expect( circleRadius( { size: 47, detail: '12,345,678/s' } ) ).toBe(
-			47
-		);
-		expect( circleRadius( { size: 13 } ) ).toBe( 13 );
+	it( 'holds a space and the room after the label', () => {
+		// Fourteen, a space and ten characters of 7.2 pixels, and 16 of padding.
+		expect( labelHalfW( 'x'.repeat( 14 ), 10 ) ).toBe( 98 );
+		expect( labelHalfW( 'ab', 1 ) ).toBe( 30 );
 	} );
 } );
 
@@ -59,39 +40,35 @@ describe( 'buildModel scale', () => {
 
 	it( 'a scaled label is measured at its scale, its least width too', () => {
 		expect( extent( { scale: 0.5 } ) ).toEqual( [
-			39,
+			40,
 			6,
-			Math.hypot( 39, 6 ),
+			Math.hypot( 40, 6 ),
 		] );
-		expect( extent( {} ).slice( 0, 2 ) ).toEqual( [ 78, 12 ] );
+		expect( extent( {} ).slice( 0, 2 ) ).toEqual( [ 80, 12 ] );
 		expect( extent( { label: 'ab', scale: 0.5 } )[ 0 ] ).toBe( 15 );
 	} );
 
-	it( 'a circle is laid out at its circle alone, its label left out', () => {
-		expect( extent( { size: 33 } ) ).toEqual( [
-			33,
-			33,
-			Math.hypot( 33, 33 ),
-		] );
-		expect( extent( { size: 33, scale: 0.5 } ).slice( 0, 2 ) ).toEqual( [
-			33, 33,
+	it( 'a detail is laid out after the label, at its length', () => {
+		expect( extent( { detail: '12,345/s' } ).slice( 0, 2 ) ).toEqual( [
+			112.4, 12,
 		] );
 	} );
 
-	it( 'a circle too narrow for its detail is laid out at the detail', () => {
-		expect(
-			extent( { label: 'ab', size: 13, detail: '12,345,678/s' } ).slice(
-				0,
-				2
-			)
-		).toEqual( [ 45, 45 ] );
-	} );
-
-	it( 'a circle with room is laid out at its room, whatever its detail', () => {
+	it( 'a node with room is laid out at its room, whatever a detail within it', () => {
 		const roomed = ( detail ) =>
-			extent( { label: 'ab', size: 13, room: 40, detail } ).slice( 0, 2 );
-		expect( roomed( '12,345,678/s' ) ).toEqual( [ 40, 40 ] );
-		expect( roomed( '0/s' ) ).toEqual( [ 40, 40 ] );
+			extent( { room: 14, detail } ).slice( 0, 2 );
+		expect( roomed( '12,345,678/s' ) ).toEqual( [ 134, 12 ] );
+		expect( roomed( '0/s' ) ).toEqual( [ 134, 12 ] );
+		expect(
+			extent( { room: 14, detail: '0/s', scale: 0.5 } ).slice( 0, 2 )
+		).toEqual( [ 67, 6 ] );
+	} );
+
+	it( 'a detail longer than its room widens the rect to hold it', () => {
+		// Twenty, a space and the detail's nine characters, not the room's four.
+		expect(
+			extent( { room: 4, detail: '1,234,567' } ).slice( 0, 2 )
+		).toEqual( [ 116, 12 ] );
 	} );
 } );
 
@@ -400,23 +377,15 @@ describe( 'buildModel groups', () => {
 } );
 
 describe( 'buildModel bodies', () => {
-	it( 'a sized node is a circle body', () => {
+	it( 'a node is its label rect', () => {
 		const model = buildModel( {
-			nodes: [
-				node( 'ab', { size: 41 } ),
-				node( 'x'.repeat( 20 ), { size: 41 } ),
-				node( 'plain' ),
-			],
+			nodes: [ node( 'plain' ) ],
 			links: [],
 			groups: [],
 		} );
 
-		const small = model.byId.get( 'ab' );
-		expect( small.halfW ).toBe( 41 );
-		expect( small.halfH ).toBe( 41 );
-		expect( model.byId.get( 'x'.repeat( 20 ) ).halfW ).toBe( 41 );
 		const plain = model.byId.get( 'plain' );
-		expect( plain.halfW ).toBe( labelHalfW( 'plain' ) );
+		expect( plain.halfW ).toBe( labelHalfW( 'plain', 0 ) );
 		expect( plain.halfH ).toBe( LABEL_HALF_H );
 		expect( plain.radius ).toBeCloseTo(
 			Math.hypot( plain.halfW, plain.halfH )

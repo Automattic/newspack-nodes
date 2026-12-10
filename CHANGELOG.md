@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A force graph node is the rounded rect of its label, as dndocker's class grapher draws it.** The circle body is gone: a node's `detail` is drawn after its label inside the rect, the label set at the rect's left padding and the detail at its right, both in the ink, so the name holds still as the detail's width moves, and a line, curved or straight, ends on the edge of its target's rect. `room` counts the characters a rect keeps for its detail at least, so a detail that changes within it never resizes or moves a node, and a longer one widens the rect to hold it. Names hide only below a quarter scale. The topology console's force canvas draws every node as its name with its rate after it, in the room of `9,999/s`.
+
+### Removed
+
+- **The force graph's circle, landmark and quiet nodes.** `GraphNode` loses `size`, `landmark` and `quiet`; `circleSize()`, `nameTheMost()`, `LEAST_RADIUS`, `detailRadius()`, `circleRadius()` and `NEAR_ZOOM` go, with the `is-landmark`, `is-quiet` and `is-near` classes and the `--force-graph-zoom` property. `docs/upgrading.md` gives each rewrite.
+
 ## [2.173.1] - 2026-12-07
 
 ### Added

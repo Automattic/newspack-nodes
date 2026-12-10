@@ -21,6 +21,20 @@ Breaking changes that affect a plugin built on the substrate — topology files,
   answer it cannot read, or a wrapper model such as `{ data: unknown }` with
   a narrow guard in each reader, goes. A null result is refused as
   misshapen, never kept.
+- **A force graph node is its label rect; the circle body is gone.**
+  `GraphNode` loses `size`, `landmark` and `quiet`, and
+  `@newspack-nodes/shared/forceGraph` loses `circleSize`, `nameTheMost`,
+  `LEAST_RADIUS` and `detailRadius`; `model.ts` loses `circleRadius`, and
+  `fit.ts` loses `NEAR_ZOOM`. Drop `size` from every node, and with it the
+  `circleSize()` that computed it. Drop the `nameTheMost()` wrap, which
+  set `landmark` and `quiet`: every name shows above `TEXT_ZOOM`. A
+  `detail` is drawn after the label, inside the rect, so leave out a count
+  the node's `title` already carries. `room` counts characters, not pixels,
+  and a longer detail widens the rect past it: `room: detailRadius( '9,999/s' )`
+  becomes `room: '9,999/s'.length`. A
+  stylesheet rule on `circle.newspack-nodes-force-graph__shape`,
+  `.is-landmark`, `.is-quiet`, `.is-near` or `--force-graph-zoom` matches
+  nothing; paint the rect through `__shape`.
 
 ## 2.173.0
 

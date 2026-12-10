@@ -83,11 +83,6 @@
 		stroke: var(--ink-3, var(--np-text-secondary));
 	}
 
-	// A circle's ring, at a weight any host's rule on the shape outranks.
-	@at-root circle#{&}__shape {
-		stroke: var(--ink, var(--np-text));
-	}
-
 	&__node.is-hovered &__shape,
 	&__node.is-selected &__shape {
 		stroke: var(--ink, var(--np-text));
@@ -113,29 +108,5 @@
 
 	&__view.is-far text {
 		display: none;
-	}
-
-	&__view:not(.is-near)
-		&__node.is-quiet:not(:hover, .is-hovered, .is-selected)
-		&__label {
-		display: none;
-	}
-
-	// A landmark's name holds its size on screen below full scale.
-	&__node.is-landmark &__label {
-		font-family: var(--np-font);
-		font-weight: 600;
-		font-size: max(
-			var(--np-text-2xs),
-			calc(var(--np-text-2xs) / min(var(--force-graph-zoom, 1), 1))
-		);
-		paint-order: stroke;
-		stroke: var(--paper, var(--np-surface));
-		stroke-width: calc(3px / min(var(--force-graph-zoom, 1), 1));
-		stroke-linejoin: round;
-	}
-
-	&__view.is-far &__node.is-landmark &__label {
-		display: inline;
 	}
 }

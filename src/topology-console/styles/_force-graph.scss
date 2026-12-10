@@ -129,7 +129,7 @@ $visualizer-skins: ();
 	}
 }
 
-// A circle's ring and its tint, the ring glowing while live.
+// A rect's edge and its tint, the edge glowing while live.
 @mixin visualizer-node($kind) {
 	#{$graph}__shape {
 		fill: color-mix(

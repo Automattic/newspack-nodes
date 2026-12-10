@@ -67,7 +67,6 @@ const { default: ForceCanvas } = require( '../ForceCanvas' );
 const { ChromeProvider } = require( '../../ChromeContext' );
 const { FORCE_POLLER } = require( '../../hooks/useForceRows' );
 const { hullColorIndex } = require( '../../utils/hullColor' );
-const { detailRadius } = require( '../../../shared/forceGraph/model' );
 const { Core } = require( '../../../runtime/core' );
 const {
 	newMessage,
@@ -302,9 +301,11 @@ describe( 'what it draws', () => {
 		const { svg } = mount();
 		answer();
 		expect(
-			[ ...svg.querySelectorAll( '[transform="scale(0.8)"]' ) ].map(
-				( label ) => label.textContent
-			)
+			[
+				...svg.querySelectorAll(
+					`.${ BLOCK }__label[transform="scale(0.8)"]`
+				),
+			].map( ( label ) => label.textContent )
 		).toEqual( [ 'vat-33:feed', 'vat-33:feed:valve' ] );
 		expect( wearing( svg, 'is-patron' ) ).toEqual( [
 			'patron:vat-33:feed',
@@ -674,32 +675,39 @@ describe( 'the rates', () => {
 		expect( wearing( svg, 'is-idle' ) ).toEqual( [] );
 	} );
 
-	it( 'fit each circle to its rate’s text, resized in place by each poll', () => {
-		const rateRef = rates( { 'press-61': 6400, 'vat-33': 3600 } );
+	it( 'write each rate after its name, in a rect a rate within its room never resizes', () => {
+		const rateRef = rates( { 'press-61': 6400 } );
 		const { svg, update } = mount( { rateRef } );
 		answer();
-		const radius = ( id ) =>
-			Number(
-				nodeEl( svg, id ).querySelector( 'circle' ).getAttribute( 'r' )
-			);
-		const detail = ( id ) =>
-			nodeEl( svg, id ).querySelector( `.${ BLOCK }__detail` )
-				.textContent;
+		const drawn = ( id ) => {
+			const el = nodeEl( svg, id );
+			return [
+				el.querySelector( 'rect' ).getAttribute( 'width' ),
+				el.querySelector( `.${ BLOCK }__label` ).textContent,
+				el.querySelector( `.${ BLOCK }__detail` ).textContent,
+			];
+		};
 		const laidOut = keys();
-		expect( [ detail( 'press-61' ), detail( 'tap-7' ) ] ).toEqual( [
-			'6,400/s',
-			'0/s',
+		// Each name, a space and seven characters of 7.2 pixels, and 16 more.
+		expect( [ drawn( 'press-61' ), drawn( 'vat-33' ) ] ).toEqual( [
+			[ '131.2', 'press-61', '6,400/s' ],
+			[ '116.8', 'vat-33', '0/s' ],
 		] );
-		expect( [ radius( 'press-61' ), radius( 'tap-7' ) ] ).toEqual( [
-			detailRadius( '6,400/s' ),
-			detailRadius( '0/s' ),
-		] );
+		expect( svg.querySelector( 'circle' ) ).toBeNull();
 
 		rateRef.current.set( 'press-61', { rate: 7 } );
 		update( { rateVersion: 13 } );
-		expect( detail( 'press-61' ) ).toBe( '7/s' );
-		expect( radius( 'press-61' ) ).toBe( detailRadius( '7/s' ) );
+		expect( drawn( 'press-61' ) ).toEqual( [ '131.2', 'press-61', '7/s' ] );
 		expect( keys() ).toEqual( laidOut );
+
+		// A rate past the room's seven characters widens the rect to hold it.
+		rateRef.current.set( 'press-61', { rate: 12345 } );
+		update( { rateVersion: 14 } );
+		expect( drawn( 'press-61' ) ).toEqual( [
+			'138.4',
+			'press-61',
+			'12,345/s',
+		] );
 	} );
 
 	it( 'move the layout when the host’s poll does, and at no other time', () => {

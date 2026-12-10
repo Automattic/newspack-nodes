@@ -11,17 +11,14 @@
 /** Half the height of a label rect, in pixels. */
 export const LABEL_HALF_H = 12;
 
-/** Pixels per label character in the label rect. */
-const LABEL_CHAR_W = 7;
+/** Pixels per label character: the 12px monospace font's 0.6em advance. */
+const LABEL_CHAR_W = 7.2;
 
-/** Padding around a label's text within its rect. */
-const LABEL_PAD = 16;
+/** Pixels between a label rect's side and its text. */
+export const LABEL_INSET = 8;
 
 /** Narrowest label rect. */
 const LABEL_MIN_W = 60;
-
-/** Pixels between a circle's detail and its ring. */
-const DETAIL_PAD = 3;
 
 /** Child groups that make a group without nodes a branch. */
 const MEETING_CHILDREN = 2;
@@ -38,11 +35,7 @@ export interface Size {
 	height: number;
 }
 
-/**
- * A node: a labelled rect, or with a `size` a circle of that radius, or wide
- * enough for its detail where that is wider, its label above it and its detail
- * in it.
- */
+/** A node: a rect holding its label, and its detail after it. */
 export interface GraphNode {
 	/** Unique among nodes. */
 	id: string;
@@ -52,9 +45,7 @@ export interface GraphNode {
 	group?: string | null;
 	/** The host's classes. */
 	className?: string;
-	/** Least circle radius; absent for a label body. */
-	size?: number;
-	/** Radius the layout keeps for the circle, whatever its detail; the drawn radius without one. */
+	/** Characters its rect keeps for its detail at least, so a shorter detail never resizes it; the detail's length without one. */
 	room?: number;
 	/** What its label is drawn at, box and text; 1 without one. */
 	scale?: number;
@@ -62,15 +53,11 @@ export interface GraphNode {
 	center?: boolean;
 	/** What it carries, live or not, negative to repel; -1000 without one. */
 	charge?: number;
-	/** Whether its label shows at every scale, at one size on screen times its `scale`. */
-	landmark?: boolean;
-	/** Whether its label shows only under the pointer, selected or at `NEAR_ZOOM`. */
-	quiet?: boolean;
 	/** Whether the layout pins it in a row under the rest, unless it is centred or grouped. */
 	dock?: boolean;
 	/** Whether it parts, as a hull does, from a sibling node that is solid too; never while docked. */
 	solid?: boolean;
-	/** Text in the circle. */
+	/** Text after its label, inside its rect. */
 	detail?: string;
 	/** Messages a second; above zero it is live. */
 	rate?: number;
@@ -236,35 +223,16 @@ export interface Model {
 }
 
 /**
- * Half the width of a label's rect.
+ * Half the width of a label's rect, with a space and the room for its detail
+ * after the label where it keeps any.
  *
  * @param label The node's label.
+ * @param room  Characters kept for its detail, 0 for none.
  * @return Half width in pixels.
  */
-export const labelHalfW = ( label: string ): number =>
-	Math.max( label.length * LABEL_CHAR_W + LABEL_PAD, LABEL_MIN_W ) / 2;
-
-/**
- * The least radius a circle holds a detail in, the detail set as a label is.
- *
- * @param detail Text in the circle.
- * @return Radius in pixels.
- */
-export const detailRadius = ( detail: string ): number =>
-	( detail.length * LABEL_CHAR_W ) / 2 + DETAIL_PAD;
-
-/**
- * The radius a sized node's circle is drawn at: its size, or wide enough for
- * its detail.
- *
- * @param node A node with a size.
- * @return Radius in pixels.
- */
-export const circleRadius = ( { size, detail = '' }: GraphNode ): number => {
-	if ( undefined === size ) {
-		throw new Error( 'circleRadius: the node has no size' );
-	}
-	return Math.max( size, detailRadius( detail ) );
+export const labelHalfW = ( label: string, room: number ): number => {
+	const chars = room ? label.length + 1 + room : label.length;
+	return Math.max( chars * LABEL_CHAR_W + 2 * LABEL_INSET, LABEL_MIN_W ) / 2;
 };
 
 /**
@@ -297,17 +265,16 @@ export const solid = ( node: GraphNode ): boolean =>
 	!! node.solid && ! docks( node );
 
 /**
- * A leaf for one node: a sized node's circle, at its room where it has one,
- * its label left out of the layout, else its label's rect at its scale.
+ * A leaf for one node: its label's rect, with the longer of its room and its
+ * detail, at its scale.
  *
  * @param node Host node.
  * @return Leaf at the origin.
  */
 const makeLeaf = ( node: GraphNode ): Leaf => {
-	const { size, scale = 1 } = node;
-	const ring = size ? node.room ?? circleRadius( node ) : 0;
-	const halfW = size ? ring : labelHalfW( node.label ) * scale;
-	const halfH = size ? ring : LABEL_HALF_H * scale;
+	const { label, detail = '', room = 0, scale = 1 } = node;
+	const halfW = labelHalfW( label, Math.max( room, detail.length ) ) * scale;
+	const halfH = LABEL_HALF_H * scale;
 
 	return {
 		type: 'leaf',

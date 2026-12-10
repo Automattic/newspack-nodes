@@ -54,7 +54,7 @@ const NODE = `.${ BLOCK }__node`;
 const node = ( names, at = NODE ) =>
 	paint(
 		`<g class="${ BLOCK }__node ${ names }">
-			<circle class="${ BLOCK }__shape"></circle>
+			<rect class="${ BLOCK }__shape"></rect>
 			<text class="${ BLOCK }__label">vat-33</text>
 		</g>`,
 		at
@@ -189,18 +189,16 @@ describe( 'a node', () => {
 	it.each( [
 		[ '', '', undefined ],
 		[ 'is-idle', '', undefined ],
-		[ 'is-quiet', '', 'none' ],
-		[ 'is-quiet', 'is-near', undefined ],
-		[ 'is-quiet is-lit', '', 'none' ],
-		[ 'is-quiet is-hovered', '', undefined ],
-		[ 'is-quiet is-selected', '', undefined ],
+		[ 'is-dimmed', '', undefined ],
+		[ 'is-idle', 'is-far', 'none' ],
+		[ 'is-selected', 'is-far', 'none' ],
 	] )(
 		'that is %s names itself in view %s: display %s',
-		( names, near, shown ) => {
+		( names, far, shown ) => {
 			const named = label( names );
 			document
 				.querySelector( `.${ BLOCK }__view` )
-				.classList.add( ...near.split( ' ' ).filter( Boolean ) );
+				.classList.add( ...far.split( ' ' ).filter( Boolean ) );
 			expect( named( 'display' ) ).toBe( shown );
 		}
 	);

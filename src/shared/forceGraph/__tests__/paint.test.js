@@ -2,8 +2,8 @@
 
 /**
  * Tests for the colored paint a host includes on its canvas: each node's
- * circle in the color its class names, the lines at rest, zoomed out, lit and
- * dimmed, and what a selection rings and dims.
+ * rect in the color its class names, the lines at rest, zoomed out, lit and
+ * dimmed, and what a selection edges and dims.
  */
 
 import path from 'node:path';
@@ -56,7 +56,7 @@ const lightDark = ( light, dark ) => `light-dark(${ light }, ${ dark })`;
 describe( 'the colored paint', () => {
 	const rules = painted( '("": tomato, ".is-type-2": teal)' );
 
-	it( 'fills and rings each node’s circle in its color, alike under every scheme', () => {
+	it( 'fills and edges each node’s rect in its color, alike under every scheme', () => {
 		[
 			[ '', 'tomato' ],
 			[ '.is-type-2', 'teal' ],
@@ -80,7 +80,7 @@ describe( 'the colored paint', () => {
 		} );
 	} );
 
-	it( 'rings a hovered or selected circle in the ink and dims what a selection leaves', () => {
+	it( 'edges a hovered or selected rect in the ink and dims what a selection leaves', () => {
 		[ 'is-hovered', 'is-selected' ].forEach( ( state ) =>
 			expect(
 				rules[ `.host ${ G }__node.${ state } ${ G }__shape` ]
@@ -113,7 +113,7 @@ describe( 'the colored paint', () => {
 		).toEqual( { stroke: lightDark( line( 45 ), line( 85 ) ) } );
 	} );
 
-	it( 'rings a hovered or selected circle after every color, so the ring wins', () => {
+	it( 'edges a hovered or selected rect after every color, so the edge wins', () => {
 		const css = compiled( '("": tomato)' );
 		[ '.is-hovered', '.is-selected' ].forEach( ( state ) =>
 			expect( css.indexOf( state ) ).toBeGreaterThan(

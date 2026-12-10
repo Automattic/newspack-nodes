@@ -20,7 +20,7 @@ import {
 	wheelNotches,
 } from '../utils/wheelGesture';
 import { BLOCK } from './drawing';
-import { NEAR_ZOOM, TEXT_ZOOM, ZOOM_RANGE, fitOf } from './fit';
+import { TEXT_ZOOM, ZOOM_RANGE, fitOf } from './fit';
 import { bindKeys, hasSelection } from './keys';
 import type { ZoomTransform } from 'd3';
 import type { MutableRefObject, RefObject } from 'react';
@@ -247,9 +247,7 @@ const bindGestures = (
 		.on( 'zoom', ( { transform: to } ) => {
 			stage()
 				.drawing.view.attr( 'transform', to )
-				.classed( 'is-far', to.k < TEXT_ZOOM )
-				.classed( 'is-near', to.k >= NEAR_ZOOM );
-			stage().drawing.setZoom( to.k );
+				.classed( 'is-far', to.k < TEXT_ZOOM );
 			if (
 				from &&
 				! stage().drawing.isEmpty() &&

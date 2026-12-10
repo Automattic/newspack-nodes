@@ -44,7 +44,7 @@ describe( 'splinePath', () => {
 			at( 160, 80 ),
 		];
 		const [ x1, y1, c1x, c1y, c2x, c2y, x2, y2 ] = numbers(
-			splinePath( p0, p1, p2, p3, 0 )
+			splinePath( p0, p1, p2, p3, 0, 0 )
 		);
 
 		expect( [ x1, y1 ] ).toEqual( [ 0, 0 ] );
@@ -57,7 +57,14 @@ describe( 'splinePath', () => {
 
 	it( 'never loops past its end when a neighbour lies far beyond the other', () => {
 		const [ , , c1x, , c2x ] = numbers(
-			splinePath( at( -300, 0 ), at( 0, 0 ), at( 10, 0 ), at( 20, 0 ), 0 )
+			splinePath(
+				at( -300, 0 ),
+				at( 0, 0 ),
+				at( 10, 0 ),
+				at( 20, 0 ),
+				0,
+				0
+			)
 		);
 
 		expect( c1x ).toBeGreaterThanOrEqual( 0 );
@@ -66,24 +73,37 @@ describe( 'splinePath', () => {
 		expect( c2x ).toBeLessThanOrEqual( 10 );
 	} );
 
-	it( 'stops where it meets its target, as far from its centre as a straight line would', () => {
-		const [ p0, p1, p2, p3 ] = [
-			at( -100, 50 ),
-			at( 0, 0 ),
-			at( 100, 0 ),
-			at( 200, 50 ),
-		];
+	it( 'stops on the edge of its target’s rect where it arrives aslant', () => {
+		const [ p0, p1, p2 ] = [ at( 0, -300 ), at( 0, 0 ), at( 230, 70 ) ];
 		const [ , , , , , , x2, y2 ] = numbers(
-			splinePath( p0, p1, p2, p3, 0.25 )
+			splinePath( p0, p1, p2, p2, 83, 7 )
 		);
 
-		expect( Math.hypot( x2 - 100, y2 ) ).toBeCloseTo( 25, 3 );
+		expect(
+			Math.max( Math.abs( x2 - 230 ) / 83, Math.abs( y2 - 70 ) / 7 )
+		).toBeCloseTo( 1, 6 );
+		expect( Math.abs( y2 - 70 ) ).toBeCloseTo( 7, 4 );
+	} );
+
+	it( 'runs to its target’s centre when the target has no extent', () => {
+		const [ , , , , , , x2, y2 ] = numbers(
+			splinePath(
+				at( 0, -300 ),
+				at( 0, 0 ),
+				at( 230, 70 ),
+				at( 230, 70 ),
+				0,
+				0
+			)
+		);
+
+		expect( [ x2, y2 ] ).toEqual( [ 230, 70 ] );
 	} );
 
 	it( 'draws a line with no neighbours straight', () => {
 		const [ p1, p2 ] = [ at( 0, 0 ), at( 90, 120 ) ];
 		const [ , , c1x, c1y, c2x, c2y ] = numbers(
-			splinePath( p1, p1, p2, p2, 0 )
+			splinePath( p1, p1, p2, p2, 0, 0 )
 		);
 
 		expect( c1y / c1x ).toBeCloseTo( 120 / 90, 9 );

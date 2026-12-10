@@ -5,11 +5,7 @@
  * dropped on the way to the ForceGraph reads differently from one that is kept.
  */
 import { placeHulls, targetLinkId, toForceGraph } from '../forceGraphModel';
-import {
-	buildModel,
-	circleRadius,
-	detailRadius,
-} from '@newspack-nodes/shared/forceGraph/model';
+import { buildModel } from '@newspack-nodes/shared/forceGraph/model';
 
 const CI = '_command_interpreter';
 
@@ -990,7 +986,7 @@ describe( 'toForceGraph lighting', () => {
 	} );
 } );
 
-describe( 'toForceGraph circles', () => {
+describe( 'toForceGraph rects', () => {
 	const wired = () => {
 		const owner = node( 'b-2', {
 			sidecars: [ { name: 'b-2:side', class: 'Side' } ],
@@ -1001,25 +997,34 @@ describe( 'toForceGraph circles', () => {
 			rows: { nodes: [ ...nodes, node( 'b-2:side' ) ], edges: [] },
 		};
 	};
-	const circles = ( options ) =>
+	const rects = ( options ) =>
 		draw( options ).nodes.map( ( one ) => [
 			one.id,
-			circleRadius( one ),
+			one.label,
 			one.detail,
+			one.room,
 			one.scale,
 		] );
 
-	it( 'draws every node, sidecars too, just wide enough for its own rate', () => {
+	it( 'names every node, sidecars too, its own rate after, in the room of 9,999/s', () => {
 		expect(
-			circles( {
+			rects( {
 				...wired(),
 				rates: { 'a-1': 6400, 'b-2:side': 1600 },
 			} )
 		).toEqual( [
-			[ 'a-1', detailRadius( '6,400/s' ), '6,400/s', 1 ],
-			[ 'b-2', detailRadius( '0/s' ), '0/s', 1 ],
-			[ 'b-2:side', detailRadius( '1,600/s' ), '1,600/s', 0.8 ],
+			[ 'a-1', 'a-1', '6,400/s', 7, 1 ],
+			[ 'b-2', 'b-2', '0/s', 7, 1 ],
+			[ 'b-2:side', 'b-2:side', '1,600/s', 7, 0.8 ],
 		] );
+	} );
+
+	it( 'draws a label rect, not a circle, and hides no name', () => {
+		for ( const one of draw( wired() ).nodes ) {
+			for ( const key of [ 'size', 'quiet', 'landmark' ] ) {
+				expect( one ).not.toHaveProperty( key );
+			}
+		}
 	} );
 
 	it( 'lays every node out at one size, whatever its rate', () => {
@@ -1045,24 +1050,24 @@ describe( 'toForceGraph circles', () => {
 		] );
 	} );
 
-	it( 'draws a canvas without traffic at the width of its zero rate', () => {
-		expect( circles( wired() ) ).toEqual( [
-			[ 'a-1', 13.5, '0/s', 1 ],
-			[ 'b-2', 13.5, '0/s', 1 ],
-			[ 'b-2:side', 13.5, '0/s', 0.8 ],
+	it( 'writes a canvas without traffic at its zero rate', () => {
+		expect( rects( wired() ) ).toEqual( [
+			[ 'a-1', 'a-1', '0/s', 7, 1 ],
+			[ 'b-2', 'b-2', '0/s', 7, 1 ],
+			[ 'b-2:side', 'b-2:side', '0/s', 7, 0.8 ],
 		] );
 	} );
 
-	it( 'draws a draft’s nodes at the least radius, with no rate in them', () => {
+	it( 'draws a draft’s nodes in the same room, with no rate in them', () => {
 		expect(
-			circles( {
+			rects( {
 				...wired(),
 				rates: { 'a-1': 6400 },
 				state: { editMode: true },
 			} )
 		).toEqual( [
-			[ 'a-1', 10, undefined, 1 ],
-			[ 'b-2', 10, undefined, 1 ],
+			[ 'a-1', 'a-1', undefined, 7, 1 ],
+			[ 'b-2', 'b-2', undefined, 7, 1 ],
 		] );
 	} );
 } );
@@ -1230,22 +1235,6 @@ describe( 'toForceGraph state', () => {
 				'is-idle'
 			)
 		).toEqual( [ 'c-3' ] );
-	} );
-
-	it( 'quiets a still node, whatever is in focus, and none in a draft', () => {
-		const rates = { 'd-4': 7 };
-		const quiet = ( state ) =>
-			ids( inState( state, { rates } ).nodes.filter( ( n ) => n.quiet ) );
-
-		expect( quiet( {} ) ).toEqual( [ 'a-1', 'b-2', 'c-3', 'b-2:side' ] );
-		expect(
-			quiet( {
-				selectedId: 'a-1',
-				hoveredId: 'c-3',
-				hoveredHull: 'works',
-			} )
-		).toEqual( [ 'a-1', 'b-2', 'c-3', 'b-2:side' ] );
-		expect( quiet( { editMode: true } ) ).toEqual( [] );
 	} );
 
 	it( 'charges every node, sidecar and draft alike, to spread a crowded hull', () => {

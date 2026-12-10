@@ -91,31 +91,21 @@ describe( 'the skeleton', () => {
 	} );
 } );
 
-it( 'paints a circle in the skin’s paper and ink, under any host’s rule', () => {
-	const painted = [];
-	postcss
-		.parse( sass.compile( FILE ).css )
-		.walkRules( /circle/, ( rule ) =>
-			rule.walkDecls( ( { prop, value } ) =>
-				painted.push( [ rule.selector, prop, value ] )
-			)
-		);
-	// One class and one element, which any host's two classes outrank.
-	expect( painted ).toEqual( [
-		[ `circle${ BLOCK }__shape`, 'stroke', 'var(--ink, var(--np-text))' ],
-	] );
+it( 'paints a rect in the skin’s paper, and no other shape', () => {
+	const sheet = postcss.parse( sass.compile( FILE ).css );
+	const circles = [];
+	sheet.walkRules( /circle/, ( rule ) => circles.push( rule.selector ) );
+	expect( circles ).toEqual( [] );
 	const fills = [];
-	postcss
-		.parse( sass.compile( FILE ).css )
-		.walkDecls( 'fill', ( { value, parent } ) => {
-			if ( parent.selectors.includes( `${ BLOCK }__shape` ) ) {
-				fills.push( value );
-			}
-		} );
+	sheet.walkDecls( 'fill', ( { value, parent } ) => {
+		if ( parent.selectors.includes( `${ BLOCK }__shape` ) ) {
+			fills.push( value );
+		}
+	} );
 	expect( fills ).toEqual( [ 'var(--paper-2, var(--np-surface-subtle))' ] );
 } );
 
-it( 'writes a circle’s detail in the ink', () => {
+it( 'writes a detail in the ink its label is written in', () => {
 	const fills = [];
 	postcss
 		.parse( sass.compile( FILE ).css )
@@ -127,48 +117,14 @@ it( 'writes a circle’s detail in the ink', () => {
 	expect( fills ).toEqual( [ 'var(--ink, var(--np-text))' ] );
 } );
 
-it( 'names a landmark at any scale, its words a constant size on screen over a halo', () => {
-	const declared = {};
-	postcss
-		.parse( sass.compile( FILE ).css )
-		.walkRules( /is-landmark/, ( rule ) =>
-			rule.walkDecls( ( { prop, value } ) => {
-				declared[ rule.selector ] = {
-					...declared[ rule.selector ],
-					[ prop ]: value,
-				};
-			} )
-		);
-	const across = 'min(var(--force-graph-zoom, 1), 1)';
-	expect( declared ).toEqual( {
-		[ `${ BLOCK }__node.is-landmark ${ BLOCK }__label` ]: {
-			'font-family': 'var(--np-font)',
-			'font-weight': '600',
-			'font-size': `max(var(--np-text-2xs), var(--np-text-2xs) / ${ across })`,
-			'paint-order': 'stroke',
-			stroke: 'var(--paper, var(--np-surface))',
-			'stroke-width': `calc(3px / ${ across })`,
-			'stroke-linejoin': 'round',
-		},
-		[ `${ BLOCK }__view.is-far ${ BLOCK }__node.is-landmark ${ BLOCK }__label` ]:
-			{ display: 'inline' },
-	} );
-} );
-
-it( 'names a quiet node only under the pointer, selected or near', () => {
+it( 'hides names below a quarter scale alone', () => {
 	const hidden = [];
 	postcss
 		.parse( sass.compile( FILE ).css )
-		.walkRules( /is-quiet/, ( rule ) =>
-			rule.walkDecls( ( { prop, value } ) =>
-				hidden.push( [ rule.selector, prop, value ] )
-			)
-		);
-	expect( hidden ).toEqual( [
-		[
-			`${ BLOCK }__view:not(.is-near) ${ BLOCK }__node.is-quiet:not(:hover, .is-hovered, .is-selected) ${ BLOCK }__label`,
-			'display',
-			'none',
-		],
-	] );
+		.walkDecls( 'display', ( { value, parent } ) => {
+			if ( 'none' === value ) {
+				hidden.push( parent.selector );
+			}
+		} );
+	expect( hidden ).toEqual( [ `${ BLOCK }__view.is-far text` ] );
 } );

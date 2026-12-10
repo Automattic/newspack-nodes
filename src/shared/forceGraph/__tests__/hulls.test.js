@@ -53,10 +53,10 @@ describe( 'hullPoints', () => {
 		}
 	} );
 
-	it( 'holds the whole box of a sized node’s circle', () => {
+	it( 'holds the whole box of a scaled label', () => {
 		const model = buildModel( {
 			nodes: [
-				{ id: 'big', label: 'a', size: 60 },
+				{ id: 'big', label: 'a', scale: 2.5 },
 				{ id: 'small', label: 'b' },
 			],
 			links: [],
@@ -67,10 +67,10 @@ describe( 'hullPoints', () => {
 		const hull = hullPoints( model.leaves );
 
 		for ( const corner of [
-			[ 240, 140 ],
-			[ 360, 140 ],
-			[ 240, 260 ],
-			[ 360, 260 ],
+			[ 225, 170 ],
+			[ 375, 170 ],
+			[ 225, 230 ],
+			[ 375, 230 ],
 			[ 490, 78 ],
 			[ 550, 102 ],
 		] ) {

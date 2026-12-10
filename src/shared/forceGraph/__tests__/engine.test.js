@@ -28,7 +28,6 @@ const { extent, polygonContains } = require( 'd3' );
 const { createEngine } = require( '../engine' );
 const { CHARGE } = require( '../forces' );
 const { hullPoints } = require( '../hulls' );
-const { circleRadius } = require( '../model' );
 
 const node = ( id, extra = {} ) => ( { id, label: id, ...extra } );
 const group = ( id, parent = null ) => ( { id, parent } );
@@ -314,16 +313,11 @@ describe( 'the forces', () => {
 		engine.setGraph(
 			{
 				nodes: [
-					node( 'hub', { size: 10, center: true } ),
-					...[ 'a', 'b', 'c' ].map( ( id ) =>
-						node( id, { size: 10 } )
-					),
+					node( 'hub', { center: true } ),
+					...[ 'a', 'b', 'c' ].map( ( id ) => node( id ) ),
 					...[ 'a', 'b', 'c' ].flatMap( ( id ) =>
 						sides.map( ( side ) =>
-							node( `${ id }:${ side }`, {
-								size: 10,
-								scale: 0.8,
-							} )
+							node( `${ id }:${ side }`, { scale: 0.8 } )
 						)
 					),
 				],
@@ -364,7 +358,7 @@ describe( 'the forces', () => {
 		expect( Math.max( ...gaps ) ).toBeLessThan( 36 );
 	} );
 
-	it( 'are a pull of 0.1 on each group toward the centre, a charge of -1000 on every leaf, and a pull of 1 to 60 pixels between circles on each line within one directory and of 0.1 on each line across, loose ones aside', () => {
+	it( 'are a pull of 0.1 on each group toward the centre, a charge of -1000 on every leaf, and a pull of 1 to 60 pixels between rects on each line within one directory and of 0.1 on each line across, loose ones aside', () => {
 		const engine = settled( {
 			nodes: [
 				node( 'a', { group: 'g' } ),
@@ -410,58 +404,6 @@ describe( 'the forces', () => {
 			60 + across.source.halfW + across.target.halfW
 		);
 		expect( reach.strength()( across ) ).toBe( 0.1 );
-	} );
-
-	it( 'keep every circle clear of the others while live', () => {
-		const inGroup = ( id, hull = 'builder' ) =>
-			node( id, { group: hull, size: 10, detail: '0/s' } );
-		const engine = make( { live: true } );
-		engine.setGraph(
-			{
-				nodes: [
-					inGroup( 'intake' ),
-					inGroup( 'builder' ),
-					inGroup( 'tee' ),
-					...[ 'alerts', 'errors', 'gyro', 'done', 'out' ].map(
-						( id ) => inGroup( id )
-					),
-					inGroup( 'probe', 'builder/probe' ),
-					inGroup( 'probe:log', 'builder/probe' ),
-				],
-				links: [
-					link( 'intake', 'builder' ),
-					...[ 'out', 'alerts', 'errors', 'gyro', 'tee' ].map(
-						( id ) => link( 'builder', id )
-					),
-					link( 'tee', 'done' ),
-					link( 'tee', 'gyro' ),
-					link( 'probe', 'probe:log' ),
-				],
-				groups: [
-					group( 'builder' ),
-					group( 'builder/probe', 'builder' ),
-				],
-			},
-			'k7'
-		);
-		for ( let i = 0; i < 12; i++ ) {
-			poll( engine, () => 0 );
-			frames( POLL_FRAMES );
-		}
-		const circles = engine
-			.model()
-			.leaves.map( ( { id, x, y, node: one } ) => ( {
-				id,
-				x,
-				y,
-				r: circleRadius( one ),
-			} ) );
-		const touching = pairs(
-			circles,
-			( a, b ) => Math.hypot( a.x - b.x, a.y - b.y ) < a.r + b.r
-		);
-
-		expect( touching ).toEqual( [] );
 	} );
 
 	it.each( [ false, true ] )(
@@ -976,7 +918,7 @@ describe( 'a resized node', () => {
 			'k7'
 		);
 		expect( engine.model() ).toBe( model );
-		expect( leaf( engine, 'd' ).halfW ).toBe( 46.5 );
+		expect( leaf( engine, 'd' ).halfW ).toBe( 47.6 );
 		expect( isRunning( engine ) ).toBe( false );
 		poll( engine );
 		expect( isRunning( engine ) ).toBe( false );
@@ -988,7 +930,7 @@ describe( 'a resized node', () => {
 		times( 11, () => poll( engine ) );
 		expect( mockSimulation.velocityDecay() ).toBe( 1 );
 		engine.setKeepWarm( true );
-		engine.setGraph( grown( small(), 'b', { size: 433 } ), 'k7' );
+		engine.setGraph( grown( small(), 'b', { scale: 14 } ), 'k7' );
 		expect( mockSimulation.velocityDecay() ).toBe( 0.5 );
 	} );
 
@@ -998,7 +940,7 @@ describe( 'a resized node', () => {
 		poll( engine );
 		const held = mockSimulation.alphaTarget();
 		expect( held ).toBeGreaterThan( 0 );
-		engine.setGraph( grown( small(), 'b', { size: 433 } ), 'k7' );
+		engine.setGraph( grown( small(), 'b', { scale: 14 } ), 'k7' );
 		expect( mockSimulation.alphaTarget() ).toBe( held );
 	} );
 
@@ -1006,7 +948,7 @@ describe( 'a resized node', () => {
 		const engine = settled( small(), { live: true } );
 		times( 11, () => poll( engine ) );
 		settle( engine );
-		engine.setGraph( grown( small(), 'b', { size: 433 } ), 'k7' );
+		engine.setGraph( grown( small(), 'b', { scale: 14 } ), 'k7' );
 		expect( overlappingLabels( engine.model() ) ).not.toEqual( [] );
 		expect( isRunning( engine ) ).toBe( true );
 		expect( mockSimulation.alpha() ).toBe( 0.1 );
@@ -1023,7 +965,7 @@ describe( 'a resized node', () => {
 			groups: [ group( 'g' ), group( 'h' ) ],
 		};
 		const engine = settled( graph );
-		engine.setGraph( grown( graph, 'a', { size: 633 } ), 'k7' );
+		engine.setGraph( grown( graph, 'a', { scale: 21 } ), 'k7' );
 		expect( isRunning( engine ) ).toBe( true );
 		settle( engine );
 		expectClear( engine.model() );
@@ -1034,8 +976,8 @@ describe( 'a resized node', () => {
 		engine.setGraph( small(), 'k7' );
 		frames( 41 );
 		const alpha = mockSimulation.alpha();
-		engine.setGraph( grown( small(), 'b', { size: 433 } ), 'k7' );
-		expect( leaf( engine, 'b' ).halfW ).toBe( 433 );
+		engine.setGraph( grown( small(), 'b', { scale: 14 } ), 'k7' );
+		expect( leaf( engine, 'b' ).halfW ).toBe( 420 );
 		expect( overlappingLabels( engine.model() ) ).not.toEqual( [] );
 		expect( mockSimulation.alpha() ).toBe( alpha );
 		expect( settle( engine ) ).toBe( LAYOUT_TICKS - 41 );
@@ -1044,7 +986,7 @@ describe( 'a resized node', () => {
 	it( 'reheats beside a removal when it overlaps', () => {
 		const engine = settled();
 		const graph = without( small(), 'd' );
-		engine.setGraph( grown( graph, 'b', { size: 433 } ), 'k7' );
+		engine.setGraph( grown( graph, 'b', { scale: 14 } ), 'k7' );
 		expect( isRunning( engine ) ).toBe( true );
 		expect( mockSimulation.alpha() ).toBe( 0.1 );
 	} );

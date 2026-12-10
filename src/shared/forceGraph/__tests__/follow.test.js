@@ -53,7 +53,7 @@ describe( 'compare', () => {
 			[
 				node( 'd', { label: 'a longer label' } ),
 				node( 'c', { className: 'lit' } ),
-				node( 'b', { size: 31 } ),
+				node( 'b', { detail: '4,031/s' } ),
 				node( 'a' ),
 			],
 			[ link( 'b', 'c' ), link( 'a', 'b' ), link( 'a', 'gone' ) ],
@@ -291,7 +291,7 @@ describe( 'refresh', () => {
 		const next = build(
 			[
 				node( 'a', { group: 'g', label: 'a longer label' } ),
-				node( 'b', { group: 'g', size: 13 } ),
+				node( 'b', { group: 'g', scale: 2.5 } ),
 				node( 'c' ),
 			],
 			[ link( 'a', 'b' ), link( 'a', 'b' ), link( 'b', 'c' ) ],
@@ -299,10 +299,10 @@ describe( 'refresh', () => {
 		);
 		const [ a, b ] = [ leaf( model, 'a' ), leaf( model, 'b' ) ];
 		expect( refresh( model, next ) ).toEqual( [ a, b ] );
-		expect( [ a.halfW, a.halfH ] ).toEqual( [ 57, 12 ] );
-		expect( a.radius ).toBe( Math.hypot( 57, 12 ) );
-		expect( [ b.halfW, b.halfH ] ).toEqual( [ 13, 13 ] );
-		expect( b.radius ).toBe( Math.hypot( 13, 13 ) );
+		expect( [ a.halfW, a.halfH ] ).toEqual( [ 58.4, 12 ] );
+		expect( a.radius ).toBe( Math.hypot( 58.4, 12 ) );
+		expect( [ b.halfW, b.halfH ] ).toEqual( [ 75, 30 ] );
+		expect( b.radius ).toBe( Math.hypot( 75, 30 ) );
 	} );
 } );
 
@@ -340,7 +340,11 @@ describe( 'carry', () => {
 
 	it( 'leaves a resized survivor unsettled', () => {
 		const next = build(
-			[ ...ABCD.slice( 0, 2 ), node( 'c', { size: 17 } ), node( 'd' ) ],
+			[
+				...ABCD.slice( 0, 2 ),
+				node( 'c', { detail: '1,717/s' } ),
+				node( 'd' ),
+			],
 			AB_BC
 		);
 		expect( follow( four(), next ).unsettled ).toEqual( [
@@ -367,7 +371,10 @@ describe( 'carry', () => {
 			[ ...AB_BC, link( 'e', 'd' ), link( 'e', 'c' ) ]
 		);
 		follow( four(), next );
-		expect( spot( leaf( next, 'e' ) ) ).toEqual( [ 1031 + 30 + 57, 229 ] );
+		expect( spot( leaf( next, 'e' ) ) ).toEqual( [
+			1031 + 30 + 58.4,
+			229,
+		] );
 	} );
 
 	it( 'starts a pair linked only to each other from the canvas', () => {
