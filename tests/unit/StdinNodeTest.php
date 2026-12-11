@@ -64,6 +64,18 @@ class StdinNodeTest extends TestCase {
 		$this->assertSame( 100, $this->read_private( $node, 'interval_ms' ) );
 	}
 
+	/** Its counter counts each line it emits, so the console reads its rate. */
+	public function test_each_line_counts(): void {
+		$node = new Stdin_Node( $this->memory_stream( "kokako-1\nkokako-2\nkokako-3\n" ) );
+		$node->sink( new Capture_Sink_Node() );
+
+		$node->fire();
+		$node->fire();
+		$node->fire();
+
+		$this->assertSame( 3, $node->counter() );
+	}
+
 	public function test_null_sink_does_not_throw(): void {
 		$mem  = $this->memory_stream( "a\n" );
 		$node = new Stdin_Node( $mem );

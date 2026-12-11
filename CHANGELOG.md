@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A stored layout that no longer parses is replaced by the default.** `Composition_Store::read_layout()` restores the default layout in place of a stored one that breaks a shape rule, and logs the reason to stderr; the Object Editor showed an error.
+- **`Stdin` counts each line it sends.** It filled its sink directly and skipped `Node::fill()`, so its counter, and the console's rate, stayed at zero.
 
 ### Removed
 

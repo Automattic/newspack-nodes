@@ -164,6 +164,7 @@ class Stdin_Node extends Timer_Node {
 		$message[ Message::TYPE ]  = Message::TM_BYTESTREAM;
 		$message[ Message::FROM ]  = Node_Names::STDIN;
 		$message[ Message::VALUE ] = $line;
+		++$this->counter;
 		$this->sink->fill( $message );
 	}
 
