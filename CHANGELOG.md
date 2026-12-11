@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.175.0] - 2026-12-11
+
 ### Added
 
 - **`settingControls( labels, choices )` builds a block's inspector Controls from its words.** Exported from `@newspack-nodes/shared/blocks/sourceBlock`, it gives each setting `labels` names a control by the type its schema declares, labelled in the caller's words, and reads each fixed value in the words `choices` gives it. The section block's Controls are built through it.
