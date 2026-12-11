@@ -35,9 +35,6 @@ const PARALLEL_COS = Math.cos( ( 20 * Math.PI ) / 180 );
 /** Share of its shortfall from the gap a pair of parallel lines is pushed, per alpha. */
 const PARALLEL_STRENGTH = 0.5;
 
-/** Share of its way to its seat a leaf with one line is turned, per alpha. */
-const TERMINAL_STRENGTH = 0.1;
-
 /** Space between docked leaves, and between their rows and the rest. */
 const GAP = 24;
 
@@ -567,69 +564,6 @@ export const forceChains = ( model: Model ): ( () => void ) => {
 					held[ j ]
 				);
 			}
-		}
-	};
-};
-
-/**
- * Turn every leaf with one line, to a leaf with other lines, into the widest
- * opening between those lines, the leaves of one owner spread evenly across
- * it in the order they stand, each at its own distance, so a sidecar sits
- * where its owner's lines do not run. Loose lines and pinned leaves take no
- * part.
- *
- * @param model Model whose leaves move.
- * @return Force of `alpha`.
- */
-export const forceTerminals = (
-	model: Model
-): ( ( alpha: number ) => void ) => {
-	const ends = new Map< Leaf, Leaf[] >();
-	model.links.forEach( ( { source, target, link } ) => {
-		if ( ! link.loose ) {
-			ends.set( source, [ ...( ends.get( source ) ?? [] ), target ] );
-			ends.set( target, [ ...( ends.get( target ) ?? [] ), source ] );
-		}
-	} );
-	const terminal = ( leaf: Leaf ) => 1 === ends.get( leaf )?.length;
-	const owners = [ ...ends ].flatMap( ( [ owner, others ] ) => {
-		const held = others.filter( ( end ) => ! terminal( end ) );
-		const seated = others.filter(
-			( end ) => terminal( end ) && ! pinned( end )
-		);
-		return held.length && seated.length ? [ { owner, held, seated } ] : [];
-	} );
-	const TAU = 2 * Math.PI;
-	return ( alpha ) => {
-		for ( const { owner, held, seated } of owners ) {
-			const turn = ( leaf: Leaf ) =>
-				Math.atan2( leaf.y - owner.y, leaf.x - owner.x );
-			const angles = held.map( turn ).sort( ( a, b ) => a - b );
-			const [ start, width ] = angles
-				.map( ( angle, i ) => [
-					angle,
-					( angles[ i + 1 ] ?? angles[ 0 ] + TAU ) - angle,
-				] )
-				.reduce( ( widest, gap ) =>
-					gap[ 1 ] > widest[ 1 ] ? gap : widest
-				);
-			const within = ( leaf: Leaf ) =>
-				( ( ( turn( leaf ) - start ) % TAU ) + TAU ) % TAU;
-			[ ...seated ]
-				.sort( ( a, b ) => within( a ) - within( b ) )
-				.forEach( ( leaf, i ) => {
-					const seat =
-						start + ( width * ( i + 1 ) ) / ( seated.length + 1 );
-					const reach = Math.hypot(
-						leaf.x - owner.x,
-						leaf.y - owner.y
-					);
-					const pull = alpha * TERMINAL_STRENGTH;
-					leaf.vx +=
-						( owner.x + reach * Math.cos( seat ) - leaf.x ) * pull;
-					leaf.vy +=
-						( owner.y + reach * Math.sin( seat ) - leaf.y ) * pull;
-				} );
 		}
 	};
 };

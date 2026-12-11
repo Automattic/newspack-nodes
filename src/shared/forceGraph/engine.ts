@@ -17,7 +17,6 @@ import {
 	forceChains,
 	forceCharge,
 	forceParallel,
-	forceTerminals,
 	forceSiblings,
 	placeNodes,
 	updateBoxes,
@@ -429,7 +428,6 @@ export const createEngine = ( {
 			.force( 'siblings', forceSiblings( model ) )
 			.force( 'chains', forceChains( model ) )
 			.force( 'parallel', forceParallel( model ) )
-			.force( 'terminals', steadied( model, forceTerminals( model ) ) )
 			.force( 'charge', charge )
 			.force( 'dock', forceDock( model ) );
 		applyCharge();

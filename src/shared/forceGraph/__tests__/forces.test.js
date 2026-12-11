@@ -13,7 +13,6 @@ import {
 	forceGroupCentre,
 	forceParallel,
 	forceSiblings,
-	forceTerminals,
 	placeNodes,
 	steadied,
 	updateBoxes,
@@ -775,114 +774,6 @@ describe( 'forceChains', () => {
 		expect( grouped( [ 'kea', 'tui' ], 'tui' ) ).toEqual(
 			Array( 6 ).fill( 0 )
 		);
-	} );
-} );
-
-describe( 'forceTerminals', () => {
-	// Owner o with lines to a and b, which also join each other, and a leaf
-	// with one line to o for each spot past the third; at alpha 1.
-	const turned = ( spots, extra = {}, lines = null ) => {
-		const seats = spots.slice( 3 ).map( ( _, i ) => `t${ i }` );
-		const model = build(
-			[
-				node( 'o' ),
-				node( 'a' ),
-				node( 'b' ),
-				...seats.map( ( id ) => node( id, extra ) ),
-			],
-			[],
-			lines ?? [
-				{ source: 'o', target: 'a' },
-				{ source: 'o', target: 'b' },
-				{ source: 'a', target: 'b' },
-				...seats.map( ( id ) => ( { source: id, target: 'o' } ) ),
-			]
-		);
-		at( model, spots );
-		forceTerminals( model )( 1 );
-		return model.leaves.map( ( { vx, vy } ) => [ vx, vy ] );
-	};
-	const corner = [
-		[ 0, 0 ],
-		[ 100, 0 ],
-		[ 0, 100 ],
-	];
-	// Each velocity to a millionth, -0 read as 0.
-	const rounded = ( pairs ) =>
-		pairs.flat().map( ( v ) => Math.round( v * 1e6 ) / 1e6 + 0 );
-
-	it( 'turns a leaf with one line toward the middle of the widest opening between its owner’s other lines, at its own distance', () => {
-		// Lines at 0° and 90° leave 270° open, whose middle is 225°.
-		expect( rounded( turned( [ ...corner, [ 40, 40 ] ] ) ) ).toEqual(
-			rounded( [
-				[ 0, 0 ],
-				[ 0, 0 ],
-				[ 0, 0 ],
-				[ -8, -8 ],
-			] )
-		);
-	} );
-
-	it( 'spreads an owner’s leaves evenly across the opening, in the order they stand', () => {
-		// Thirds of 90°..360° fall at 180° and 270°, distance 50 each.
-		expect(
-			rounded(
-				turned( [ ...corner, [ 0, -50 ], [ -50, 0 ] ] ).slice( 3 )
-			)
-		).toEqual(
-			rounded( [
-				[ 0, 0 ],
-				[ 0, 0 ],
-			] )
-		);
-		expect(
-			rounded(
-				turned( [ ...corner, [ -50, 0 ], [ 0, -50 ] ] ).slice( 3 )
-			)
-		).toEqual(
-			rounded( [
-				[ 0, 0 ],
-				[ 0, 0 ],
-			] )
-		);
-		// From 90°, t1 at 135° comes first, so it takes 180° and t0 270°.
-		const reach = Math.hypot( 50, 50 );
-		expect(
-			rounded(
-				turned( [ ...corner, [ 50, -50 ], [ -50, 50 ] ] ).slice( 3 )
-			)
-		).toEqual(
-			rounded( [
-				[ -5, ( 50 - reach ) / 10 ],
-				[ ( 50 - reach ) / 10, -5 ],
-			] )
-		);
-	} );
-
-	it( 'leaves the leaves of an owner with no other line alone, and a pinned leaf', () => {
-		const star = turned( [ ...corner, [ 40, 40 ] ], {}, [
-			{ source: 'a', target: 'b' },
-			{ source: 't0', target: 'o' },
-		] );
-		expect( star.flat() ).toEqual( Array( 8 ).fill( 0 ) );
-		expect(
-			turned( [ ...corner, [ 40, 40 ] ], { dock: true } ).flat()
-		).toEqual( Array( 8 ).fill( 0 ) );
-	} );
-
-	it( 'ignores a loose line', () => {
-		// Only the line to a, at 0°, counts, leaving the seat at 180°.
-		const reach = Math.hypot( 40, 40 );
-		expect(
-			rounded(
-				turned( [ ...corner, [ 40, 40 ] ], {}, [
-					{ source: 'o', target: 'a' },
-					{ source: 'o', target: 'b', loose: true },
-					{ source: 'a', target: 'b' },
-					{ source: 't0', target: 'o' },
-				] ).slice( 3 )
-			)
-		).toEqual( rounded( [ [ ( -reach - 40 ) / 10, -4 ] ] ) );
 	} );
 } );
 

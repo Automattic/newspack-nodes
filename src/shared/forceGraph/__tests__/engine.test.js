@@ -378,7 +378,7 @@ describe( 'the forces', () => {
 		);
 		expect( mockSimulation.force( 'centre' ) ).toBeDefined();
 		expect( mockSimulation.force( 'parallel' ) ).toBeDefined();
-		expect( mockSimulation.force( 'terminals' ) ).toBeDefined();
+		expect( mockSimulation.force( 'terminals' ) ).toBeUndefined();
 		expect( mockSimulation.force( 'offLines' ) ).toBeUndefined();
 		engine
 			.model()
@@ -427,7 +427,7 @@ describe( 'the forces', () => {
 		].forEach( ( [ x, y ], i ) =>
 			Object.assign( leaves[ i ], { x, y, vx: 0, vy: 0 } )
 		);
-		for ( const name of [ 'link', 'tether', 'reach', 'terminals' ] ) {
+		for ( const name of [ 'link', 'tether', 'reach' ] ) {
 			mockSimulation.force( name )( 1 );
 		}
 		const [ mx, my ] = [ 'x', 'y' ].map(

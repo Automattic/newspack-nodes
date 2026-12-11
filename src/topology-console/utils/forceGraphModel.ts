@@ -54,7 +54,7 @@ import type { CanvasGraph } from './consoleGraph';
 import type { IncludeNode } from '../components/IncludeTree';
 
 /** Pixels between its ends' edges a sidecar's line pulls them to. */
-const SIDECAR_GAP = 30;
+const SIDECAR_GAP = 10;
 
 /** What a sidecar's label is drawn at. */
 const SIDECAR_SCALE = 0.8;
