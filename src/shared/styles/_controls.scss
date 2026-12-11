@@ -325,10 +325,7 @@ $np-dropdown: "select:not(.components-input-control__input):not(#{$np-listbox})"
 	}
 }
 
-$np-dark-skins: blueprint, crt, crt-color, synthwave, nord, aurora, neotokyo,
-	scada;
-
-@each $skin in $np-dark-skins {
+@each $skin in tokens.$dark-skins {
 	.theme-#{$skin}
 		:is(
 			.topology-app,

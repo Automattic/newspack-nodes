@@ -127,10 +127,10 @@ describe( 'a line', () => {
 	it.each( [
 		[ 'is-touched', 'var(--oxide)', '1' ],
 		[ 'is-lit', 'var(--cyan)', '1' ],
-		[ 'is-dimmed', 'var(--cyan)', '0.15' ],
+		[ 'is-dimmed', 'var(--cyan)', '0.3' ],
 		[ 'is-selected', 'var(--oxide)', '1' ],
-		[ 'is-lit is-dimmed', 'var(--cyan)', '0.15' ],
-		[ 'is-touched is-lit is-dimmed', 'var(--oxide)', '0.15' ],
+		[ 'is-lit is-dimmed', 'var(--cyan)', '0.3' ],
+		[ 'is-touched is-lit is-dimmed', 'var(--oxide)', '0.3' ],
 	] )( 'that %s is drawn in %s at opacity %s', ( state, stroke, opacity ) => {
 		const drawn = line( `is-target ${ state }` );
 		expect( drawn( 'stroke' ) ).toBe( stroke );
@@ -179,11 +179,21 @@ describe( 'a node', () => {
 		[ '', undefined ],
 		[ 'is-idle', '0.7' ],
 		[ 'is-lit', undefined ],
-		[ 'is-dimmed', '0.4' ],
-		[ 'is-idle is-dimmed', '0.4' ],
-		[ 'is-lit is-dimmed', '0.4' ],
+		[ 'is-dimmed', '0.6' ],
+		[ 'is-idle is-dimmed', '0.6' ],
+		[ 'is-lit is-dimmed', '0.6' ],
 	] )( 'that %s is at opacity %s', ( state, opacity ) => {
 		expect( node( state )( 'opacity' ) ).toBe( opacity );
+	} );
+
+	it( 'that is dimmed fades further on a dark skin, as its line does', () => {
+		document.body.classList.add( 'theme-nord' );
+		const opacities = [
+			node( 'is-idle is-dimmed' )( 'opacity' ),
+			line( 'is-target is-dimmed' )( 'opacity' ),
+		];
+		document.body.classList.remove( 'theme-nord' );
+		expect( opacities ).toEqual( [ '0.4', '0.15' ] );
 	} );
 
 	it.each( [

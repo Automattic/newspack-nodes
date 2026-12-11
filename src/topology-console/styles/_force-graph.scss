@@ -1,4 +1,5 @@
 @use "sass:list";
+@use "../../shared/styles/tokens";
 @use "../../theme/visualizer";
 
 // The force canvas's paint over the shared force graph: every class that
@@ -57,7 +58,7 @@ $idle-opacity: 0.7;
 	}
 
 	#{$graph}__node.is-dimmed {
-		opacity: 0.4;
+		opacity: 0.6;
 	}
 
 	@include hull-colors(".is-hull-", 1);
@@ -100,7 +101,20 @@ $idle-opacity: 0.7;
 	}
 
 	#{$graph}__link.is-dimmed {
-		opacity: 0.15;
+		opacity: 0.3;
+	}
+}
+
+// What a selection does not reach fades further on a dark ground.
+@each $skin in tokens.$dark-skins {
+	.theme-#{$skin} .topology-force-canvas {
+		#{$graph}__node.is-dimmed {
+			opacity: 0.4;
+		}
+
+		#{$graph}__link.is-dimmed {
+			opacity: 0.15;
+		}
 	}
 }
 

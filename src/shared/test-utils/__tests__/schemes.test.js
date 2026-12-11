@@ -10,9 +10,9 @@ import path from 'path';
 import { DARK_SKINS, schemed } from '../schemes';
 
 describe( 'DARK_SKINS', () => {
-	it( 'lists the skins `$np-dark-skins` names, crt among them', () => {
+	it( 'lists the skins `$dark-skins` names, crt among them', () => {
 		const source = fs.readFileSync(
-			path.resolve( __dirname, '../../styles/_controls.scss' ),
+			path.resolve( __dirname, '../../styles/_tokens.scss' ),
 			'utf8'
 		);
 		DARK_SKINS.forEach( ( skin ) => expect( source ).toContain( skin ) );

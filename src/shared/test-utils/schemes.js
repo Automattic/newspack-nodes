@@ -13,16 +13,13 @@ const { closeOf, splitTopLevel } = require(
 );
 
 /**
- * The skins `$np-dark-skins` names.
+ * The skins `$dark-skins` names in the shared tokens.
  *
  * @type {string[]}
  */
 export const DARK_SKINS = fs
-	.readFileSync(
-		path.resolve( __dirname, '../styles/_controls.scss' ),
-		'utf8'
-	)
-	.match( /\$np-dark-skins:\s*([^;]+);/ )[ 1 ]
+	.readFileSync( path.resolve( __dirname, '../styles/_tokens.scss' ), 'utf8' )
+	.match( /\$dark-skins:\s*([^;]+);/ )[ 1 ]
 	.split( ',' )
 	.map( ( skin ) => skin.trim() );
 

@@ -89,3 +89,6 @@ $layer-chart-tooltip: 1000001;
 // against what else lives there: above a dashboard shell (99) and a console's
 // rails (9100), under the debug overlay (999998) and the dialog stack below.
 $layer-page-ring: 9999;
+
+// The skins drawn light on dark.
+$dark-skins: blueprint, crt, crt-color, synthwave, nord, aurora, neotokyo, scada;
