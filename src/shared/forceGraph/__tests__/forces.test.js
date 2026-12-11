@@ -730,6 +730,52 @@ describe( 'forceChains', () => {
 			0, 0, 0, 0, 30, 0,
 		] );
 	} );
+
+	// Chains a-b and c, each leaf in the group named, c's rect 30 right of b's.
+	const grouped = ( ab, c ) => {
+		const model = build(
+			[
+				node( 'a', { group: ab[ 0 ] } ),
+				node( 'b', { group: ab[ 1 ] } ),
+				node( 'c', { group: c } ),
+			],
+			[ group( 'kea' ), group( 'tui' ), group( 'ruru', 'kea' ) ],
+			[ { source: 'a', target: 'b' } ]
+		);
+		at( model, [
+			[ -200, 0 ],
+			[ 0, 0 ],
+			[ 0, 0 ],
+		] );
+		const [ , b, cLeaf ] = model.leaves;
+		cLeaf.x = b.halfW + cLeaf.halfW + 30;
+		forceChains( model )();
+		return model.leaves.flatMap( ( { vx, vy } ) => [ vx, vy ] );
+	};
+
+	it( 'parts two chains in one group', () => {
+		expect( grouped( [ 'kea', 'kea' ], 'kea' ) ).toEqual( [
+			-10, 0, -10, 0, 20, 0,
+		] );
+	} );
+
+	it( 'leaves two chains in different groups to their hulls', () => {
+		expect( grouped( [ 'kea', 'kea' ], 'tui' ) ).toEqual(
+			Array( 6 ).fill( 0 )
+		);
+	} );
+
+	it( 'parts a chain across a group and its subgroup from one in the group', () => {
+		expect( grouped( [ 'kea', 'ruru' ], 'kea' ) ).toEqual( [
+			-10, 0, -10, 0, 20, 0,
+		] );
+	} );
+
+	it( 'leaves a chain across two groups apart from one inside either', () => {
+		expect( grouped( [ 'kea', 'tui' ], 'tui' ) ).toEqual(
+			Array( 6 ).fill( 0 )
+		);
+	} );
 } );
 
 describe( 'forceTerminals', () => {

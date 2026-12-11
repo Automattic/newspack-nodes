@@ -9,7 +9,7 @@
 import { forceManyBody, hierarchy, pack } from 'd3';
 import { HULL_PADDING } from './hulls';
 import { docks, solid } from './model';
-import type { Body, Leaf, Link, Model, Point, Size } from './model';
+import type { Body, Branch, Leaf, Link, Model, Point, Size } from './model';
 
 /** Share of its distance to a branch's mass centre a leaf is pulled, per alpha. */
 const COHESION = 0.1;
@@ -517,15 +517,34 @@ export const forceCharge = ( model: Model ): ChainCharge => {
 };
 
 /**
- * Part every two chains whose rects come within `CHAIN_GAP`, by the box
- * round each chain's rects, on the side one lies on, so chains spread round
- * each other rather than stack; a chain holding a pinned leaf holds still.
+ * The innermost group holding every leaf of a chain, null for the root.
+ *
+ * @param chain The chain.
+ * @return Its group.
+ */
+const home = ( chain: Leaf[] ): Branch | null => {
+	const holds = ( group: Branch ) =>
+		chain.every( ( { ancestors } ) => ancestors.has( group ) );
+	let group = chain[ 0 ].parent;
+	while ( group && ! holds( group ) ) {
+		group = group.parent;
+	}
+	return group;
+};
+
+/**
+ * Part every two chains with one home whose rects come within `CHAIN_GAP`,
+ * by the box round each chain's rects, on the side one lies on, so chains
+ * spread round each other rather than stack; a chain holding a pinned leaf
+ * holds still. Chains with different homes are left to their hulls, so a
+ * chain spanning groups never pushes a small one out of its own.
  *
  * @param model Model whose leaves move.
  * @return Force.
  */
 export const forceChains = ( model: Model ): ( () => void ) => {
 	const held = model.chains.map( ( chain ) => chain.some( pinned ) );
+	const homes = model.chains.map( home );
 	return () => {
 		boxLeaves( model );
 		const boxes = model.chains.map( ( chain ) => ( {
@@ -537,6 +556,9 @@ export const forceChains = ( model: Model ): ( () => void ) => {
 		} ) );
 		for ( let i = 0; i < boxes.length; i++ ) {
 			for ( let j = i + 1; j < boxes.length; j++ ) {
+				if ( homes[ i ] !== homes[ j ] ) {
+					continue;
+				}
 				part(
 					boxes[ i ],
 					boxes[ j ],
