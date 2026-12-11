@@ -139,7 +139,8 @@ final class Composition_Store {
 
 	/**
 	 * The layout `read()` answers, every refusal in its own words: a record
-	 * that no longer parses is reported and restored to the default.
+	 * that no longer parses is reported and read as the default, and stays
+	 * stored, so a rollback or a late declaration reads it again.
 	 *
 	 * @return Layout
 	 * @throws \LogicException When the context is not declared.
@@ -157,11 +158,66 @@ final class Composition_Store {
 			throw $stop;
 		} catch ( \RuntimeException $stale ) {
 			Worker_Should_Stop::report( 'composition', [ $context => $stale ] );
-			return self::restore( $context );
+			return self::layout( $context, 'default', self::default_tree( $context ), null, null );
 		}
 		return null === $tree
 			? self::layout( $context, 'default', self::default_tree( $context ), $ts, $actor )
 			: self::layout( $context, 'saved', Composition::check( $context, $tree ), $ts, $actor );
+	}
+
+	/**
+	 * A stored record's stamp and tree, every shape rule applied, the tree
+	 * null for a tombstone.
+	 *
+	 * @param mixed $record The stored record.
+	 * @return array{tree: Tree|null, ts: float, actor: string|null}
+	 * @throws \RuntimeException When the record is malformed or its markup breaks a rule.
+	 */
+	private static function parsed( string $context, mixed $record ): array {
+		$record = \is_array( $record ) ? $record : [];
+		$ts     = $record['ts'] ?? null;
+		$actor  = $record['actor'] ?? null;
+		if ( ! \is_float( $ts ) || ( null !== $actor && ! \is_string( $actor ) ) ) {
+			self::malformed( $context );
+		}
+		$stamp = [
+			'ts'    => $ts,
+			'actor' => $actor,
+		];
+		if ( true === ( $record['removed'] ?? null ) ) {
+			return [ 'tree' => null ] + $stamp;
+		}
+		$markup = $record['markup'] ?? null;
+		if ( ! \is_string( $markup ) ) {
+			self::malformed( $context );
+		}
+		return [ 'tree' => Composition::validate_shape( $context, $markup ) ] + $stamp;
+	}
+
+	/**
+	 * Refuse a record neither a save nor a restore could have written.
+	 *
+	 * @throws \RuntimeException Always.
+	 */
+	private static function malformed( string $context ): never {
+		// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain-text message for log/CLI consumers.
+		throw new \RuntimeException( "composition {$context}: the stored layout is malformed" );
+	}
+
+	/**
+	 * A context's refusal, as a page renders it where the layout would stand.
+	 * `declaration` marks a refusal the plugin's code owns, one no stored
+	 * layout can mend, and is present only then.
+	 *
+	 * @return array{context: string, error: string, declaration?: true}
+	 * @throws \InvalidArgumentException Through `Capabilities::cap_for()`, on a broken capability map.
+	 */
+	private static function refusal( string $context, \Throwable $refused, bool $declaration = false ): array {
+		$answer = [
+			'context' => $context,
+			'error'   => Core::caller_message( $refused, "composition {$context}" ),
+		];
+		return $declaration ? $answer + [ 'declaration' => true ] : $answer;
 	}
 
 	/**
@@ -232,60 +288,5 @@ final class Composition_Store {
 	 */
 	private static function default_tree( string $context ): array {
 		return Composition::validate( $context, Composition::default_markup( $context ) );
-	}
-
-	/**
-	 * A stored record's stamp and tree, every shape rule applied, the tree
-	 * null for a tombstone.
-	 *
-	 * @param mixed $record The stored record.
-	 * @return array{tree: Tree|null, ts: float, actor: string|null}
-	 * @throws \RuntimeException When the record is malformed or its markup breaks a rule.
-	 */
-	private static function parsed( string $context, mixed $record ): array {
-		$record = \is_array( $record ) ? $record : [];
-		$ts     = $record['ts'] ?? null;
-		$actor  = $record['actor'] ?? null;
-		if ( ! \is_float( $ts ) || ( null !== $actor && ! \is_string( $actor ) ) ) {
-			self::malformed( $context );
-		}
-		$stamp = [
-			'ts'    => $ts,
-			'actor' => $actor,
-		];
-		if ( true === ( $record['removed'] ?? null ) ) {
-			return [ 'tree' => null ] + $stamp;
-		}
-		$markup = $record['markup'] ?? null;
-		if ( ! \is_string( $markup ) ) {
-			self::malformed( $context );
-		}
-		return [ 'tree' => Composition::validate_shape( $context, $markup ) ] + $stamp;
-	}
-
-	/**
-	 * Refuse a record neither a save nor a restore could have written.
-	 *
-	 * @throws \RuntimeException Always.
-	 */
-	private static function malformed( string $context ): never {
-		// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain-text message for log/CLI consumers.
-		throw new \RuntimeException( "composition {$context}: the stored layout is malformed" );
-	}
-
-	/**
-	 * A context's refusal, as a page renders it where the layout would stand.
-	 * `declaration` marks a refusal the plugin's code owns, one no stored
-	 * layout can mend, and is present only then.
-	 *
-	 * @return array{context: string, error: string, declaration?: true}
-	 * @throws \InvalidArgumentException Through `Capabilities::cap_for()`, on a broken capability map.
-	 */
-	private static function refusal( string $context, \Throwable $refused, bool $declaration = false ): array {
-		$answer = [
-			'context' => $context,
-			'error'   => Core::caller_message( $refused, "composition {$context}" ),
-		];
-		return $declaration ? $answer + [ 'declaration' => true ] : $answer;
 	}
 }

@@ -269,11 +269,13 @@ final class CompositionStoreTest extends TestCase {
 	}
 
 	/**
-	 * A stored layout this version no longer parses reads as the default,
-	 * restored under the reader and the clock, and the refusal is reported.
+	 * A stored layout this version no longer parses reads as the default and
+	 * stays stored, so a version that parses it reads it again; the refusal
+	 * is reported.
 	 */
-	public function test_a_stored_layout_that_no_longer_parses_reads_as_the_default_restored(): void {
+	public function test_a_stored_layout_that_no_longer_parses_reads_as_the_default_kept(): void {
 		$this->store_a_retired_lens();
+		$before    = self::stored();
 		$lines     = $this->capture_stderr();
 		Core::$now = self::NOW + 60;
 
@@ -281,14 +283,7 @@ final class CompositionStoreTest extends TestCase {
 
 		$this->assertSame( 'default', $read['source'] );
 		$this->assertSame( [ 'acme-desk/tally', 'acme-desk/queue' ], \array_column( $read['blocks'], 'name' ) );
-		$this->assertSame(
-			[
-				'removed' => true,
-				'actor'   => 'lakeside-editor',
-				'ts'      => self::NOW + 60,
-			],
-			self::stored()
-		);
+		$this->assertSame( $before, self::stored() );
 		$this->assertCount( 1, self::stderr_lines( $lines, 'composition: acme-desk/board: composition acme-desk/board: acme-desk/lens is not a declared block' ) );
 	}
 
@@ -320,12 +315,12 @@ final class CompositionStoreTest extends TestCase {
 	}
 
 	#[DataProvider( 'malformed_records' )]
-	public function test_a_malformed_record_reads_as_the_default_restored( mixed $record ): void {
+	public function test_a_malformed_record_reads_as_the_default_kept( mixed $record ): void {
 		\update_option( Composition_Store::OPTION_PREFIX . self::BOARD, $record, false );
 		$lines = $this->capture_stderr();
 
 		$this->assertSame( 'default', Composition_Store::read( self::BOARD )['source'] );
-		$this->assertTrue( self::stored()['removed'] );
+		$this->assertSame( $record, self::stored() );
 		$this->assertCount( 1, self::stderr_lines( $lines, 'composition acme-desk/board: the stored layout is malformed' ) );
 	}
 

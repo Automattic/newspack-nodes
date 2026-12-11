@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **A stored layout that no longer parses is replaced by the default.** `Composition_Store::read_layout()` restores the default layout in place of a stored one that breaks a shape rule, and logs the reason to stderr; the Object Editor showed an error.
+- **A stored layout that no longer parses reads as the default.** `Composition_Store::read()` answers the default layout in place of a stored one that breaks a shape rule, logs the reason to stderr and leaves the stored layout as it is, so a rollback or a declaration that loads late reads it again; the Object Editor showed an error.
 - **A composed layout's column breaks text only between words.** Core's `.wp-block-column` sets `word-break: break-word` for post text, so a list table in a column shrank its columns until a header split mid-word, as `Summa ry` in pyrobase's Object Editor.
 - **`Stdin` counts each line it sends.** It filled its sink directly and skipped `Node::fill()`, so its counter, and the console's rate, stayed at zero.
 
