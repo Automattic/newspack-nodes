@@ -1002,20 +1002,19 @@ describe( 'toForceGraph rects', () => {
 			one.id,
 			one.label,
 			one.detail,
-			one.room,
 			one.scale,
 		] );
 
-	it( 'names every node, sidecars too, its own rate after, in the room of 9,999/s', () => {
+	it( 'names every node, sidecars too, its own rate below, none at zero', () => {
 		expect(
 			rects( {
 				...wired(),
 				rates: { 'a-1': 6400, 'b-2:side': 1600 },
 			} )
 		).toEqual( [
-			[ 'a-1', 'a-1', '6,400/s', 7, 1 ],
-			[ 'b-2', 'b-2', '0/s', 7, 1 ],
-			[ 'b-2:side', 'b-2:side', '1,600/s', 7, 0.8 ],
+			[ 'a-1', 'a-1', '6,400/s', 1 ],
+			[ 'b-2', 'b-2', undefined, 1 ],
+			[ 'b-2:side', 'b-2:side', '1,600/s', 0.8 ],
 		] );
 	} );
 
@@ -1050,15 +1049,15 @@ describe( 'toForceGraph rects', () => {
 		] );
 	} );
 
-	it( 'writes a canvas without traffic at its zero rate', () => {
+	it( 'writes no rate on a canvas without traffic', () => {
 		expect( rects( wired() ) ).toEqual( [
-			[ 'a-1', 'a-1', '0/s', 7, 1 ],
-			[ 'b-2', 'b-2', '0/s', 7, 1 ],
-			[ 'b-2:side', 'b-2:side', '0/s', 7, 0.8 ],
+			[ 'a-1', 'a-1', undefined, 1 ],
+			[ 'b-2', 'b-2', undefined, 1 ],
+			[ 'b-2:side', 'b-2:side', undefined, 0.8 ],
 		] );
 	} );
 
-	it( 'draws a draft’s nodes in the same room, with no rate in them', () => {
+	it( 'draws a draft’s nodes with no rate', () => {
 		expect(
 			rects( {
 				...wired(),
@@ -1066,8 +1065,8 @@ describe( 'toForceGraph rects', () => {
 				state: { editMode: true },
 			} )
 		).toEqual( [
-			[ 'a-1', 'a-1', undefined, 7, 1 ],
-			[ 'b-2', 'b-2', undefined, 7, 1 ],
+			[ 'a-1', 'a-1', undefined, 1 ],
+			[ 'b-2', 'b-2', undefined, 1 ],
 		] );
 	} );
 } );

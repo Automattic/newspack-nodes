@@ -6,7 +6,7 @@
  * centre and radius follow its children through `updateBoxes`.
  */
 
-import { hierarchy, pack } from 'd3';
+import { forceManyBody, hierarchy, pack } from 'd3';
 import { HULL_PADDING } from './hulls';
 import { docks, solid } from './model';
 import type { Body, Leaf, Link, Model, Point, Size } from './model';
@@ -23,6 +23,9 @@ const CENTRE_PULL = 0.1;
 /** Clear space siblings keep between their boxes; the push is zero at it. */
 const HULL_GAP = 30;
 
+/** Clear space chains keep between their rects; the push is zero at it. */
+const CHAIN_GAP = 60;
+
 /** Pixels apart two parallel lines are pushed to; the push is zero at it. */
 const PARALLEL_GAP = 30;
 
@@ -31,6 +34,9 @@ const PARALLEL_COS = Math.cos( ( 20 * Math.PI ) / 180 );
 
 /** Share of its shortfall from the gap a pair of parallel lines is pushed, per alpha. */
 const PARALLEL_STRENGTH = 0.5;
+
+/** Share of its way to its seat a leaf with one line is turned, per alpha. */
+const TERMINAL_STRENGTH = 0.1;
 
 /** Space between docked leaves, and between their rows and the rest. */
 const GAP = 24;
@@ -258,6 +264,101 @@ export const forceGroupCentre = (
 const pinned = ( body: Body ): boolean =>
 	'leaf' === body.type && ( !! body.node.center || docks( body.node ) );
 
+/** What `part` reads of a body or a chain: its box and the leaves it moves. */
+type Boxed = Pick<
+	Body,
+	'boxMinX' | 'boxMaxX' | 'boxMinY' | 'boxMaxY' | 'leafNodes'
+>;
+
+/** How two boxes part: the unit direction the second moves, and how far in all. */
+type Exit = [ dx: number, dy: number, distance: number ];
+
+/**
+ * The shortest of the four ways along an axis that clears two boxes to `gap`.
+ *
+ * @param one First box.
+ * @param two Second box, which the direction moves.
+ * @param gap Clear space they keep.
+ * @return The exit, its distance at most zero when they are clear.
+ */
+const nearestExit = ( one: Boxed, two: Boxed, gap: number ): Exit => {
+	const right = one.boxMaxX - two.boxMinX + gap;
+	const left = two.boxMaxX - one.boxMinX + gap;
+	const down = one.boxMaxY - two.boxMinY + gap;
+	const up = two.boxMaxY - one.boxMinY + gap;
+	const distance = Math.min( right, left, down, up );
+	if ( distance === right ) {
+		return [ 1, 0, distance ];
+	}
+	if ( distance === left ) {
+		return [ -1, 0, distance ];
+	}
+	return distance === down ? [ 0, 1, distance ] : [ 0, -1, distance ];
+};
+
+/**
+ * The way square to the side of the first box the second lies on, its
+ * offset measured against how far each axis must reach, so a chain beside a
+ * wide one parts sideways rather than by the shallower overlap.
+ *
+ * @param one First box.
+ * @param two Second box, which the direction moves.
+ * @param gap Clear space they keep.
+ * @return The exit, its distance zero when they are clear.
+ */
+const sideExit = ( one: Boxed, two: Boxed, gap: number ): Exit => {
+	const cx = ( two.boxMinX + two.boxMaxX - one.boxMinX - one.boxMaxX ) / 2;
+	const cy = ( two.boxMinY + two.boxMaxY - one.boxMinY - one.boxMaxY ) / 2;
+	const reachX =
+		( one.boxMaxX - one.boxMinX + two.boxMaxX - two.boxMinX ) / 2 + gap;
+	const reachY =
+		( one.boxMaxY - one.boxMinY + two.boxMaxY - two.boxMinY ) / 2 + gap;
+	const overX = reachX - Math.abs( cx );
+	const overY = reachY - Math.abs( cy );
+	if ( overX <= 0 || overY <= 0 ) {
+		return [ 1, 0, 0 ];
+	}
+	return Math.abs( cx ) / reachX >= Math.abs( cy ) / reachY
+		? [ cx < 0 ? -1 : 1, 0, overX ]
+		: [ 0, cy < 0 ? -1 : 1, overY ];
+};
+
+/**
+ * Part two boxes along an exit, each the share of the way the other's leaves
+ * hold, so their common centre never moves; a held one gives its share to
+ * the other, and two held stay. The push ignores alpha.
+ *
+ * @param one     First box.
+ * @param two     Second box.
+ * @param exit    The way the second moves from the first, and how far.
+ * @param oneHeld Whether the first holds still.
+ * @param twoHeld Whether the second holds still.
+ */
+const part = (
+	one: Boxed,
+	two: Boxed,
+	[ dx, dy, distance ]: Exit,
+	oneHeld: boolean,
+	twoHeld: boolean
+): void => {
+	if ( distance <= 0 || ( oneHeld && twoHeld ) ) {
+		return;
+	}
+	const ones = oneHeld ? Infinity : one.leafNodes.length;
+	const twos = twoHeld ? Infinity : two.leafNodes.length;
+	const kickOne =
+		Infinity === twos ? distance : ( distance * twos ) / ( ones + twos );
+	const kickTwo = distance - kickOne;
+	for ( const leaf of one.leafNodes ) {
+		leaf.vx -= dx * kickOne;
+		leaf.vy -= dy * kickOne;
+	}
+	for ( const leaf of two.leafNodes ) {
+		leaf.vx += dx * kickTwo;
+		leaf.vy += dy * kickTwo;
+	}
+};
+
 /**
  * Part overlapping siblings, at least one of them a hull, or both solid leaves
  * (a branch by its box, a leaf by its rect), along the nearest exit, to
@@ -293,49 +394,13 @@ export const forceSiblings = ( model: Model ): ( () => void ) => {
 					) {
 						continue;
 					}
-					// Each way `two` could move to clear `one`.
-					const right = one.boxMaxX - two.boxMinX + HULL_GAP;
-					const left = two.boxMaxX - one.boxMinX + HULL_GAP;
-					const down = one.boxMaxY - two.boxMinY + HULL_GAP;
-					const up = two.boxMaxY - one.boxMinY + HULL_GAP;
-					const exit = Math.min( right, left, down, up );
-					if ( exit <= 0 ) {
-						continue;
-					}
-
-					const ones = pinned( one )
-						? Infinity
-						: one.leafNodes.length;
-					const twos = pinned( two )
-						? Infinity
-						: two.leafNodes.length;
-					if ( Infinity === ones && Infinity === twos ) {
-						continue;
-					}
-					const kickOne =
-						Infinity === twos
-							? exit
-							: ( exit * twos ) / ( ones + twos );
-					const kickTwo = exit - kickOne;
-					let dx = 0;
-					let dy = 0;
-					if ( exit === right ) {
-						dx = 1;
-					} else if ( exit === left ) {
-						dx = -1;
-					} else if ( exit === down ) {
-						dy = 1;
-					} else {
-						dy = -1;
-					}
-					for ( const leaf of one.leafNodes ) {
-						leaf.vx -= dx * kickOne;
-						leaf.vy -= dy * kickOne;
-					}
-					for ( const leaf of two.leafNodes ) {
-						leaf.vx += dx * kickTwo;
-						leaf.vy += dy * kickTwo;
-					}
+					part(
+						one,
+						two,
+						nearestExit( one, two, HULL_GAP ),
+						pinned( one ),
+						pinned( two )
+					);
 				}
 			}
 		}
@@ -411,6 +476,192 @@ export const forceParallel = (
 			}
 		}
 	};
+};
+
+/** A charge that acts only within each chain, as d3's many-body force. */
+export interface ChainCharge {
+	( alpha: number ): void;
+	initialize: ( nodes: Leaf[], random: () => number ) => void;
+	strength: {
+		(): ( leaf: Leaf ) => number;
+		( strength: ( leaf: Leaf ) => number ): ChainCharge;
+	};
+}
+
+/**
+ * Charge the leaves of each chain against each other and no other, so a
+ * chain stays as tight as its lines hold it while `forceChains` keeps the
+ * chains apart. Every chain takes the strength the force is given.
+ *
+ * @param model Model whose chains are charged.
+ * @return Force.
+ */
+export const forceCharge = ( model: Model ): ChainCharge => {
+	const parts = model.chains.map( () => forceManyBody< Leaf >() );
+	let strength: ( leaf: Leaf ) => number = () => CHARGE;
+	const force = ( ( alpha: number ) =>
+		parts.forEach( ( one ) => one( alpha ) ) ) as ChainCharge;
+	force.initialize = ( _nodes, random ) =>
+		parts.forEach(
+			( one, i ) => one.initialize?.( model.chains[ i ], random )
+		);
+	force.strength = ( ( next?: ( leaf: Leaf ) => number ) => {
+		if ( ! next ) {
+			return strength;
+		}
+		strength = next;
+		parts.forEach( ( one ) => one.strength( next ) );
+		return force;
+	} ) as ChainCharge[ 'strength' ];
+	return force;
+};
+
+/**
+ * Part every two chains whose rects come within `CHAIN_GAP`, by the box
+ * round each chain's rects, on the side one lies on, so chains spread round
+ * each other rather than stack; a chain holding a pinned leaf holds still.
+ *
+ * @param model Model whose leaves move.
+ * @return Force.
+ */
+export const forceChains = ( model: Model ): ( () => void ) => {
+	const held = model.chains.map( ( chain ) => chain.some( pinned ) );
+	return () => {
+		boxLeaves( model );
+		const boxes = model.chains.map( ( chain ) => ( {
+			boxMinX: Math.min( ...chain.map( ( leaf ) => leaf.boxMinX ) ),
+			boxMaxX: Math.max( ...chain.map( ( leaf ) => leaf.boxMaxX ) ),
+			boxMinY: Math.min( ...chain.map( ( leaf ) => leaf.boxMinY ) ),
+			boxMaxY: Math.max( ...chain.map( ( leaf ) => leaf.boxMaxY ) ),
+			leafNodes: chain,
+		} ) );
+		for ( let i = 0; i < boxes.length; i++ ) {
+			for ( let j = i + 1; j < boxes.length; j++ ) {
+				part(
+					boxes[ i ],
+					boxes[ j ],
+					sideExit( boxes[ i ], boxes[ j ], CHAIN_GAP ),
+					held[ i ],
+					held[ j ]
+				);
+			}
+		}
+	};
+};
+
+/**
+ * Turn every leaf with one line, to a leaf with other lines, into the widest
+ * opening between those lines, the leaves of one owner spread evenly across
+ * it in the order they stand, each at its own distance, so a sidecar sits
+ * where its owner's lines do not run. Loose lines and pinned leaves take no
+ * part.
+ *
+ * @param model Model whose leaves move.
+ * @return Force of `alpha`.
+ */
+export const forceTerminals = (
+	model: Model
+): ( ( alpha: number ) => void ) => {
+	const ends = new Map< Leaf, Leaf[] >();
+	model.links.forEach( ( { source, target, link } ) => {
+		if ( ! link.loose ) {
+			ends.set( source, [ ...( ends.get( source ) ?? [] ), target ] );
+			ends.set( target, [ ...( ends.get( target ) ?? [] ), source ] );
+		}
+	} );
+	const terminal = ( leaf: Leaf ) => 1 === ends.get( leaf )?.length;
+	const owners = [ ...ends ].flatMap( ( [ owner, others ] ) => {
+		const held = others.filter( ( end ) => ! terminal( end ) );
+		const seated = others.filter(
+			( end ) => terminal( end ) && ! pinned( end )
+		);
+		return held.length && seated.length ? [ { owner, held, seated } ] : [];
+	} );
+	const TAU = 2 * Math.PI;
+	return ( alpha ) => {
+		for ( const { owner, held, seated } of owners ) {
+			const turn = ( leaf: Leaf ) =>
+				Math.atan2( leaf.y - owner.y, leaf.x - owner.x );
+			const angles = held.map( turn ).sort( ( a, b ) => a - b );
+			const [ start, width ] = angles
+				.map( ( angle, i ) => [
+					angle,
+					( angles[ i + 1 ] ?? angles[ 0 ] + TAU ) - angle,
+				] )
+				.reduce( ( widest, gap ) =>
+					gap[ 1 ] > widest[ 1 ] ? gap : widest
+				);
+			const within = ( leaf: Leaf ) =>
+				( ( ( turn( leaf ) - start ) % TAU ) + TAU ) % TAU;
+			[ ...seated ]
+				.sort( ( a, b ) => within( a ) - within( b ) )
+				.forEach( ( leaf, i ) => {
+					const seat =
+						start + ( width * ( i + 1 ) ) / ( seated.length + 1 );
+					const reach = Math.hypot(
+						leaf.x - owner.x,
+						leaf.y - owner.y
+					);
+					const pull = alpha * TERMINAL_STRENGTH;
+					leaf.vx +=
+						( owner.x + reach * Math.cos( seat ) - leaf.x ) * pull;
+					leaf.vy +=
+						( owner.y + reach * Math.sin( seat ) - leaf.y ) * pull;
+				} );
+		}
+	};
+};
+
+/**
+ * Wrap a force so the moves it gives a free chain's leaves never turn the
+ * chain: the turn they sum to about its middle is taken back across it. A
+ * leaf alone, or a chain held by a pin, keeps its moves whole. The wrapper
+ * carries the force's own methods.
+ *
+ * @param model Model whose leaves move.
+ * @param force The force to wrap.
+ * @return The wrapped force.
+ */
+export const steadied = < F extends ( alpha: number ) => void >(
+	model: Model,
+	force: F
+): F => {
+	const chains = model.chains.filter(
+		( chain ) => chain.length > 1 && ! chain.some( pinned )
+	);
+	const wrapped = ( alpha: number ) => {
+		const before = chains.map( ( chain ) =>
+			chain.map( ( { vx, vy } ) => [ vx, vy ] )
+		);
+		force( alpha );
+		chains.forEach( ( chain, i ) => unturn( chain, before[ i ] ) );
+	};
+	return Object.assign( wrapped, force );
+};
+
+/**
+ * Take back from a chain's leaves the turn about their middle that their
+ * moves since `before` sum to, leaving the push.
+ *
+ * @param chain  The chain's leaves.
+ * @param before Each leaf's velocity before the moves.
+ */
+const unturn = ( chain: Leaf[], before: number[][] ): void => {
+	const n = chain.length;
+	const mx = chain.reduce( ( sum, leaf ) => sum + leaf.x, 0 ) / n;
+	const my = chain.reduce( ( sum, leaf ) => sum + leaf.y, 0 ) / n;
+	let [ turn, spread ] = [ 0, 0 ];
+	chain.forEach( ( { x, y, vx, vy }, i ) => {
+		turn +=
+			( x - mx ) * ( vy - before[ i ][ 1 ] ) -
+			( y - my ) * ( vx - before[ i ][ 0 ] );
+		spread += ( x - mx ) ** 2 + ( y - my ) ** 2;
+	} );
+	const spin = spread ? turn / spread : 0;
+	for ( const leaf of chain ) {
+		leaf.vx += spin * ( leaf.y - my );
+		leaf.vy -= spin * ( leaf.x - mx );
+	}
 };
 
 /**

@@ -102,7 +102,8 @@ export const CANVAS_FEATURES = Object.freeze( {
 		margin: false,
 		padding: false,
 		spacingSizes: NO_PRESETS,
-		units: [],
+		// The units `Composition::WIDTH` keeps; core's spacer drops `%` itself.
+		units: [ '%', 'px', 'em', 'rem', 'vw', 'vh' ],
 	},
 	border: { color: false, radius: false, style: false, width: false },
 	dimensions: {

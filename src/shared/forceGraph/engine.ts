@@ -8,26 +8,23 @@
  * it: a pause, a hidden canvas, a gesture or a drag.
  */
 
-import {
-	forceLink,
-	forceManyBody,
-	forceSimulation,
-	now,
-	randomLcg,
-	timer,
-} from 'd3';
+import { forceLink, forceSimulation, now, randomLcg, timer } from 'd3';
 import {
 	CHARGE,
 	forceDock,
 	forceCohesion,
 	forceGroupCentre,
+	forceChains,
+	forceCharge,
 	forceParallel,
+	forceTerminals,
 	forceSiblings,
 	placeNodes,
 	updateBoxes,
+	steadied,
 } from './forces';
 import { carry, compare, crowds, refresh } from './follow';
-import { buildModel, docks } from './model';
+import { LABEL_HALF_H, buildModel, docks } from './model';
 import type { HostGraph, Leaf, Link, Model, Point, Size } from './model';
 
 /** Alpha of a full layout and of a drop, and the energy of a first poll. */
@@ -43,7 +40,10 @@ const ALPHA_DECAY = 0.0075;
 const VELOCITY_DECAY = 0.5;
 
 /** Pixels a line that names no gap pulls its ends' edges apart to. */
-const LINK_GAP = 60;
+const LINK_GAP = 30;
+
+/** Pixels of a ring's rim each line of its centre takes: a label and clearance. */
+const RING_SEAT = 2 * LABEL_HALF_H + 15;
 
 /** Share of its error a line across hulls corrects a tick, a tenth of one within. */
 const REACH_STRENGTH = 0.1;
@@ -192,7 +192,7 @@ export const createEngine = ( {
 		.stop()
 		.alphaDecay( ALPHA_DECAY )
 		.velocityDecay( VELOCITY_DECAY );
-	const charge = forceManyBody< Leaf >();
+	let charge = forceCharge( model );
 	const centre = { x: width / 2, y: height / 2 };
 	let pull = forceLink< Leaf, Link >();
 	let tether = forceLink< Leaf, Link >();
@@ -351,9 +351,7 @@ export const createEngine = ( {
 	/** Build the model's forces, the boxes fitted before what reads them. */
 	const engage = () => {
 		hubs = model.leaves.filter( ( { node } ) => node.center );
-		const length = ( { source, target, link }: Link ) =>
-			link.distance ??
-			( link.gap ?? LINK_GAP ) + source.halfW + target.halfW;
+		charge = forceCharge( model );
 		// d3's default, counted over pull and tether lines together.
 		const lines = new Map< Leaf, number >();
 		model.pulls.forEach( ( { source, target } ) =>
@@ -361,6 +359,26 @@ export const createEngine = ( {
 				lines.set( end, ( lines.get( end ) ?? 0 ) + 1 )
 			)
 		);
+		const seats = new Map< Leaf, number >();
+		model.links.forEach( ( { source, target, link } ) => {
+			if ( ! link.loose ) {
+				[ source, target ].forEach( ( end ) =>
+					seats.set( end, ( seats.get( end ) ?? 0 ) + 1 )
+				);
+			}
+		} );
+		// A busier end's lines reach the ring that seats them all around it.
+		const ring = ( end: Leaf ) =>
+			( ( seats.get( end ) ?? 0 ) * RING_SEAT ) / ( 2 * Math.PI );
+		const length = ( { source, target, link }: Link ) =>
+			link.distance ??
+			( undefined === link.gap
+				? Math.max(
+						LINK_GAP + source.halfW + target.halfW,
+						ring( source ),
+						ring( target )
+				  )
+				: link.gap + source.halfW + target.halfW );
 		const strength = ( { source, target, link }: Link ) =>
 			link.strength ??
 			1 / Math.min( lines.get( source ) ?? 1, lines.get( target ) ?? 1 );
@@ -386,14 +404,16 @@ export const createEngine = ( {
 		simulation
 			.nodes( model.leaves )
 			.randomSource( randomLcg( SEED ) )
-			.force( 'link', pull )
-			.force( 'tether', tether )
-			.force( 'reach', reach )
+			.force( 'link', steadied( model, pull ) )
+			.force( 'tether', steadied( model, tether ) )
+			.force( 'reach', steadied( model, reach ) )
 			.force( 'boxes', () => updateBoxes( model ) )
 			.force( 'cohesion', forceCohesion( model ) )
 			.force( 'centre', forceGroupCentre( model, centre ) )
 			.force( 'siblings', forceSiblings( model ) )
+			.force( 'chains', forceChains( model ) )
 			.force( 'parallel', forceParallel( model ) )
+			.force( 'terminals', steadied( model, forceTerminals( model ) ) )
 			.force( 'charge', charge )
 			.force( 'dock', forceDock( model ) );
 		applyCharge();

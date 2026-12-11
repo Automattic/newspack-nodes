@@ -8,10 +8,9 @@
  * target or a registration line, while the rates of both ends are; a patron
  * line, while the rate of the sidecar is. Port flags play no part.
  *
- * Every node is a rect holding its name, and after it the message rate it
- * holds, written out whole and grouped; a draft's nodes hold no rate. Every
- * rect keeps the room of `9,999/s`, so no rate within it moves a node; a
- * faster node's rate widens its rect.
+ * Every node is a rect holding its name, and under it the message rate it
+ * holds while above zero, written out whole and grouped; a draft's nodes hold
+ * no rate. No rate resizes a rect.
  *
  * Every class, for the console's stylesheet to paint:
  *
@@ -53,12 +52,6 @@ import type {
 } from '../../runtime/metadata-node';
 import type { CanvasGraph } from './consoleGraph';
 import type { IncludeNode } from '../components/IncludeTree';
-
-/**
- * Characters every rect keeps for its rate, so a rate within them never moves
- * a node.
- */
-const RATE_ROOM = '9,999/s'.length;
 
 /** Pixels between its ends' edges a sidecar's line pulls them to. */
 const SIDECAR_GAP = 30;
@@ -275,16 +268,14 @@ const pairsOf = ( edges: MetadataGraphEdge[] ) => {
 };
 
 /**
- * A rate written out whole and grouped; one under half a message reads
- * `<1/s`, never `0/s`, so a live node's text still says it has traffic.
+ * A rate above zero written out whole and grouped; one under half a message
+ * reads `<1/s`, never `0/s`, so a live node's text still says it has traffic.
  *
  * @param rate Messages per second.
  * @return The rate's text.
  */
 const rateText = ( rate: number ) =>
-	rate > 0 && rate < 0.5
-		? '<1/s'
-		: `${ formatGroupedCount( Math.round( rate ) ) }/s`;
+	rate < 0.5 ? '<1/s' : `${ formatGroupedCount( Math.round( rate ) ) }/s`;
 
 /**
  * What the state makes of a node and of a line.
@@ -526,7 +517,7 @@ export const toForceGraph = ( {
 
 	const drawn = [ ...bodies.values() ].map( ( body ) => {
 		const rate = liveRate( body.id );
-		const detail = undefined === rate ? undefined : rateText( rate );
+		const detail = rate ? rateText( rate ) : undefined;
 		return { ...body, rate, detail };
 	} );
 
@@ -541,7 +532,6 @@ export const toForceGraph = ( {
 				owners.has( id ) && 'is-owner'
 			),
 			rate,
-			room: RATE_ROOM,
 			detail,
 			scale: patronOf.has( id ) ? SIDECAR_SCALE : 1,
 			center: names.COMMAND_INTERPRETER === id,

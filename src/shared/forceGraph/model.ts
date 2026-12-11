@@ -35,7 +35,7 @@ export interface Size {
 	height: number;
 }
 
-/** A node: a rect holding its label, and its detail after it. */
+/** A node: a rect holding its label, and its detail under it. */
 export interface GraphNode {
 	/** Unique among nodes. */
 	id: string;
@@ -45,8 +45,6 @@ export interface GraphNode {
 	group?: string | null;
 	/** The host's classes. */
 	className?: string;
-	/** Characters its rect keeps for its detail at least, so a shorter detail never resizes it; the detail's length without one. */
-	room?: number;
 	/** What its label is drawn at, box and text; 1 without one. */
 	scale?: number;
 	/** Whether the layout holds it at the centre of the canvas. */
@@ -57,7 +55,7 @@ export interface GraphNode {
 	dock?: boolean;
 	/** Whether it parts, as a hull does, from a sibling node that is solid too; never while docked. */
 	solid?: boolean;
-	/** Text after its label, inside its rect. */
+	/** Text under its rect, which never widens it. */
 	detail?: string;
 	/** Messages a second; above zero it is live. */
 	rate?: number;
@@ -220,20 +218,18 @@ export interface Model {
 	links: Link[];
 	/** The links whose ends share a parent, loose ones aside. */
 	pulls: Link[];
+	/** The undocked leaves each run of unloose lines joins, a leaf alone one. */
+	chains: Leaf[][];
 }
 
 /**
- * Half the width of a label's rect, with a space and the room for its detail
- * after the label where it keeps any.
+ * Half the width of a label's rect.
  *
  * @param label The node's label.
- * @param room  Characters kept for its detail, 0 for none.
  * @return Half width in pixels.
  */
-export const labelHalfW = ( label: string, room: number ): number => {
-	const chars = room ? label.length + 1 + room : label.length;
-	return Math.max( chars * LABEL_CHAR_W + 2 * LABEL_INSET, LABEL_MIN_W ) / 2;
-};
+export const labelHalfW = ( label: string ): number =>
+	Math.max( label.length * LABEL_CHAR_W + 2 * LABEL_INSET, LABEL_MIN_W ) / 2;
 
 /**
  * Whether a leaf lies within a body.
@@ -265,15 +261,14 @@ export const solid = ( node: GraphNode ): boolean =>
 	!! node.solid && ! docks( node );
 
 /**
- * A leaf for one node: its label's rect, with the longer of its room and its
- * detail, at its scale.
+ * A leaf for one node: its label's rect, at its scale.
  *
  * @param node Host node.
  * @return Leaf at the origin.
  */
 const makeLeaf = ( node: GraphNode ): Leaf => {
-	const { label, detail = '', room = 0, scale = 1 } = node;
-	const halfW = labelHalfW( label, Math.max( room, detail.length ) ) * scale;
+	const { label, scale = 1 } = node;
+	const halfW = labelHalfW( label ) * scale;
 	const halfH = LABEL_HALF_H * scale;
 
 	return {
@@ -574,6 +569,25 @@ export const buildModel = ( { nodes, links, groups }: HostGraph ): Model => {
 			! link.loose && source.parent === target.parent
 	);
 
+	const chained = leaves.filter( ( { node } ) => ! docks( node ) );
+	const root = new Map( chained.map( ( leaf ) => [ leaf, leaf ] ) );
+	const find = ( leaf: Leaf ): Leaf => {
+		const up = root.get( leaf ) ?? leaf;
+		return up === leaf ? leaf : find( up );
+	};
+	for ( const { source, target } of pairs.values() ) {
+		if ( root.has( source ) && root.has( target ) ) {
+			root.set( find( source ), find( target ) );
+		}
+	}
+	const chains = new Map< Leaf, Leaf[] >();
+	chained.forEach( ( leaf ) =>
+		chains.set( find( leaf ), [
+			...( chains.get( find( leaf ) ) ?? [] ),
+			leaf,
+		] )
+	);
+
 	const siblings = [
 		[ ...branches, ...leaves ].filter( ( body ) => ! body.parent ),
 		...branches.map( ( branch ) => branch.children ),
@@ -586,5 +600,6 @@ export const buildModel = ( { nodes, links, groups }: HostGraph ): Model => {
 		siblings,
 		links: drawn,
 		pulls,
+		chains: [ ...chains.values() ],
 	};
 };

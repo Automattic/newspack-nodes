@@ -501,12 +501,12 @@ describe( 'what it draws', () => {
 		expect( el.querySelector( 'title' ) ).toBeNull();
 	} );
 
-	it( 'draws a detail after its label, inside its rect, each at a side', () => {
+	it( 'draws a detail centred under its rect, the rect holding the label alone', () => {
 		const { svg } = mount();
 		const el = nodeEl( svg, 'n4' );
 		const rect = el.querySelector( 'rect' );
-		// Six, a space and five characters of 7.2 pixels, and 16 of padding.
-		expect( rect.getAttribute( 'width' ) ).toBe( '102.4' );
+		// Six characters of 7.2 pixels and 16 of padding, held to 60.
+		expect( rect.getAttribute( 'width' ) ).toBe( '60' );
 		expect( el.querySelector( 'circle' ) ).toBeNull();
 		const [ label, detail ] = [ 'label', 'detail' ].map( ( name ) =>
 			el.querySelector( `.${ BLOCK }__${ name }` )
@@ -520,8 +520,8 @@ describe( 'what it draws', () => {
 				one.style.getPropertyValue( 'text-anchor' ),
 			] )
 		).toEqual( [
-			[ '-43.2', '4', 'start' ],
-			[ '43.2', '4', 'end' ],
+			[ null, '4', '' ],
+			[ null, '26', '' ],
 		] );
 		expect( el.querySelector( 'title' ).textContent ).toBe(
 			'Fourth\n4,242 objects'
@@ -529,30 +529,28 @@ describe( 'what it draws', () => {
 		expect( [ ...el.classList ] ).toEqual( [ `${ BLOCK }__node` ] );
 	} );
 
-	it( 'keeps a rect and its label still while a detail changes in its room', () => {
+	it( 'keeps a rect still while its detail changes', () => {
 		const { nodes } = graph();
-		nodes[ 3 ].room = 8;
 		const { svg, update } = mountSettled( { nodes } );
 		const drawn = () => {
 			const el = nodeEl( svg, 'n4' );
 			return [
 				el.querySelector( 'rect' ).getAttribute( 'width' ),
-				el.querySelector( `.${ BLOCK }__label` ).getAttribute( 'x' ),
 				textOf( el, 'detail' ),
 			];
 		};
-		// Six, a space and eight characters of 7.2 pixels, and 16 of padding.
-		expect( drawn() ).toEqual( [ '124', '-54', '4,242' ] );
+		expect( drawn() ).toEqual( [ '60', '4,242' ] );
 		update( {
 			nodes: nodes.map( ( one ) =>
 				'n4' === one.id ? { ...one, detail: '12,345/s' } : one
 			),
 		} );
-		expect( drawn() ).toEqual( [ '124', '-54', '12,345/s' ] );
+		expect( drawn() ).toEqual( [ '60', '12,345/s' ] );
 	} );
 
-	it( 'ends a line at the edge of its target’s rect, its detail counted', () => {
+	it( 'ends a line at the edge of its target’s rect, its detail not counted', () => {
 		const { nodes } = graph();
+		nodes[ 3 ].label = 'Fourth node, widest';
 		nodes[ 3 ].detail = '12,345,678/s';
 		const { svg } = mountSettled( { nodes } );
 		const [ , , cx, cy ] = linkEl( svg, 2 )
@@ -561,7 +559,7 @@ describe( 'what it draws', () => {
 			.slice( 1 )
 			.map( Number );
 		const to = leaf( 'n4' );
-		// Six, a space and twelve characters of 7.2 pixels, and 16 of padding.
+		// Nineteen characters of 7.2 pixels and 16 of padding.
 		expect( to.halfW ).toBe( 76.4 );
 		expect(
 			Math.max(
@@ -573,7 +571,7 @@ describe( 'what it draws', () => {
 
 	it( 'ends a curved line arriving aslant at the edge of its target’s wide rect', () => {
 		const { nodes, links } = graph();
-		nodes[ 3 ].detail = '12,345,678/s';
+		nodes[ 3 ].label = 'Fourth node, widest';
 		const { svg } = mountSettled( {
 			nodes,
 			links: links.map( ( one ) =>
@@ -624,7 +622,7 @@ describe( 'what it draws', () => {
 
 		const detailed = nodeEl( svg, 'n4' );
 		expect( detailed.querySelector( 'rect' ).getAttribute( 'width' ) ).toBe(
-			'51.2'
+			'30'
 		);
 		const detail = detailed.querySelector( `.${ BLOCK }__detail` );
 		expect(
@@ -633,8 +631,8 @@ describe( 'what it draws', () => {
 				one.getAttribute( 'transform' ),
 			] )
 		).toEqual( [
-			[ '-43.2', 'scale(0.5)' ],
-			[ '43.2', 'scale(0.5)' ],
+			[ null, 'scale(0.5)' ],
+			[ null, 'scale(0.5)' ],
 		] );
 
 		update( { nodes: graph().nodes } );
@@ -654,7 +652,7 @@ describe( 'what it draws', () => {
 		expect( label.style.getPropertyValue( 'text-anchor' ) ).toBe( '' );
 	} );
 
-	it( 'redraws a node that gains and loses a detail, its label moving to suit', () => {
+	it( 'redraws a node that gains and loses a detail, its label centred throughout', () => {
 		const { svg, update } = mountSettled();
 		const { nodes } = graph();
 		const swapped = nodes.map( ( { detail, title, ...rest } ) =>
@@ -664,8 +662,9 @@ describe( 'what it draws', () => {
 		const label = ( el ) => el.querySelector( `.${ BLOCK }__label` );
 		const grown = nodeEl( svg, 'n1' );
 		expect( textOf( grown, 'detail' ) ).toBe( '7' );
+		expect( label( grown ).hasAttribute( 'x' ) ).toBe( false );
 		expect( label( grown ).style.getPropertyValue( 'text-anchor' ) ).toBe(
-			'start'
+			''
 		);
 		expect( grown.firstChild.tagName ).toBe( 'rect' );
 		const shrunk = nodeEl( svg, 'n4' );

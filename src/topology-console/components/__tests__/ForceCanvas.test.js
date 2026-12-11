@@ -675,7 +675,7 @@ describe( 'the rates', () => {
 		expect( wearing( svg, 'is-idle' ) ).toEqual( [] );
 	} );
 
-	it( 'write each rate after its name, in a rect a rate within its room never resizes', () => {
+	it( 'write each rate above zero below its name, in a rect no rate resizes', () => {
 		const rateRef = rates( { 'press-61': 6400 } );
 		const { svg, update } = mount( { rateRef } );
 		answer();
@@ -684,30 +684,25 @@ describe( 'the rates', () => {
 			return [
 				el.querySelector( 'rect' ).getAttribute( 'width' ),
 				el.querySelector( `.${ BLOCK }__label` ).textContent,
-				el.querySelector( `.${ BLOCK }__detail` ).textContent,
+				el.querySelector( `.${ BLOCK }__detail` )?.textContent,
 			];
 		};
 		const laidOut = keys();
-		// Each name, a space and seven characters of 7.2 pixels, and 16 more.
+		// Each name's characters of 7.2 pixels and 16 more, held to 60.
 		expect( [ drawn( 'press-61' ), drawn( 'vat-33' ) ] ).toEqual( [
-			[ '131.2', 'press-61', '6,400/s' ],
-			[ '116.8', 'vat-33', '0/s' ],
+			[ '73.6', 'press-61', '6,400/s' ],
+			[ '60', 'vat-33', undefined ],
 		] );
 		expect( svg.querySelector( 'circle' ) ).toBeNull();
 
-		rateRef.current.set( 'press-61', { rate: 7 } );
-		update( { rateVersion: 13 } );
-		expect( drawn( 'press-61' ) ).toEqual( [ '131.2', 'press-61', '7/s' ] );
-		expect( keys() ).toEqual( laidOut );
-
-		// A rate past the room's seven characters widens the rect to hold it.
 		rateRef.current.set( 'press-61', { rate: 12345 } );
-		update( { rateVersion: 14 } );
+		update( { rateVersion: 13 } );
 		expect( drawn( 'press-61' ) ).toEqual( [
-			'138.4',
+			'73.6',
 			'press-61',
 			'12,345/s',
 		] );
+		expect( keys() ).toEqual( laidOut );
 	} );
 
 	it( 'move the layout when the host’s poll does, and at no other time', () => {

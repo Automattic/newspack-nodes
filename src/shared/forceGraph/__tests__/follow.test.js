@@ -340,11 +340,7 @@ describe( 'carry', () => {
 
 	it( 'leaves a resized survivor unsettled', () => {
 		const next = build(
-			[
-				...ABCD.slice( 0, 2 ),
-				node( 'c', { detail: '1,717/s' } ),
-				node( 'd' ),
-			],
+			[ ...ABCD.slice( 0, 2 ), node( 'c', { scale: 0.5 } ), node( 'd' ) ],
 			AB_BC
 		);
 		expect( follow( four(), next ).unsettled ).toEqual( [

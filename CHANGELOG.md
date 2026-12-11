@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A composition column's width takes `%`, `px`, `em`, `rem`, `vw` and `vh`.** The width control offers every unit `Composition::WIDTH` keeps, where it offered px alone.
+- **A force graph node's detail is drawn centred under its rect, and the rect holds the label alone.** A detail never widens or moves a node. The topology console writes a node's rate there only while it is above zero.
+- **A force graph line is 30 pixels between its ends' rects, and a busy end's lines reach a ring that seats them all around it.** The gap was 60.
+- **A force graph's charge pushes only the leaves of one chain apart, and chains part as wholes.** A chain is the leaves a run of unloose lines joins. `forceCharge()` runs one many-body force per chain, and `forceChains()` keeps every two chains' rects 60 pixels apart, parting them square to the side one lies on, so separate chains no longer interleave or stack in a column.
+- **A sidecar turns into the widest opening between its owner's other lines.** `forceTerminals()` seats each leaf with one line evenly across that opening, at its own distance.
+- **A line force never turns the free chain it acts in.** `steadied()` wraps the pull, tether, reach and terminal forces and takes back, across each chain no pin holds, the turn their moves sum to, leaving the push. d3's line force moves each end unevenly, which kept chains spinning while warm.
+
+### Removed
+
+- **`GraphNode.room`, and the `room` argument of `labelHalfW()`.** A rect is sized by its label alone.
+
 ## [2.174.0] - 2026-12-10
 
 ### Changed

@@ -6,7 +6,7 @@
 import { min, polygonCentroid, polygonContains, scaleLog, select } from 'd3';
 import { classes } from '../components/Modal';
 import { hullPoints } from './hulls';
-import { LABEL_INSET } from './model';
+import { LABEL_HALF_H } from './model';
 import { onward, splinePath } from './spline';
 import type { Selection } from 'd3';
 import type { Box } from '../utils/keyboardNav';
@@ -25,6 +25,9 @@ const HULL_LABEL_RISE = 8;
 
 /** Drop from a text's middle to its baseline. */
 const MIDDLE_DROP = 4;
+
+/** Drop from a node's centre to its detail's baseline, its middle 10 under the rect. */
+const DETAIL_DROP = LABEL_HALF_H + 10 + MIDDLE_DROP;
 
 /** Width of a line's stroke: 1 idle, 3 at ten times as much, and so on. */
 const strokeScale = scaleLog().range( [ 1, 3 ] );
@@ -128,16 +131,6 @@ const keep = < Datum >(
 		.join( ( enter ) =>
 			enter.insert( tag, before ).attr( 'class', `${ BLOCK }__${ part }` )
 		);
-
-/**
- * How far a node's text reaches from its centre, before its scale: to its
- * rect's side, short of the inset.
- *
- * @param leaf The node's leaf.
- * @return Pixels.
- */
-const textReach = ( { halfW, node: { scale = 1 } }: Leaf ): number =>
-	halfW / scale - LABEL_INSET;
 
 /**
  * The transform that draws a node's text at the node's scale.
@@ -309,22 +302,13 @@ export const createDrawing = ( svg: SVGSVGElement, arrowId: string ) => {
 				.attr( 'width', ( { halfW } ) => 2 * halfW )
 				.attr( 'height', ( { halfH } ) => 2 * halfH )
 				.attr( 'rx', 4 );
-			// Beside a detail, a label holds still as the detail's width moves.
 			keep( nodes, 'text', 'label', all )
-				.attr( 'x', ( leaf ) =>
-					detailed( leaf ) ? -textReach( leaf ) : null
-				)
 				.attr( 'y', MIDDLE_DROP )
 				.attr( 'transform', scaled )
-				.style( 'text-anchor', ( leaf ) =>
-					detailed( leaf ) ? 'start' : null
-				)
 				.text( ( { node } ) => node.label );
 			keep( nodes, 'text', 'detail', detailed )
-				.attr( 'x', textReach )
-				.attr( 'y', MIDDLE_DROP )
+				.attr( 'y', DETAIL_DROP )
 				.attr( 'transform', scaled )
-				.style( 'text-anchor', 'end' )
 				.text( ( { node } ) => node.detail ?? null );
 			keep( nodes, 'title', 'title', ( { node } ) => node.title ).text(
 				( { node } ) => node.title ?? null

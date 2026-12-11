@@ -6,12 +6,16 @@
 import { buildModel } from '../model';
 import {
 	CHARGE,
+	forceChains,
+	forceCharge,
 	forceCohesion,
 	forceDock,
 	forceGroupCentre,
 	forceParallel,
 	forceSiblings,
+	forceTerminals,
 	placeNodes,
+	steadied,
 	updateBoxes,
 } from '../forces';
 
@@ -643,6 +647,248 @@ describe( 'forceParallel', () => {
 			[ 0, 5 ],
 			[ 0, 5 ],
 		] );
+	} );
+} );
+
+describe( 'forceCharge', () => {
+	const charged = () => {
+		const model = build(
+			[ node( 'a' ), node( 'b' ), node( 'c' ) ],
+			[],
+			[ { source: 'a', target: 'b' } ]
+		);
+		at( model, [
+			[ 0, 0 ],
+			[ 10, 0 ],
+			[ -10, 0 ],
+		] );
+		const force = forceCharge( model );
+		force.initialize( model.leaves, () => 0.5 );
+		return { model, force };
+	};
+
+	it( 'charges only the leaves of one chain against each other', () => {
+		const { model, force } = charged();
+		force.strength( () => -100 );
+		force( 1 );
+		const [ a, b, c ] = model.leaves;
+		expect( a.vx ).toBeLessThan( 0 );
+		expect( a.vx ).toBeCloseTo( -b.vx );
+		expect( [ c.vx, c.vy ] ).toEqual( [ 0, 0 ] );
+	} );
+
+	it( 'hands back the strength it was given', () => {
+		const { force } = charged();
+		const strength = () => -321;
+		expect( force.strength( strength ) ).toBe( force );
+		expect( force.strength() ).toBe( strength );
+	} );
+} );
+
+describe( 'forceChains', () => {
+	// Chains a-b and c in a row, c's rect `gap` right of b's, at rest.
+	const parted = ( gap, extra = {} ) => {
+		const model = build(
+			[ node( 'a', extra ), node( 'b' ), node( 'c' ) ],
+			[],
+			[ { source: 'a', target: 'b' } ]
+		);
+		at( model, [
+			[ -200, 0 ],
+			[ 0, 0 ],
+			[ 0, 0 ],
+		] );
+		const [ , b, c ] = model.leaves;
+		c.x = b.halfW + c.halfW + gap;
+		forceChains( model )();
+		return model.leaves.flatMap( ( { vx, vy } ) => [ vx, vy ] );
+	};
+
+	it( 'parts two chains to 60 pixels between their rects, each the other’s share', () => {
+		expect( parted( 30 ) ).toEqual( [ -10, 0, -10, 0, 20, 0 ] );
+	} );
+
+	it( 'parts two chains on the side one lies on, not the shallower edge', () => {
+		const model = build( [ node( 'a' ), node( 'c' ) ] );
+		at( model, [
+			[ 0, 0 ],
+			[ 40, 10 ],
+		] );
+		forceChains( model )();
+		// Across, 40 of 120 reached beats 10 of 84: 80 more, half each.
+		expect( model.leaves.flatMap( ( { vx, vy } ) => [ vx, vy ] ) ).toEqual(
+			[ -40, 0, 40, 0 ]
+		);
+	} );
+
+	it( 'leaves chains 60 pixels apart alone', () => {
+		expect( parted( 60 ) ).toEqual( Array( 6 ).fill( 0 ) );
+	} );
+
+	it( 'moves only the free chain when the other holds a pinned leaf', () => {
+		expect( parted( 30, { center: true } ) ).toEqual( [
+			0, 0, 0, 0, 30, 0,
+		] );
+	} );
+} );
+
+describe( 'forceTerminals', () => {
+	// Owner o with lines to a and b, which also join each other, and a leaf
+	// with one line to o for each spot past the third; at alpha 1.
+	const turned = ( spots, extra = {}, lines = null ) => {
+		const seats = spots.slice( 3 ).map( ( _, i ) => `t${ i }` );
+		const model = build(
+			[
+				node( 'o' ),
+				node( 'a' ),
+				node( 'b' ),
+				...seats.map( ( id ) => node( id, extra ) ),
+			],
+			[],
+			lines ?? [
+				{ source: 'o', target: 'a' },
+				{ source: 'o', target: 'b' },
+				{ source: 'a', target: 'b' },
+				...seats.map( ( id ) => ( { source: id, target: 'o' } ) ),
+			]
+		);
+		at( model, spots );
+		forceTerminals( model )( 1 );
+		return model.leaves.map( ( { vx, vy } ) => [ vx, vy ] );
+	};
+	const corner = [
+		[ 0, 0 ],
+		[ 100, 0 ],
+		[ 0, 100 ],
+	];
+	// Each velocity to a millionth, -0 read as 0.
+	const rounded = ( pairs ) =>
+		pairs.flat().map( ( v ) => Math.round( v * 1e6 ) / 1e6 + 0 );
+
+	it( 'turns a leaf with one line toward the middle of the widest opening between its owner’s other lines, at its own distance', () => {
+		// Lines at 0° and 90° leave 270° open, whose middle is 225°.
+		expect( rounded( turned( [ ...corner, [ 40, 40 ] ] ) ) ).toEqual(
+			rounded( [
+				[ 0, 0 ],
+				[ 0, 0 ],
+				[ 0, 0 ],
+				[ -8, -8 ],
+			] )
+		);
+	} );
+
+	it( 'spreads an owner’s leaves evenly across the opening, in the order they stand', () => {
+		// Thirds of 90°..360° fall at 180° and 270°, distance 50 each.
+		expect(
+			rounded(
+				turned( [ ...corner, [ 0, -50 ], [ -50, 0 ] ] ).slice( 3 )
+			)
+		).toEqual(
+			rounded( [
+				[ 0, 0 ],
+				[ 0, 0 ],
+			] )
+		);
+		expect(
+			rounded(
+				turned( [ ...corner, [ -50, 0 ], [ 0, -50 ] ] ).slice( 3 )
+			)
+		).toEqual(
+			rounded( [
+				[ 0, 0 ],
+				[ 0, 0 ],
+			] )
+		);
+		// From 90°, t1 at 135° comes first, so it takes 180° and t0 270°.
+		const reach = Math.hypot( 50, 50 );
+		expect(
+			rounded(
+				turned( [ ...corner, [ 50, -50 ], [ -50, 50 ] ] ).slice( 3 )
+			)
+		).toEqual(
+			rounded( [
+				[ -5, ( 50 - reach ) / 10 ],
+				[ ( 50 - reach ) / 10, -5 ],
+			] )
+		);
+	} );
+
+	it( 'leaves the leaves of an owner with no other line alone, and a pinned leaf', () => {
+		const star = turned( [ ...corner, [ 40, 40 ] ], {}, [
+			{ source: 'a', target: 'b' },
+			{ source: 't0', target: 'o' },
+		] );
+		expect( star.flat() ).toEqual( Array( 8 ).fill( 0 ) );
+		expect(
+			turned( [ ...corner, [ 40, 40 ] ], { dock: true } ).flat()
+		).toEqual( Array( 8 ).fill( 0 ) );
+	} );
+
+	it( 'ignores a loose line', () => {
+		// Only the line to a, at 0°, counts, leaving the seat at 180°.
+		const reach = Math.hypot( 40, 40 );
+		expect(
+			rounded(
+				turned( [ ...corner, [ 40, 40 ] ], {}, [
+					{ source: 'o', target: 'a' },
+					{ source: 'o', target: 'b', loose: true },
+					{ source: 'a', target: 'b' },
+					{ source: 't0', target: 'o' },
+				] ).slice( 3 )
+			)
+		).toEqual( rounded( [ [ ( -reach - 40 ) / 10, -4 ] ] ) );
+	} );
+} );
+
+describe( 'steadied', () => {
+	// Chain a-b-c, and d alone; the wrapped force kicks c up by 6.
+	const kicked = ( extra = {} ) => {
+		const model = build(
+			[ node( 'a', extra ), node( 'b' ), node( 'c' ), node( 'd' ) ],
+			[],
+			[
+				{ source: 'a', target: 'b' },
+				{ source: 'b', target: 'c' },
+			]
+		);
+		at( model, [
+			[ -100, 0 ],
+			[ 0, 0 ],
+			[ 100, 0 ],
+			[ 500, 500 ],
+		] );
+		const [ , , c, d ] = model.leaves;
+		const raw = Object.assign(
+			() => {
+				c.vy += 6;
+				d.vy += 5;
+			},
+			{ initialize: jest.fn() }
+		);
+		const force = steadied( model, raw );
+		force( 1 );
+		return { model, raw, force };
+	};
+	const velocities = ( model ) =>
+		model.leaves.flatMap( ( { vx, vy } ) => [ vx, vy ] );
+
+	it( 'gives a chain its leaves’ moves, less the turn they sum to', () => {
+		// The turn about b, 600 over 20000, takes 3 from c and gives 3 to a;
+		// the push stays, and d, alone, keeps its 5.
+		expect( velocities( kicked().model ) ).toEqual( [
+			0, 3, 0, 0, 0, 3, 0, 5,
+		] );
+	} );
+
+	it( 'leaves a held chain’s moves whole', () => {
+		expect( velocities( kicked( { center: true } ).model ) ).toEqual( [
+			0, 0, 0, 0, 0, 6, 0, 5,
+		] );
+	} );
+
+	it( 'carries the force’s own methods', () => {
+		const { raw, force } = kicked();
+		expect( force.initialize ).toBe( raw.initialize );
 	} );
 } );
 

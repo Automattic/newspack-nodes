@@ -16,15 +16,19 @@ const branch = ( model, id ) =>
 describe( 'labelHalfW', () => {
 	it( 'is half the label rect, never narrower than 60', () => {
 		// Twenty characters of the 12px mono advance, 7.2, and 16 of padding.
-		expect( labelHalfW( 'x'.repeat( 20 ), 0 ) ).toBe( 80 );
-		expect( labelHalfW( 'ab', 0 ) ).toBe( 30 );
+		expect( labelHalfW( 'x'.repeat( 20 ) ) ).toBe( 80 );
+		expect( labelHalfW( 'ab' ) ).toBe( 30 );
 		expect( LABEL_HALF_H ).toBe( 12 );
 	} );
 
-	it( 'holds a space and the room after the label', () => {
-		// Fourteen, a space and ten characters of 7.2 pixels, and 16 of padding.
-		expect( labelHalfW( 'x'.repeat( 14 ), 10 ) ).toBe( 98 );
-		expect( labelHalfW( 'ab', 1 ) ).toBe( 30 );
+	it( 'sizes a leaf by its label alone, its detail drawn outside', () => {
+		const model = buildModel( {
+			nodes: [ node( 'x'.repeat( 14 ), { detail: '12,345,678/s' } ) ],
+			links: [],
+			groups: [],
+		} );
+		// Fourteen characters of 7.2 pixels and 16 of padding.
+		expect( model.leaves[ 0 ].halfW ).toBe( 58.4 );
 	} );
 } );
 
@@ -46,29 +50,6 @@ describe( 'buildModel scale', () => {
 		] );
 		expect( extent( {} ).slice( 0, 2 ) ).toEqual( [ 80, 12 ] );
 		expect( extent( { label: 'ab', scale: 0.5 } )[ 0 ] ).toBe( 15 );
-	} );
-
-	it( 'a detail is laid out after the label, at its length', () => {
-		expect( extent( { detail: '12,345/s' } ).slice( 0, 2 ) ).toEqual( [
-			112.4, 12,
-		] );
-	} );
-
-	it( 'a node with room is laid out at its room, whatever a detail within it', () => {
-		const roomed = ( detail ) =>
-			extent( { room: 14, detail } ).slice( 0, 2 );
-		expect( roomed( '12,345,678/s' ) ).toEqual( [ 134, 12 ] );
-		expect( roomed( '0/s' ) ).toEqual( [ 134, 12 ] );
-		expect(
-			extent( { room: 14, detail: '0/s', scale: 0.5 } ).slice( 0, 2 )
-		).toEqual( [ 67, 6 ] );
-	} );
-
-	it( 'a detail longer than its room widens the rect to hold it', () => {
-		// Twenty, a space and the detail's nine characters, not the room's four.
-		expect(
-			extent( { room: 4, detail: '1,234,567' } ).slice( 0, 2 )
-		).toEqual( [ 116, 12 ] );
 	} );
 } );
 
@@ -442,5 +423,32 @@ describe( 'buildModel bodies', () => {
 		expect( model.pulls ).toEqual( [] );
 		expect( model.siblings ).toEqual( [ [] ] );
 		expect( model.byId.size ).toBe( 0 );
+	} );
+} );
+
+describe( 'buildModel chains', () => {
+	it( 'joins the leaves each run of lines reaches, loose lines and docked leaves aside', () => {
+		const model = buildModel( {
+			nodes: [
+				node( 'a' ),
+				node( 'b' ),
+				node( 'c' ),
+				node( 'd' ),
+				node( 'e', { dock: true } ),
+				node( 'f' ),
+			],
+			links: [
+				link( 'a', 'b' ),
+				link( 'b', 'f' ),
+				link( 'c', 'd', { loose: true } ),
+				link( 'e', 'c' ),
+			],
+			groups: [],
+		} );
+		expect( model.chains.map( ids ) ).toEqual( [
+			[ 'a', 'b', 'f' ],
+			[ 'c' ],
+			[ 'd' ],
+		] );
 	} );
 } );

@@ -128,4 +128,10 @@ describe( 'confineCanvas', () => {
 		expect( CANVAS_FEATURES.border.radius ).toBe( false );
 		expect( CANVAS_FEATURES.dimensions.minHeight ).toBe( false );
 	} );
+
+	it( 'offers every unit a stored width takes', () => {
+		expect( [ ...CANVAS_FEATURES.spacing.units ].sort() ).toEqual(
+			[ '%', 'em', 'px', 'rem', 'vh', 'vw' ].sort()
+		);
+	} );
 } );
