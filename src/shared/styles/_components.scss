@@ -276,6 +276,11 @@
 		}
 	}
 
+	// Core's post column breaks inside words, splitting a table's headers.
+	.newspack-nodes-composed-layout .wp-block-column {
+		word-break: normal;
+	}
+
 	.newspack-nodes-composed-layout .wp-block-columns {
 		gap: $space-xl;
 		margin-block: 0;

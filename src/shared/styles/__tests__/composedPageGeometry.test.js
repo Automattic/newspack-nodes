@@ -194,6 +194,10 @@ describe( 'the composed layout', () => {
 		expect( wins( columns, 'margin-bottom' ) ).toBe( '0' );
 	} );
 
+	it( 'breaks a column’s text only between words, unlike core’s post column', () => {
+		expect( wins( column, 'word-break' ) ).toBe( 'normal' );
+	} );
+
 	it( 'sets core’s text flush, the stack spacing it', () => {
 		for ( const text of [ paragraph, heading ] ) {
 			expect( wins( text, 'margin-top' ) ).toBe( '0' );
