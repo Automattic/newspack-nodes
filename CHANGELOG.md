@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A force graph line is 30 pixels between its ends' rects, and a busy end's lines reach a ring that seats them all around it.** The gap was 60.
 - **A force graph's charge pushes only the leaves of one chain apart, and chains part as wholes.** A chain is the leaves a run of unloose lines joins. `forceCharge()` runs one many-body force per chain, and `forceChains()` keeps every two chains' rects 60 pixels apart, parting them square to the side one lies on, so separate chains no longer interleave or stack in a column.
 - **A sidecar turns into the widest opening between its owner's other lines.** `forceTerminals()` seats each leaf with one line evenly across that opening, at its own distance.
-- **A line force never turns the free chain it acts in.** `steadied()` wraps the pull, tether, reach and terminal forces and takes back, across each chain no pin holds, the turn their moves sum to, leaving the push. d3's line force moves each end unevenly, which kept chains spinning while warm.
+- **A line force never turns the chain it acts in.** `steadied()` wraps the pull, tether, reach and terminal forces and takes back the turn their moves sum to, about a chain's middle, or about its pin when one holds it, leaving the push. d3's line force moves each end unevenly, which kept chains spinning while warm.
+- **A line pulls at 1.5 over the root of the lines its less joined end holds, at most 1.** d3's one over the count left a busy end's lines stretched to four times their length; the median line on the `/` canvas now sits at 1.56 times its length, from 1.74.
 
 ### Removed
 

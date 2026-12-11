@@ -670,7 +670,7 @@ describe( 'a full layout', () => {
 		).toEqual( [ 0.23, 1 ] );
 	} );
 
-	it( 'pulls an unnamed line at one over the lines its less joined end holds', () => {
+	it( 'pulls an unnamed line at 1.5 over the root of the lines its less joined end holds, at most 1', () => {
 		const engine = settled( {
 			nodes: [ node( 'h' ), node( 'a' ), node( 'b' ), node( 'c' ) ],
 			links: [
@@ -691,12 +691,12 @@ describe( 'a full layout', () => {
 					mockSimulation.force( force ).strength()( one ),
 				] );
 		expect( pulled( 'link' ) ).toEqual( [
-			[ 'ha', 1 / 3 ],
-			[ 'hb', 1 / 2 ],
-			[ 'hc', 1 / 2 ],
+			[ 'ha', 1.5 / Math.sqrt( 3 ) ],
+			[ 'hb', 1 ],
+			[ 'hc', 1 ],
 			[ 'ca', 0.23 ],
 		] );
-		expect( pulled( 'tether' ) ).toEqual( [ [ 'ab', 1 / 2 ] ] );
+		expect( pulled( 'tether' ) ).toEqual( [ [ 'ab', 1 ] ] );
 		expect( engine.model().pulls ).toHaveLength( 5 );
 	} );
 

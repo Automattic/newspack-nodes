@@ -880,10 +880,38 @@ describe( 'steadied', () => {
 		] );
 	} );
 
-	it( 'leaves a held chain’s moves whole', () => {
-		expect( velocities( kicked( { center: true } ).model ) ).toEqual( [
-			0, 0, 0, 0, 0, 6, 0, 5,
+	it( 'takes a chain held by one pin its turn about the pin', () => {
+		// About a, the turn 1200 over 50000 takes 2.4 from b and 4.8 from c.
+		expect(
+			velocities( kicked( { center: true } ).model ).map(
+				( v ) => Math.round( v * 1e6 ) / 1e6 + 0
+			)
+		).toEqual( [ 0, 0, 0, -2.4, 0, 1.2, 0, 5 ] );
+	} );
+
+	it( 'leaves a chain held by two pins its moves whole', () => {
+		const model = build(
+			[
+				node( 'a', { center: true } ),
+				node( 'b' ),
+				node( 'c', { center: true } ),
+			],
+			[],
+			[
+				{ source: 'a', target: 'b' },
+				{ source: 'b', target: 'c' },
+			]
+		);
+		at( model, [
+			[ -100, 0 ],
+			[ 0, 0 ],
+			[ 100, 0 ],
 		] );
+		const [ , b ] = model.leaves;
+		steadied( model, () => {
+			b.vy += 6;
+		} )( 1 );
+		expect( b.vy ).toBe( 6 );
 	} );
 
 	it( 'carries the force’s own methods', () => {

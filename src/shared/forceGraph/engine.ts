@@ -42,6 +42,13 @@ const VELOCITY_DECAY = 0.5;
 /** Pixels a line that names no gap pulls its ends' edges apart to. */
 const LINK_GAP = 30;
 
+/**
+ * A line's pull over the root of the lines its less joined end holds, at
+ * most 1, past which d3 overshoots: one over the count left a busy end's
+ * lines stretched past their length.
+ */
+const LINE_PULL = 1.5;
+
 /** Pixels of a ring's rim each line of its centre takes: a label and clearance. */
 const RING_SEAT = 2 * LABEL_HALF_H + 15;
 
@@ -352,7 +359,7 @@ export const createEngine = ( {
 	const engage = () => {
 		hubs = model.leaves.filter( ( { node } ) => node.center );
 		charge = forceCharge( model );
-		// d3's default, counted over pull and tether lines together.
+		// Counted over pull and tether lines together.
 		const lines = new Map< Leaf, number >();
 		model.pulls.forEach( ( { source, target } ) =>
 			[ source, target ].forEach( ( end ) =>
@@ -381,7 +388,16 @@ export const createEngine = ( {
 				: link.gap + source.halfW + target.halfW );
 		const strength = ( { source, target, link }: Link ) =>
 			link.strength ??
-			1 / Math.min( lines.get( source ) ?? 1, lines.get( target ) ?? 1 );
+			Math.min(
+				1,
+				LINE_PULL /
+					Math.sqrt(
+						Math.min(
+							lines.get( source ) ?? 1,
+							lines.get( target ) ?? 1
+						)
+					)
+			);
 		const [ tethers, rest ] = [ true, false ].map( ( tight ) =>
 			model.pulls.filter( ( { link } ) => tight === !! link.tight )
 		);

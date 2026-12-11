@@ -613,10 +613,11 @@ export const forceTerminals = (
 };
 
 /**
- * Wrap a force so the moves it gives a free chain's leaves never turn the
- * chain: the turn they sum to about its middle is taken back across it. A
- * leaf alone, or a chain held by a pin, keeps its moves whole. The wrapper
- * carries the force's own methods.
+ * Wrap a force so the moves it gives a chain's leaves never turn the chain:
+ * the turn they sum to is taken back across it, about its middle, or about
+ * its pin when one holds it, which may push it but never turn it about
+ * itself. A leaf alone, or a chain two pins hold, keeps its moves whole. The
+ * wrapper carries the force's own methods.
  *
  * @param model Model whose leaves move.
  * @param force The force to wrap.
@@ -626,30 +627,37 @@ export const steadied = < F extends ( alpha: number ) => void >(
 	model: Model,
 	force: F
 ): F => {
-	const chains = model.chains.filter(
-		( chain ) => chain.length > 1 && ! chain.some( pinned )
-	);
+	const turning = model.chains.flatMap( ( chain ) => {
+		const pins = chain.filter( pinned );
+		const free = chain.filter( ( leaf ) => ! pinned( leaf ) );
+		return pins.length < 2 && free.length + pins.length > 1
+			? [ { free, pin: pins[ 0 ] } ]
+			: [];
+	} );
 	const wrapped = ( alpha: number ) => {
-		const before = chains.map( ( chain ) =>
-			chain.map( ( { vx, vy } ) => [ vx, vy ] )
+		const before = turning.map( ( { free } ) =>
+			free.map( ( { vx, vy } ) => [ vx, vy ] )
 		);
 		force( alpha );
-		chains.forEach( ( chain, i ) => unturn( chain, before[ i ] ) );
+		turning.forEach( ( { free, pin }, i ) =>
+			unturn( free, before[ i ], pin )
+		);
 	};
 	return Object.assign( wrapped, force );
 };
 
 /**
- * Take back from a chain's leaves the turn about their middle that their
- * moves since `before` sum to, leaving the push.
+ * Take back from a chain's free leaves the turn their moves since `before`
+ * sum to, about the pin, else about their middle, leaving the push.
  *
- * @param chain  The chain's leaves.
+ * @param chain  The chain's free leaves.
  * @param before Each leaf's velocity before the moves.
+ * @param pin    The leaf holding the chain, if one does.
  */
-const unturn = ( chain: Leaf[], before: number[][] ): void => {
+const unturn = ( chain: Leaf[], before: number[][], pin?: Leaf ): void => {
 	const n = chain.length;
-	const mx = chain.reduce( ( sum, leaf ) => sum + leaf.x, 0 ) / n;
-	const my = chain.reduce( ( sum, leaf ) => sum + leaf.y, 0 ) / n;
+	const mx = pin?.x ?? chain.reduce( ( sum, leaf ) => sum + leaf.x, 0 ) / n;
+	const my = pin?.y ?? chain.reduce( ( sum, leaf ) => sum + leaf.y, 0 ) / n;
 	let [ turn, spread ] = [ 0, 0 ];
 	chain.forEach( ( { x, y, vx, vy }, i ) => {
 		turn +=
