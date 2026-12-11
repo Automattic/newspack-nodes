@@ -268,19 +268,38 @@ final class CompositionStoreTest extends TestCase {
 		Composition_Store::seed( self::DIGEST, '<!-- wp:acme-desk/ghost /-->' );
 	}
 
-	public function test_a_stored_layout_that_no_longer_validates_is_refused_on_read(): void {
-		Composition_Store::save( self::BOARD, '<!-- wp:acme-desk/lens {"lens":"desk-q2"} /-->' );
-		$this->declare_acme_desk(
-			static function ( array $map ): array {
-				unset( $map['acme-desk']['blocks']['acme-desk/lens'] );
-				return $map;
-			}
-		);
-		$GLOBALS['_wp_test_current_user_can']['manage_options'] = true;
+	/**
+	 * A stored layout this version no longer parses reads as the default,
+	 * restored under the reader and the clock, and the refusal is reported.
+	 */
+	public function test_a_stored_layout_that_no_longer_parses_reads_as_the_default_restored(): void {
+		$this->store_a_retired_lens();
+		$lines     = $this->capture_stderr();
+		Core::$now = self::NOW + 60;
 
-		$this->expectException( \RuntimeException::class );
-		$this->expectExceptionMessage( 'acme-desk/lens is not a declared block' );
-		Composition_Store::read( self::BOARD );
+		$read = Composition_Store::read( self::BOARD );
+
+		$this->assertSame( 'default', $read['source'] );
+		$this->assertSame( [ 'acme-desk/tally', 'acme-desk/queue' ], \array_column( $read['blocks'], 'name' ) );
+		$this->assertSame(
+			[
+				'removed' => true,
+				'actor'   => 'lakeside-editor',
+				'ts'      => self::NOW + 60,
+			],
+			self::stored()
+		);
+		$this->assertCount( 1, self::stderr_lines( $lines, 'composition: acme-desk/board: composition acme-desk/board: acme-desk/lens is not a declared block' ) );
+	}
+
+	/** A check's refusal on read does not make the layout stale: it stays stored. */
+	public function test_a_check_refusal_on_read_keeps_the_stored_layout(): void {
+		$this->store_a_refused_lens();
+		$before = self::stored();
+
+		$this->read_refusal();
+
+		$this->assertSame( $before, self::stored() );
 	}
 
 	/**
@@ -301,18 +320,18 @@ final class CompositionStoreTest extends TestCase {
 	}
 
 	#[DataProvider( 'malformed_records' )]
-	public function test_a_malformed_record_is_refused_on_read( mixed $record ): void {
+	public function test_a_malformed_record_reads_as_the_default_restored( mixed $record ): void {
 		\update_option( Composition_Store::OPTION_PREFIX . self::BOARD, $record, false );
-		$GLOBALS['_wp_test_current_user_can']['manage_options'] = true;
+		$lines = $this->capture_stderr();
 
-		$this->expectException( \RuntimeException::class );
-		$this->expectExceptionMessage( 'composition acme-desk/board: the stored layout is malformed' );
-		Composition_Store::read( self::BOARD );
+		$this->assertSame( 'default', Composition_Store::read( self::BOARD )['source'] );
+		$this->assertTrue( self::stored()['removed'] );
+		$this->assertCount( 1, self::stderr_lines( $lines, 'composition acme-desk/board: the stored layout is malformed' ) );
 	}
 
 	/** A reader's page holds the class word where the layout would, never the refusal's words. */
 	public function test_page_data_answers_a_reader_the_class_word_in_place(): void {
-		$this->store_a_retired_lens();
+		$this->store_a_refused_lens();
 		$GLOBALS['_wp_test_current_user_can']['manage_options'] = false;
 
 		$page = Composition_Store::page_data( [ self::BOARD, self::DIGEST ] );
@@ -325,7 +344,7 @@ final class CompositionStoreTest extends TestCase {
 			],
 			$page[ self::BOARD ]
 		);
-		$this->assertStringNotContainsString( 'acme-desk/lens', (string) \wp_json_encode( $page[ self::BOARD ] ) );
+		$this->assertStringNotContainsString( 'desk-q2', (string) \wp_json_encode( $page[ self::BOARD ] ) );
 		$this->assertSame( Composition_Store::read( self::DIGEST ), $page[ self::DIGEST ] );
 	}
 
@@ -340,13 +359,13 @@ final class CompositionStoreTest extends TestCase {
 
 	/** An operator's page holds the refusal's own words. */
 	public function test_page_data_answers_an_operator_the_refusal_in_place(): void {
-		$this->store_a_retired_lens();
+		$this->store_a_refused_lens();
 		$GLOBALS['_wp_test_current_user_can']['manage_options'] = true;
 
 		$this->assertSame(
 			[
 				'context' => self::BOARD,
-				'error'   => 'composition acme-desk/board: acme-desk/lens is not a declared block',
+				'error'   => 'no lens: desk-q2',
 			],
 			Composition_Store::page_data( [ self::BOARD ] )[ self::BOARD ]
 		);
@@ -371,7 +390,7 @@ final class CompositionStoreTest extends TestCase {
 
 	/** A reader's `read()` refusal carries the class word, never the refusal's words. */
 	public function test_read_refuses_a_reader_with_the_class_word(): void {
-		$this->store_a_retired_lens();
+		$this->store_a_refused_lens();
 		$GLOBALS['_wp_test_current_user_can']['manage_options'] = false;
 
 		$this->assertSame( Composition_Store::UNREADABLE, $this->read_refusal()->getMessage() );
@@ -383,30 +402,30 @@ final class CompositionStoreTest extends TestCase {
 	 * only the class word.
 	 */
 	public function test_read_chains_the_refusal_a_reader_does_not_read(): void {
-		$this->store_a_retired_lens();
+		$this->store_a_refused_lens();
 		$GLOBALS['_wp_test_current_user_can']['manage_options'] = false;
 
 		$refused = $this->read_refusal();
-		$this->assertSame( 'composition acme-desk/board: acme-desk/lens is not a declared block', $refused->getPrevious()?->getMessage() );
+		$this->assertSame( 'no lens: desk-q2', $refused->getPrevious()?->getMessage() );
 		$this->assertSame( Composition_Store::UNREADABLE, Core::caller_message( $refused, 'composition acme-desk/board' ) );
 	}
 
 	/** A logged-in operator's `read()` refusal reads as thrown. */
 	public function test_read_refuses_an_operator_as_thrown(): void {
-		$this->store_a_retired_lens();
+		$this->store_a_refused_lens();
 		$GLOBALS['_wp_test_current_user_can']['manage_options'] = true;
 
-		$this->assertSame( 'composition acme-desk/board: acme-desk/lens is not a declared block', $this->read_refusal()->getMessage() );
+		$this->assertSame( 'no lens: desk-q2', $this->read_refusal()->getMessage() );
 	}
 
 	/** A worker under a manage session speaks for the operator, with no user logged in. */
 	public function test_read_refuses_a_manage_worker_as_thrown(): void {
-		$this->store_a_retired_lens();
+		$this->store_a_refused_lens();
 		$GLOBALS['_wp_test_current_user_id'] = 0;
 		Core::$var['topology']               = 'kestrel-3318';
 		Capabilities::$session_scope         = Capabilities::MANAGE;
 
-		$this->assertSame( 'composition acme-desk/board: acme-desk/lens is not a declared block', $this->read_refusal()->getMessage() );
+		$this->assertSame( 'no lens: desk-q2', $this->read_refusal()->getMessage() );
 
 		Capabilities::$session_scope = Capabilities::READ;
 		$this->assertSame( Composition_Store::UNREADABLE, $this->read_refusal()->getMessage() );
@@ -429,13 +448,13 @@ final class CompositionStoreTest extends TestCase {
 
 	/** A manage worker's page holds the refusal's own words. */
 	public function test_page_data_answers_a_manage_worker_the_refusal_in_place(): void {
-		$this->store_a_retired_lens();
+		$this->store_a_refused_lens();
 		$GLOBALS['_wp_test_current_user_id'] = 0;
 		Core::$var['topology']               = 'kestrel-3318';
 		Capabilities::$session_scope         = Capabilities::MANAGE;
 
 		$this->assertSame(
-			'composition acme-desk/board: acme-desk/lens is not a declared block',
+			'no lens: desk-q2',
 			Composition_Store::page_data( [ self::BOARD ] )[ self::BOARD ]['error']
 		);
 	}
@@ -494,7 +513,22 @@ final class CompositionStoreTest extends TestCase {
 		$this->fail( 'read() answered a layout' );
 	}
 
-	/** Save a lens block, then retire the block, so the stored layout no longer reads. */
+	/** Save a lens block, then refuse its lens in the board's check. */
+	private function store_a_refused_lens(): void {
+		Composition_Store::save( self::BOARD, '<!-- wp:acme-desk/lens {"lens":"desk-q2"} /-->' );
+		$this->declare_acme_desk(
+			static function ( array $map ): array {
+				$map['acme-desk']['contexts']['acme-desk/board']['check'] = static function ( string $block ): void {
+					if ( 'acme-desk/lens' === $block ) {
+						throw new \RuntimeException( 'no lens: desk-q2' );
+					}
+				};
+				return $map;
+			}
+		);
+	}
+
+	/** Save a lens block, then retire the block, so the stored layout no longer parses. */
 	private function store_a_retired_lens(): void {
 		Composition_Store::save( self::BOARD, '<!-- wp:acme-desk/lens {"lens":"desk-q2"} /-->' );
 		$this->declare_acme_desk(

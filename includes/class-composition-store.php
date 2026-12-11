@@ -10,8 +10,10 @@
  * and the object cache serves the read.
  *
  * Every read validates what it reads, the default included, through
- * `Composition::validate()`, so a layout a later version can no longer read
- * is refused rather than migrated or replaced by the default.
+ * `Composition::validate()`. A stored record this version no longer parses,
+ * malformed or naming a block or an attribute it does not declare, is
+ * reported and restored to the default, never migrated; a context's `check`
+ * refusing a block refuses the read and leaves the record.
  *
  * @package Newspack_Nodes
  */
@@ -53,36 +55,6 @@ final class Composition_Store {
 	}
 
 	/**
-	 * Store the tombstone, so the context reads its default and a seed never
-	 * writes it again.
-	 *
-	 * @param string $context A declared context.
-	 * @return Layout The default, as `read()` now answers it.
-	 * @throws \LogicException When the context is not declared.
-	 * @throws \RuntimeException When the default no longer validates or the option will not store.
-	 */
-	public static function restore( string $context ): array {
-		$tree  = self::default_tree( $context );
-		$stamp = self::stamp();
-		self::write( $context, [ 'removed' => true ] + $stamp );
-		return self::layout( $context, 'default', $tree, $stamp['ts'], $stamp['actor'] );
-	}
-
-	/**
-	 * Store a record, refusing a write the options table did not take.
-	 *
-	 * @param array<string,mixed> $record The record.
-	 * @throws \RuntimeException When the option will not store.
-	 */
-	private static function write( string $context, array $record ): void {
-		$option = self::OPTION_PREFIX . $context;
-		if ( ! \update_option( $option, $record, false ) && \get_option( $option, null ) !== $record ) {
-			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain-text message for log/CLI consumers.
-			throw new \RuntimeException( "composition {$context}: the layout did not store" );
-		}
-	}
-
-	/**
 	 * Store `$markup` for a context that has no record, after every rule but
 	 * the context's `check`, so neither a saved layout nor a restore is ever
 	 * reset.
@@ -97,20 +69,6 @@ final class Composition_Store {
 	public static function seed( string $context, string $markup ): bool {
 		$record = [ 'markup' => Composition::serialize( $context, Composition::validate_shape( $context, $markup ) ) ] + self::stamp();
 		return \add_option( self::OPTION_PREFIX . $context, $record, '', false );
-	}
-
-	/**
-	 * Who writes a record, the caller's login else the label of the session
-	 * in force, and when, a request that never ticked reading the live clock.
-	 *
-	 * @return array{actor: string|null, ts: float}
-	 */
-	private static function stamp(): array {
-		$login = 0 !== Core::current_user_id() ? Core::as_string( \wp_get_current_user()->user_login ) : '';
-		return [
-			'actor' => '' !== $login ? $login : Capabilities::$session_label,
-			'ts'    => Core::$now ?: Core::right_now(),
-		];
 	}
 
 	/**
@@ -180,11 +138,12 @@ final class Composition_Store {
 	}
 
 	/**
-	 * The layout `read()` answers, every refusal in its own words.
+	 * The layout `read()` answers, every refusal in its own words: a record
+	 * that no longer parses is reported and restored to the default.
 	 *
 	 * @return Layout
 	 * @throws \LogicException When the context is not declared.
-	 * @throws \RuntimeException When the record is malformed or no longer validates.
+	 * @throws \RuntimeException When the default no longer validates or a check refuses a block.
 	 */
 	private static function read_layout( string $context ): array {
 		Composition::context_of( $context );
@@ -192,39 +151,33 @@ final class Composition_Store {
 		if ( null === $record ) {
 			return self::layout( $context, 'default', self::default_tree( $context ), null, null );
 		}
-		$record = \is_array( $record ) ? $record : [];
-		$ts     = $record['ts'] ?? null;
-		$actor  = $record['actor'] ?? null;
-		if ( ! \is_float( $ts ) || ( null !== $actor && ! \is_string( $actor ) ) ) {
-			self::malformed( $context );
+		try {
+			[ 'tree' => $tree, 'ts' => $ts, 'actor' => $actor ] = self::parsed( $context, $record );
+		} catch ( Worker_Should_Stop $stop ) {
+			throw $stop;
+		} catch ( \RuntimeException $stale ) {
+			Worker_Should_Stop::report( 'composition', [ $context => $stale ] );
+			return self::restore( $context );
 		}
-		if ( true === ( $record['removed'] ?? null ) ) {
-			return self::layout( $context, 'default', self::default_tree( $context ), $ts, $actor );
-		}
-		$markup = $record['markup'] ?? null;
-		if ( ! \is_string( $markup ) ) {
-			self::malformed( $context );
-		}
-		return self::layout( $context, 'saved', Composition::validate( $context, $markup ), $ts, $actor );
+		return null === $tree
+			? self::layout( $context, 'default', self::default_tree( $context ), $ts, $actor )
+			: self::layout( $context, 'saved', Composition::check( $context, $tree ), $ts, $actor );
 	}
 
 	/**
-	 * Refuse a record neither a save nor a restore could have written.
+	 * Store the tombstone, so the context reads its default and a seed never
+	 * writes it again.
 	 *
-	 * @throws \RuntimeException Always.
+	 * @param string $context A declared context.
+	 * @return Layout The default, as `read()` now answers it.
+	 * @throws \LogicException When the context is not declared.
+	 * @throws \RuntimeException When the default no longer validates or the option will not store.
 	 */
-	private static function malformed( string $context ): never {
-		// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain-text message for log/CLI consumers.
-		throw new \RuntimeException( "composition {$context}: the stored layout is malformed" );
-	}
-
-	/**
-	 * The context's default layout, validated.
-	 *
-	 * @return Tree
-	 */
-	private static function default_tree( string $context ): array {
-		return Composition::validate( $context, Composition::default_markup( $context ) );
+	public static function restore( string $context ): array {
+		$tree  = self::default_tree( $context );
+		$stamp = self::stamp();
+		self::write( $context, [ 'removed' => true ] + $stamp );
+		return self::layout( $context, 'default', $tree, $stamp['ts'], $stamp['actor'] );
 	}
 
 	/**
@@ -242,6 +195,82 @@ final class Composition_Store {
 			'saved_ts' => $ts,
 			'actor'    => $actor,
 		];
+	}
+
+	/**
+	 * Store a record, refusing a write the options table did not take.
+	 *
+	 * @param array<string,mixed> $record The record.
+	 * @throws \RuntimeException When the option will not store.
+	 */
+	private static function write( string $context, array $record ): void {
+		$option = self::OPTION_PREFIX . $context;
+		if ( ! \update_option( $option, $record, false ) && \get_option( $option, null ) !== $record ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain-text message for log/CLI consumers.
+			throw new \RuntimeException( "composition {$context}: the layout did not store" );
+		}
+	}
+
+	/**
+	 * Who writes a record, the caller's login else the label of the session
+	 * in force, and when, a request that never ticked reading the live clock.
+	 *
+	 * @return array{actor: string|null, ts: float}
+	 */
+	private static function stamp(): array {
+		$login = 0 !== Core::current_user_id() ? Core::as_string( \wp_get_current_user()->user_login ) : '';
+		return [
+			'actor' => '' !== $login ? $login : Capabilities::$session_label,
+			'ts'    => Core::$now ?: Core::right_now(),
+		];
+	}
+
+	/**
+	 * The context's default layout, validated.
+	 *
+	 * @return Tree
+	 */
+	private static function default_tree( string $context ): array {
+		return Composition::validate( $context, Composition::default_markup( $context ) );
+	}
+
+	/**
+	 * A stored record's stamp and tree, every shape rule applied, the tree
+	 * null for a tombstone.
+	 *
+	 * @param mixed $record The stored record.
+	 * @return array{tree: Tree|null, ts: float, actor: string|null}
+	 * @throws \RuntimeException When the record is malformed or its markup breaks a rule.
+	 */
+	private static function parsed( string $context, mixed $record ): array {
+		$record = \is_array( $record ) ? $record : [];
+		$ts     = $record['ts'] ?? null;
+		$actor  = $record['actor'] ?? null;
+		if ( ! \is_float( $ts ) || ( null !== $actor && ! \is_string( $actor ) ) ) {
+			self::malformed( $context );
+		}
+		$stamp = [
+			'ts'    => $ts,
+			'actor' => $actor,
+		];
+		if ( true === ( $record['removed'] ?? null ) ) {
+			return [ 'tree' => null ] + $stamp;
+		}
+		$markup = $record['markup'] ?? null;
+		if ( ! \is_string( $markup ) ) {
+			self::malformed( $context );
+		}
+		return [ 'tree' => Composition::validate_shape( $context, $markup ) ] + $stamp;
+	}
+
+	/**
+	 * Refuse a record neither a save nor a restore could have written.
+	 *
+	 * @throws \RuntimeException Always.
+	 */
+	private static function malformed( string $context ): never {
+		// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain-text message for log/CLI consumers.
+		throw new \RuntimeException( "composition {$context}: the stored layout is malformed" );
 	}
 
 	/**

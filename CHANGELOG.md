@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A line force never turns the chain it acts in.** `steadied()` wraps the pull, tether, reach and terminal forces and takes back the turn their moves sum to, about a chain's middle, or about its pin when one holds it, leaving the push. d3's line force moves each end unevenly, which kept chains spinning while warm.
 - **A line pulls at 1.5 over the root of the lines its less joined end holds, at most 1.** d3's one over the count left a busy end's lines stretched to four times their length; the median line on the `/` canvas now sits at 1.56 times its length, from 1.74.
 
+### Fixed
+
+- **A stored layout that no longer parses is replaced by the default.** `Composition_Store::read_layout()` restores the default layout in place of a stored one that breaks a shape rule, and logs the reason to stderr; the Object Editor showed an error.
+
 ### Removed
 
 - **`GraphNode.room`, and the `room` argument of `labelHalfW()`.** A rect is sized by its label alone.

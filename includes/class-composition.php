@@ -474,7 +474,20 @@ final class Composition {
 	 * @throws \RuntimeException When the markup breaks a rule, naming the block and the field.
 	 */
 	public static function validate( string $context, string $markup ): array {
-		$tree  = self::validate_shape( $context, $markup );
+		return self::check( $context, self::validate_shape( $context, $markup ) );
+	}
+
+	/**
+	 * Run the context's `check` on every block of a tree `validate_shape()`
+	 * answered.
+	 *
+	 * @param string $context The context the layout composes.
+	 * @param Tree   $tree    The tree.
+	 * @return Tree The tree.
+	 * @throws \LogicException When the context is not declared.
+	 * @throws \RuntimeException When the check refuses a block.
+	 */
+	public static function check( string $context, array $tree ): array {
 		$check = self::context_of( $context )['check'];
 		if ( null !== $check ) {
 			foreach ( self::flatten( $tree ) as $node ) {
