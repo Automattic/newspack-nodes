@@ -18,7 +18,7 @@ const COHESION = 0.1;
 const COHESION_FALLOFF = 0.9;
 
 /** Share of its mass centre's distance to the centre a group is pulled, per alpha. */
-const CENTRE_PULL = 0.1;
+const CENTRE_PULL = 0.03;
 
 /** Clear space siblings keep between their boxes; the push is zero at it. */
 const HULL_GAP = 30;

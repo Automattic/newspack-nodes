@@ -285,8 +285,8 @@ describe( 'forceGroupCentre', () => {
 				]
 			)
 		).toEqual( [
-			[ 15, 0 ],
-			[ 15, 0 ],
+			[ 4.5, 0 ],
+			[ 4.5, 0 ],
 		] );
 	} );
 
@@ -301,8 +301,8 @@ describe( 'forceGroupCentre', () => {
 				]
 			)
 		).toEqual( [
-			[ 20, 0 ],
-			[ -20, 0 ],
+			[ 6, 0 ],
+			[ -6, 0 ],
 		] );
 	} );
 
@@ -318,8 +318,8 @@ describe( 'forceGroupCentre', () => {
 				[ group( 'g' ), group( 'h' ) ]
 			)
 		).toEqual( [
-			[ 20, 0 ],
-			[ -20, 0 ],
+			[ 6, 0 ],
+			[ -6, 0 ],
 		] );
 	} );
 
