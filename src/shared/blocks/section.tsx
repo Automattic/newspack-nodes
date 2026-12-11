@@ -4,14 +4,14 @@
  * with no heading. Its inspector edits both.
  */
 
-import type { ReactElement, ReactNode } from 'react';
+import { __ } from '@wordpress/i18n';
+import type { ReactNode } from 'react';
 import Section from '../components/Section';
 import type {
 	CompositionBlockView,
-	ControlsProps,
 	ViewProps,
 } from '../composition/CompositionView';
-import { SettingControls } from './sourceBlock';
+import { settingControls } from './sourceBlock';
 import { isString, optional, shaped } from '../../runtime/guards';
 
 /** A section's attributes. */
@@ -41,28 +41,11 @@ function View( {
 	);
 }
 
-/**
- * @param props The section's attributes (`{ title, description }`), their
- *              writer and their schemas.
- * @return The controls.
- */
-function Controls( {
-	attributes,
-	setAttributes,
-	schema,
-}: ControlsProps< Partial< SectionAttributes > > ): ReactElement {
-	return (
-		<SettingControls
-			names={ [ 'title', 'description' ] }
-			attributes={ attributes }
-			setAttributes={ setAttributes }
-			schema={ schema }
-		/>
-	);
-}
-
 export default {
 	attributes: isSectionAttributes,
 	View,
-	Controls,
+	Controls: settingControls( {
+		title: __( 'Title', 'newspack-nodes' ),
+		description: __( 'Description', 'newspack-nodes' ),
+	} ),
 } satisfies CompositionBlockView< SectionAttributes >;

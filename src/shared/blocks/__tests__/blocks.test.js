@@ -26,7 +26,7 @@ import {
 import { LogStreamViewNode } from '../../nodes/log-stream-view-node';
 import CompositionView from '../../composition/CompositionView';
 import { SUBSTRATE_VIEWS } from '..';
-import { fieldValue, namedFields } from '../sourceBlock';
+import { fieldValue, namedFields, settingControls } from '../sourceBlock';
 import { logRow } from '../log-stream';
 import { anyValue, isString } from '../../../runtime/guards';
 
@@ -1416,6 +1416,40 @@ describe( 'a block’s settings', () => {
 		] );
 		fireEvent.change( field, { target: { value: 'pulse' } } );
 		expect( set ).toHaveBeenCalledWith( { field: 'pulse' } );
+	} );
+
+	it( 'labels a caller’s own settings and choices in its words, writing each', () => {
+		const Controls = settingControls(
+			{ perch: 'Perch 7851', hidden: 'Hide 7852' },
+			{ perch: { high: 'Up the kauri 7853', low: 'In the flax 7854' } }
+		);
+		const set = jest.fn();
+		render(
+			<Controls
+				attributes={ { perch: 'low', hidden: false } }
+				setAttributes={ set }
+				schema={ {
+					perch: {
+						type: 'string',
+						enum: [ 'high', 'low' ],
+						default: 'high',
+					},
+					hidden: { type: 'boolean', default: true },
+				} }
+			/>
+		);
+		const perch = screen.getByRole( 'combobox', { name: 'Perch 7851' } );
+		expect(
+			[ ...perch.options ].map( ( one ) => one.textContent )
+		).toEqual( [ 'Up the kauri 7853', 'In the flax 7854' ] );
+		fireEvent.change( perch, { target: { value: 'high' } } );
+		fireEvent.click(
+			screen.getByRole( 'checkbox', { name: 'Hide 7852' } )
+		);
+		expect( set.mock.calls ).toEqual( [
+			[ { perch: 'high' } ],
+			[ { hidden: true } ],
+		] );
 	} );
 
 	it( 'titles a section', () => {

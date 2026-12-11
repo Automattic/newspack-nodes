@@ -116,10 +116,17 @@ export interface BlockRenderProps<
 	stream?: StreamControls;
 }
 
-/** The words each setting a block's inspector edits is labelled with. */
-const SETTING_LABELS: Partial< Record< string, string > > = {
+/** Setting => the words its control is labelled with. */
+type SettingLabels = Partial< Record< string, string > >;
+
+/** Setting => each of its fixed values => the words that value reads as. */
+type SettingChoices = Partial<
+	Record< string, Partial< Record< string, string > > >
+>;
+
+/** The words each setting a source block's inspector edits is labelled with. */
+const SETTING_LABELS: SettingLabels = {
 	title: __( 'Title', 'newspack-nodes' ),
-	description: __( 'Description', 'newspack-nodes' ),
 	columns: __( 'Tiles per row', 'newspack-nodes' ),
 	perPage: __( 'Rows per page', 'newspack-nodes' ),
 	stacked: __( 'Stack the series', 'newspack-nodes' ),
@@ -127,9 +134,7 @@ const SETTING_LABELS: Partial< Record< string, string > > = {
 };
 
 /** The words each choice of a setting with a fixed set of values reads as. */
-const SETTING_CHOICES: Partial<
-	Record< string, Partial< Record< string, string > > >
-> = {
+const SETTING_CHOICES: SettingChoices = {
 	toolbar: {
 		inline: __( 'In the block', 'newspack-nodes' ),
 		header: __( 'In the page header', 'newspack-nodes' ),
@@ -356,20 +361,25 @@ function boundedNumber(
  * a toggle for a boolean, a select of its choices for an enum, a number box
  * held to its bounds for an integer, a text box otherwise.
  *
- * @param props The settings named, the block's attributes and their schemas.
+ * @param props The settings named, their words, the block's attributes and
+ *              their schemas.
  * @return The controls.
  */
-export function SettingControls( {
+function SettingControls( {
 	names,
+	labels,
+	choices,
 	attributes,
 	setAttributes,
 	schema,
 }: Required< ControlsProps > & {
 	names: string[];
+	labels: SettingLabels;
+	choices: SettingChoices;
 } ): ReactElement[] {
 	return names.map( ( name ) => {
 		const declared = schema[ name ];
-		const label = SETTING_LABELS[ name ];
+		const label = labels[ name ];
 		if ( 'boolean' === declared.type ) {
 			return (
 				<ToggleControl
@@ -389,7 +399,7 @@ export function SettingControls( {
 					label={ label }
 					value={ settingOf( attributes, name, 'string' ) }
 					options={ declared.enum.map( ( value ) => ( {
-						label: SETTING_CHOICES[ name ]?.[ value ] ?? value,
+						label: choices[ name ]?.[ value ] ?? value,
 						value,
 					} ) ) }
 					onChange={ ( next ) => setAttributes( { [ name ]: next } ) }
@@ -426,6 +436,27 @@ export function SettingControls( {
 		);
 	} );
 }
+
+/**
+ * A block's inspector Controls: a control for each setting `labels` names,
+ * in its words, each fixed value in the words `choices` gives it.
+ *
+ * @param labels  Setting => the words its control is labelled with.
+ * @param choices Setting => each of its fixed values => the words it reads as.
+ * @return The Controls.
+ */
+export const settingControls =
+	( labels: Record< string, string >, choices: SettingChoices = {} ) =>
+	( props: ControlsProps ): ReactElement => (
+		<>
+			<SettingControls
+				names={ Object.keys( labels ) }
+				labels={ labels }
+				choices={ choices }
+				{ ...props }
+			/>
+		</>
+	);
 
 /**
  * The fields of one kind a declaration holds, by key.
@@ -598,6 +629,8 @@ export function sourceBlock< K extends FieldKind, A extends SourceAttributes >(
 				) }
 				<SettingControls
 					names={ settings }
+					labels={ SETTING_LABELS }
+					choices={ SETTING_CHOICES }
 					attributes={ attributes }
 					setAttributes={ setAttributes }
 					schema={ schema }
