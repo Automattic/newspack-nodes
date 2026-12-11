@@ -271,6 +271,39 @@ type Boxed = Pick<
 type Exit = [ dx: number, dy: number, distance: number ];
 
 /**
+ * How far the second box must move one way along an axis to clear the first
+ * by `gap`.
+ *
+ * @param one First box.
+ * @param two Second box, which the direction moves.
+ * @param dx  Its unit direction along x, or zero.
+ * @param dy  Its unit direction along y, or zero.
+ * @param gap Clear space they keep.
+ * @return The exit, its distance at most zero when they are clear that way.
+ */
+const exitBy = (
+	one: Boxed,
+	two: Boxed,
+	dx: number,
+	dy: number,
+	gap: number
+): Exit => {
+	const [ min, max ] =
+		0 === dy
+			? [ one.boxMaxX - two.boxMinX, two.boxMaxX - one.boxMinX ]
+			: [ one.boxMaxY - two.boxMinY, two.boxMaxY - one.boxMinY ];
+	return [ dx, dy, ( dx + dy > 0 ? min : max ) + gap ];
+};
+
+/** The four ways along an axis, right, left, down and up, in `nearestExit`'s order. */
+const WAYS: Array< [ number, number ] > = [
+	[ 1, 0 ],
+	[ -1, 0 ],
+	[ 0, 1 ],
+	[ 0, -1 ],
+];
+
+/**
  * The shortest of the four ways along an axis that clears two boxes to `gap`.
  *
  * @param one First box.
@@ -278,20 +311,10 @@ type Exit = [ dx: number, dy: number, distance: number ];
  * @param gap Clear space they keep.
  * @return The exit, its distance at most zero when they are clear.
  */
-const nearestExit = ( one: Boxed, two: Boxed, gap: number ): Exit => {
-	const right = one.boxMaxX - two.boxMinX + gap;
-	const left = two.boxMaxX - one.boxMinX + gap;
-	const down = one.boxMaxY - two.boxMinY + gap;
-	const up = two.boxMaxY - one.boxMinY + gap;
-	const distance = Math.min( right, left, down, up );
-	if ( distance === right ) {
-		return [ 1, 0, distance ];
-	}
-	if ( distance === left ) {
-		return [ -1, 0, distance ];
-	}
-	return distance === down ? [ 0, 1, distance ] : [ 0, -1, distance ];
-};
+const nearestExit = ( one: Boxed, two: Boxed, gap: number ): Exit =>
+	WAYS.map( ( [ dx, dy ] ) => exitBy( one, two, dx, dy, gap ) ).reduce(
+		( best, exit ) => ( exit[ 2 ] < best[ 2 ] ? exit : best )
+	);
 
 /**
  * The way square to the side of the first box the second lies on, its
@@ -356,13 +379,139 @@ const part = (
 	}
 };
 
+/** A sibling as parting moves it: a body, or a clump of leaves lines join. */
+type Part = Boxed & {
+	body: Body | null;
+	held: boolean;
+	branch: boolean;
+	solid: boolean;
+};
+
 /**
- * Part overlapping siblings, at least one of them a hull, or both solid leaves
- * (a branch by its box, a leaf by its rect), along the nearest exit, to
- * `HULL_GAP`, each the share of the way the other's leaves hold, so a part's
- * common centre never moves. Any other two leaves are left to the charge. The
- * push is exactly zero at the gap and ignores alpha, so the layout ends with
- * every pair it parts clear. Siblings sorted by left edge test only the
+ * A sibling set as parting moves it: each branch whole, each solid leaf alone,
+ * and every other leaf with the leaves of the set its pulling lines join, as
+ * one clump boxed by its leaves.
+ *
+ * @param bodies The siblings.
+ * @param group  Each leaf's group of leaves the pulling lines join.
+ * @return The parts.
+ */
+const partsOf = ( bodies: Body[], group: Map< Leaf, Leaf[] > ): Part[] => {
+	const clumps = new Map< Leaf[], Leaf[] >();
+	const parts: Part[] = [];
+	for ( const body of bodies ) {
+		if ( 'branch' === body.type || solid( body.node ) ) {
+			parts.push( {
+				boxMinX: 0,
+				boxMaxX: 0,
+				boxMinY: 0,
+				boxMaxY: 0,
+				leafNodes: body.leafNodes,
+				body,
+				held: pinned( body ),
+				branch: 'branch' === body.type,
+				solid: 'leaf' === body.type,
+			} );
+			continue;
+		}
+		const key = group.get( body ) ?? [ body ];
+		clumps.set( key, [ ...( clumps.get( key ) ?? [] ), body ] );
+	}
+	for ( const leaves of clumps.values() ) {
+		parts.push( {
+			boxMinX: 0,
+			boxMaxX: 0,
+			boxMinY: 0,
+			boxMaxY: 0,
+			leafNodes: leaves,
+			body: null,
+			held: leaves.some( pinned ),
+			branch: false,
+			solid: false,
+		} );
+	}
+	return parts;
+};
+
+/**
+ * Box each part as `boxLeaves` and `updateBoxes` last left its members.
+ *
+ * @param parts The parts.
+ */
+const boxParts = ( parts: Part[] ): void => {
+	for ( const piece of parts ) {
+		const leaves = piece.body ? [ piece.body ] : piece.leafNodes;
+		piece.boxMinX = Math.min( ...leaves.map( ( l ) => l.boxMinX ) );
+		piece.boxMaxX = Math.max( ...leaves.map( ( l ) => l.boxMaxX ) );
+		piece.boxMinY = Math.min( ...leaves.map( ( l ) => l.boxMinY ) );
+		piece.boxMaxY = Math.max( ...leaves.map( ( l ) => l.boxMaxY ) );
+	}
+};
+
+/**
+ * The way out of a wedge for each part two siblings push opposite ways along
+ * one axis: along the other axis, to the side that clears all its pushers
+ * soonest.
+ *
+ * @param pairs The overlapping pairs and the way each pair's second moves.
+ * @return Each wedged part's way out.
+ */
+const wedgeWays = (
+	pairs: Array< [ Part, Part, Exit ] >
+): Map< Part, [ number, number ] > => {
+	const pushes = new Map< Part, Array< [ Part, number, number ] > >();
+	const push = ( piece: Part, by: Part, dx: number, dy: number ) =>
+		pushes.set( piece, [
+			...( pushes.get( piece ) ?? [] ),
+			[ by, dx, dy ],
+		] );
+	for ( const [ one, two, [ dx, dy ] ] of pairs ) {
+		push( two, one, dx, dy );
+		push( one, two, -dx, -dy );
+	}
+	const ways = new Map< Part, [ number, number ] >();
+	for ( const [ piece, by ] of pushes ) {
+		const opposed = ( x: number, y: number ) =>
+			by.some( ( [ , dx, dy ] ) => dx === x && dy === y ) &&
+			by.some( ( [ , dx, dy ] ) => dx === -x && dy === -y );
+		const across = opposed( 1, 0 ) ? 1 : 0;
+		if ( ! across && ! opposed( 0, 1 ) ) {
+			continue;
+		}
+		const sides: Array< [ number, number ] > = across
+			? [
+					[ 0, 1 ],
+					[ 0, -1 ],
+			  ]
+			: [
+					[ 1, 0 ],
+					[ -1, 0 ],
+			  ];
+		const reach = ( [ dx, dy ]: [ number, number ] ) =>
+			Math.max(
+				...by.map(
+					( [ other ] ) =>
+						exitBy( other, piece, dx, dy, HULL_GAP )[ 2 ]
+				)
+			);
+		ways.set(
+			piece,
+			reach( sides[ 0 ] ) <= reach( sides[ 1 ] ) ? sides[ 0 ] : sides[ 1 ]
+		);
+	}
+	return ways;
+};
+
+/**
+ * Part overlapping siblings, at least one of them a hull, or two solid
+ * leaves, along the nearest exit, to `HULL_GAP`, each the share of the way
+ * the other's leaves hold, so a pair's common centre never moves. Leaves the
+ * pulling lines join part as one clump, so a hull never tears them apart. A
+ * part two siblings push opposite ways along one axis would sit in the wedge
+ * between them, so it parts from both along the other axis instead, to the
+ * side that clears them soonest. Any other two parts are left to the charge.
+ * The push is exactly zero at the gap and ignores alpha, so the layout ends
+ * with every pair it parts clear. Parts sorted by left edge test only the
  * neighbors their box can still reach in x. A branch's push moves all of its
  * leaves; its box is as `updateBoxes` last left it.
  *
@@ -370,35 +519,55 @@ const part = (
  * @return Force.
  */
 export const forceSiblings = ( model: Model ): ( () => void ) => {
-	// Copies the force sorts, so the model's own sibling order never moves.
-	const siblings = model.siblings.map( ( bodies ) => [ ...bodies ] );
+	const group = new Map(
+		joined( model ).flatMap( ( leaves ) =>
+			leaves.map( ( leaf ) => [ leaf, leaves ] as const )
+		)
+	);
+	const sets = model.siblings.map( ( bodies ) => partsOf( bodies, group ) );
 	return () => {
 		boxLeaves( model );
-
-		for ( const bodies of siblings ) {
-			bodies.sort( ( a, b ) => a.boxMinX - b.boxMinX );
-			for ( let i = 0; i < bodies.length; i++ ) {
-				const one = bodies[ i ];
-				for ( let j = i + 1; j < bodies.length; j++ ) {
-					const two = bodies[ j ];
+		for ( const parts of sets ) {
+			boxParts( parts );
+			parts.sort( ( a, b ) => a.boxMinX - b.boxMinX );
+			const pairs: Array< [ Part, Part, Exit ] > = [];
+			for ( let i = 0; i < parts.length; i++ ) {
+				const one = parts[ i ];
+				for ( let j = i + 1; j < parts.length; j++ ) {
+					const two = parts[ j ];
 					if ( two.boxMinX > one.boxMaxX + HULL_GAP ) {
 						break;
 					}
 					if (
-						'leaf' === one.type &&
-						'leaf' === two.type &&
-						! ( solid( one.node ) && solid( two.node ) )
+						! one.branch &&
+						! two.branch &&
+						! ( one.solid && two.solid )
 					) {
 						continue;
 					}
-					part(
-						one,
-						two,
-						nearestExit( one, two, HULL_GAP ),
-						pinned( one ),
-						pinned( two )
-					);
+					const exit = nearestExit( one, two, HULL_GAP );
+					if ( exit[ 2 ] > 0 ) {
+						pairs.push( [ one, two, exit ] );
+					}
 				}
+			}
+			const ways = wedgeWays( pairs );
+			for ( const [ one, two, nearest ] of pairs ) {
+				const twoWay = ways.get( two );
+				const oneWay = ways.get( one );
+				let exit = nearest;
+				if ( twoWay ) {
+					exit = exitBy( one, two, ...twoWay, HULL_GAP );
+				} else if ( oneWay ) {
+					const [ dx, dy, distance ] = exitBy(
+						two,
+						one,
+						...oneWay,
+						HULL_GAP
+					);
+					exit = [ -dx, -dy, distance ];
+				}
+				part( one, two, exit, one.held, two.held );
 			}
 		}
 	};

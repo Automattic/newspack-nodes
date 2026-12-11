@@ -373,6 +373,50 @@ describe( 'forceSiblings', () => {
 		return { a, b, g: model.branches[ 0 ] };
 	};
 
+	it( 'parts the nodes a line joins off a hull as one body', () => {
+		const model = build(
+			[ node( 'h', { group: 'g' } ), node( 'a' ), node( 'b' ) ],
+			[ group( 'g' ) ],
+			[ { source: 'a', target: 'b' } ]
+		);
+		at( model, [
+			[ 100, 100 ],
+			[ 100, 140 ],
+			[ 100, 230 ],
+		] );
+		updateBoxes( model );
+		forceSiblings( model )( 0.9 );
+		const [ h, a, b ] = model.leaves;
+
+		// The 64 the hull's one node and the pair's two share, two to one.
+		expect( [ h.vy, a.vy, b.vy ].map( Math.round ) ).toEqual( [
+			-43, 21, 21,
+		] );
+	} );
+
+	it( 'parts a node wedged between two hulls across the wedge', () => {
+		const model = build(
+			[
+				node( 'left', { group: 'g' } ),
+				node( 'right', { group: 'k' } ),
+				node( 'wedged' ),
+			],
+			[ group( 'g' ), group( 'k' ) ]
+		);
+		at( model, [
+			[ 100, 100 ],
+			[ 260, 100 ],
+			[ 180, 110 ],
+		] );
+		updateBoxes( model );
+		forceSiblings( model )( 0.9 );
+		const [ left, right, wedged ] = model.leaves;
+
+		expect( wedged.vx ).toBe( 0 );
+		expect( wedged.vy ).toBeGreaterThan( 0 );
+		expect( [ left.vy, right.vy ].every( ( vy ) => vy < 0 ) ).toBe( true );
+	} );
+
 	it( 'leaves two overlapping nodes alone, since neither is a hull', () => {
 		const model = build( [ node( 'a' ), node( 'b' ) ] );
 		at( model, [
