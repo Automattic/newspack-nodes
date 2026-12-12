@@ -162,7 +162,6 @@ class Admin {
 	public function __construct() {
 		\add_action( 'admin_menu', [ $this, 'add_admin_menu' ] );
 		\add_action( 'admin_menu', [ $this, 'register_topology_admin_page' ] );
-		\add_action( 'admin_menu', [ $this, 'register_event_dashboard_pages' ], 11 );
 		\add_action( 'admin_init', [ $this, 'register_settings' ] );
 		\add_action( 'admin_post_' . self::RESET_ACTION, [ $this, 'handle_reset_settings' ] );
 		\add_action( 'admin_post_' . self::FLUSH_ACTION, [ $this, 'handle_flush_cache' ] );
@@ -331,13 +330,12 @@ class Admin {
 	 *
 	 * The version rides in the URL query rather than through `wp_enqueue_script`,
 	 * because the browser injects this script itself and never reaches WordPress's
-	 * cache-busting.
+	 * cache-busting. A bundle reading DataViews gets the handle enqueued up front,
+	 * because the station injects the tab's script alone.
 	 *
 	 * @param string              $dir      Filesystem path to the build subdirectory.
 	 * @param string              $url      Public URL of the build subdirectory.
 	 * @param array<string,mixed> $localize Per-tab localize payload (string keys only).
-	 * A bundle reading DataViews gets the handle enqueued up front, because the
-	 * station injects the tab's script alone.
 	 *
 	 * @return array{src:string, data:array<string,mixed>, style?:string}|null Load
 	 *   recipe for the station shell, or null when the bundle has no build.
@@ -503,7 +501,7 @@ class Admin {
 
 	/**
 	 * Advertise the event-dashboards bundle as a station tab bundle so the station
-	 * page enqueues it and its five `host: 'station'` tabs — Overview, Jobs, Tables, Partition
+	 * page enqueues it and its five `host: 'station'` tabs — Overview, Jobs, Tables, Log
 	 * Viewer and Config Audit — register there. Eager rather than
 	 * lazy because Overview sits at order 0 and is therefore the station's landing
 	 * tab, so its bundle has to be there before anyone clicks anything.
@@ -1158,6 +1156,89 @@ class Admin {
 	}
 
 	/**
+	 * Rotate the install's cache salt — THE flush — which asks every live worker
+	 * to restart.
+	 *
+	 * One rotation orphans every Newspack plugin's cached values at once and
+	 * touches no co-tenant install sharing the server. None of the plugins
+	 * keeps a salt of its own, deliberately: with three independent rotations,
+	 * flushing one leaves the other two serving stale values. A restart that
+	 * fails propagates after the rotation, in place of the success redirect.
+	 *
+	 * @throws \Throwable What resolving or flagging the fleet threw.
+	 */
+	public function handle_flush_cache(): void {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$nonce = isset( $_POST[ self::FLUSH_NONCE ] ) && \is_string( $_POST[ self::FLUSH_NONCE ] ) ? \sanitize_text_field( \wp_unslash( $_POST[ self::FLUSH_NONCE ] ) ) : '';
+		if ( '' === $nonce || ! \wp_verify_nonce( $nonce, self::FLUSH_ACTION ) ) {
+			\wp_die( \esc_html__( 'Security check failed.', 'newspack-nodes' ) );
+		}
+		if ( ! Capabilities::can( Capabilities::MANAGE ) ) {
+			\wp_die( \esc_html__( 'You do not have permission to perform this action.', 'newspack-nodes' ) );
+		}
+
+		Cache_Backend::rotate_salt();
+
+		self::redirect_with_notice( 'flushed', \__( 'Caches flushed; every live worker was asked to restart.', 'newspack-nodes' ) );
+	}
+
+	/**
+	 * Reset every substrate setting to its default, verifying the nonce and the
+	 * permission before it deletes anything.
+	 *
+	 * Deletes the option rows rather than writing defaults into them, so the field
+	 * default in `Settings_Schema` — and any config-file override of it — is what
+	 * the site reads afterwards. Only rows the schema names and the prefix matches
+	 * are touched, so a co-tenant plugin's options survive.
+	 */
+	public function handle_reset_settings(): void {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$nonce = isset( $_POST[ self::RESET_NONCE ] ) && \is_string( $_POST[ self::RESET_NONCE ] ) ? \sanitize_text_field( \wp_unslash( $_POST[ self::RESET_NONCE ] ) ) : '';
+		if ( '' === $nonce || ! \wp_verify_nonce( $nonce, self::RESET_ACTION ) ) {
+			\wp_die( \esc_html__( 'Security check failed.', 'newspack-nodes' ) );
+		}
+		if ( ! Capabilities::can( Capabilities::MANAGE ) ) {
+			\wp_die( \esc_html__( 'You do not have permission to perform this action.', 'newspack-nodes' ) );
+		}
+
+		$options = Settings_Schema::get()->setting_option_names();
+		foreach ( $options as $option ) {
+			if ( \str_starts_with( $option, self::OPTION_PREFIX ) ) {
+				\delete_option( $option );
+			}
+		}
+
+		self::redirect_with_notice( 'reset', \__( 'Every substrate setting was reset to its default.', 'newspack-nodes' ) );
+	}
+
+	/**
+	 * Return to the settings page with a notice WordPress shows once.
+	 *
+	 * The notice rides the `settings_errors` transient, as `options.php` hands
+	 * over "Settings saved.", and `options-head.php` shows and deletes it on the
+	 * next load. A flag in the URL would instead stay in the form's referer and
+	 * come back after every later Save.
+	 *
+	 * @param string $code   The notice's settings-error code.
+	 * @param string $notice What the page says.
+	 */
+	private static function redirect_with_notice( string $code, string $notice ): never {
+		\add_settings_error( self::MENU_SLUG, $code, $notice, 'success' );
+		\set_transient( 'settings_errors', \get_settings_errors(), 30 );
+		// options-general.php: MENU_SLUG is an add_options_page() submenu.
+		\wp_safe_redirect(
+			\add_query_arg(
+				[
+					'page'             => self::MENU_SLUG,
+					'settings-updated' => 'true',
+				],
+				\admin_url( 'options-general.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
 	 * Register the skins' web fonts under `FONTS_HANDLE`, unversioned, since
 	 * the font host answers the URL itself.
 	 */
@@ -1275,19 +1356,6 @@ class Admin {
 	}
 
 	/**
-	 * Register the event-dashboard admin pages, of which there are none: every
-	 * event dashboard is a `host:'station'` tab on the top-level "Nodes"
-	 * page. The body is the permission check and nothing after it, so this
-	 * `admin_menu` callback — priority 11, running once the station menu exists —
-	 * has no effect.
-	 */
-	public function register_event_dashboard_pages(): void {
-		if ( ! Capabilities::can( Capabilities::MANAGE ) ) {
-			return;
-		}
-	}
-
-	/**
 	 * Render the station mount element, the whole server-side output of the
 	 * top-level "Nodes" landing page, after the anchor admin notices land on.
 	 * Every tab on it comes from a bundle the `newspack_nodes/station_tab_bundles`
@@ -1344,14 +1412,6 @@ class Admin {
 		?>
 		<div class="wrap newspack-nodes-settings-wrap newspack-nodes-skin-root newspack-nodes-theme newspack-nodes-ui">
 			<h1><?php \esc_html_e( 'Nodes Runtime Settings', 'newspack-nodes' ); ?></h1>
-			<?php
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag.
-			if ( isset( $_GET['flushed'] ) ) {
-				echo '<div class="notice notice-success is-dismissible"><p>'
-					. \esc_html__( 'Caches flushed; every live worker was asked to restart.', 'newspack-nodes' )
-					. '</p></div>';
-			}
-			?>
 			<form method="post" action="options.php">
 				<?php
 				\settings_fields( self::OPTIONS_GROUP );
@@ -1386,81 +1446,6 @@ class Admin {
 			?>
 		</div>
 		<?php
-	}
-
-	/**
-	 * Rotate the install's cache salt — THE flush — which asks every live worker
-	 * to restart.
-	 *
-	 * One rotation orphans every Newspack plugin's cached values at once and
-	 * touches no co-tenant install sharing the server. None of the plugins
-	 * keeps a salt of its own, deliberately: with three independent rotations,
-	 * flushing one leaves the other two serving stale values. A restart that
-	 * fails propagates after the rotation, in place of the success redirect.
-	 *
-	 * @throws \Throwable What resolving or flagging the fleet threw.
-	 */
-	public function handle_flush_cache(): void {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$nonce = isset( $_POST[ self::FLUSH_NONCE ] ) && \is_string( $_POST[ self::FLUSH_NONCE ] ) ? \sanitize_text_field( \wp_unslash( $_POST[ self::FLUSH_NONCE ] ) ) : '';
-		if ( '' === $nonce || ! \wp_verify_nonce( $nonce, self::FLUSH_ACTION ) ) {
-			\wp_die( \esc_html__( 'Security check failed.', 'newspack-nodes' ) );
-		}
-		if ( ! Capabilities::can( Capabilities::MANAGE ) ) {
-			\wp_die( \esc_html__( 'You do not have permission to perform this action.', 'newspack-nodes' ) );
-		}
-
-		Cache_Backend::rotate_salt();
-
-		// options-general.php: MENU_SLUG is an add_options_page() submenu.
-		\wp_safe_redirect(
-			\add_query_arg(
-				[
-					'page'    => self::MENU_SLUG,
-					'flushed' => '1',
-				],
-				\admin_url( 'options-general.php' )
-			)
-		);
-		exit;
-	}
-
-	/**
-	 * Reset every substrate setting to its default, verifying the nonce and the
-	 * permission before it deletes anything.
-	 *
-	 * Deletes the option rows rather than writing defaults into them, so the field
-	 * default in `Settings_Schema` — and any config-file override of it — is what
-	 * the site reads afterwards. Only rows the schema names and the prefix matches
-	 * are touched, so a co-tenant plugin's options survive.
-	 */
-	public function handle_reset_settings(): void {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$nonce = isset( $_POST[ self::RESET_NONCE ] ) && \is_string( $_POST[ self::RESET_NONCE ] ) ? \sanitize_text_field( \wp_unslash( $_POST[ self::RESET_NONCE ] ) ) : '';
-		if ( '' === $nonce || ! \wp_verify_nonce( $nonce, self::RESET_ACTION ) ) {
-			\wp_die( \esc_html__( 'Security check failed.', 'newspack-nodes' ) );
-		}
-		if ( ! Capabilities::can( Capabilities::MANAGE ) ) {
-			\wp_die( \esc_html__( 'You do not have permission to perform this action.', 'newspack-nodes' ) );
-		}
-
-		$options = Settings_Schema::get()->setting_option_names();
-		foreach ( $options as $option ) {
-			if ( \str_starts_with( $option, self::OPTION_PREFIX ) ) {
-				\delete_option( $option );
-			}
-		}
-
-		\wp_safe_redirect(
-			\add_query_arg(
-				[
-					'page'  => self::MENU_SLUG,
-					'reset' => '1',
-				],
-				\admin_url( 'options-general.php' )
-			)
-		);
-		exit;
 	}
 
 	/**

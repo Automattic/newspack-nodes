@@ -355,6 +355,17 @@ class LayoutsCITest extends TestCase {
 		$this->assertSame( 'auto', Layouts_CI_Node::cmd_get( [ 'name' => 'spokes-4412' ] )['positions'] );
 	}
 
+	/** The shell strips a typed `"auto"` to the bare word, which saves auto too. */
+	public function test_save_of_the_bare_word_auto_unlinks_the_saved_layout(): void {
+		\mkdir( "{$this->base_dir}/layouts", 0755, true );
+		\file_put_contents( "{$this->base_dir}/layouts/repl-5521.layout", '{"positions":{"tui":[4.5,9.75]}}' );
+
+		$result = CommandHarness::fire( new Layouts_CI_Node(), 'layouts', 'save', [ 'repl-5521', 'auto' ] );
+
+		$this->assertSame( 'auto', $result['positions'] );
+		$this->assertFileDoesNotExist( "{$this->base_dir}/layouts/repl-5521.layout" );
+	}
+
 	/** Saving auto where nothing is saved writes nothing, and succeeds. */
 	public function test_save_auto_with_nothing_saved_writes_nothing(): void {
 		$result = CommandHarness::fire( new Layouts_CI_Node(), 'layouts', 'save', [ 'hub-7708', '"auto"' ] );
@@ -392,8 +403,8 @@ class LayoutsCITest extends TestCase {
 	}
 
 	/**
-	 * Only the exact marker spelling is accepted; anything else that is not
-	 * an object is refused and writes nothing.
+	 * Only the exact marker spelling, bare or JSON-quoted, is accepted;
+	 * anything else that is not an object is refused and writes nothing.
 	 *
 	 * @param string $positions The positions JSON token.
 	 */
@@ -414,7 +425,7 @@ class LayoutsCITest extends TestCase {
 			'capitalised'    => [ '"Auto"' ],
 			'trailing space' => [ '"auto "' ],
 			'number'         => [ '1' ],
-			'bare word'      => [ 'auto' ],
+			'bare capital'   => [ 'Auto' ],
 			'list of pairs'  => [ '[[31,47],[59,83]]' ],
 		];
 	}

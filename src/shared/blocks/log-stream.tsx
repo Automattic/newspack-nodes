@@ -50,7 +50,7 @@ import type { BlockField, BlockRenderProps } from './sourceBlock';
 import './log-stream.scss';
 import { isString, optional, shaped } from '../../runtime/guards';
 
-/** A row's fixed height in pixels, as the Partition Viewer's. */
+/** A row's fixed height in pixels, as the Log Viewer's. */
 const ROW_HEIGHT = 33;
 
 /** One row of the stream: its values by field key. */

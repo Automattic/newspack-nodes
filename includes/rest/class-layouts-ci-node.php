@@ -111,7 +111,7 @@ class Layouts_CI_Node extends Service_CI_Node {
 	 * positional message array `Message::packed_size()` takes; every real
 	 * envelope is one, so the cap always applies.
 	 *
-	 * @param array<array-key,mixed>  $args     Bound command arguments: name, and positions as one JSON token.
+	 * @param array<array-key,mixed>  $args     Bound command arguments: name, and positions as one JSON token or the bare word AUTO.
 	 * @param array<int|string,mixed> $envelope The inbound TM_COMMAND message, or [] for an inline dispatch.
 	 *
 	 * @return array{name: string, path: string, positions: \stdClass|string} `{name, path, positions}`, positions being AUTO, the file at `path` removed, or what survived sanitizing.
@@ -127,7 +127,8 @@ class Layouts_CI_Node extends Service_CI_Node {
 			);
 		}
 		$name      = self::require_valid_name( Core::as_string( $args['name'] ) );
-		$positions = \json_decode( Core::as_string( $args['positions'] ) );
+		$token     = Core::as_string( $args['positions'] );
+		$positions = self::AUTO === $token ? self::AUTO : \json_decode( $token );
 		if ( self::AUTO !== $positions && ! self::is_map( $positions ) ) {
 			throw new \RuntimeException( 'invalid arguments: positions must be an object or "auto"' );
 		}

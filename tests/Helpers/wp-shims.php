@@ -338,6 +338,23 @@ if ( ! function_exists( 'get_transient' ) ) {
 	}
 }
 
+if ( ! function_exists( 'add_settings_error' ) ) {
+	function add_settings_error( $setting, $code, $message, $type = 'error' ) {
+		$GLOBALS['wp_settings_errors'][] = [
+			'setting' => $setting,
+			'code'    => $code,
+			'message' => $message,
+			'type'    => $type,
+		];
+	}
+}
+
+if ( ! function_exists( 'get_settings_errors' ) ) {
+	function get_settings_errors( $setting = '', $sanitize = false ) {
+		return $GLOBALS['wp_settings_errors'] ?? [];
+	}
+}
+
 if ( ! function_exists( 'set_transient' ) ) {
 	function set_transient( $key, $value, $expiration = 0 ) {
 		$expires_at                              = $expiration > 0 ? time() + $expiration : 0;

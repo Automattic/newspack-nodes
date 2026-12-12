@@ -380,7 +380,7 @@ class Workers_CI_Node extends Service_CI_Node {
 	 *
 	 * The suffix rule restates `Log_Node::segment_pattern()`, the rule the
 	 * WRITER matches its own segments with; keep the two in step. Borrowing it
-	 * through an ephemeral Log_Node, as `Log_Sources::source_segments()` does,
+	 * through an ephemeral Log_Node, as `Log_Sources::writer_footprint()` does,
 	 * would drop `mtime` — `Partition_Node::get_segments()` collects id and
 	 * size only, and the dashboard needs the mtime.
 	 *
@@ -842,8 +842,9 @@ class Workers_CI_Node extends Service_CI_Node {
 	 * already holds and can reach no other.
 	 *
 	 * `category` replaces the `Hidden` inherited from the interpreter, which
-	 * is what lists this class in the console palette beside the other service
-	 * CIs. `arguments` is empty: `make_node` hands this node nothing, and the
+	 * files this class under `Service` beside the other service CIs; the
+	 * palette leaves both categories out, and the Inspector reads its commands.
+	 * `arguments` is empty: `make_node` hands this node nothing, and the
 	 * CLI arrives as a property assignment instead.
 	 *
 	 * @api Used by substrate.

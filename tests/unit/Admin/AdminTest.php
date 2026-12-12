@@ -59,6 +59,8 @@ class AdminTest extends TestCase {
 		$GLOBALS['_wp_test_current_user_can']    = [ 'manage_options' => true ];
 		$GLOBALS['_wp_test_current_user_login']  = '';
 		$GLOBALS['_last_redirect']               = null;
+		$GLOBALS['_wp_test_transients']          = [];
+		$GLOBALS['wp_settings_errors']           = [];
 		// Sanitize $_GET so the page-gated enqueue methods aren't influenced by
 		// a previous test that left a page= behind.
 		$_GET = [];
@@ -415,7 +417,25 @@ class AdminTest extends TestCase {
 		$this->assertSame( 1, \get_option( 'newspack_event_logger_nodes_enable_logging' ) );
 		$this->assertNotNull( $GLOBALS['_last_redirect'] );
 		$this->assertStringContainsString( Admin::MENU_SLUG, $GLOBALS['_last_redirect'] );
-		$this->assertStringContainsString( 'reset=1', $GLOBALS['_last_redirect'] );
+		$this->assert_one_shot_notice( 'Every substrate setting was reset to its default.' );
+	}
+
+	/**
+	 * The redirect hands its notice to WordPress's settings-errors transient,
+	 * which the next page load shows once and deletes, and carries no flag of
+	 * its own for a later Save to bring back through the form's referer.
+	 *
+	 * @param string $words The notice the redirect should leave.
+	 */
+	private function assert_one_shot_notice( string $words ): void {
+		$redirect = (string) $GLOBALS['_last_redirect'];
+		$this->assertStringContainsString( 'settings-updated=true', $redirect );
+		$this->assertStringNotContainsString( 'reset=', $redirect );
+		$this->assertStringNotContainsString( 'flushed=', $redirect );
+		$notices = \get_transient( 'settings_errors' );
+		$this->assertIsArray( $notices );
+		$this->assertSame( [ $words ], \array_column( $notices, 'message' ) );
+		$this->assertSame( [ 'success' ], \array_column( $notices, 'type' ) );
 	}
 
 	public function test_handle_reset_settings_preserves_topologies(): void {
@@ -454,7 +474,7 @@ class AdminTest extends TestCase {
 		$redirect = (string) $GLOBALS['_last_redirect'];
 		$this->assertStringContainsString( 'options-general.php', $redirect );
 		$this->assertStringContainsString( 'page=' . Admin::MENU_SLUG, $redirect );
-		$this->assertStringContainsString( 'flushed=1', $redirect );
+		$this->assert_one_shot_notice( 'Caches flushed; every live worker was asked to restart.' );
 	}
 
 	public function test_handle_flush_cache_raises_a_failed_worker_restart_after_the_rotation(): void {
@@ -478,24 +498,6 @@ class AdminTest extends TestCase {
 
 		$this->assertSame( $exploded, $caught, 'the restart failure surfaces instead of the success redirect' );
 		$this->assertNotSame( $salt, \get_option( 'newspack_nodes_cache_salt' ), 'the salt still rotated' );
-	}
-
-	public function test_the_settings_page_says_a_flush_asked_every_worker_to_restart(): void {
-		$_GET = [ 'flushed' => '1' ];
-		\ob_start();
-		try {
-			( new Admin() )->render_settings_page();
-		} finally {
-			$html = (string) \ob_get_clean();
-			$_GET = [];
-		}
-		$this->assertStringContainsString( 'Caches flushed; every live worker was asked to restart.', $html );
-	}
-
-	public function test_the_settings_page_says_nothing_of_a_flush_that_did_not_happen(): void {
-		\ob_start();
-		( new Admin() )->render_settings_page();
-		$this->assertStringNotContainsString( 'Caches flushed', (string) \ob_get_clean() );
 	}
 
 	public function test_handle_flush_cache_rejects_an_unauthorized_user(): void {
@@ -1388,9 +1390,8 @@ public function test_storage_section_callback_outputs_paragraph(): void {
 		$this->assertArrayHasKey( 'updated_option', $GLOBALS['_wp_actions'] );
 		$this->assertArrayHasKey( 'added_option', $GLOBALS['_wp_actions'] );
 
-		// admin_menu fires three hooks: `add_admin_menu`,
-		// `register_topology_admin_page`, and `register_event_dashboard_pages`.
-		$this->assertCount( 3, $GLOBALS['_wp_actions']['admin_menu'] );
+		// admin_menu fires `add_admin_menu` and `register_topology_admin_page`.
+		$this->assertCount( 2, $GLOBALS['_wp_actions']['admin_menu'] );
 	}
 
 	public function test_constructor_admin_init_hook_invokes_register_settings(): void {
@@ -1784,35 +1785,6 @@ public function test_storage_section_callback_outputs_paragraph(): void {
 		( new Admin() )->enqueue_settings_assets();
 
 		$this->assertEmpty( $GLOBALS['_enqueued_styles'] );
-	}
-
-	// ---- register_event_dashboard_pages ----------------------------------
-
-	public function test_register_event_dashboard_pages_registers_no_standalone_submenu(): void {
-		// Raw Logs, Worker Status and Topology Manager are `host:'station'`
-		// tabs, so register_event_dashboard_pages registers no standalone submenu.
-		$admin = new Admin();
-		$admin->register_event_dashboard_pages();
-
-		$this->assertArrayNotHasKey( 'newspack-nodes-rawlogs', $GLOBALS['_admin_submenu_pages'] );
-	}
-
-	public function test_register_event_dashboard_pages_does_not_register_workers_submenu(): void {
-		// The station tab is the sole worker-status home; no standalone
-		// Worker Status dashboard registers.
-		$admin = new Admin();
-		$admin->register_event_dashboard_pages();
-
-		$this->assertArrayNotHasKey( 'newspack-nodes-workers', $GLOBALS['_admin_submenu_pages'] );
-	}
-
-	public function test_register_event_dashboard_pages_does_not_register_separate_hub_submenu(): void {
-		// The station is the top-level "Nodes" page (render_station_page), so there
-		// is no standalone Station submenu under STATION_MENU_SLUG.
-		$admin = new Admin();
-		$admin->register_event_dashboard_pages();
-
-		$this->assertArrayNotHasKey( 'newspack-nodes-station', $GLOBALS['_admin_submenu_pages'] );
 	}
 
 	// ---- enqueue_event_dashboards_assets ----------------------------------

@@ -129,7 +129,7 @@ class Log_Node extends Partition_Node {
 	 *
 	 * The basename is quoted and both ends are anchored, so a sibling Log's
 	 * segments, the companion `.idx` files and the two lock directories cannot be
-	 * read as segments of this Log. `Log_Sources::source_segments()` builds a
+	 * read as segments of this Log. `Log_Sources::writer_footprint()` builds a
 	 * throwaway Log on a path to borrow this rule rather than restate it;
 	 * `Workers_CI_Node::build_log_sink_entry()` restates it instead, because it
 	 * needs the mtime `get_segments()` does not collect, so a change here has to

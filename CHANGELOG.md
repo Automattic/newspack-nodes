@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`layouts save <name> auto` removes the saved layout.** The shell strips the quotes from a typed `"auto"`, so the command received the bare word and refused it; the bare word and the JSON string both mean auto now.
+- **Reset to Defaults says it reset the settings, and Flush Caches' notice shows once.** Both hand their notice to WordPress's `settings_errors` transient and return with `settings-updated=true`. Flush Caches returned with `flushed=1`, which the settings form kept as its referer, so every later Save showed the notice again.
+
+### Removed
+
+- **`Admin::register_event_dashboard_pages()`**, an `admin_menu` callback that registered nothing.
+
 ## [2.175.0] - 2026-12-11
 
 ### Added

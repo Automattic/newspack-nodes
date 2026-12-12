@@ -129,8 +129,9 @@ class Sessions_CI_Node extends Service_CI_Node {
 	 * from this array, so declaring a command here registers it, documents it in
 	 * `help` and gates it in one place. Every `capability` is MANAGE, because
 	 * issuing a session hands out access. `Service` replaces the interpreter's
-	 * inherited `Hidden` category, which is what lists the class in the console
-	 * palette beside the other service CIs.
+	 * inherited `Hidden` category, which files the class beside the other
+	 * service CIs; the palette leaves both categories out, and the Inspector
+	 * reads its commands.
 	 *
 	 * `arguments` is empty: `make_node` hands this node nothing, and the
 	 * per-command `args` are what the console renders.
