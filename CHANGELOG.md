@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The topology console's force view draws every rect's edge one screen pixel wide at any zoom.** The edge scaled with the view, so below full size it thinned under a pixel (a third of one at the scale a fit lands on) and an idle rect, filled in the paper, all but vanished.
+
 ## [2.175.1] - 2026-12-12
 
 ### Fixed

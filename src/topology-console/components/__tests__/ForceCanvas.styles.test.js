@@ -213,6 +213,23 @@ describe( 'a node', () => {
 		}
 	);
 
+	it.each( [
+		[ '', '' ],
+		[ 'is-idle', '' ],
+		[ 'is-idle', 'is-far' ],
+		[ 'is-live', 'is-far' ],
+		[ 'is-selected', '' ],
+	] )(
+		'that is %s keeps its edge a screen pixel at any zoom, view %s',
+		( names, far ) => {
+			const edged = shape( names );
+			document
+				.querySelector( `.${ BLOCK }__view` )
+				.classList.add( ...far.split( ' ' ).filter( Boolean ) );
+			expect( edged( 'vector-effect' ) ).toBe( 'non-scaling-stroke' );
+		}
+	);
+
 	it( 'that is idle dims as far as the schematic’s', () => {
 		const card = paint(
 			'<g class="topology-node is-idle"></g>',

@@ -28,8 +28,10 @@ $idle-opacity: 0.7;
 		linear-gradient(90deg, var(--grid) 1px, transparent 1px);
 	background-size: 120px 55px;
 
+	// An edge scaled with the view thins below a pixel whenever it zooms out.
 	#{$graph}__shape {
 		stroke: var(--ink);
+		vector-effect: non-scaling-stroke;
 	}
 
 	#{$graph}__node.is-idle {
