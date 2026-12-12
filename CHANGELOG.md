@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.175.1] - 2026-12-12
+
 ### Fixed
 
 - **`layouts save <name> auto` removes the saved layout.** The shell strips the quotes from a typed `"auto"`, so the command received the bare word and refused it; the bare word and the JSON string both mean auto now.
