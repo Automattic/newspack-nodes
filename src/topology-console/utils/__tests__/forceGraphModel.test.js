@@ -79,6 +79,15 @@ const ownedWith = ( { edges = [], rowEdges = [] } ) => ( {
 	rows: { ...OWNED.rows, edges: rowEdges },
 } );
 
+// The graph and its rows with every node routing to `target`.
+const routedTo = ( target, { graph, rows } ) => {
+	const routed = ( { nodes, ...rest } ) => ( {
+		...rest,
+		nodes: nodes.map( ( each ) => ( { ...each, target } ) ),
+	} );
+	return { graph: routed( graph ), rows: routed( rows ) };
+};
+
 // `left` and `right` nest in `outer`, and `left` is included directly too.
 const TREE = { left: {}, outer: { left: {}, right: {} } };
 const HULLS = Object.freeze( [
@@ -362,6 +371,50 @@ describe( 'toForceGraph sidecars', () => {
 		expect( ids( links ) ).toContain( 'target:press-61/vat-33:feed' );
 	} );
 
+	// The vat and one of its sidecars both name the press as a target.
+	const bothTo = ( sidecar, target, registration = {} ) => {
+		const owned = ownedWith( {
+			edges: [ { from: 'vat-33', to: 'press-61', ...registration } ],
+			rowEdges: [ { from: sidecar, to: 'press-61' } ],
+		} );
+		return ids( draw( routedTo( target, owned ) ).links ).filter(
+			( id ) => ! id.startsWith( 'patron:' )
+		);
+	};
+
+	it.each( [ 'vat-33:feed', 'vat-33:feed:valve' ] )(
+		'leaves a target only %s writes to its line, not the patron’s',
+		( sidecar ) => {
+			const own = [ `target:${ sidecar }/press-61` ];
+
+			expect( bothTo( sidecar, '' ) ).toEqual( own );
+			expect( bothTo( sidecar, 'press-62' ) ).toEqual( own );
+			expect( bothTo( sidecar, [ 'press-62', 'press-63' ] ) ).toEqual(
+				own
+			);
+		}
+	);
+
+	it.each( [
+		[ 'routes there', 'press-61' ],
+		[ 'routes to a path through it', 'press-61/inlet' ],
+		[ 'fans out to it', [ 'press-62', 'press-61' ] ],
+	] )( 'draws both lines when the patron %s', ( _, target ) => {
+		expect( bothTo( 'vat-33:feed', target ) ).toEqual( [
+			'target:vat-33/press-61',
+			'target:vat-33:feed/press-61',
+		] );
+	} );
+
+	it( 'draws a patron’s registration beside its sidecar’s target line', () => {
+		expect(
+			bothTo( 'vat-33:feed', '', { registration: true, event: 'EBB' } )
+		).toEqual( [
+			'registration:vat-33/press-61/EBB',
+			'target:vat-33:feed/press-61',
+		] );
+	} );
+
 	it( 'draws a line from a sidecar to its patron’s patron', () => {
 		const { links } = draw(
 			ownedWith( {
@@ -635,26 +688,29 @@ describe( 'toForceGraph lines', () => {
 
 	it( 'bars every line but a connection from a press', () => {
 		const drawn = draw( {
-			...ownedWith( {
-				edges: [
-					{ from: 'press-61', to: 'vat-33' },
-					{ from: 'vat-33', to: 'press-61', roles: [ 'config' ] },
-					{
-						from: 'press-61',
-						to: 'vat-33',
-						registration: true,
-						event: 'EBB',
-					},
-				],
-				rowEdges: [
-					{ from: 'vat-33:feed', to: 'press-61' },
-					{
-						from: 'vat-33:feed:valve',
-						to: 'press-61',
-						roles: [ 'config' ],
-					},
-				],
-			} ),
+			...routedTo(
+				'press-61',
+				ownedWith( {
+					edges: [
+						{ from: 'press-61', to: 'vat-33' },
+						{ from: 'vat-33', to: 'press-61', roles: [ 'config' ] },
+						{
+							from: 'press-61',
+							to: 'vat-33',
+							registration: true,
+							event: 'EBB',
+						},
+					],
+					rowEdges: [
+						{ from: 'vat-33:feed', to: 'press-61' },
+						{
+							from: 'vat-33:feed:valve',
+							to: 'press-61',
+							roles: [ 'config' ],
+						},
+					],
+				} )
+			),
 			showSinks: true,
 		} ).links;
 		const barred = Object.fromEntries(
@@ -925,7 +981,8 @@ describe( 'toForceGraph lighting', () => {
 		[ 7, 0, 0, { target: 0, registration: 0, sink: 7, patron: 0 } ],
 		[ 0, 7, 0, { target: 0, registration: 0, sink: 0, patron: 0 } ],
 		[ 0, 0, 7, { target: 0, registration: 0, sink: 0, patron: 7 } ],
-		[ 7, 3, 0, { target: 7, registration: 7, sink: 7, patron: 0 } ],
+		[ 7, 3, 0, { target: 3, registration: 3, sink: 7, patron: 0 } ],
+		[ 5, 28, 0, { target: 5, registration: 5, sink: 5, patron: 0 } ],
 	] )(
 		'lights lines at rates %d, %d and the sidecar’s %d, whatever the ports',
 		( a, b, side, lit ) => {

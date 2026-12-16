@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The topology console's force view draws a target a sidecar writes to once, from the sidecar.** `request-builder` lists its sidecar's target among its own, so it drew a second line to `gyroscope:partition` beside the one `request-builder:flight` writes on. The patron keeps its line where its own target names the node.
+- **A line in the force view is no wider than its target's traffic.** A target or a registration line took its source's rate whenever its target was live, so `request-builder`, which folds 28 log lines a second into 4 requests, drew each live line at 28. It takes the lower rate of its two ends.
+
 ## [2.175.2] - 2026-12-12
 
 ### Fixed

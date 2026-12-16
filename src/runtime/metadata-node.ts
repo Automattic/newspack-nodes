@@ -475,6 +475,17 @@ function isMetadataMap(
 }
 
 /**
+ * The node a path enters first, which its edge ends at: `_router` peels one.
+ *
+ * @param path A target's path.
+ * @return Its first name.
+ */
+export const headOf = ( path: string ) => {
+	const slash = path.indexOf( '/' );
+	return -1 === slash ? path : path.slice( 0, slash );
+};
+
+/**
  * Parse a `dump_metadata` payload (object keyed by node name) into
  * { nodes, edges }. `target` is a string or array (Tee fan-out); the names in
  * `hidden`, the backbone by default, are dropped and everything else is shown.
@@ -574,11 +585,6 @@ export function parseMetadata(
 		if ( 'on_frame' in meta ) {
 			node.on_frame = !! meta.on_frame;
 		}
-		// Edge connects to the HEAD of the target path (`_router` peels).
-		const headOf = ( t: string ) => {
-			const slash = t.indexOf( '/' );
-			return -1 === slash ? t : t.slice( 0, slash );
-		};
 		for ( const t of targets ) {
 			edges.push( { from: name, to: headOf( t ) } );
 		}

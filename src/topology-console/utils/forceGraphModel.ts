@@ -8,6 +8,10 @@
  * target or a registration line, while the rates of both ends are; a patron
  * line, while the rate of the sidecar is. Port flags play no part.
  *
+ * A target or a registration line takes the lower rate of its ends, so a node
+ * that folds many messages into few draws no line busier than its target. A
+ * node that counts what it emits, not what it is sent, draws its lines thin.
+ *
  * Every node is a rect holding its name, and under it the message rate it
  * holds while above zero, written out whole and grouped; a draft's nodes hold
  * no rate. No rate resizes a rect.
@@ -39,6 +43,8 @@
 import { classes } from '@newspack-nodes/shared/components/Modal';
 import { formatGroupedCount } from '@newspack-nodes/shared/utils/formatters';
 import names from '../../runtime/reserved-node-names.json';
+import { headOf } from '../../runtime/metadata-node';
+import { targetsOf } from '../../runtime/node';
 import { edgeHasConnectRole } from './consoleGraph';
 import { hullColorIndex } from './hullColor';
 import type {
@@ -74,7 +80,7 @@ export interface Hull {
 
 /** A node of the console's graph, as far as the force graph reads it. */
 type Body = Pick< MetadataGraphNode, 'id' | 'class' > &
-	Partial< Pick< MetadataGraphNode, 'sink' | 'sidecars' > >;
+	Partial< Pick< MetadataGraphNode, 'sink' | 'sidecars' | 'target' > >;
 
 /** A canvas graph as the force graph reads it: edges, and nodes as bodies. */
 export type ForceGraphInput = Pick< CanvasGraph, 'edges' > & { nodes: Body[] };
@@ -268,6 +274,36 @@ const pairsOf = ( edges: MetadataGraphEdge[] ) => {
 };
 
 /**
+ * The paths from a patron to a target its sidecar writes to and its own
+ * `target` does not name. The patron lists such a target so that a view
+ * without sidecars joins it to something. The row does not say who writes to
+ * a listed target, so a patron that writes there too loses its line.
+ *
+ * @param edges    The edges drawn.
+ * @param bodies   Every node drawn.
+ * @param patronOf Each sidecar's patron.
+ * @return Their paths.
+ */
+const borrowedOf = (
+	edges: MetadataGraphEdge[],
+	bodies: Map< string, Body >,
+	patronOf: Patrons
+) => {
+	const borrowed = new Set< string >();
+	for ( const { from, to, registration } of edges ) {
+		let owner = registration ? undefined : patronOf.get( from )?.owner;
+		while ( undefined !== owner ) {
+			const own = targetsOf( bodies.get( owner ) ).map( headOf );
+			if ( ! own.includes( to ) ) {
+				borrowed.add( pathOf( { from: owner, to } ) );
+			}
+			owner = patronOf.get( owner )?.owner;
+		}
+	}
+	return borrowed;
+};
+
+/**
  * A rate above zero written out whole and grouped; one under half a message
  * reads `<1/s`, never `0/s`, so a live node's text still says it has traffic.
  *
@@ -347,8 +383,10 @@ export const placeHulls = ( hulls: Hull[], tree: IncludeNode ) => {
  * The console's graph, for the ForceGraph.
  *
  * An edge between a sidecar and its patron folds into their patron line,
- * which takes its direction, and of a registration the event. Edges that
- * collapse on one pair draw one line, virtual where the pair is not connected.
+ * which takes its direction, and of a registration the event. A target
+ * that a sidecar writes to and its patron's own `target` does not name draws
+ * the sidecar's line alone. Edges that collapse on one pair draw one line,
+ * virtual where the pair is not connected.
  * The line of a connection alone takes a press.
  *
  * @param options What to draw.
@@ -397,6 +435,7 @@ export const toForceGraph = ( {
 		)
 	);
 	const { connected, named } = pairsOf( edges );
+	const borrowed = borrowedOf( edges, bodies, patronOf );
 	const selectedId =
 		null !== state.sidecar && bodies.has( state.sidecar )
 			? state.sidecar
@@ -465,7 +504,9 @@ export const toForceGraph = ( {
 	/** @param edge The edge to draw. */
 	const drawEdge = ( edge: MetadataGraphEdge ) => {
 		const { from, to, registration, event } = edge;
-		const rate = 0 === liveRate( to ) ? 0 : liveRate( from );
+		const rate = state.editMode
+			? undefined
+			: Math.min( rateOf( from ), rateOf( to ) );
 		const path = pathOf( edge );
 		if ( owns( to, from ) ) {
 			fold( from, edge );
@@ -483,7 +524,7 @@ export const toForceGraph = ( {
 					title: event,
 				}
 			);
-		} else {
+		} else if ( ! borrowed.has( path ) ) {
 			const pressable = connected.has( path );
 			const isVirtual = ! pressable && named.has( path );
 			const kind = isVirtual ? 'virtual' : 'target';
