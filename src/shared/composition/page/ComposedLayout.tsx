@@ -1,7 +1,7 @@
 /**
  * A composed page's layout as a reader reads it: each block by its view
  * under the page it stands on, each core block by the substrate's view of
- * it, and a stored layout that no longer reads as the shared read error in
+ * it, and a refused layout as the shared read error in
  * its place, with no Try again, since a read refuses it again; a curator is
  * offered **Restore default**, which asks first. A refused declaration set
  * is the plugin's to fix, so an operator reads that instead and no restore
@@ -55,7 +55,7 @@ const unreadBlock = ( error: Error ): ReactElement => (
 );
 
 /**
- * The way back from a stored layout that no longer reads: the default
+ * The way back from a refused layout: the default
  * restored once the curator confirms, as the layout editor restores it.
  *
  * @param props The context and its page.
@@ -77,10 +77,7 @@ function RestoreDefault( {
 	return (
 		<>
 			<p>
-				{ __(
-					'This layout names a block or a setting this version does not have.',
-					'newspack-nodes'
-				) }{ ' ' }
+				{ __( 'This layout cannot be shown.', 'newspack-nodes' ) }{ ' ' }
 				<button
 					type="button"
 					className="button"

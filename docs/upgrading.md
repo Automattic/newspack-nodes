@@ -238,9 +238,8 @@ Breaking changes that affect a plugin built on the substrate — topology files,
   and `.newspack-nodes-composed-layout-main` classes are removed, with no alias.
   A context drops the aside from `admits`, and a default layout lays its side
   column out as a `core/column` in `core/columns`; a stored layout naming the
-  aside no longer reads, so the page shows it unread and offers a curator
-  **Restore default**. `serializeLayout( blocks )` takes the schemas as a
-  second argument.
+  aside reads as the default and stays stored. `serializeLayout( blocks )` takes
+  the schemas as a second argument.
 - **A declaration under the `core` namespace is refused.** WordPress owns it,
   and every context admits its layout blocks. Rename such a block into the
   consumer's own namespace.

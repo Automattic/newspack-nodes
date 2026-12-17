@@ -131,14 +131,14 @@ describe( 'useComposition', () => {
 		replyFor.mockImplementation(
 			() =>
 				new Error(
-					'composition acme-desk/board: the stored layout is malformed'
+					'composition acme-desk/board: its default layout will not read'
 				)
 		);
 		const { result } = renderHook( () => useComposition( GROUP, CONTEXT ) );
 		await waitFor(
 			() =>
 				expect( result.current.error ).toBe(
-					'composition acme-desk/board: the stored layout is malformed'
+					'composition acme-desk/board: its default layout will not read'
 				),
 			WAIT
 		);

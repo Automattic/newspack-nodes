@@ -262,13 +262,13 @@ describe( 'a tab whose layout the load did not inline', () => {
 		replyFor.mockImplementation(
 			() =>
 				new Error(
-					'composition newspack-nodes/station-tables: the stored layout is malformed'
+					'composition newspack-nodes/station-tables: its default layout will not read'
 				)
 		);
 		render( <StationLayout page="station-tables" views={ VIEWS } /> );
 		expect(
 			await screen.findByText(
-				/station-tables: the stored layout is malformed/,
+				/station-tables: its default layout will not read/,
 				{},
 				{ timeout: 4000 }
 			)

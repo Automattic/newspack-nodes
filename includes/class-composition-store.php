@@ -12,8 +12,8 @@
  * Every read validates what it reads, the default included, through
  * `Composition::validate()`. A stored record this version no longer parses,
  * malformed or naming a block or an attribute it does not declare, is
- * reported and restored to the default, never migrated; a context's `check`
- * refusing a block refuses the read and leaves the record.
+ * reported and read as the default, and stays stored, never migrated; a
+ * context's `check` refusing a block refuses the read and leaves the record.
  *
  * @package Newspack_Nodes
  */
@@ -111,7 +111,8 @@ final class Composition_Store {
 
 	/**
 	 * The layout `$context` reads: the saved one, else the default, with
-	 * when its record was written and by whom, both null for no record.
+	 * when its record was written and by whom, both null when the record is
+	 * missing or no longer parses.
 	 * A refusal can name a key the reader may not see, so it reaches a
 	 * caller who `Core::speaks_for_operator()` as thrown, and everyone else
 	 * as a RuntimeException reading UNREADABLE that chains it, so
@@ -121,7 +122,7 @@ final class Composition_Store {
 	 * @param string $context A declared context.
 	 * @return Layout
 	 * @throws \LogicException When the context is not declared.
-	 * @throws \RuntimeException When the record is malformed or no longer validates.
+	 * @throws \RuntimeException When the default no longer validates or a check refuses a block.
 	 * @throws \InvalidArgumentException Through `Capabilities::cap_for()`, on a broken capability map.
 	 */
 	public static function read( string $context ): array {

@@ -660,8 +660,7 @@ describe( 'CompositionEditor', () => {
 	} );
 
 	it( 'shows a refused read in place of the canvas, still offering the default', async () => {
-		const words =
-			'composition acme-desk/board: acme-desk/beacon is not a declared block';
+		const words = 'acme-desk/beacon lens: no lens: kea-5520';
 		replyFor.mockImplementation( ( m ) =>
 			'get' === m[ VALUE ].name ? new Error( words ) : DEFAULTED
 		);

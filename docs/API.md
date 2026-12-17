@@ -1162,15 +1162,16 @@ their JSON attributes. Each context keeps one option,
 shape, `{ context, source, blocks, saved_ts, actor }`: `source` is `saved` or
 `default`, `blocks` a tree of `{ name, attributes, inner }` with each block's
 attributes laid over their declared defaults, and `saved_ts` and `actor` say
-when the record was written and by whom, null for a context with no record.
+when the record was written and by whom, null for a context whose record is
+missing or no longer parses.
 [`Composition::validate()`](../includes/class-composition.php) runs on every
-read, the default included, and on every save, so a stored layout a later
-version no longer reads is refused rather than replaced by the default. It
-refuses, naming the block and the field, markup past `MAX_MARKUP_BYTES`
-(65536), a block the context does not admit (its own blocks, the shared blocks
-it admits and the core blocks every context admits, as
-`Composition::blocks_for( $context )` answers them), a block deeper than
-three, a list item excepted, since it is part of its list,
+read, the default included, and on every save. A stored layout this version
+no longer parses reads as the default and stays stored; one its context's
+`check` refuses is refused. `validate()` refuses, naming the block and the
+field, markup past `MAX_MARKUP_BYTES` (65536), a block the context does not
+admit (its own blocks, the shared blocks it admits and the core blocks every
+context admits, as `Composition::blocks_for( $context )` answers them), a
+block deeper than three, a list item excepted, since it is part of its list,
 HTML anywhere but a core block's own element, a block holding blocks that is
 not a container, a container anywhere but the top, a `core/column` or a
 `core/group`, a `core/column` outside `core/columns`, a `core/list-item`

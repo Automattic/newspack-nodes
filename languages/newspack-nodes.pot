@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-17T03:36:01+00:00\n"
+"POT-Creation-Date: 2026-12-17T04:25:29+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: newspack-nodes\n"
@@ -858,7 +858,7 @@ msgstr ""
 #: src/sessions/SessionsAdmin.tsx:496
 #: src/shared/composition/CompositionEditor.tsx:429
 #: src/shared/composition/CompositionEditor.tsx:478
-#: src/shared/composition/page/ComposedLayout.tsx:109
+#: src/shared/composition/page/ComposedLayout.tsx:106
 #: src/topology-console/components/Inspector.tsx:1586
 #: src/topology-console/components/Inspector.tsx:1792
 #: src/topology-console/components/Inspector.tsx:2037
@@ -1370,8 +1370,8 @@ msgstr ""
 
 #: src/shared/composition/CompositionEditor.tsx:421
 #: src/shared/composition/CompositionEditor.tsx:477
-#: src/shared/composition/page/ComposedLayout.tsx:90
-#: src/shared/composition/page/ComposedLayout.tsx:108
+#: src/shared/composition/page/ComposedLayout.tsx:87
+#: src/shared/composition/page/ComposedLayout.tsx:105
 msgid "Restore default"
 msgstr ""
 
@@ -1397,20 +1397,20 @@ msgid "Keep editing"
 msgstr ""
 
 #: src/shared/composition/CompositionEditor.tsx:469
-#: src/shared/composition/page/ComposedLayout.tsx:100
+#: src/shared/composition/page/ComposedLayout.tsx:97
 msgid "Restore the default layout?"
 msgstr ""
 
 #: src/shared/composition/CompositionEditor.tsx:473
-#: src/shared/composition/page/ComposedLayout.tsx:104
+#: src/shared/composition/page/ComposedLayout.tsx:101
 msgid "Everyone who opens this page will see the default."
 msgstr ""
 
 #: src/shared/composition/page/ComposedLayout.tsx:80
-msgid "This layout names a block or a setting this version does not have."
+msgid "This layout cannot be shown."
 msgstr ""
 
-#: src/shared/composition/page/ComposedLayout.tsx:142
+#: src/shared/composition/page/ComposedLayout.tsx:139
 msgid "A plugin’s composition declaration was refused. The server log says why."
 msgstr ""
 

@@ -3,7 +3,7 @@
  * A composed page's layout as a reader reads it: each block by its view
  * under the page it stands on, each core block in core's own element, a
  * block that cannot render in its own place, and nothing for an empty layout. A
- * stored layout that no longer reads shows the read error, and offers a
+ * refused layout shows the read error, and offers a
  * curator Restore default, which asks first and hands the page the default
  * the server answers.
  */
@@ -31,10 +31,10 @@ import { anyValue, isString, shaped } from '../../../../runtime/guards';
 
 const CONTEXT = 'weka-7711/board';
 
-/** What the page data answers for a stored layout a later version refuses. */
+/** What the page data answers for a stored layout its context's check refuses. */
 const REFUSED = {
 	context: CONTEXT,
-	error: `composition ${ CONTEXT }: weka-7711/heron-gone is not a declared block`,
+	error: 'weka-7711/heron-list lens: no lens: kea-5520',
 };
 
 /** The default `compositions restore` answers. */
@@ -701,9 +701,7 @@ describe( 'ComposedLayout', () => {
 			screen.queryByRole( 'button', { name: 'Restore default' } )
 		).toBeNull();
 		expect(
-			screen.queryByText(
-				'This layout names a block or a setting this version does not have.'
-			)
+			screen.queryByText( 'This layout cannot be shown.' )
 		).toBeNull();
 	} );
 
@@ -742,6 +740,9 @@ describe( 'ComposedLayout', () => {
 			/>
 		);
 
+		expect(
+			screen.getByText( 'This layout cannot be shown.' )
+		).toBeTruthy();
 		fireEvent.click(
 			screen.getByRole( 'button', { name: 'Restore default' } )
 		);

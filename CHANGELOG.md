@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The line above Restore default names no cause.** It reads "This layout cannot be shown." It blamed a block or a setting this version does not have, but a layout naming either reads as the default; a layout is refused when its context's check refuses what a block names, when that check cannot run, or when the default itself does not read.
+
 ## [2.175.3] - 2026-12-16
 
 ### Fixed
