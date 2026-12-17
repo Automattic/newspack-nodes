@@ -528,13 +528,16 @@ export const toForceGraph = ( {
 			const pressable = connected.has( path );
 			const isVirtual = ! pressable && named.has( path );
 			const kind = isVirtual ? 'virtual' : 'target';
-			owners.add( from );
-			draw( targetLinkId( edge ), kind, from, to, {
+			const id = targetLinkId( edge );
+			draw( id, kind, from, to, {
 				rate,
 				directed: true,
 				curved: true,
 				pressable,
 			} );
+			if ( links.has( id ) ) {
+				owners.add( from );
+			}
 		}
 	};
 

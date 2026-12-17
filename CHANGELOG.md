@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The topology console's force view draws a target a sidecar writes to once, from the sidecar.** `request-builder` lists its sidecar's target among its own, so it drew a second line to `gyroscope:partition` beside the one `request-builder:flight` writes on. The patron keeps its line where its own target names the node.
 - **A line in the force view is no wider than its target's traffic.** A target or a registration line took its source's rate whenever its target was live, so `request-builder`, which folds 28 log lines a second into 4 requests, drew each live line at 28. It takes the lower rate of its two ends.
+- **A selected, touched or lit line shows at full strength on the visualizer skins.** An idle line's rule outranked the highlight's, so a line with no traffic stayed at about half opacity when selected, and a lit sink line at a quarter.
+- **The force view colors a node as an owner only when a target line leaves it.** A node whose target is not on the canvas took the owner's color with no line drawn.
+- **The fleet graph counts only a Log's own segments.** `dump_graph` read any file named for the Log plus a dot and a digit that ended in a dot and a number, so `digest.md.1.7`, a segment of the Log `digest.md.1`, counted as segment 7 of `digest.md`.
 
 ## [2.175.2] - 2026-12-12
 

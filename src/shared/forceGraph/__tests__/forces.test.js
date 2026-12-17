@@ -368,7 +368,7 @@ describe( 'forceSiblings', () => {
 			[ 100 + dx, 100 + dy ],
 		] );
 		updateBoxes( model );
-		forceSiblings( model )( 0.9 );
+		forceSiblings( model )();
 		const [ a, b ] = model.leaves;
 		return { a, b, g: model.branches[ 0 ] };
 	};
@@ -385,7 +385,7 @@ describe( 'forceSiblings', () => {
 			[ 100, 230 ],
 		] );
 		updateBoxes( model );
-		forceSiblings( model )( 0.9 );
+		forceSiblings( model )();
 		const [ h, a, b ] = model.leaves;
 
 		// The 64 the hull's one node and the pair's two share, two to one.
@@ -409,7 +409,7 @@ describe( 'forceSiblings', () => {
 			[ 180, 110 ],
 		] );
 		updateBoxes( model );
-		forceSiblings( model )( 0.9 );
+		forceSiblings( model )();
 		const [ left, right, wedged ] = model.leaves;
 
 		expect( wedged.vx ).toBe( 0 );
@@ -423,7 +423,7 @@ describe( 'forceSiblings', () => {
 			[ 100, 40 ],
 			[ 101, 41 ],
 		] );
-		forceSiblings( model )( 0.9 );
+		forceSiblings( model )();
 
 		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
 			0, 0, 0, 0,
@@ -437,7 +437,7 @@ describe( 'forceSiblings', () => {
 			[ 100, 100 ],
 			[ 100, 110 ],
 		] );
-		forceSiblings( model )( 0.9 );
+		forceSiblings( model )();
 		return model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat();
 	};
 
@@ -472,7 +472,7 @@ describe( 'forceSiblings', () => {
 		forceDock( model )();
 		const [ a, d ] = model.leaves;
 		[ d.x, d.y ] = [ d.fx, d.fy ];
-		forceSiblings( model )( 0.9 );
+		forceSiblings( model )();
 
 		expect( [ a.vx, a.vy, d.vx, d.vy ] ).toEqual( [ 0, 0, 0, 0 ] );
 	} );
@@ -487,7 +487,7 @@ describe( 'forceSiblings', () => {
 			[ 101, 41 ],
 		] );
 		updateBoxes( model );
-		forceSiblings( model )( 0.9 );
+		forceSiblings( model )();
 		const [ hub, b ] = model.leaves;
 		const [ g ] = model.branches;
 		const exit = Math.min(
@@ -536,7 +536,7 @@ describe( 'forceSiblings', () => {
 			[ g.boxMaxX + 30 + b.halfW, 100 ],
 		] );
 		updateBoxes( model );
-		forceSiblings( model )( 0 );
+		forceSiblings( model )();
 
 		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
 			0, 0, 0, 0,
@@ -558,7 +558,7 @@ describe( 'forceSiblings', () => {
 			[ 250, 100 ],
 		] );
 		updateBoxes( model );
-		forceSiblings( model )( 0 );
+		forceSiblings( model )();
 		const [ a, b, c ] = model.leaves;
 
 		expect( 0 !== c.vx || 0 !== c.vy ).toBe( true );
@@ -586,7 +586,7 @@ describe( 'forceSiblings', () => {
 			[ 190, 100 ],
 		] );
 		updateBoxes( model );
-		forceSiblings( model )( 0 );
+		forceSiblings( model )();
 		const sum = ( axis ) =>
 			model.leaves.reduce( ( total, leaf ) => total + leaf[ axis ], 0 );
 		const [ f ] = model.leaves.slice( -1 );
@@ -606,7 +606,7 @@ describe( 'forceSiblings', () => {
 			[ 300, 100 ],
 		] );
 		updateBoxes( model );
-		forceSiblings( model )( 0 );
+		forceSiblings( model )();
 
 		expect( model.leaves.map( ( l ) => [ l.vx, l.vy ] ).flat() ).toEqual( [
 			0, 0, 0, 0,

@@ -105,6 +105,13 @@ describe( 'a line on a skin that takes the visualizer’s palette', () => {
 		[ 'is-target', '0.55' ],
 		[ 'is-sink is-live', undefined ],
 		[ 'is-sink is-dimmed', '0.15' ],
+		...[ 'is-sink', 'is-patron', 'is-target', 'is-registration' ].flatMap(
+			( kind ) =>
+				[ 'is-lit', 'is-touched', 'is-selected' ].map( ( state ) => [
+					`${ kind } ${ state }`,
+					'1',
+				] )
+		),
 	] )( 'that %s is drawn at opacity %s', ( names, opacity ) => {
 		expect( line( names )( 'opacity' ) ).toBe( opacity );
 	} );

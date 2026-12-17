@@ -752,6 +752,17 @@ describe( 'toForceGraph lines', () => {
 		).toEqual( [ true, false, false ] );
 	} );
 
+	it( 'marks no owner of a target line whose end is not drawn', () => {
+		const drawn = draw( {
+			graph: {
+				nodes: [ node( 'press-61' ) ],
+				edges: [ { from: 'press-61', to: 'gone-19' } ],
+			},
+		} );
+		expect( drawn.links ).toEqual( [] );
+		expect( wears( drawn.nodes[ 0 ], 'is-owner' ) ).toBe( false );
+	} );
+
 	it( 'bars a sink line from a press', () => {
 		const [ line ] = draw( {
 			graph: {

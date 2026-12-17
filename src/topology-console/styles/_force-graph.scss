@@ -126,11 +126,14 @@ $visualizer-skins: ();
 	$visualizer-skins: list.append($visualizer-skins, ".theme-#{$slug}", comma);
 }
 
+// A line that neither traffic, a selection nor the pointer has touched.
+$at-rest: ":not(.is-live, .is-dimmed, .is-lit, .is-touched, .is-selected)";
+
 // A line's color, plain enough to see while idle, bright and glowing live.
 @mixin visualizer-line($kind) {
 	stroke: var(--visualizer-#{$kind});
 
-	&:not(.is-live, .is-dimmed) {
+	&#{$at-rest} {
 		opacity: 0.55;
 	}
 
@@ -190,12 +193,7 @@ $visualizer-skins: ();
 		@include visualizer-line(sink-link);
 	}
 
-	#{$graph}__link.is-sink:not(
-			.is-live,
-			.is-dimmed,
-			.is-touched,
-			.is-selected
-		) {
+	#{$graph}__link.is-sink#{$at-rest} {
 		opacity: 0.25;
 	}
 

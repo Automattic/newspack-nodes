@@ -1260,6 +1260,30 @@ class WorkersCITest extends TestCase {
 	}
 
 	/**
+	 * A Log's segments are its own basename and one number: a sibling Log named
+	 * after one of them, `digest.md.1`, keeps its segments to itself.
+	 */
+	public function test_dump_graph_leaves_a_dotted_siblings_segments_out_of_a_log_sink(): void {
+		$base = $this->arrange_base_dir();
+		$path = "{$base}/digest.md";
+		\file_put_contents( "{$path}.3", \str_repeat( 'a', 31 ) );
+		\file_put_contents( "{$path}.1.7", \str_repeat( 'b', 470 ) );
+		$stock = "{$base}/topologies";
+		\mkdir( $stock, 0755, true );
+		\file_put_contents( "{$stock}/aggregator.tsl", "make_node Log digest:log {$path} 100 7\n" );
+		\Newspack_Nodes\Topology_Registry::register_stock_dir( $stock );
+
+		$interpreter      = new Workers_CI_Node();
+		$interpreter->cli = $this->stub_cli();
+		$result           = CommandHarness::fire( $interpreter, 'workers', 'dump_graph' );
+
+		$partition = \array_column( $result['logs'], 'partitions', 'name' )['digest.md'][0];
+		$this->assertSame( [ 3 ], \array_column( $partition['segments'], 'id' ) );
+		$this->assertSame( 31, $partition['total_size'] );
+		\Newspack_Nodes\Topology_Registry::reset();
+	}
+
+	/**
 	 * A log that is not probed by any worker is rated from its live segments,
 	 * and those are stamped with the moment after their stat, to the fraction
 	 * of a second, so the span between two polls is the span between the two

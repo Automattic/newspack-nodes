@@ -366,7 +366,7 @@ describe( 'buildModel bodies', () => {
 		} );
 
 		const plain = model.byId.get( 'plain' );
-		expect( plain.halfW ).toBe( labelHalfW( 'plain', 0 ) );
+		expect( plain.halfW ).toBe( labelHalfW( 'plain' ) );
 		expect( plain.halfH ).toBe( LABEL_HALF_H );
 		expect( plain.radius ).toBeCloseTo(
 			Math.hypot( plain.halfW, plain.halfH )

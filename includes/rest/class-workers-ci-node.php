@@ -393,12 +393,13 @@ class Workers_CI_Node extends Service_CI_Node {
 	 * @throws \RuntimeException As `Core::dir_entries()`, when the Log's dir will not list.
 	 */
 	private static function build_log_sink_entry( string $path, string $name, int $segment_size, ?array $probe ): array {
-		$files = Core::dir_entries( \dirname( $path ), \basename( $path ) . '.[0-9]*' );
+		$files   = Core::dir_entries( \dirname( $path ), "{$name}.[0-9]*" );
+		$pattern = '/^' . \preg_quote( $name, '/' ) . '\.(\d+)$/D';
 
 		$segments   = [];
 		$total_size = 0;
 		foreach ( $files as $file ) {
-			if ( ! \preg_match( '/\.(\d+)$/', $file, $m ) ) {
+			if ( ! \preg_match( $pattern, \basename( $file ), $m ) ) {
 				continue;
 			}
 			$size       = @\filesize( $file );
