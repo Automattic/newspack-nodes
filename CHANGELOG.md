@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.175.3] - 2026-12-16
+
 ### Fixed
 
 - **The topology console's force view draws a target a sidecar writes to once, from the sidecar.** `request-builder` lists its sidecar's target among its own, so it drew a second line to `gyroscope:partition` beside the one `request-builder:flight` writes on. The patron keeps its line where its own target names the node.
